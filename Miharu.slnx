@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Miharu.Core/Miharu.Core.csproj" />
+    <Project Path="src/Miharu.ReadingEngine/Miharu.ReadingEngine.csproj" />
+    <Project Path="src/Miharu.Infrastructure/Miharu.Infrastructure.csproj" />
+    <Project Path="src/Miharu.Desktop/Miharu.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Miharu.Core.Tests/Miharu.Core.Tests.csproj" />
+    <Project Path="tests/Miharu.Infrastructure.Tests/Miharu.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>
