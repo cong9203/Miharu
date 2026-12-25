@@ -17,12 +17,12 @@ It is designed around a clean 4-layer architecture starting with a fast, local-f
 | Layer | Technology |
 | :--- | :--- |
 | Runtime | C# / .NET 11 (`net11.0`) |
-| Desktop UI | Avalonia UI 12 (`Avalonia.Desktop`, `Avalonia.Themes.Fluent`) |
+| Desktop UI | Avalonia UI 12 (`Avalonia.Desktop`, Zero-Theme base) |
 | MVVM | `CommunityToolkit.Mvvm` |
 | Imaging | `SkiaSharp` (aligned with `Avalonia.Skia` 12.x) |
 | Archives & Metadata | `System.IO.Compression`, `System.Xml.Linq` |
 | Database | SQLite (`Microsoft.Data.Sqlite`) + `Dapper` |
-| Testing | xUnit v3 (`xunit.v3`) + `Microsoft.NET.Test.Sdk` |
+| Testing | xUnit v3 (`xunit.v3`) on Microsoft.Testing.Platform |
 
 ## Repository Layout
 
@@ -57,8 +57,8 @@ dotnet restore Miharu.slnx
 # Build the entire solution
 dotnet build Miharu.slnx --no-restore
 
-# Run unit tests
-dotnet test Miharu.slnx --no-build
+# Run unit tests (Microsoft.Testing.Platform)
+dotnet test --solution Miharu.slnx -c Release
 
 # Launch the desktop application
 dotnet run --project src/Miharu.Desktop
@@ -66,10 +66,10 @@ dotnet run --project src/Miharu.Desktop
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — 4-layer architecture, dependency rules, and roadmap boundaries.
-- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — Visual direction, tokens, adaptive color, Library & Reader HUD specs.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 4-layer architecture, dependency rules, and roadmap boundaries.
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Visual direction, tokens, adaptive color, Library & Reader HUD specs.
+- [docs/PROGRESS.md](docs/PROGRESS.md) — Live implementation status, completed briefs, decisions, and risks.
 - [AGENTS.md](AGENTS.md) — Mandatory rules for AI coding agents working in this repository.
-- [PROGRESS.md](PROGRESS.md) — Live implementation status, completed briefs, decisions, and risks.
 
 ## License
 

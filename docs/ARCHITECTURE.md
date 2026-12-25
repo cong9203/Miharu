@@ -40,12 +40,13 @@ flowchart TD
 ### 3. `Miharu.Infrastructure`
 - Concrete implementations of `Miharu.Core` interfaces.
 - **Local Library Scanner:** Discovers series folders and supported archive files on disk.
-- **Archive & Metadata Pipeline:** Built-in `System.IO.Compression` (`CBZ`/`ZIP`) + `System.Xml.Linq` (`ComicInfo.xml`).
-- **Image Pipeline:** Shared `SkiaSharp` (version-aligned with `Avalonia.Skia` 12.x) for off-thread decoding, thumbnailing, and dominant cover color extraction.
+- **Archive & Metadata Pipeline:** Built-in `System.IO.Compression` (`CBZ`/`ZIP`) + `System.Xml.Linq` (`ComicInfo.xml`), strictly blocking path traversal (`../`) and enforcing decompression size limits against Zip Bombs.
+- **Image Pipeline:** Shared `SkiaSharp` (version-aligned with `Avalonia.Skia` 12.x) for off-thread decoding, thumbnailing, deterministic disposal, bounded LRU caching, and dominant cover color extraction.
 - **Persistence:** SQLite (`Microsoft.Data.Sqlite`) + `Dapper` micro-ORM for library indexing, metadata caching, and reading history.
 
 ### 4. `Miharu.Desktop`
 - Avalonia UI 12 desktop executable (`WinExe`) targeting Windows 10/11 (`win-x64`).
+- **Zero-Theme Base:** No `Avalonia.Themes.Fluent`, `Fluent2`, `Simple`, `FluentAvalonia`, or `Material.Icons.Avalonia`. All control templates and tokens live under `src/Miharu.Desktop/DesignSystem/`.
 - MVVM presentation layer using `CommunityToolkit.Mvvm` with compiled bindings enabled (`AvaloniaUseCompiledBindingsByDefault=true`).
 - Houses the Design System resource dictionaries (Light/Dark tokens, Internal Floating Glass styles, adaptive dynamic color services).
 - Renders manga pages using **zero-copy SkiaSharp leasing** via `ISkiaSharpApiLeaseFeature` inside a custom reader control.

@@ -2,56 +2,87 @@
 
 Every AI coding agent working on **Miharu** MUST follow these rules strictly.
 
-## 1. Read Before You Code
-
 Before starting any task or proposing changes, always read:
-1. `PROGRESS.md` — current milestone, active tasks, confirmed decisions, and risks.
-2. `ARCHITECTURE.md` — 4-layer module boundaries and dependency rules.
-3. `DESIGN_SYSTEM.md` — visual tokens, glass surfaces, adaptive color, and layout rules.
+1. `docs/PROGRESS.md` — current milestone, active tasks, confirmed decisions, and risks.
+2. `docs/ARCHITECTURE.md` — 4-layer module boundaries and dependency rules.
+3. `docs/DESIGN_SYSTEM.md` — visual tokens, glass surfaces, adaptive color, and layout rules.
 
-## 2. Strict Module Boundaries
+---
+
+## 1. Zero-Theme Base (Strictly Enforced)
+
+- **FORBIDDEN packages:**
+  - `Avalonia.Themes.Fluent`
+  - `Avalonia.Themes.Fluent2`
+  - `Avalonia.Themes.Simple`
+  - `FluentAvalonia` (and any third-party Avalonia theme kit)
+- All control templates and visual tokens MUST live under `src/Miharu.Desktop/DesignSystem/`.
+- Use Avalonia 12.2.2 `[GeneratedStyledProperty]` for custom control styled properties where appropriate.
+- Keep compiled bindings (`AvaloniaUseCompiledBindingsByDefault=true`) enabled; always specify `x:DataType`.
+
+## 2. Visual Discipline (Internal Floating Glass + Adaptive Dynamic Color)
+
+- Strictly use design tokens — never hardcode colors, opacity values, blur radii, corner radii, font sizes, or spacing in XAML or code-behind.
+- Maintain full Light and Dark mode parity on every new surface, control, and state.
+- Follow Adaptive Dynamic Color rules:
+  - **Library:** global accent + ambient canvas tint.
+  - **Series Details:** cover-extracted dominant color (contrast-clamped for readability).
+- Keep glass live blur disabled whenever a surface is hidden, collapsed, or glass transparency is turned off.
+- Never use `WindowDecorations="None"` or `SystemDecorations="None"` on `MainWindow`. Preserve native Windows 11 rounded corners, Aero Snap, and edge resizing via:
+  - `WindowDecorations="BorderOnly"`
+  - `ExtendClientAreaToDecorationsHint="True"`
+  - `ExtendClientAreaTitleBarHeightHint="-1"`
+
+## 3. Image, Archive & Reading Engine Rules
+
+- Use shared `SkiaSharp` (aligned with `Avalonia.Skia` 12.2.2) for zero-copy rendering via `ISkiaSharpApiLeaseFeature`. Do not round-trip decoded bitmaps through unnecessary byte copies.
+- Never decode images, parse archives, parse XML, or execute SQLite/disk I/O on the UI thread.
+- Enforce deterministic disposal (`Dispose()`) of `SKBitmap`, `SKImage`, and `Stream` resources, plus bounded LRU cache limits to prevent memory leaks during continuous Webtoon scrolling.
+- **Security:** Strictly block path traversal (`../`, rooted paths, drive prefixes) when reading `CBZ`/`ZIP` entries and enforce decompression size limits against Zip Bombs.
+
+## 4. Layer Boundaries
 
 Enforce the 4-layer dependency graph without exception:
 
-- `Miharu.Core`: Pure domain models and interfaces. **Zero** references to `Avalonia.*`, `SkiaSharp`, `Microsoft.Data.Sqlite`, or OS-specific packages.
-- `Miharu.ReadingEngine`: UI-agnostic reading state, pagination, layout, and preloading logic. **References `Miharu.Core` only.** Zero references to `Avalonia.*`.
-- `Miharu.Infrastructure`: Local file scanning, `CBZ`/`ZIP` reading, `ComicInfo.xml` parsing, `SkiaSharp` decoding/processing, and SQLite/Dapper persistence. References `Miharu.Core`.
-- `Miharu.Desktop`: Avalonia UI 12 app, MVVM ViewModels, custom controls, design system tokens, and views. References `Core`, `ReadingEngine`, and `Infrastructure`.
+- `src/Miharu.Core`: Pure `.NET 11` domain models and interfaces. **Zero** references to `Avalonia.*`, `SkiaSharp`, `Microsoft.Data.Sqlite`, or Windows-specific packages.
+- `src/Miharu.ReadingEngine`: Pure `.NET 11` UI-agnostic reading state, pagination, layout, and preloading logic. **References `Miharu.Core` only.** Zero `Avalonia.*` or Windows-specific references.
+- `src/Miharu.Infrastructure`: References `Miharu.Core` only. Implements local scanning, `CBZ`/`ZIP` reading, `ComicInfo.xml` parsing, `SkiaSharp` decoding/processing, and SQLite/Dapper persistence.
+- `src/Miharu.Desktop`: Composition Root and Avalonia UI 12 layer (MVVM ViewModels, custom controls, `DesignSystem/`, views). References `Core`, `ReadingEngine`, and `Infrastructure`.
 
-## 3. Performance & Threading Discipline
+## 5. Testing & Build Hygiene
 
-- **Never** decode images, extract archive entries, parse XML, or execute SQLite/disk I/O on the UI thread.
-- Use async/background workers and pooled/bounded caches for page decoding and thumbnail generation.
-- Preserve zero-copy rendering in the Reader via `SkiaSharp` and Avalonia's `ISkiaSharpApiLeaseFeature`—do not round-trip decoded bitmaps through unnecessary byte copies.
-- Dispose `SKBitmap` / `SKImage` / `Stream` resources deterministically.
-
-## 4. UI & Design System Discipline
-
-- **Never** hardcode colors, opacity values, blur radii, corner radii, font sizes, or spacing outside the design token resource dictionaries defined in `DESIGN_SYSTEM.md`.
-- Maintain full Light and Dark theme parity on every new surface, control, and state.
-- Follow the **Internal Floating Glass** aesthetic consistently across Windows 10 and Windows 11 (avoid OS-only Mica/Acrylic assumptions for core surfaces).
-- Keep compiled bindings (`AvaloniaUseCompiledBindingsByDefault=true`) enabled; always specify `x:DataType`.
-
-## 5. Dependency & Package Discipline
-
-- Manage all NuGet versions centrally in `Directory.Packages.props`. Never add inline `Version="..."` attributes inside `.csproj` files.
+- **Testing framework:** **xUnit v3** (`xunit.v3`) running natively on **Microsoft.Testing.Platform** (`global.json` `"test": { "runner": "Microsoft.Testing.Platform" }`).
+- **FORBIDDEN:** legacy `xunit` v2 packages or `xunit.runner.visualstudio` VSTest fallbacks.
+- **Zero-warning standard:** Every change must pass with **0 errors and 0 warnings**:
+  1. `dotnet format Miharu.slnx --verify-no-changes`
+  2. `dotnet build Miharu.slnx -c Release`
+  3. `dotnet test --solution Miharu.slnx -c Release`
+- Manage all NuGet package versions centrally in `Directory.Packages.props`. Never add inline `Version="..."` attributes inside `.csproj` files.
 - Do not add third-party NuGet packages unless explicitly approved in the active implementation brief.
-- Keep `SkiaSharp` aligned with the major/minor version required by `Avalonia.Skia` to prevent runtime ABI mismatches.
 
-## 6. Verification & Progress Tracking
+## 6. Repository Documentation Sync
 
-- Run `dotnet build Miharu.slnx` and `dotnet test Miharu.slnx` after changes. Fix all build errors and failing tests before reporting completion.
-- Update `PROGRESS.md` **only after** verification succeeds (never pre-check unverified items).
-- Keep changes minimal and strictly scoped to the current implementation brief.
+- Keep only `AGENTS.md` (along with standard GitHub root files `README.md` and `LICENSE`) at the repository root; all project documentation lives under `docs/`.
+- Always update `docs/PROGRESS.md` immediately after completing a feature, bug fix, or milestone (only **after** build and tests pass).
+- Update `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/TECHNICAL_DECISIONS.md`, and `docs/CHANGELOG.md` whenever changes touch those areas.
+- **Changelog Style (`docs/CHANGELOG.md`):**
+  - Keep entries plain and direct.
+  - No marketing buzzwords or hype adjectives.
+  - Focus on user-visible changes and real fixes.
+  - Include brief, concrete technical detail for core changes.
 
-## 7. Git & Commit Conventions
+## 7. Mandatory Documentation Lookup (MCP — Never Guess APIs)
 
-Use **Conventional Commits**:
-- `feat:` — new user-facing capability or module
-- `fix:` — bug fix
-- `docs:` — documentation-only changes
-- `refactor:` — restructuring without behavior change
-- `test:` — adding or updating tests
-- `chore:` — tooling, scaffolding, package updates, or maintenance
+- Use **Context7 MCP** to look up up-to-date documentation for third-party libraries and frameworks (**Avalonia 12.2.2**, **SkiaSharp**, **xUnit v3**, **Dapper**, etc.) before writing or modifying code — never guess APIs from memory.
+- Use **Microsoft Learn MCP** to look up official documentation for **.NET 11 / C# 15**, BCL, `Microsoft.Data.Sqlite`, `System.IO.Compression`, `Microsoft.Extensions.DependencyInjection`, and `Microsoft.Testing.Platform`.
 
-Never execute `git push`, create remote repositories, or modify CI/CD settings unless explicitly asked by the user.
+## 8. Git Workflow
+
+- Run the full verification gate in Section 5 before committing.
+- Only when verification passes cleanly (0 warnings, 0 errors, all tests passing):
+  1. Inspect `git status -s`.
+  2. Stage only task-relevant files (avoid blind `git add .`).
+  3. Commit using **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
+  4. Push directly to the current branch (`git push origin main` when on `main`).
+- Skip committing and pushing on analysis-only, review, or planning turns, or when explicitly told not to.
+- Release tags remain manual: **never** run `git tag`, **never** push tags, **never** force-push, and **never** rewrite or reset Git history.
