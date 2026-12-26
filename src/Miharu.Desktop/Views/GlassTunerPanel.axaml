@@ -4,7 +4,7 @@
              xmlns:vm="using:Miharu.Desktop.ViewModels"
              x:Class="Miharu.Desktop.Views.GlassTunerPanel"
              x:DataType="vm:GlassTunerViewModel">
-  <!-- TODO: Temporary glass tuner — remove once values are finalized. -->
+  <!-- TODO: Temporary glass & ambient tuner — remove once values are finalized. -->
   <Border Width="336"
           Margin="{StaticResource Margin.Sidebar}"
           CornerRadius="{StaticResource Radius.Lg}"
@@ -32,7 +32,7 @@
                          Foreground="{DynamicResource Brush.Text.Primary}"
                          VerticalAlignment="Center" />
             </StackPanel>
-            <TextBlock Text="Live LiquidGlassSurface parameters"
+            <TextBlock Text="Live LiquidGlass &amp; Ambient Tint"
                        FontSize="{StaticResource Font.Size.Micro}"
                        Foreground="{DynamicResource Brush.Text.Muted}" />
           </StackPanel>
@@ -50,6 +50,31 @@
       <!-- Scrollable Parameter Groups -->
       <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="{StaticResource Padding.GlassPanel}" Spacing="{StaticResource Space.4}">
+          <!-- 0. Ambient Tint (Temporary glass & ambient tuner) -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="AMBIENT TINT"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+              <TextBlock Grid.Column="0" Text="Ambient Tint Enabled" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
+              <ToggleButton Grid.Column="1" IsChecked="{Binding IsAmbientTintEnabled, Mode=TwoWay}" MinWidth="68" Padding="8,4">
+                <TextBlock Text="On" FontSize="{StaticResource Font.Size.Caption}" />
+              </ToggleButton>
+            </Grid>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="AmbientTintOpacity" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding AmbientTintOpacity, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding AmbientTintOpacity, Mode=TwoWay}" IsEnabled="{Binding IsAmbientTintEnabled}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
           <!-- 1. Preset & Geometry -->
           <StackPanel Spacing="{StaticResource Space.2}">
             <TextBlock Text="PRESET &amp; GEOMETRY"

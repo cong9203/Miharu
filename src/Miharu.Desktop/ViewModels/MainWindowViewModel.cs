@@ -236,6 +236,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ContinueReadingSection.Dispose();
         FavoritesSection.Dispose();
         SettingsSection.Dispose();
+        GlassTuner.Dispose();
     }
 
     private void OnThemeChanged(object? sender, EventArgs e) => SyncThemeProperties();

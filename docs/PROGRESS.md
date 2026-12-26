@@ -3,8 +3,17 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #6.1 — `LiquidGlassAvaloniaUI` Integration, Temporary Glass Tuner, Crisp App Icons & Code-Style Cleanup
-- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, Brief #5, Brief #6, and Brief #6.1 complete and verified
+- **Active Brief:** Implementation Brief #6.2 — Add Ambient Tint Controls to Temporary Tuning Panel
+- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, Brief #5, Brief #6, Brief #6.1, and Brief #6.2 complete and verified
+
+## Brief #6.2 Checklist
+
+- [x] `ThemeService`: Added live `IsAmbientTintEnabled`, `AmbientTintOpacity`, `DefaultAmbientTintOpacity`, `SetAmbientTintEnabled`, `SetAmbientTintOpacity`, and `ResetAmbientTintDefaults`; normalized `Brush.AmbientTint.Primary` stops so `Opacity.AmbientTint` directly controls peak wash intensity (`0.00..1.00`, defaulting to theme-derived `0.10` Light / `0.14` Dark) in both Light and Dark modes
+- [x] Temporary Tuning Panel (`GlassTunerPanel` / `GlassTunerViewModel` / `GlassTuningOptions`): Added **Ambient Tint** section with enable/disable toggle and opacity slider (`0.00..1.00`) with live numeric readout; included Ambient Tint in **Reset Defaults** and **Copy Values** output (under `// TODO: Temporary glass & ambient tuner — remove once values are finalized`)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Brief #6.1 Checklist
 

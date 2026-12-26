@@ -7,18 +7,25 @@ using Miharu.Desktop.DesignSystem.Theme;
 
 namespace Miharu.Desktop.ViewModels;
 
-// TODO: Temporary glass tuner — remove once values are finalized.
+// TODO: Temporary glass & ambient tuner — remove once values are finalized.
 /// <summary>
-/// ViewModel for the temporary, removable Liquid Glass parameter tuning drawer.
-/// Drives <see cref="GlassTuningOptions.Shared"/> so every <see cref="GlassSurface"/> updates live.
+/// ViewModel for the temporary, removable Liquid Glass and Ambient Tint parameter tuning drawer.
+/// Drives <see cref="GlassTuningOptions.Shared"/> and <see cref="ThemeService"/> in real time.
 /// </summary>
-public sealed partial class GlassTunerViewModel : ObservableObject
+public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
 {
     private readonly ThemeService _themeService;
     private Func<string, Task>? _copyToClipboardAsync;
+    private bool _isSyncing;
 
     [ObservableProperty]
     private bool _isOpen;
+
+    [ObservableProperty]
+    private bool _isAmbientTintEnabled = true;
+
+    [ObservableProperty]
+    private double _ambientTintOpacity = 0.10;
 
     [ObservableProperty]
     private string _copyButtonLabel = "Copy Values";
@@ -37,6 +44,9 @@ public sealed partial class GlassTunerViewModel : ObservableObject
             LiquidGlassPreset.Clear,
             LiquidGlassPreset.Lens
         ];
+
+        SyncAmbientTintFromThemeService();
+        _themeService.ThemeChanged += OnThemeChanged;
     }
 
     public GlassTuningOptions Options => GlassTuningOptions.Shared;
@@ -46,6 +56,31 @@ public sealed partial class GlassTunerViewModel : ObservableObject
     public void AttachClipboard(Func<string, Task> copyToClipboardAsync)
     {
         _copyToClipboardAsync = copyToClipboardAsync;
+    }
+
+    public void Dispose()
+    {
+        _themeService.ThemeChanged -= OnThemeChanged;
+    }
+
+    partial void OnIsAmbientTintEnabledChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _themeService.SetAmbientTintEnabled(value);
+    }
+
+    partial void OnAmbientTintOpacityChanged(double value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _themeService.SetAmbientTintOpacity(value);
     }
 
     [RelayCommand]
@@ -58,6 +93,7 @@ public sealed partial class GlassTunerViewModel : ObservableObject
     private void ResetDefaults()
     {
         Options.ResetToDefaults(_themeService.IsDarkTheme);
+        _themeService.ResetAmbientTintDefaults();
         CopyButtonLabel = "Copy Values";
     }
 
@@ -83,7 +119,7 @@ public sealed partial class GlassTunerViewModel : ObservableObject
     [RelayCommand]
     private async Task CopyValuesAsync()
     {
-        string xaml = Options.FormatAsXaml();
+        string xaml = Options.FormatAsXaml(IsAmbientTintEnabled, AmbientTintOpacity);
         if (_copyToClipboardAsync is not null)
         {
             await _copyToClipboardAsync(xaml).ConfigureAwait(true);
@@ -94,6 +130,22 @@ public sealed partial class GlassTunerViewModel : ObservableObject
                 await Task.Delay(1800).ConfigureAwait(false);
                 Dispatcher.UIThread.Post(() => CopyButtonLabel = "Copy Values");
             });
+        }
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => SyncAmbientTintFromThemeService();
+
+    private void SyncAmbientTintFromThemeService()
+    {
+        _isSyncing = true;
+        try
+        {
+            IsAmbientTintEnabled = _themeService.IsAmbientTintEnabled;
+            AmbientTintOpacity = _themeService.AmbientTintOpacity;
+        }
+        finally
+        {
+            _isSyncing = false;
         }
     }
 }

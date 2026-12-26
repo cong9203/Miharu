@@ -8,7 +8,7 @@ using LiquidGlassAvaloniaUI.Rendering;
 
 namespace Miharu.Desktop.DesignSystem.Controls;
 
-// TODO: Temporary glass tuner — remove once values are finalized.
+// TODO: Temporary glass & ambient tuner — remove once values are finalized.
 /// <summary>
 /// Shared live-bound parameter bag exposing every configurable property of <see cref="LiquidGlassSurface"/>
 /// so all <see cref="GlassSurface"/> instances update in real time during visual tuning.
@@ -258,7 +258,7 @@ public sealed partial class GlassTuningOptions : ObservableObject
         surface.ShadowColor = ShadowColor;
     }
 
-    public string FormatAsXaml()
+    public string FormatAsXaml(bool? isAmbientTintEnabled = null, double? ambientTintOpacity = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine("<glass:LiquidGlassSurface");
@@ -292,6 +292,15 @@ public sealed partial class GlassTuningOptions : ObservableObject
         sb.AppendLine(CultureInfo.InvariantCulture, $"    ShadowExpand=\"{ShadowExpand:F1}\"");
         sb.AppendLine(CultureInfo.InvariantCulture, $"    ShadowOffset=\"{ShadowOffsetX:F1},{ShadowOffsetY:F1}\"");
         sb.AppendLine(CultureInfo.InvariantCulture, $"    ShadowColor=\"{FormatColorHex(ShadowColor)}\" />");
+
+        if (isAmbientTintEnabled.HasValue && ambientTintOpacity.HasValue)
+        {
+            sb.AppendLine();
+            sb.AppendLine("<!-- Ambient Tint -->");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"<!-- IsAmbientTintEnabled=\"{isAmbientTintEnabled.Value}\" -->");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"<x:Double x:Key=\"Opacity.AmbientTint\">{ambientTintOpacity.Value:F2}</x:Double>");
+        }
+
         return sb.ToString().TrimEnd();
     }
 

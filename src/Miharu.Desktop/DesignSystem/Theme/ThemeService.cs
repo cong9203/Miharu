@@ -16,6 +16,9 @@ public sealed class ThemeService
     private string _globalAccentHex = AdaptiveColorCalculator.DefaultAccentHex;
     private string? _dynamicOverrideHex;
     private bool _isGlassTransparencyEnabled = true;
+    private bool _isAmbientTintEnabled = true;
+    private double _ambientTintOpacity = 0.10;
+    private bool _hasCustomAmbientTintOpacity;
 
     /// <summary>
     /// Curated set of global accent presets.
@@ -75,6 +78,21 @@ public sealed class ThemeService
     /// Gets whether Internal Floating Glass live blur and translucency are globally enabled.
     /// </summary>
     public bool IsGlassTransparencyEnabled => _isGlassTransparencyEnabled;
+
+    /// <summary>
+    /// Gets whether the ambient canvas tint wash is currently enabled.
+    /// </summary>
+    public bool IsAmbientTintEnabled => _isAmbientTintEnabled;
+
+    /// <summary>
+    /// Gets the current ambient canvas tint peak opacity in the range <c>[0.0, 1.0]</c>.
+    /// </summary>
+    public double AmbientTintOpacity => _ambientTintOpacity;
+
+    /// <summary>
+    /// Gets the theme-default ambient tint peak opacity derived from <see cref="CurrentPalette"/>.
+    /// </summary>
+    public double DefaultAmbientTintOpacity => Math.Round(CurrentPalette.AmbientTintAlpha / 255.0, 2);
 
     /// <summary>
     /// Gets the most recently computed adaptive accent palette.
@@ -178,6 +196,50 @@ public sealed class ThemeService
         ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Enables or disables the ambient canvas tint wash and immediately updates <c>Opacity.AmbientTint</c>.
+    /// </summary>
+    public void SetAmbientTintEnabled(bool enabled)
+    {
+        if (_isAmbientTintEnabled == enabled)
+        {
+            return;
+        }
+
+        _isAmbientTintEnabled = enabled;
+        ApplyAmbientTintOpacityResource();
+        ThemeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Updates the ambient canvas tint peak opacity (<c>0.00</c> to <c>1.00</c>) and immediately refreshes <c>Opacity.AmbientTint</c>.
+    /// </summary>
+    public void SetAmbientTintOpacity(double opacity)
+    {
+        double clamped = Math.Clamp(opacity, 0.0, 1.0);
+        if (_hasCustomAmbientTintOpacity && Math.Abs(_ambientTintOpacity - clamped) < 0.0001)
+        {
+            return;
+        }
+
+        _hasCustomAmbientTintOpacity = true;
+        _ambientTintOpacity = clamped;
+        ApplyAmbientTintOpacityResource();
+        ThemeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Restores the ambient canvas tint enable state and opacity to the active theme defaults.
+    /// </summary>
+    public void ResetAmbientTintDefaults()
+    {
+        _isAmbientTintEnabled = true;
+        _hasCustomAmbientTintOpacity = false;
+        _ambientTintOpacity = DefaultAmbientTintOpacity;
+        ApplyAmbientTintOpacityResource();
+        ThemeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
         ApplyAdaptiveResources();
@@ -226,7 +288,12 @@ public sealed class ThemeService
         resources["Brush.Surface.Selected"] = new SolidColorBrush(accentSubtle);
         resources["Brush.Text.OnAccent"] = new SolidColorBrush(textOnAccent);
 
-        byte midAlpha = (byte)(palette.AmbientTintAlpha / 3);
+        if (!_hasCustomAmbientTintOpacity)
+        {
+            _ambientTintOpacity = Math.Round(palette.AmbientTintAlpha / 255.0, 2);
+        }
+
+        // Normalize gradient stops so Opacity.AmbientTint directly controls peak intensity (0.00..1.00).
         var ambientBrush = new RadialGradientBrush
         {
             Center = new RelativePoint(0.18, 0.12, RelativeUnit.Relative),
@@ -235,13 +302,24 @@ public sealed class ThemeService
             RadiusY = new RelativeScalar(0.78, RelativeUnit.Relative),
             GradientStops =
             [
-                new GradientStop(ToAvaloniaColor(palette.AmbientTint, palette.AmbientTintAlpha), 0.0),
-                new GradientStop(ToAvaloniaColor(palette.AmbientTint, midAlpha), 0.55),
+                new GradientStop(ToAvaloniaColor(palette.AmbientTint, 255), 0.0),
+                new GradientStop(ToAvaloniaColor(palette.AmbientTint, 85), 0.55),
                 new GradientStop(ToAvaloniaColor(palette.AmbientTint, 0), 1.0)
             ]
         };
 
         resources["Brush.AmbientTint.Primary"] = ambientBrush;
+        ApplyAmbientTintOpacityResource();
+    }
+
+    private void ApplyAmbientTintOpacityResource()
+    {
+        if (_application is null)
+        {
+            return;
+        }
+
+        _application.Resources["Opacity.AmbientTint"] = _isAmbientTintEnabled ? _ambientTintOpacity : 0.0;
     }
 
     private static Color ToAvaloniaColor(RgbColor rgb, byte alpha = 255) =>
