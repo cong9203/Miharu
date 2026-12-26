@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #3 — SkiaSharp Image Pipeline (WebP Thumbnail Cache & Adaptive Dominant Color)
-- **Overall State:** Brief #1, Brief #1.1, Brief #2, and Brief #3 complete and verified
+- **Active Brief:** Implementation Brief #4 — `Miharu.ReadingEngine` (Layout, Double-Page Pairing, LRU Cache & Preload)
+- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, and Brief #4 complete and verified
+
+## Brief #4 Checklist
+
+- [x] `Miharu.ReadingEngine.Layout`: Implemented `PageDimensions`, `SpreadLayoutOptions`, `SpreadSlot`, `SpreadLayout`, `SpreadLayoutEngine` (Single Page, Double Page RTL/LTR with toggleable `OffsetFirstPage` cover handling and wide/landscape solo spread detection, Webtoon), `WebtoonLayoutCalculator` (vertical stacking, placeholder ratios, `O(log N)` binary-search viewport/buffer range, GPU-safe tall-image tile slicing), and `ViewportCalculator` (`FitWidth`, `FitHeight`, `FitPage`, `Original` + zoom)
+- [x] `Miharu.ReadingEngine.Caching`: Implemented `PageCacheKey`, `PageCacheOptions`, `LoadedPage<TPage>`, ref-counted `PageLease<TPage>` / `CacheEntry<TPage>`, thread-safe `LruPageCache<TPage>` (item count + optional byte budget, disposal outside lock), and `PageCacheCoordinator<TPage>` (deduplicated in-flight loading, bounded concurrency, priority-ordered preload window, stale-load cancellation during rapid scrubbing, safe `DisposeAsync`)
+- [x] `Miharu.ReadingEngine.Session`: Implemented `ChapterTransitionMode` (`Interstitial` default, `Seamless` optional), `SessionViewState`, `InterstitialState`, `NavigationResult`, `ReadingSessionOptions`, and `ReadingSession` (navigation, chapter boundary transitions, dynamic page/dimension re-layout preserving `PageIndex`, zoom clamping, `ReadingProgress` snapshots & `ProgressChanged` event)
+- [x] Verified strict layer boundary: `Miharu.ReadingEngine` references `Miharu.Core` only (zero `Avalonia.*`, zero `SkiaSharp`, zero `Microsoft.Data.Sqlite`)
+- [x] Added dedicated xUnit v3 test project `tests/Miharu.ReadingEngine.Tests` to `Miharu.slnx` (`SpreadLayoutEngineTests`, `WebtoonAndViewportTests`, `PageCacheCoordinatorTests`, `ReadingSessionTests`) — 35 new tests
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (93/93 passed)
 
 ## Brief #3 Checklist
 
@@ -61,7 +72,7 @@
 
 ## Active Tasks
 
-- Ready for Implementation Brief #4 (`Miharu.ReadingEngine`: LRU page cache, double-page pairing, webtoon layout & reading session state).
+- Ready for Implementation Brief #5 (`Miharu.Desktop`: Design System foundation, custom window chrome, and Reader HUD / Library shell).
 
 ## Risks & Watchlist
 

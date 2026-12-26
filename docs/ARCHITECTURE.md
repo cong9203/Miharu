@@ -11,6 +11,7 @@ flowchart TD
     Infra["Miharu.Infrastructure<br/>(Scanner, CBZ/ZIP, SkiaSharp, SQLite/Dapper)"]
     Core["Miharu.Core<br/>(Domain Models & Interfaces)"]
     CoreTests["Miharu.Core.Tests (xUnit v3)"]
+    EngineTests["Miharu.ReadingEngine.Tests (xUnit v3)"]
     InfraTests["Miharu.Infrastructure.Tests (xUnit v3)"]
 
     Desktop --> Core
@@ -19,6 +20,8 @@ flowchart TD
     Engine --> Core
     Infra --> Core
     CoreTests --> Core
+    EngineTests --> Engine
+    EngineTests --> Core
     InfraTests --> Infra
     InfraTests --> Core
 ```
@@ -57,6 +60,7 @@ flowchart TD
 | Project | Framework | Scope |
 | :--- | :--- | :--- |
 | `tests/Miharu.Core.Tests` | xUnit v3 (`OutputType=Exe`) | Domain models, value invariants, core contracts. |
+| `tests/Miharu.ReadingEngine.Tests` | xUnit v3 (`OutputType=Exe`) | Spread pairing (RTL/LTR, cover offset, wide spreads), webtoon tiling/windowing, viewport fit math, ref-counted LRU cache & preload cancellation, reading session transitions. |
 | `tests/Miharu.Infrastructure.Tests` | xUnit v3 (`OutputType=Exe`) | Scanner, CBZ/ZIP extraction, `ComicInfo.xml` parsing, SkiaSharp pipeline, SQLite/Dapper repositories. |
 
 ## Extensibility Boundaries (v0.1.0 → v0.3.0 → v1.0.0)
