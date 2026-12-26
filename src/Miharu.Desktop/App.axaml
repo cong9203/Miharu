@@ -26,5 +26,11 @@
     <DataTemplate DataType="vm:SettingsSectionViewModel">
       <views:SettingsView />
     </DataTemplate>
+    <DataTemplate DataType="vm:SeriesDetailsViewModel">
+      <views:SeriesDetailsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ReaderViewModel">
+      <views:ReaderView />
+    </DataTemplate>
   </Application.DataTemplates>
 </Application>

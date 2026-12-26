@@ -276,6 +276,36 @@ public sealed class PageCacheCoordinatorTests
         Assert.False(coordinator.TryGetCachedPage(new PageCacheKey(chapterId, 0), out _));
     }
 
+    [Fact]
+    public async Task PageLease_AcquireDuplicate_KeepsPageAliveAcrossEvictionUntilAllLeasesDisposed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var chapterId = Guid.NewGuid();
+        var pages = new[] { new TrackingPage(0), new TrackingPage(1) };
+
+        await using var coordinator = new PageCacheCoordinator<TrackingPage>(
+            (key, _) => Task.FromResult(new LoadedPage<TrackingPage>(pages[key.PageIndex], 64)),
+            new PageCacheOptions { MaxCachedPages = 1, PreloadRadius = 0, MaxConcurrentLoads = 1 });
+
+        var primaryLease = await coordinator.GetPageAsync(new PageCacheKey(chapterId, 0), ct);
+        var renderLease = primaryLease.AcquireDuplicate();
+
+        // Evict page 0 from the 1-slot LRU cache by loading page 1.
+        using (var page1Lease = await coordinator.GetPageAsync(new PageCacheKey(chapterId, 1), ct))
+        {
+            Assert.Same(pages[1], page1Lease.Page);
+        }
+
+        Assert.Equal(0, pages[0].DisposeCount);
+
+        primaryLease.Dispose();
+        Assert.Equal(0, pages[0].DisposeCount);
+        Assert.Same(pages[0], renderLease.Page);
+
+        renderLease.Dispose();
+        Assert.Equal(1, pages[0].DisposeCount);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken cancellationToken)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

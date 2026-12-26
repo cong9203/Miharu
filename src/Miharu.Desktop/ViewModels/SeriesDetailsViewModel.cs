@@ -1,0 +1,489 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Models;
+using Miharu.Core.Sorting;
+using Miharu.Desktop.Services;
+
+namespace Miharu.Desktop.ViewModels;
+
+/// <summary>
+/// ViewModel for the Series Details screen: displays metadata, 2:3 cover art, tag chips,
+/// primary Continue / Start Reading CTA, Favorite sync, and naturally sorted chapter list.
+/// </summary>
+public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposable
+{
+    private readonly LibraryOrchestrator _orchestrator;
+    private readonly AsyncCoverImageLoader _coverLoader;
+    private readonly Action _navigateBack;
+    private readonly Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> _openReader;
+    private readonly List<Chapter> _orderedChapters = [];
+    private readonly Dictionary<Guid, ReadingProgress> _progressByChapter = [];
+
+    private CancellationTokenSource? _loadCts;
+    private CancellationTokenSource? _coverCts;
+    private Chapter? _primaryTargetChapter;
+    private int _primaryTargetPageIndex;
+    private ReadingProgress? _primaryTargetProgress;
+    private bool _disposed;
+
+    [ObservableProperty]
+    private Bitmap? _coverBitmap;
+
+    [ObservableProperty]
+    private bool _isFavorite;
+
+    [ObservableProperty]
+    private bool _isLoading = true;
+
+    [ObservableProperty]
+    private bool _isDescendingOrder;
+
+    [ObservableProperty]
+    private string _primaryActionText = "Start Reading";
+
+    [ObservableProperty]
+    private bool _canStartReading;
+
+    [ObservableProperty]
+    private string _statsText = "Loading chapters...";
+
+    [ObservableProperty]
+    private bool _hasChapters;
+
+    public SeriesDetailsViewModel(
+        Series series,
+        NavSection returnSection,
+        LibraryOrchestrator orchestrator,
+        AsyncCoverImageLoader coverLoader,
+        Action navigateBack,
+        Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> openReader)
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        ArgumentNullException.ThrowIfNull(orchestrator);
+        ArgumentNullException.ThrowIfNull(coverLoader);
+        ArgumentNullException.ThrowIfNull(navigateBack);
+        ArgumentNullException.ThrowIfNull(openReader);
+
+        Series = series;
+        ReturnSection = returnSection;
+        _orchestrator = orchestrator;
+        _coverLoader = coverLoader;
+        _navigateBack = navigateBack;
+        _openReader = openReader;
+
+        Title = series.Title;
+        Summary = string.IsNullOrWhiteSpace(series.Summary) ? null : series.Summary.Trim();
+        HasSummary = !string.IsNullOrWhiteSpace(Summary);
+        AuthorsText = FormatAuthors(series.Writer, series.Penciller);
+        HasAuthors = !string.IsNullOrWhiteSpace(AuthorsText);
+        Tags = ParseTags(series.Tags);
+        HasTags = Tags.Count > 0;
+        BackLabel = returnSection == NavSection.Favorites ? "Back to Favorites" : "Back to Library";
+        _isFavorite = series.IsFavorite;
+
+        _orchestrator.SeriesFavoriteChanged += OnSeriesFavoriteChanged;
+        _orchestrator.LibraryDataChanged += OnLibraryDataChanged;
+
+        _ = LoadCoverAsync(series.CoverPath);
+        _ = RefreshAsync();
+    }
+
+    public Series Series { get; private set; }
+
+    public NavSection ReturnSection { get; }
+
+    public string BackLabel { get; }
+
+    public string Title { get; }
+
+    public string? Summary { get; }
+
+    public bool HasSummary { get; }
+
+    public string? AuthorsText { get; }
+
+    public bool HasAuthors { get; }
+
+    public IReadOnlyList<string> Tags { get; }
+
+    public bool HasTags { get; }
+
+    public ObservableCollection<ChapterItemViewModel> Chapters { get; } = [];
+
+    public bool HasCover => CoverBitmap is not null;
+
+    public bool ShowEmptyChapters => !IsLoading && !HasChapters;
+
+    public string FavoriteButtonText => IsFavorite ? "Favorited" : "Favorite";
+
+    public string SortOrderTooltip => IsDescendingOrder
+        ? "Showing newest chapters first (click for ascending)"
+        : "Showing chapter 1 first (click for descending)";
+
+    public string SortOrderLabel => IsDescendingOrder ? "Descending" : "Ascending";
+
+    partial void OnCoverBitmapChanged(Bitmap? value) => OnPropertyChanged(nameof(HasCover));
+
+    partial void OnIsFavoriteChanged(bool value) => OnPropertyChanged(nameof(FavoriteButtonText));
+
+    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyChapters));
+
+    partial void OnHasChaptersChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyChapters));
+
+    partial void OnCanStartReadingChanged(bool value) => PrimaryActionCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsDescendingOrderChanged(bool value)
+    {
+        OnPropertyChanged(nameof(SortOrderTooltip));
+        OnPropertyChanged(nameof(SortOrderLabel));
+        RebuildChapterItems();
+    }
+
+    /// <summary>
+    /// Reloads chapters and per-chapter reading progress off the UI thread.
+    /// </summary>
+    public async Task RefreshAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _loadCts, new CancellationTokenSource());
+        previous?.Cancel();
+        previous?.Dispose();
+
+        CancellationToken ct = _loadCts?.Token ?? CancellationToken.None;
+        try
+        {
+            SeriesDetailsSnapshot? snapshot = await _orchestrator.LoadSeriesDetailsAsync(Series.Id, ct).ConfigureAwait(false);
+            if (snapshot is null || ct.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            List<Chapter> sorted = SortChaptersNaturally(snapshot.Chapters);
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ct.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+
+                Series = snapshot.Series;
+                IsFavorite = snapshot.Series.IsFavorite;
+
+                _orderedChapters.Clear();
+                _orderedChapters.AddRange(sorted);
+
+                _progressByChapter.Clear();
+                foreach (KeyValuePair<Guid, ReadingProgress> kvp in snapshot.ProgressByChapter)
+                {
+                    _progressByChapter[kvp.Key] = kvp.Value;
+                }
+
+                IsLoading = false;
+                HasChapters = _orderedChapters.Count > 0;
+                RebuildChapterItems();
+                UpdatePrimaryActionAndStats();
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer refresh or disposal.
+        }
+    }
+
+    [RelayCommand]
+    private void GoBack() => _navigateBack();
+
+    [RelayCommand(CanExecute = nameof(CanStartReading))]
+    private void PrimaryAction()
+    {
+        if (_primaryTargetChapter is null || _orderedChapters.Count == 0)
+        {
+            return;
+        }
+
+        _openReader(Series, _orderedChapters, _primaryTargetChapter, _primaryTargetPageIndex, _primaryTargetProgress);
+    }
+
+    [RelayCommand]
+    private async Task ToggleFavoriteAsync()
+    {
+        bool previous = IsFavorite;
+        bool target = !previous;
+        IsFavorite = target;
+
+        try
+        {
+            await _orchestrator.SetFavoriteAsync(Series.Id, target).ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            IsFavorite = previous;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleSortOrder() => IsDescendingOrder = !IsDescendingOrder;
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _orchestrator.SeriesFavoriteChanged -= OnSeriesFavoriteChanged;
+        _orchestrator.LibraryDataChanged -= OnLibraryDataChanged;
+
+        CancellationTokenSource? loadCts = Interlocked.Exchange(ref _loadCts, null);
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+
+        CancellationTokenSource? coverCts = Interlocked.Exchange(ref _coverCts, null);
+        coverCts?.Cancel();
+        coverCts?.Dispose();
+    }
+
+    private void RebuildChapterItems()
+    {
+        Chapters.Clear();
+        IEnumerable<Chapter> sequence = IsDescendingOrder
+            ? _orderedChapters.AsEnumerable().Reverse()
+            : _orderedChapters;
+
+        foreach (Chapter chapter in sequence)
+        {
+            _progressByChapter.TryGetValue(chapter.Id, out ReadingProgress? progress);
+            Chapters.Add(new ChapterItemViewModel(chapter, progress, OpenChapter, ToggleChapterCompletedAsync));
+        }
+    }
+
+    private void UpdatePrimaryActionAndStats()
+    {
+        int total = _orderedChapters.Count;
+        if (total == 0)
+        {
+            CanStartReading = false;
+            _primaryTargetChapter = null;
+            _primaryTargetPageIndex = 0;
+            _primaryTargetProgress = null;
+            PrimaryActionText = "No Chapters";
+            StatsText = "0 chapters";
+            return;
+        }
+
+        int completedCount = 0;
+        Chapter? mostRecentInProgress = null;
+        ReadingProgress? mostRecentInProgressData = null;
+        Chapter? firstUnreadAfterCompleted = null;
+        int highestCompletedIndex = -1;
+
+        for (int i = 0; i < _orderedChapters.Count; i++)
+        {
+            Chapter chapter = _orderedChapters[i];
+            if (_progressByChapter.TryGetValue(chapter.Id, out ReadingProgress? progress))
+            {
+                if (progress.IsCompleted)
+                {
+                    completedCount++;
+                    highestCompletedIndex = i;
+                }
+                else if (mostRecentInProgressData is null || progress.LastReadAtUtc > mostRecentInProgressData.LastReadAtUtc)
+                {
+                    mostRecentInProgress = chapter;
+                    mostRecentInProgressData = progress;
+                }
+            }
+        }
+
+        if (highestCompletedIndex >= 0 && highestCompletedIndex + 1 < _orderedChapters.Count)
+        {
+            firstUnreadAfterCompleted = _orderedChapters[highestCompletedIndex + 1];
+        }
+
+        StatsText = completedCount > 0
+            ? $"{total} {(total == 1 ? "chapter" : "chapters")} · {completedCount} read"
+            : $"{total} {(total == 1 ? "chapter" : "chapters")}";
+
+        CanStartReading = true;
+
+        if (mostRecentInProgress is not null && mostRecentInProgressData is not null)
+        {
+            _primaryTargetChapter = mostRecentInProgress;
+            int totalPages = Math.Max(mostRecentInProgress.PageCount, mostRecentInProgressData.TotalPages);
+            _primaryTargetPageIndex = totalPages > 0
+                ? Math.Clamp(mostRecentInProgressData.CurrentPageIndex, 0, totalPages - 1)
+                : Math.Max(0, mostRecentInProgressData.CurrentPageIndex);
+            _primaryTargetProgress = mostRecentInProgressData;
+            PrimaryActionText = $"Continue {FormatShortChapterLabel(mostRecentInProgress)}";
+            return;
+        }
+
+        if (firstUnreadAfterCompleted is not null)
+        {
+            _primaryTargetChapter = firstUnreadAfterCompleted;
+            _primaryTargetPageIndex = 0;
+            _progressByChapter.TryGetValue(firstUnreadAfterCompleted.Id, out _primaryTargetProgress);
+            PrimaryActionText = $"Continue {FormatShortChapterLabel(firstUnreadAfterCompleted)}";
+            return;
+        }
+
+        if (completedCount == total)
+        {
+            _primaryTargetChapter = _orderedChapters[0];
+            _primaryTargetPageIndex = 0;
+            _progressByChapter.TryGetValue(_orderedChapters[0].Id, out _primaryTargetProgress);
+            PrimaryActionText = "Read Again";
+            return;
+        }
+
+        _primaryTargetChapter = _orderedChapters[0];
+        _primaryTargetPageIndex = 0;
+        _primaryTargetProgress = null;
+        PrimaryActionText = "Start Reading";
+    }
+
+    private void OpenChapter(ChapterItemViewModel item)
+    {
+        if (_orderedChapters.Count == 0)
+        {
+            return;
+        }
+
+        _openReader(Series, _orderedChapters, item.Chapter, item.ResumePageIndex, item.Progress);
+    }
+
+    private async Task ToggleChapterCompletedAsync(ChapterItemViewModel item)
+    {
+        bool targetCompleted = !item.IsCompleted;
+        try
+        {
+            await _orchestrator.SetChapterCompletedAsync(Series, item.Chapter, targetCompleted).ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            // Refresh will reconcile state if persistence fails.
+        }
+    }
+
+    private async Task LoadCoverAsync(string? coverPath)
+    {
+        if (string.IsNullOrWhiteSpace(coverPath))
+        {
+            return;
+        }
+
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _coverCts, new CancellationTokenSource());
+        previous?.Cancel();
+        previous?.Dispose();
+
+        CancellationToken ct = _coverCts?.Token ?? CancellationToken.None;
+        Bitmap? bitmap = await _coverLoader.LoadAsync(coverPath, ct).ConfigureAwait(false);
+        if (bitmap is null || ct.IsCancellationRequested || _disposed)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                CoverBitmap = bitmap;
+            }
+        });
+    }
+
+    private void OnSeriesFavoriteChanged(object? sender, SeriesFavoriteChangedEventArgs e)
+    {
+        if (e.SeriesId != Series.Id || _disposed)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed)
+            {
+                IsFavorite = e.IsFavorite;
+            }
+        });
+    }
+
+    private void OnLibraryDataChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed)
+        {
+            _ = RefreshAsync();
+        }
+    }
+
+    internal static List<Chapter> SortChaptersNaturally(IReadOnlyList<Chapter> chapters) =>
+        chapters
+            .OrderBy(static c => c.VolumeNumber.HasValue ? 0 : 1)
+            .ThenBy(static c => c.VolumeNumber ?? double.MaxValue)
+            .ThenBy(static c => c.ChapterNumber.HasValue ? 0 : 1)
+            .ThenBy(static c => c.ChapterNumber ?? double.MaxValue)
+            .ThenBy(static c => c.SortKey, NaturalStringComparer.OrdinalIgnoreCase)
+            .ThenBy(static c => c.Title, NaturalStringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static string FormatShortChapterLabel(Chapter chapter)
+    {
+        if (chapter.ChapterNumber.HasValue)
+        {
+            return $"Ch. {chapter.ChapterNumber.Value.ToString("0.##", CultureInfo.InvariantCulture)}";
+        }
+
+        return chapter.Title.Length > 24
+            ? string.Concat(chapter.Title.AsSpan(0, 21), "...")
+            : chapter.Title;
+    }
+
+    private static string? FormatAuthors(string? writer, string? penciller)
+    {
+        bool hasWriter = !string.IsNullOrWhiteSpace(writer);
+        bool hasPenciller = !string.IsNullOrWhiteSpace(penciller);
+
+        if (hasWriter && hasPenciller)
+        {
+            return string.Equals(writer!.Trim(), penciller!.Trim(), StringComparison.OrdinalIgnoreCase)
+                ? writer.Trim()
+                : $"{writer.Trim()} · Art: {penciller.Trim()}";
+        }
+
+        if (hasWriter)
+        {
+            return writer!.Trim();
+        }
+
+        if (hasPenciller)
+        {
+            return penciller!.Trim();
+        }
+
+        return null;
+    }
+
+    private static IReadOnlyList<string> ParseTags(string? tags)
+    {
+        if (string.IsNullOrWhiteSpace(tags))
+        {
+            return [];
+        }
+
+        return tags
+            .Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(12)
+            .ToArray();
+    }
+}

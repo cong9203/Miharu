@@ -43,7 +43,9 @@ public sealed class AppServices : IDisposable
             DatabasePathProvider,
             LibraryOrchestrator,
             FolderPickerService,
-            CoverImageLoader);
+            CoverImageLoader,
+            MangaSource,
+            PageDecoder);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }

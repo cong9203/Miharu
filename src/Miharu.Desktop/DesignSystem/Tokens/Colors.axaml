@@ -79,6 +79,16 @@
       <SolidColorBrush x:Key="Brush.Card.Placeholder" Color="#E6EAF2" />
       <SolidColorBrush x:Key="Brush.Card.FavoriteBackdrop" Color="#CCF4F6FA" />
       <SolidColorBrush x:Key="Brush.Status.Favorite" Color="#E11D48" />
+
+      <!-- Series Details & Reader Surfaces -->
+      <SolidColorBrush x:Key="Brush.Chip.Background" Color="#140F172A" />
+      <SolidColorBrush x:Key="Brush.ChapterRow.Hover" Color="#0E0F172A" />
+      <SolidColorBrush x:Key="Brush.ChapterRow.CompletedText" Color="#6B7280" />
+      <SolidColorBrush x:Key="Brush.Reader.Canvas.Dark" Color="#12141A" />
+      <SolidColorBrush x:Key="Brush.Reader.Canvas.PureBlack" Color="#050507" />
+      <Color x:Key="Color.Reader.Canvas.Dark">#12141A</Color>
+      <Color x:Key="Color.Reader.Canvas.PureBlack">#050507</Color>
+      <Color x:Key="Color.Reader.PagePlaceholder">#E2E6EF</Color>
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
@@ -159,6 +169,16 @@
       <SolidColorBrush x:Key="Brush.Card.Placeholder" Color="#222631" />
       <SolidColorBrush x:Key="Brush.Card.FavoriteBackdrop" Color="#CC181B22" />
       <SolidColorBrush x:Key="Brush.Status.Favorite" Color="#FB7185" />
+
+      <!-- Series Details & Reader Surfaces -->
+      <SolidColorBrush x:Key="Brush.Chip.Background" Color="#18F8FAFC" />
+      <SolidColorBrush x:Key="Brush.ChapterRow.Hover" Color="#12F8FAFC" />
+      <SolidColorBrush x:Key="Brush.ChapterRow.CompletedText" Color="#717786" />
+      <SolidColorBrush x:Key="Brush.Reader.Canvas.Dark" Color="#12141A" />
+      <SolidColorBrush x:Key="Brush.Reader.Canvas.PureBlack" Color="#050507" />
+      <Color x:Key="Color.Reader.Canvas.Dark">#12141A</Color>
+      <Color x:Key="Color.Reader.Canvas.PureBlack">#050507</Color>
+      <Color x:Key="Color.Reader.PagePlaceholder">#1E222D</Color>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

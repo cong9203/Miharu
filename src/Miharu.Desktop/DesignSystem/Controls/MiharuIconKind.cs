@@ -28,5 +28,15 @@ public enum MiharuIconKind
     BookOpen,
     Sparkle,
     Folder,
-    Trash
+    Trash,
+    ArrowLeft,
+    ArrowsIn,
+    Check,
+    CheckCircle,
+    BookOpenText,
+    Columns,
+    Rows,
+    SkipBack,
+    SkipForward,
+    ArrowsDownUp
 }

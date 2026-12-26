@@ -1,0 +1,1193 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Abstractions;
+using Miharu.Core.Models;
+using Miharu.Desktop.DesignSystem.Controls;
+using Miharu.Desktop.DesignSystem.Theme;
+using Miharu.Desktop.Reader;
+using Miharu.Desktop.Services;
+using Miharu.Infrastructure.Imaging;
+using Miharu.ReadingEngine.Caching;
+using Miharu.ReadingEngine.Layout;
+using Miharu.ReadingEngine.Session;
+using SkiaSharp;
+
+namespace Miharu.Desktop.ViewModels;
+
+/// <summary>
+/// Full-featured ViewModel for the Immersive SkiaSharp Reader: wires <see cref="ReadingSession"/>,
+/// <see cref="PageCacheCoordinator{TPage}"/>, off-thread <see cref="SkiaPageDecoder"/>,
+/// debounced SQLite progress persistence, and the auto-hiding Floating Glass HUD.
+/// </summary>
+public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
+{
+    private const int MaxDecodedPageWidth = 4096;
+    private const int MaxDecodedPageHeight = 16384;
+    private const int ProgressDebounceMs = 600;
+    private const long CacheMemoryBudgetBytes = 256L * 1024L * 1024L;
+
+    private readonly IMangaSource _mangaSource;
+    private readonly SkiaPageDecoder _pageDecoder;
+    private readonly LibraryOrchestrator _orchestrator;
+    private readonly ThemeService _themeService;
+    private readonly Func<Task> _onExitRequested;
+    private readonly Action<bool> _onFullscreenRequested;
+
+    private readonly ReadingSession _session;
+    private readonly PageCacheCoordinator<DecodedPage> _cacheCoordinator;
+    private readonly ConcurrentDictionary<Guid, Lazy<Task<ChapterPageContext>>> _chapterContexts = new();
+    private readonly Dictionary<Guid, Chapter> _chaptersById;
+    private readonly Dictionary<int, PageLease<DecodedPage>> _activeLeases = [];
+
+    private PageDimensions[] _currentChapterDimensions = [];
+    private CancellationTokenSource? _activeLoadCts;
+    private CancellationTokenSource? _progressDebounceCts;
+    private ReadingProgress? _pendingProgress;
+    private bool _isSyncingScrubber;
+    private bool _isSyncingChapterPicker;
+    private bool _closed;
+
+    [ObservableProperty]
+    private string _seriesTitle;
+
+    [ObservableProperty]
+    private string _chapterTitle = string.Empty;
+
+    [ObservableProperty]
+    private int _currentPageNumber = 1;
+
+    [ObservableProperty]
+    private int _totalPages = 1;
+
+    [ObservableProperty]
+    private double _scrubberPageNumber = 1.0;
+
+    [ObservableProperty]
+    private string _pageReadout = "1 / 1";
+
+    [ObservableProperty]
+    private bool _hasPreviousChapter;
+
+    [ObservableProperty]
+    private bool _hasNextChapter;
+
+    [ObservableProperty]
+    private ReadingMode _readingMode;
+
+    [ObservableProperty]
+    private ReadingDirection _readingDirection;
+
+    [ObservableProperty]
+    private bool _offsetFirstPage;
+
+    [ObservableProperty]
+    private FitMode _fitMode;
+
+    [ObservableProperty]
+    private ReaderBackgroundTone _backgroundTone = ReaderBackgroundTone.Dark;
+
+    [ObservableProperty]
+    private double _zoomFactor = 1.0;
+
+    [ObservableProperty]
+    private bool _isHudVisible = true;
+
+    [ObservableProperty]
+    private bool _isSettingsOpen;
+
+    [ObservableProperty]
+    private bool _isFullscreen;
+
+    [ObservableProperty]
+    private bool _isGlassTransparencyEnabled = true;
+
+    [ObservableProperty]
+    private bool _isLoadingChapter = true;
+
+    [ObservableProperty]
+    private string? _errorMessage;
+
+    [ObservableProperty]
+    private bool _isShowingInterstitial;
+
+    [ObservableProperty]
+    private string _interstitialHeadline = string.Empty;
+
+    [ObservableProperty]
+    private string _interstitialSubtext = string.Empty;
+
+    [ObservableProperty]
+    private Chapter? _selectedChapter;
+
+    public ReaderViewModel(
+        Series series,
+        IReadOnlyList<Chapter> chapters,
+        Chapter initialChapter,
+        int initialPageIndex,
+        ReadingProgress? existingProgress,
+        IMangaSource mangaSource,
+        SkiaPageDecoder pageDecoder,
+        LibraryOrchestrator orchestrator,
+        ThemeService themeService,
+        Func<Task> onExitRequested,
+        Action<bool> onFullscreenRequested)
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        ArgumentNullException.ThrowIfNull(chapters);
+        ArgumentNullException.ThrowIfNull(initialChapter);
+        ArgumentNullException.ThrowIfNull(mangaSource);
+        ArgumentNullException.ThrowIfNull(pageDecoder);
+        ArgumentNullException.ThrowIfNull(orchestrator);
+        ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(onExitRequested);
+        ArgumentNullException.ThrowIfNull(onFullscreenRequested);
+
+        Series = series;
+        Chapters = chapters;
+        _chaptersById = chapters.ToDictionary(static c => c.Id);
+        _mangaSource = mangaSource;
+        _pageDecoder = pageDecoder;
+        _orchestrator = orchestrator;
+        _themeService = themeService;
+        _onExitRequested = onExitRequested;
+        _onFullscreenRequested = onFullscreenRequested;
+
+        int initialChapterIndex = 0;
+        for (int i = 0; i < chapters.Count; i++)
+        {
+            if (chapters[i].Id == initialChapter.Id)
+            {
+                initialChapterIndex = i;
+                break;
+            }
+        }
+
+        ReadingMode initialMode = existingProgress?.ReadingMode
+            ?? series.PreferredReadingMode
+            ?? ReadingMode.SinglePage;
+
+        ReadingDirection initialDirection = existingProgress?.ReadingDirection
+            ?? series.PreferredReadingDirection
+            ?? ReadingDirection.RightToLeft;
+
+        if (initialDirection == ReadingDirection.TopToBottom)
+        {
+            initialDirection = ReadingDirection.RightToLeft;
+        }
+
+        var sessionOptions = new ReadingSessionOptions
+        {
+            ReadingMode = initialMode,
+            ReadingDirection = initialDirection,
+            OffsetFirstPage = true,
+            FitMode = initialMode == ReadingMode.Webtoon ? FitMode.FitWidth : FitMode.FitHeight,
+            ZoomFactor = 1.0,
+            MinZoomFactor = 0.5,
+            MaxZoomFactor = 4.0,
+            ChapterTransitionMode = ChapterTransitionMode.Interstitial
+        };
+
+        _session = new ReadingSession(
+            series,
+            chapters,
+            initialChapterIndex,
+            initialPageIndex,
+            options: sessionOptions);
+
+        _cacheCoordinator = new PageCacheCoordinator<DecodedPage>(
+            LoadPageOffThreadAsync,
+            new PageCacheOptions
+            {
+                MaxCachedPages = 12,
+                MaxMemoryBytes = CacheMemoryBudgetBytes,
+                MaxConcurrentLoads = 3,
+                PreloadRadius = 2
+            });
+
+        _seriesTitle = series.Title;
+        _readingMode = _session.ReadingMode;
+        _readingDirection = _session.ReadingDirection;
+        _offsetFirstPage = _session.OffsetFirstPage;
+        _fitMode = _session.FitMode;
+        _zoomFactor = _session.ZoomFactor;
+        _isGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
+
+        _session.ProgressChanged += OnSessionProgressChanged;
+        _themeService.ThemeChanged += OnThemeChanged;
+
+        SyncSessionProperties();
+        _ = LoadActiveChapterAsync(scrollWebtoonToCurrent: true);
+    }
+
+    public Series Series { get; }
+
+    public IReadOnlyList<Chapter> Chapters { get; }
+
+    public SpreadSlot? CurrentSpread => _session.CurrentSpread;
+
+    public bool IsRightToLeft => ReadingDirection == ReadingDirection.RightToLeft;
+
+    public bool IsSinglePageMode => ReadingMode == ReadingMode.SinglePage;
+
+    public bool IsDoublePageMode => ReadingMode == ReadingMode.DoublePage;
+
+    public bool IsWebtoonMode => ReadingMode == ReadingMode.Webtoon;
+
+    public bool IsLeftToRight => ReadingDirection == ReadingDirection.LeftToRight;
+
+    public bool IsFitHeight => FitMode == FitMode.FitHeight;
+
+    public bool IsFitWidth => FitMode == FitMode.FitWidth;
+
+    public bool IsFitBest => FitMode == FitMode.FitPage;
+
+    public bool IsThemeBackground => BackgroundTone == ReaderBackgroundTone.Theme;
+
+    public bool IsDarkBackground => BackgroundTone == ReaderBackgroundTone.Dark;
+
+    public bool IsPureBlackBackground => BackgroundTone == ReaderBackgroundTone.PureBlack;
+
+    public bool IsZoomed => Math.Abs(ZoomFactor - 1.0) > 0.01;
+
+    public string ZoomPercentText => $"{Math.Round(ZoomFactor * 100.0).ToString("0", CultureInfo.InvariantCulture)}%";
+
+    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+
+    public MiharuIconKind FullscreenIcon => IsFullscreen ? MiharuIconKind.ArrowsIn : MiharuIconKind.ArrowsOut;
+
+    public string FullscreenTooltip => IsFullscreen ? "Exit Fullscreen (F / Esc)" : "Fullscreen (F / F11)";
+
+    /// <summary>
+    /// Raised whenever <see cref="ReaderCanvas"/> should redraw (decoded page arrived, navigation, mode/zoom change).
+    /// </summary>
+    public event EventHandler? RenderInvalidated;
+
+    /// <summary>
+    /// Raised when pan offset should be reset (page turn, chapter switch, fit/zoom reset).
+    /// </summary>
+    public event EventHandler? NavigationResetRequested;
+
+    /// <summary>
+    /// Raised when Webtoon scroll position should jump to a specific page index (scrubber or chapter start).
+    /// </summary>
+    public event EventHandler<int>? WebtoonScrollToPageRequested;
+
+    /// <summary>
+    /// Raised when HUD activity occurs so the view can reset its auto-hide timer.
+    /// </summary>
+    public event EventHandler? HudActivityDetected;
+
+    partial void OnReadingModeChanged(ReadingMode value)
+    {
+        OnPropertyChanged(nameof(IsSinglePageMode));
+        OnPropertyChanged(nameof(IsDoublePageMode));
+        OnPropertyChanged(nameof(IsWebtoonMode));
+    }
+
+    partial void OnReadingDirectionChanged(ReadingDirection value)
+    {
+        OnPropertyChanged(nameof(IsRightToLeft));
+        OnPropertyChanged(nameof(IsLeftToRight));
+    }
+
+    partial void OnFitModeChanged(FitMode value)
+    {
+        OnPropertyChanged(nameof(IsFitHeight));
+        OnPropertyChanged(nameof(IsFitWidth));
+        OnPropertyChanged(nameof(IsFitBest));
+    }
+
+    partial void OnBackgroundToneChanged(ReaderBackgroundTone value)
+    {
+        OnPropertyChanged(nameof(IsThemeBackground));
+        OnPropertyChanged(nameof(IsDarkBackground));
+        OnPropertyChanged(nameof(IsPureBlackBackground));
+        RenderInvalidated?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnZoomFactorChanged(double value)
+    {
+        OnPropertyChanged(nameof(IsZoomed));
+        OnPropertyChanged(nameof(ZoomPercentText));
+    }
+
+    partial void OnIsFullscreenChanged(bool value)
+    {
+        OnPropertyChanged(nameof(FullscreenIcon));
+        OnPropertyChanged(nameof(FullscreenTooltip));
+    }
+
+    partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
+
+    partial void OnHasPreviousChapterChanged(bool value) => PreviousChapterCommand.NotifyCanExecuteChanged();
+
+    partial void OnHasNextChapterChanged(bool value) => NextChapterCommand.NotifyCanExecuteChanged();
+
+    partial void OnScrubberPageNumberChanged(double value)
+    {
+        if (_isSyncingScrubber || _closed)
+        {
+            return;
+        }
+
+        int targetIndex = Math.Clamp((int)Math.Round(value) - 1, 0, Math.Max(0, _session.CurrentChapterPageCount - 1));
+        if (targetIndex == _session.PageIndex)
+        {
+            return;
+        }
+
+        NavigationResult result = _session.GoToPage(targetIndex);
+        HandleNavigationResult(result, scrollWebtoon: true);
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnSelectedChapterChanged(Chapter? value)
+    {
+        if (_isSyncingChapterPicker || value is null || _closed || value.Id == _session.CurrentChapter.Id)
+        {
+            return;
+        }
+
+        _ = SwitchToChapterAsync(value.Id, initialPageIndex: 0);
+    }
+
+    /// <summary>
+    /// Synchronizes fullscreen state from <see cref="MainWindow"/>.
+    /// </summary>
+    public void SyncFullscreenState(bool isFullscreen) => IsFullscreen = isFullscreen;
+
+    /// <summary>
+    /// Returns an independent ref-counted lease for <paramref name="pageIndex"/> if decoded in memory,
+    /// or <see langword="null"/> if still loading. Caller owns and must dispose the returned lease.
+    /// </summary>
+    public PageLease<DecodedPage>? TryAcquireRenderLease(int pageIndex)
+    {
+        if (_closed)
+        {
+            return null;
+        }
+
+        if (_activeLeases.TryGetValue(pageIndex, out PageLease<DecodedPage>? activeLease) && !activeLease.IsDisposed)
+        {
+            try
+            {
+                return activeLease.AcquireDuplicate();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Fall through to cache lookup.
+            }
+        }
+
+        var key = new PageCacheKey(_session.CurrentChapter.Id, pageIndex);
+        return _cacheCoordinator.TryGetCachedPage(key, out PageLease<DecodedPage>? cachedLease)
+            ? cachedLease
+            : null;
+    }
+
+    public PageDimensions GetKnownPageDimensions(int pageIndex) =>
+        pageIndex >= 0 && pageIndex < _currentChapterDimensions.Length
+            ? _currentChapterDimensions[pageIndex]
+            : default;
+
+    public IReadOnlyList<PageDimensions> GetAllPageDimensions() => _currentChapterDimensions;
+
+    /// <summary>
+    /// Called by <see cref="ReaderCanvas"/> in Webtoon mode when scroll position changes the visible range.
+    /// </summary>
+    public void NotifyWebtoonViewport(int anchorPageIndex, int firstBufferedIndex, int lastBufferedIndex)
+    {
+        if (_closed || _session.ReadingMode != ReadingMode.Webtoon || _session.CurrentChapterPageCount == 0)
+        {
+            return;
+        }
+
+        Guid chapterId = _session.CurrentChapter.Id;
+
+        if (anchorPageIndex >= 0 && anchorPageIndex != _session.PageIndex)
+        {
+            _session.GoToPage(anchorPageIndex);
+            SyncSessionProperties();
+        }
+
+        int clampedFirst = Math.Clamp(firstBufferedIndex, 0, _session.CurrentChapterPageCount - 1);
+        int clampedLast = Math.Clamp(lastBufferedIndex, clampedFirst, _session.CurrentChapterPageCount - 1);
+
+        var desired = new List<PageCacheKey>(clampedLast - clampedFirst + 1);
+        for (int i = clampedFirst; i <= clampedLast; i++)
+        {
+            desired.Add(new PageCacheKey(chapterId, i));
+        }
+
+        _cacheCoordinator.UpdatePreloadWindow(desired);
+
+        // Ensure visible pages that are not yet cached trigger a UI invalidation when they complete.
+        for (int i = clampedFirst; i <= clampedLast; i++)
+        {
+            var key = new PageCacheKey(chapterId, i);
+            if (!_cacheCoordinator.TryGetCachedPage(key, out PageLease<DecodedPage>? existing))
+            {
+                _ = EnsureWebtoonPageLoadedAsync(chapterId, i);
+            }
+            else
+            {
+                existing.Dispose();
+            }
+        }
+    }
+
+    public double SetZoomFactor(double zoomFactor)
+    {
+        _session.SetZoomFactor(zoomFactor);
+        ZoomFactor = _session.ZoomFactor;
+        RenderInvalidated?.Invoke(this, EventArgs.Empty);
+        return ZoomFactor;
+    }
+
+    public void HandleLeftZoneClick()
+    {
+        if (IsRightToLeft)
+        {
+            NextPage();
+        }
+        else
+        {
+            PreviousPage();
+        }
+    }
+
+    public void HandleRightZoneClick()
+    {
+        if (IsRightToLeft)
+        {
+            PreviousPage();
+        }
+        else
+        {
+            NextPage();
+        }
+    }
+
+    public void RevealHud()
+    {
+        IsHudVisible = true;
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void HideHud()
+    {
+        if (IsSettingsOpen || IsShowingInterstitial)
+        {
+            return;
+        }
+
+        IsHudVisible = false;
+    }
+
+    [RelayCommand]
+    private void ToggleHud()
+    {
+        if (IsSettingsOpen)
+        {
+            IsSettingsOpen = false;
+            return;
+        }
+
+        IsHudVisible = !IsHudVisible;
+        if (IsHudVisible)
+        {
+            HudActivityDetected?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleSettings()
+    {
+        IsSettingsOpen = !IsSettingsOpen;
+        if (IsSettingsOpen)
+        {
+            IsHudVisible = true;
+        }
+        else
+        {
+            HudActivityDetected?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    [RelayCommand]
+    private void CloseSettings()
+    {
+        if (!IsSettingsOpen)
+        {
+            return;
+        }
+
+        IsSettingsOpen = false;
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void NextPage()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        NavigationResult result = _session.Next();
+        HandleNavigationResult(result, scrollWebtoon: true);
+    }
+
+    [RelayCommand]
+    private void PreviousPage()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        NavigationResult result = _session.Previous();
+        HandleNavigationResult(result, scrollWebtoon: true);
+    }
+
+    [RelayCommand]
+    private void FirstPage()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        NavigationResult result = _session.GoToPage(0);
+        HandleNavigationResult(result, scrollWebtoon: true);
+    }
+
+    [RelayCommand]
+    private void LastPage()
+    {
+        if (_closed || _session.CurrentChapterPageCount <= 0)
+        {
+            return;
+        }
+
+        NavigationResult result = _session.GoToPage(_session.CurrentChapterPageCount - 1);
+        HandleNavigationResult(result, scrollWebtoon: true);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasPreviousChapter))]
+    private Task PreviousChapterAsync()
+    {
+        if (!HasPreviousChapter)
+        {
+            return Task.CompletedTask;
+        }
+
+        Chapter target = Chapters[_session.ChapterIndex - 1];
+        return SwitchToChapterAsync(target.Id, initialPageIndex: 0);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasNextChapter))]
+    private Task NextChapterAsync()
+    {
+        if (!HasNextChapter)
+        {
+            return Task.CompletedTask;
+        }
+
+        Chapter target = Chapters[_session.ChapterIndex + 1];
+        return SwitchToChapterAsync(target.Id, initialPageIndex: 0);
+    }
+
+    [RelayCommand]
+    private void ConfirmInterstitial()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        NavigationResult result = _session.ConfirmInterstitial();
+        HandleNavigationResult(result, scrollWebtoon: true);
+    }
+
+    [RelayCommand]
+    private void DismissInterstitial()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        NavigationResult result = _session.DismissInterstitial();
+        HandleNavigationResult(result, scrollWebtoon: false);
+    }
+
+    [RelayCommand]
+    private void SetReadingMode(ReadingMode mode)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _session.SetReadingMode(mode);
+        ReadingMode = _session.ReadingMode;
+
+        if (mode == ReadingMode.Webtoon && FitMode == FitMode.FitHeight)
+        {
+            _session.SetFitMode(FitMode.FitWidth);
+            FitMode = _session.FitMode;
+        }
+
+        SyncSessionProperties();
+        NavigationResetRequested?.Invoke(this, EventArgs.Empty);
+        _ = LoadVisiblePagesAsync();
+
+        if (mode == ReadingMode.Webtoon)
+        {
+            WebtoonScrollToPageRequested?.Invoke(this, _session.PageIndex);
+        }
+
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void SetReadingDirection(ReadingDirection direction)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _session.SetReadingDirection(direction);
+        ReadingDirection = _session.ReadingDirection;
+        SyncSessionProperties();
+        RenderInvalidated?.Invoke(this, EventArgs.Empty);
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ToggleOffsetFirstPage()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _session.SetOffsetFirstPage(!_session.OffsetFirstPage);
+        OffsetFirstPage = _session.OffsetFirstPage;
+        SyncSessionProperties();
+        _ = LoadVisiblePagesAsync();
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void SetFitMode(FitMode fitMode)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _session.SetFitMode(fitMode);
+        FitMode = _session.FitMode;
+        NavigationResetRequested?.Invoke(this, EventArgs.Empty);
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void SetBackgroundTone(ReaderBackgroundTone tone)
+    {
+        BackgroundTone = tone;
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ZoomIn() => SetZoomFactor(ZoomFactor * 1.2);
+
+    [RelayCommand]
+    private void ZoomOut() => SetZoomFactor(ZoomFactor / 1.2);
+
+    [RelayCommand]
+    private void ResetZoom()
+    {
+        SetZoomFactor(1.0);
+        NavigationResetRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void ToggleFullscreen()
+    {
+        _onFullscreenRequested(!IsFullscreen);
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private Task ExitReaderAsync() => _onExitRequested();
+
+    /// <summary>
+    /// Flushes any pending reading progress to SQLite off-thread and deterministically disposes
+    /// all cached SkiaSharp pages and active leases. Safe to call multiple times.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
+        _session.ProgressChanged -= OnSessionProgressChanged;
+        _themeService.ThemeChanged -= OnThemeChanged;
+
+        CancelActiveLoad();
+        await FlushPendingProgressAsync().ConfigureAwait(false);
+
+        ReleaseActiveLeases();
+        await _cacheCoordinator.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private async Task SwitchToChapterAsync(Guid chapterId, int initialPageIndex)
+    {
+        await FlushPendingProgressAsync().ConfigureAwait(true);
+        if (_closed)
+        {
+            return;
+        }
+
+        NavigationResult result = _session.GoToChapter(chapterId, initialPageIndex);
+        HandleNavigationResult(result, scrollWebtoon: true);
+    }
+
+    private void HandleNavigationResult(NavigationResult result, bool scrollWebtoon)
+    {
+        SyncSessionProperties();
+
+        switch (result.Outcome)
+        {
+            case NavigationOutcome.ChangedChapter:
+                _ = FlushPendingProgressAsync();
+                NavigationResetRequested?.Invoke(this, EventArgs.Empty);
+                _ = LoadActiveChapterAsync(scrollWebtoonToCurrent: true);
+                break;
+
+            case NavigationOutcome.Moved:
+                NavigationResetRequested?.Invoke(this, EventArgs.Empty);
+                _ = LoadVisiblePagesAsync();
+                if (scrollWebtoon && ReadingMode == ReadingMode.Webtoon)
+                {
+                    WebtoonScrollToPageRequested?.Invoke(this, _session.PageIndex);
+                }
+
+                break;
+
+            case NavigationOutcome.OpenedInterstitial:
+                IsHudVisible = true;
+                RenderInvalidated?.Invoke(this, EventArgs.Empty);
+                break;
+
+            case NavigationOutcome.DismissedInterstitial:
+                RenderInvalidated?.Invoke(this, EventArgs.Empty);
+                break;
+        }
+    }
+
+    private async Task LoadActiveChapterAsync(bool scrollWebtoonToCurrent)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        CancelActiveLoad();
+        ReleaseActiveLeases();
+
+        Chapter chapter = _session.CurrentChapter;
+        IsLoadingChapter = true;
+        ErrorMessage = null;
+        RenderInvalidated?.Invoke(this, EventArgs.Empty);
+
+        CancellationTokenSource loadCts = new();
+        _activeLoadCts = loadCts;
+        CancellationToken ct = loadCts.Token;
+
+        try
+        {
+            ChapterPageContext context = await GetOrCreateChapterContextAsync(chapter, ct).ConfigureAwait(false);
+            if (ct.IsCancellationRequested || _closed)
+            {
+                return;
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (ct.IsCancellationRequested || _closed || _session.CurrentChapter.Id != chapter.Id)
+                {
+                    return;
+                }
+
+                _currentChapterDimensions = context.Pages.Count == 0
+                    ? []
+                    : new PageDimensions[context.Pages.Count];
+
+                _session.UpdateCurrentChapterPages(context.Pages.Count);
+                IsLoadingChapter = false;
+                SyncSessionProperties();
+
+                if (context.Pages.Count == 0)
+                {
+                    ErrorMessage = "This chapter contains no readable image pages.";
+                    RenderInvalidated?.Invoke(this, EventArgs.Empty);
+                    return;
+                }
+
+                if (scrollWebtoonToCurrent && ReadingMode == ReadingMode.Webtoon)
+                {
+                    WebtoonScrollToPageRequested?.Invoke(this, _session.PageIndex);
+                }
+            });
+
+            if (ct.IsCancellationRequested || _closed || context.Pages.Count == 0)
+            {
+                return;
+            }
+
+            await LoadVisiblePagesInternalAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Navigation superseded this chapter load.
+        }
+        catch (Exception ex)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_closed && !ct.IsCancellationRequested)
+                {
+                    IsLoadingChapter = false;
+                    ErrorMessage = $"Could not open chapter: {ex.Message}";
+                }
+            });
+        }
+    }
+
+    private async Task LoadVisiblePagesAsync()
+    {
+        if (_closed || _session.CurrentChapterPageCount == 0)
+        {
+            return;
+        }
+
+        CancelActiveLoad();
+        CancellationTokenSource loadCts = new();
+        _activeLoadCts = loadCts;
+
+        try
+        {
+            await LoadVisiblePagesInternalAsync(loadCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer navigation.
+        }
+    }
+
+    private async Task LoadVisiblePagesInternalAsync(CancellationToken ct)
+    {
+        Chapter chapter = _session.CurrentChapter;
+        int totalPages = _session.CurrentChapterPageCount;
+        if (totalPages <= 0)
+        {
+            return;
+        }
+
+        SpreadSlot? spread = _session.CurrentSpread;
+        IReadOnlyList<int> pageIndices = spread is not null && spread.LogicalPageIndices.Count > 0
+            ? spread.LogicalPageIndices
+            : [_session.PageIndex];
+
+        _cacheCoordinator.UpdatePreloadWindow(chapter.Id, _session.PageIndex, totalPages);
+
+        var loadedLeases = new List<(int PageIndex, PageLease<DecodedPage> Lease)>(pageIndices.Count);
+        try
+        {
+            foreach (int pageIndex in pageIndices)
+            {
+                ct.ThrowIfCancellationRequested();
+                PageLease<DecodedPage> lease = await _cacheCoordinator
+                    .GetPageAsync(new PageCacheKey(chapter.Id, pageIndex), ct)
+                    .ConfigureAwait(false);
+                loadedLeases.Add((pageIndex, lease));
+            }
+        }
+        catch
+        {
+            foreach ((_, PageLease<DecodedPage> lease) in loadedLeases)
+            {
+                lease.Dispose();
+            }
+
+            throw;
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (ct.IsCancellationRequested || _closed || _session.CurrentChapter.Id != chapter.Id)
+            {
+                foreach ((_, PageLease<DecodedPage> lease) in loadedLeases)
+                {
+                    lease.Dispose();
+                }
+
+                return;
+            }
+
+            ReleaseActiveLeases();
+
+            foreach ((int pageIndex, PageLease<DecodedPage> lease) in loadedLeases)
+            {
+                _activeLeases[pageIndex] = lease;
+                UpdateKnownDimensionsOnUi(pageIndex, lease.Page.Width, lease.Page.Height);
+            }
+
+            SyncSessionProperties();
+            RenderInvalidated?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    private async Task EnsureWebtoonPageLoadedAsync(Guid chapterId, int pageIndex)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        try
+        {
+            using PageLease<DecodedPage> lease = await _cacheCoordinator
+                .GetPageAsync(new PageCacheKey(chapterId, pageIndex))
+                .ConfigureAwait(false);
+
+            int width = lease.Page.Width;
+            int height = lease.Page.Height;
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_closed || _session.CurrentChapter.Id != chapterId)
+                {
+                    return;
+                }
+
+                UpdateKnownDimensionsOnUi(pageIndex, width, height);
+                RenderInvalidated?.Invoke(this, EventArgs.Empty);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private void UpdateKnownDimensionsOnUi(int pageIndex, int width, int height)
+    {
+        if (pageIndex < 0 || pageIndex >= _currentChapterDimensions.Length || width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        var dims = new PageDimensions(width, height);
+        if (_currentChapterDimensions[pageIndex] == dims)
+        {
+            return;
+        }
+
+        _currentChapterDimensions[pageIndex] = dims;
+        _session.UpdatePageDimensions(pageIndex, dims);
+    }
+
+    private Task<ChapterPageContext> GetOrCreateChapterContextAsync(Chapter chapter, CancellationToken ct)
+    {
+        Lazy<Task<ChapterPageContext>> lazy = _chapterContexts.GetOrAdd(
+            chapter.Id,
+            _ => new Lazy<Task<ChapterPageContext>>(() => Task.Run(async () =>
+            {
+                IPageProvider provider = _mangaSource.CreatePageProvider(chapter);
+                IReadOnlyList<PageEntry> pages = await provider.GetPagesAsync(CancellationToken.None).ConfigureAwait(false);
+                return new ChapterPageContext(provider, pages);
+            })));
+
+        return lazy.Value.WaitAsync(ct);
+    }
+
+    private Task<LoadedPage<DecodedPage>> LoadPageOffThreadAsync(PageCacheKey key, CancellationToken cancellationToken) =>
+        Task.Run(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!_chaptersById.TryGetValue(key.ChapterId, out Chapter? chapter))
+            {
+                throw new InvalidOperationException($"Chapter '{key.ChapterId}' not found in reading session.");
+            }
+
+            ChapterPageContext context = await GetOrCreateChapterContextAsync(chapter, cancellationToken).ConfigureAwait(false);
+            if (key.PageIndex < 0 || key.PageIndex >= context.Pages.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(key), $"Page index {key.PageIndex} is out of bounds.");
+            }
+
+            PageEntry entry = context.Pages[key.PageIndex];
+            await using Stream stream = await context.Provider.OpenPageStreamAsync(entry, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            SKImage image = _pageDecoder.DecodeImage(stream, MaxDecodedPageWidth, MaxDecodedPageHeight);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var decoded = new DecodedPage(image);
+                return new LoadedPage<DecodedPage>(decoded, decoded.EstimatedSizeBytes);
+            }
+            catch
+            {
+                image.Dispose();
+                throw;
+            }
+        }, cancellationToken);
+
+    private void SyncSessionProperties()
+    {
+        Chapter current = _session.CurrentChapter;
+        ChapterTitle = current.Title;
+        TotalPages = Math.Max(1, _session.CurrentChapterPageCount);
+        CurrentPageNumber = _session.CurrentChapterPageCount > 0
+            ? Math.Clamp(_session.PageIndex + 1, 1, _session.CurrentChapterPageCount)
+            : 1;
+        PageReadout = _session.CurrentChapterPageCount > 0
+            ? $"{CurrentPageNumber} / {_session.CurrentChapterPageCount}"
+            : "0 / 0";
+
+        _isSyncingScrubber = true;
+        ScrubberPageNumber = CurrentPageNumber;
+        _isSyncingScrubber = false;
+
+        _isSyncingChapterPicker = true;
+        SelectedChapter = current;
+        _isSyncingChapterPicker = false;
+
+        HasPreviousChapter = _session.HasPreviousChapter;
+        HasNextChapter = _session.HasNextChapter;
+
+        bool showingInterstitial = _session.ViewState == SessionViewState.ShowingInterstitial && _session.ActiveInterstitial is not null;
+        IsShowingInterstitial = showingInterstitial;
+        if (showingInterstitial && _session.ActiveInterstitial is { } interstitial)
+        {
+            InterstitialHeadline = interstitial.Direction == InterstitialDirection.Forward
+                ? $"Finished {interstitial.CurrentChapter.Title}"
+                : $"Beginning of {interstitial.CurrentChapter.Title}";
+            InterstitialSubtext = interstitial.Direction == InterstitialDirection.Forward
+                ? $"Next: {interstitial.TargetChapter.Title}"
+                : $"Previous: {interstitial.TargetChapter.Title}";
+        }
+    }
+
+    private void OnSessionProgressChanged(object? sender, ReadingProgress progress)
+    {
+        if (_closed || progress.TotalPages <= 0)
+        {
+            return;
+        }
+
+        _pendingProgress = progress;
+        ScheduleDebouncedProgressSave();
+    }
+
+    private void ScheduleDebouncedProgressSave()
+    {
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _progressDebounceCts, new CancellationTokenSource());
+        previous?.Cancel();
+        previous?.Dispose();
+
+        CancellationToken ct = _progressDebounceCts?.Token ?? CancellationToken.None;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(ProgressDebounceMs, ct).ConfigureAwait(false);
+                if (ct.IsCancellationRequested || _closed)
+                {
+                    return;
+                }
+
+                await FlushPendingProgressAsync().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, CancellationToken.None);
+    }
+
+    private async Task FlushPendingProgressAsync()
+    {
+        CancellationTokenSource? debounceCts = Interlocked.Exchange(ref _progressDebounceCts, null);
+        debounceCts?.Cancel();
+        debounceCts?.Dispose();
+
+        ReadingProgress? toSave = Interlocked.Exchange(ref _pendingProgress, null);
+        if (toSave is null && _session.CurrentChapterPageCount > 0)
+        {
+            toSave = _session.CreateProgressSnapshot();
+        }
+
+        if (toSave is null || toSave.TotalPages <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await _orchestrator.SaveReadingProgressAsync(toSave, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Avoid crashing UI on transient shutdown/DB race.
+        }
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_closed)
+            {
+                IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
+                RenderInvalidated?.Invoke(this, EventArgs.Empty);
+            }
+        });
+    }
+
+    private void CancelActiveLoad()
+    {
+        CancellationTokenSource? cts = Interlocked.Exchange(ref _activeLoadCts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+
+    private void ReleaseActiveLeases()
+    {
+        foreach (PageLease<DecodedPage> lease in _activeLeases.Values)
+        {
+            lease.Dispose();
+        }
+
+        _activeLeases.Clear();
+    }
+
+    private sealed record ChapterPageContext(IPageProvider Provider, IReadOnlyList<PageEntry> Pages);
+}

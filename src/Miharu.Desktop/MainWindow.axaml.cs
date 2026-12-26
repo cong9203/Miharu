@@ -7,9 +7,32 @@ namespace Miharu.Desktop;
 
 public partial class MainWindow : Window
 {
+    private MainWindowViewModel? _boundViewModel;
+    private WindowState _preFullscreenWindowState = WindowState.Normal;
+    private bool _isClosingAfterReaderFlush;
+
     public MainWindow()
     {
         InitializeComponent();
+        UpdateWindowStateVisuals();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+
+        if (_boundViewModel is not null)
+        {
+            _boundViewModel.FullscreenRequested -= OnFullscreenRequested;
+        }
+
+        _boundViewModel = DataContext as MainWindowViewModel;
+
+        if (_boundViewModel is not null)
+        {
+            _boundViewModel.FullscreenRequested += OnFullscreenRequested;
+        }
+
         UpdateWindowStateVisuals();
     }
 
@@ -20,6 +43,60 @@ public partial class MainWindow : Window
         if (change.Property == WindowStateProperty || change.Property == OffScreenMarginProperty)
         {
             UpdateWindowStateVisuals();
+        }
+    }
+
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!_isClosingAfterReaderFlush && _boundViewModel is { HasActiveReader: true } vm)
+        {
+            e.Cancel = true;
+            _isClosingAfterReaderFlush = true;
+            _ = FlushReaderAndCloseAsync(vm);
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_boundViewModel is not null)
+        {
+            _boundViewModel.FullscreenRequested -= OnFullscreenRequested;
+            _boundViewModel = null;
+        }
+
+        base.OnClosed(e);
+    }
+
+    private async Task FlushReaderAndCloseAsync(MainWindowViewModel viewModel)
+    {
+        try
+        {
+            await viewModel.CloseActiveReaderAsync().ConfigureAwait(true);
+        }
+        finally
+        {
+            Close();
+        }
+    }
+
+    private void OnFullscreenRequested(object? sender, bool enableFullscreen)
+    {
+        if (enableFullscreen)
+        {
+            if (WindowState != WindowState.FullScreen)
+            {
+                _preFullscreenWindowState = WindowState == WindowState.Maximized
+                    ? WindowState.Maximized
+                    : WindowState.Normal;
+                WindowState = WindowState.FullScreen;
+            }
+        }
+        else if (WindowState == WindowState.FullScreen)
+        {
+            WindowState = _preFullscreenWindowState;
         }
     }
 
@@ -43,6 +120,7 @@ public partial class MainWindow : Window
     private void UpdateWindowStateVisuals()
     {
         bool isMaximized = WindowState == WindowState.Maximized;
+        bool isFullscreen = WindowState == WindowState.FullScreen;
 
         if (PART_RootShell is not null)
         {
@@ -52,6 +130,7 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel viewModel)
         {
             viewModel.IsMaximized = isMaximized;
+            viewModel.SyncFullscreenState(isFullscreen);
         }
     }
 }

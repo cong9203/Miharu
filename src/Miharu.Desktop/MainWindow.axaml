@@ -16,14 +16,17 @@
         ExtendClientAreaTitleBarHeightHint="-1"
         Background="{DynamicResource Brush.Canvas.Base}">
   <Panel>
-    <!-- Adaptive Dynamic Color ambient wash over the neutral canvas -->
+    <!-- Adaptive Dynamic Color ambient wash over the neutral canvas (hidden in Reader mode) -->
     <Border IsHitTestVisible="False"
+            IsVisible="{Binding !IsInReaderMode}"
             Background="{DynamicResource Brush.AmbientTint.Primary}"
             Opacity="{DynamicResource Opacity.AmbientTint}" />
 
     <Grid x:Name="PART_RootShell" RowDefinitions="Auto,*" ClipToBounds="False">
-      <!-- Borderless Custom Titlebar -->
-      <Grid Grid.Row="0" Height="{StaticResource TitleBar.Height}">
+      <!-- Borderless Custom Titlebar (hidden in Fullscreen) -->
+      <Grid Grid.Row="0"
+            Height="{StaticResource TitleBar.Height}"
+            IsVisible="{Binding !IsFullscreen}">
         <!-- Native OS drag & double-click-maximize surface -->
         <Border Background="Transparent"
                 WindowDecorationProperties.ElementRole="TitleBar" />
@@ -36,6 +39,7 @@
                       Margin="12,0,0,0"
                       Spacing="{StaticResource Space.2}">
             <Button Theme="{StaticResource IconButtonTheme}"
+                    IsVisible="{Binding !IsInReaderMode}"
                     Command="{Binding ToggleSidebarCommand}"
                     ToolTip.Tip="Toggle sidebar"
                     VerticalAlignment="Center">
@@ -96,9 +100,11 @@
 
       <!-- Main Body: Floating Glass Sidebar + Section Content Host -->
       <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ClipToBounds="False">
-        <!-- Collapsible Floating Glass Sidebar -->
+        <!-- Collapsible Floating Glass Sidebar (hidden & blur disabled in Reader mode) -->
         <controls:GlassSurface Grid.Column="0"
                                Width="{Binding SidebarWidth}"
+                               IsVisible="{Binding !IsInReaderMode}"
+                               IsBlurEnabled="{Binding !IsInReaderMode}"
                                ClipToBounds="False"
                                IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
                                Margin="{StaticResource Margin.Sidebar}"
@@ -170,7 +176,7 @@
 
         <!-- Content Area -->
         <ContentControl Grid.Column="1"
-                        Content="{Binding CurrentSection}" />
+                        Content="{Binding CurrentContent}" />
       </Grid>
     </Grid>
   </Panel>

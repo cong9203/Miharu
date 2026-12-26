@@ -95,7 +95,7 @@ public sealed class PageLease<TPage> : IDisposable
     /// <summary>
     /// Creates an additional independent lease pointing to the same ref-counted entry.
     /// </summary>
-    internal PageLease<TPage> AcquireDuplicate()
+    public PageLease<TPage> AcquireDuplicate()
     {
         var entry = Volatile.Read(ref _entry);
         ObjectDisposedException.ThrowIf(entry is null, this);

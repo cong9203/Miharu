@@ -15,6 +15,15 @@ public sealed record LibrarySnapshot(
     IReadOnlyList<ContinueReadingItem> ContinueReading);
 
 /// <summary>
+/// Immutable snapshot of a single series, its chapters, and per-chapter reading progress
+/// loaded off the UI thread.
+/// </summary>
+public sealed record SeriesDetailsSnapshot(
+    Series Series,
+    IReadOnlyList<Chapter> Chapters,
+    IReadOnlyDictionary<Guid, ReadingProgress> ProgressByChapter);
+
+/// <summary>
 /// Event payload describing background scan and cover synchronization status.
 /// </summary>
 public sealed class LibraryScanStateChangedEventArgs : EventArgs
@@ -220,6 +229,92 @@ public sealed class LibraryOrchestrator : IDisposable
             await _repository.SetSeriesFavoriteAsync(seriesId, isFavorite, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
             SeriesFavoriteChanged?.Invoke(this, new SeriesFavoriteChangedEventArgs(seriesId, isFavorite));
         }, cancellationToken);
+
+    /// <summary>
+    /// Loads a single series along with all of its chapters and reading progress entries off the UI thread.
+    /// </summary>
+    public Task<SeriesDetailsSnapshot?> LoadSeriesDetailsAsync(Guid seriesId, CancellationToken cancellationToken = default) =>
+        Task.Run<SeriesDetailsSnapshot?>(async () =>
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            CancellationToken ct = linkedCts.Token;
+
+            Series? series = await _repository.GetSeriesByIdAsync(seriesId, ct).ConfigureAwait(false);
+            if (series is null)
+            {
+                return null;
+            }
+
+            IReadOnlyList<Chapter> chapters = await _repository.GetChaptersBySeriesAsync(seriesId, ct).ConfigureAwait(false);
+            IReadOnlyList<ReadingProgress> progressList = await _repository.GetReadingProgressBySeriesAsync(seriesId, ct).ConfigureAwait(false);
+            Dictionary<Guid, ReadingProgress> progressMap = progressList.ToDictionary(static p => p.ChapterId);
+
+            return new SeriesDetailsSnapshot(series, chapters, progressMap);
+        }, cancellationToken);
+
+    /// <summary>
+    /// Persists reading progress off the UI thread and broadcasts a library data change
+    /// so Library, Continue Reading, and Series Details stay synchronized.
+    /// </summary>
+    public Task SaveReadingProgressAsync(ReadingProgress progress, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+
+        return Task.Run(async () =>
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            CancellationToken ct = linkedCts.Token;
+
+            await _repository.UpsertReadingProgressAsync(progress, ct).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Marks a chapter as read (completed) or unread (clearing its progress row) off the UI thread.
+    /// </summary>
+    public Task SetChapterCompletedAsync(
+        Series series,
+        Chapter chapter,
+        bool isCompleted,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(series);
+        ArgumentNullException.ThrowIfNull(chapter);
+
+        return Task.Run(async () =>
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            CancellationToken ct = linkedCts.Token;
+
+            if (isCompleted)
+            {
+                ReadingProgress? existing = await _repository.GetReadingProgressAsync(chapter.Id, ct).ConfigureAwait(false);
+                int totalPages = Math.Max(chapter.PageCount, existing?.TotalPages ?? 0);
+                int lastPageIndex = totalPages > 0 ? totalPages - 1 : 0;
+                ReadingMode mode = existing?.ReadingMode ?? series.PreferredReadingMode ?? ReadingMode.SinglePage;
+                ReadingDirection direction = existing?.ReadingDirection ?? series.PreferredReadingDirection ?? ReadingDirection.RightToLeft;
+
+                var completed = new ReadingProgress(
+                    ChapterId: chapter.Id,
+                    SeriesId: series.Id,
+                    CurrentPageIndex: lastPageIndex,
+                    TotalPages: totalPages,
+                    IsCompleted: true,
+                    ReadingMode: mode,
+                    ReadingDirection: direction,
+                    LastReadAtUtc: DateTimeOffset.UtcNow);
+
+                await _repository.UpsertReadingProgressAsync(completed, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await _repository.DeleteReadingProgressAsync(chapter.Id, ct).ConfigureAwait(false);
+            }
+
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+    }
 
     public void Dispose()
     {

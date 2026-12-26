@@ -3,8 +3,21 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Fix Brief #6.6 — Fix Rectangular Shadow Clipping on `GlassSurface`
-- **Overall State:** Brief #1 through Fix Brief #6.6 complete and verified
+- **Active Brief:** Brief #7 — Series Details, Adaptive Cover Tint & Immersive SkiaSharp Reader
+- **Overall State:** Brief #1 through Brief #7 complete and verified
+
+## Brief #7 Checklist
+
+- [x] `Miharu.ReadingEngine`: Exposed `PageLease<TPage>.AcquireDuplicate()` as `public` for crash-proof ref-counted render-thread page ownership across LRU eviction, with dedicated xUnit v3 test coverage in `PageCacheCoordinatorTests`
+- [x] `Miharu.Desktop.DesignSystem`: Added official `@phosphor-icons/core` SVG icons (`ArrowLeft`, `ArrowsIn`, `Check`, `CheckCircle`, `BookOpenText`, `Columns`, `Rows`, `SkipBack`, `SkipForward`, `ArrowsDownUp`), Light & Dark reader/Series Details tokens in `Colors.axaml`, and `ChapterRowButtonTheme` + `SegmentedToggleTheme` in `CardsAndProgress.axaml`
+- [x] `Miharu.Desktop.Services`: Extended `LibraryOrchestrator` with off-thread `LoadSeriesDetailsAsync`, `SaveReadingProgressAsync`, and `SetChapterCompletedAsync` (Mark Read / Unread), and wired `IMangaSource` + `SkiaPageDecoder` through `AppServices`
+- [x] **Series Details (`SeriesDetailsViewModel` + `ChapterItemViewModel` + `SeriesDetailsView`):** Implemented cover-extracted Adaptive Dynamic Color (`ThemeService.SetDynamicOverride(series.DominantColorHex)` on enter, cleared on exit), 2:3 cover art, metadata, tag chips, summary, Favorite sync, primary Continue / Start Reading CTA, and naturally sorted chapter list with progress bars and Mark Read / Unread toggle
+- [x] **Zero-Copy Immersive SkiaSharp Reader (`DecodedPage` + `ReaderCanvas` + `ReaderViewModel` + `ReaderView`):** Built custom `ICustomDrawOperation` + `ISkiaSharpApiLeaseFeature` rendering wired to `ReadingSession`, `PageCacheCoordinator<DecodedPage>` (±2 prefetching, stale-load cancellation, 256 MB budget), Single Page, Double-Page Spread (RTL/LTR + cover offset), Webtoon vertical strip with GPU-safe 4096px tiling, cursor-anchored zoom/pan, keyboard/mouse input with automatic canvas focus, `ChapterTransitionMode.Interstitial` boundary overlay, and debounced off-thread SQLite progress persistence
+- [x] **Floating Glass Reader HUD & Shell Integration:** Auto-hiding Top/Bottom capsule `GlassSurface` bars (live `BackdropEffect` strictly disabled when hidden), Reader Settings popover (Mode, Direction, Cover Offset, Fit Mode, Background Tone, Chapter Switcher), Fullscreen chrome toggle (`F`/`F11`), and re-entrancy-guarded async reader flush/disposal in `MainWindow.OnClosing`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (119/119 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Fix Brief #6.6 Checklist
 
@@ -159,7 +172,7 @@
 
 ## Active Tasks
 
-- Ready for Implementation Brief #7 (`Miharu.Desktop`: Series Details with Adaptive Cover Color & Zero-Copy SkiaSharp Reader Canvas + Immersive HUD).
+- Core v0.1.0-alpha reading loop complete (Library → Series Details with Adaptive Cover Tint → Zero-Copy SkiaSharp Immersive Reader → SQLite Reading Progress). Ready for next polish or v0.1.0 release readiness brief.
 
 ## Risks & Watchlist
 
