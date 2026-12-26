@@ -5,380 +5,392 @@
              xmlns:vm="using:Miharu.Desktop.ViewModels"
              x:Class="Miharu.Desktop.Views.LibraryView"
              x:DataType="vm:LibraryViewModel">
-  <Panel ClipToBounds="False">
-    <!-- Empty States (Centered in Viewport) -->
-    <Panel Margin="24,64,24,24" ClipToBounds="False">
-      <!-- Empty State: No Library Folders Configured -->
-      <Border IsVisible="{Binding ShowEmptyLibraryState}"
-              Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
-              Background="{DynamicResource Brush.Surface.Primary}"
-              BorderBrush="{DynamicResource Brush.Border.Subtle}"
-              BorderThickness="{StaticResource Border.Thin}"
-              BoxShadow="{DynamicResource Shadow.Card}"
-              MaxWidth="480"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
-        <StackPanel Spacing="{StaticResource Space.4}" HorizontalAlignment="Center">
-          <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
-                 Width="56"
-                 Height="56"
-                 RenderOptions.BitmapInterpolationMode="HighQuality"
-                 HorizontalAlignment="Center" />
-          <StackPanel Spacing="{StaticResource Space.2}">
-            <TextBlock Text="Add your first manga folder"
-                       FontSize="{StaticResource Font.Size.Title}"
-                       FontWeight="{StaticResource Font.Weight.SemiBold}"
-                       Foreground="{DynamicResource Brush.Text.Primary}"
-                       HorizontalAlignment="Center" />
-            <TextBlock Text="Choose a local folder containing CBZ/ZIP archives or loose-image chapters. Miharu scans incrementally and generates cached WebP covers in the background."
-                       FontSize="{StaticResource Font.Size.Body}"
-                       Foreground="{DynamicResource Brush.Text.Secondary}"
-                       TextWrapping="Wrap"
-                       TextAlignment="Center" />
-          </StackPanel>
-          <Button Theme="{StaticResource PrimaryButtonTheme}"
-                  Command="{Binding AddFolderCommand}"
-                  HorizontalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-              <controls:MiharuIcon Kind="FolderPlus"
-                                   IsFilled="True"
-                                   IconSize="{StaticResource Icon.Size.Md}"
-                                   VerticalAlignment="Center" />
-              <TextBlock Text="Add Manga Folder" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-      </Border>
-
-      <!-- Empty State: Folders Configured, Zero Series Found -->
-      <Border IsVisible="{Binding ShowEmptyRootsState}"
-              Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
-              Background="{DynamicResource Brush.Surface.Primary}"
-              BorderBrush="{DynamicResource Brush.Border.Subtle}"
-              BorderThickness="{StaticResource Border.Thin}"
-              BoxShadow="{DynamicResource Shadow.Card}"
-              MaxWidth="460"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
-        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
-          <controls:MiharuIcon Kind="Books"
-                               IconSize="{StaticResource Icon.Size.Hero}"
-                               Foreground="{DynamicResource Brush.Text.Muted}"
-                               HorizontalAlignment="Center" />
-          <TextBlock Text="No manga series found"
-                     FontSize="{StaticResource Font.Size.Title}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}"
-                     HorizontalAlignment="Center" />
-          <TextBlock Text="No readable CBZ/ZIP archives or chapter image folders were detected in your configured roots."
-                     FontSize="{StaticResource Font.Size.Body}"
-                     Foreground="{DynamicResource Brush.Text.Secondary}"
-                     TextWrapping="Wrap"
-                     TextAlignment="Center" />
-          <Button Command="{Binding RefreshLibraryCommand}" HorizontalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-              <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" />
-              <TextBlock Text="Rescan Folders" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-      </Border>
-
-      <!-- Empty State: Active Search Returned Zero Matches -->
-      <Border IsVisible="{Binding IsEmptySearch}"
-              Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
-              Background="{DynamicResource Brush.Surface.Primary}"
-              BorderBrush="{DynamicResource Brush.Border.Subtle}"
-              BorderThickness="{StaticResource Border.Thin}"
-              BoxShadow="{DynamicResource Shadow.Card}"
-              MaxWidth="420"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
-        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
-          <controls:MiharuIcon Kind="MagnifyingGlass"
-                               IconSize="{StaticResource Icon.Size.Hero}"
-                               Foreground="{DynamicResource Brush.Text.Muted}"
-                               HorizontalAlignment="Center" />
-          <TextBlock Text="No matching series"
-                     FontSize="{StaticResource Font.Size.Title}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}"
-                     HorizontalAlignment="Center" />
-          <TextBlock Text="Try searching by another title, author, tag, character, or year."
-                     FontSize="{StaticResource Font.Size.Body}"
-                     Foreground="{DynamicResource Brush.Text.Secondary}"
-                     TextWrapping="Wrap"
-                     TextAlignment="Center" />
-          <Button Command="{Binding ClearSearchCommand}" HorizontalAlignment="Center">
-            <TextBlock Text="Clear Search" />
-          </Button>
-        </StackPanel>
-      </Border>
-    </Panel>
-
-    <!-- SubFolder Category Grid (Extends behind compact floating top bar) -->
-    <ScrollViewer IsVisible="{Binding IsShowingFolderGrid}"
-                  HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl ItemsSource="{Binding SubFolderCategories}"
-                    Margin="24,68,24,44"
-                    ClipToBounds="False">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                             MaxItemWidth="216"
-                                             ItemSpacing="{StaticResource Card.GridSpacing}"
-                                             LineSpacing="{StaticResource Card.GridSpacing}"
-                                             ClipToBounds="False" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:SubFolderCategoryViewModel">
-            <controls:GlassSurface ClipToBounds="False"
-                                   CornerRadius="{StaticResource Radius.Lg}"
-                                   Padding="10"
-                                   HorizontalAlignment="Stretch"
-                                   IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-              <Button Theme="{StaticResource MangaCardButtonTheme}"
-                      Command="{Binding OpenCommand}"
-                      ToolTip.Tip="{Binding Name}"
-                      HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Stretch">
-                <StackPanel Spacing="{StaticResource Space.2}"
-                            HorizontalAlignment="Stretch">
-                  <controls:AspectRatioBox AspectRatio="0.6666667"
-                                           HorizontalAlignment="Stretch">
-                    <Border CornerRadius="{StaticResource Radius.Card}"
-                            Background="{DynamicResource Brush.Card.Placeholder}"
-                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                            BorderThickness="{StaticResource Border.Thin}"
-                            ClipToBounds="True">
-                      <Panel>
-                        <controls:MiharuIcon Kind="Folder"
-                                             IsFilled="True"
-                                             IconSize="{StaticResource Icon.Size.Hero}"
-                                             Foreground="{DynamicResource Brush.Text.Muted}"
-                                             HorizontalAlignment="Center"
-                                             VerticalAlignment="Center"
-                                             IsVisible="{Binding !HasPreviewCover}" />
-                        <Image Source="{Binding PreviewCoverBitmap}"
-                               Stretch="UniformToFill"
-                               RenderOptions.BitmapInterpolationMode="HighQuality"
-                               IsVisible="{Binding HasPreviewCover}" />
-                      </Panel>
-                    </Border>
-                  </controls:AspectRatioBox>
-
-                  <StackPanel Spacing="2">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-                      <controls:MiharuIcon Kind="Folder"
-                                           IsFilled="{Binding IsAllSeries}"
-                                           IconSize="{StaticResource Icon.Size.Sm}"
-                                           Foreground="{DynamicResource Brush.Accent.Primary}"
-                                           VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Name}"
-                                 FontSize="{StaticResource Font.Size.CardTitle}"
-                                 FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                 Foreground="{DynamicResource Brush.Text.Primary}"
-                                 MaxLines="1"
-                                 TextTrimming="CharacterEllipsis"
-                                 VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding SeriesCountLabel}"
-                               FontSize="{StaticResource Font.Size.Caption}"
-                               Foreground="{DynamicResource Brush.Text.Muted}" />
-                  </StackPanel>
-                </StackPanel>
-              </Button>
-            </controls:GlassSurface>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
-
-    <!-- Responsive Manga Card Grid (Extends behind compact floating top bar) -->
-    <ScrollViewer IsVisible="{Binding IsShowingSeriesGrid}"
-                  HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl ItemsSource="{Binding SeriesCards}"
-                    Margin="24,68,24,44"
-                    ClipToBounds="False">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                             MaxItemWidth="216"
-                                             ItemSpacing="{StaticResource Card.GridSpacing}"
-                                             LineSpacing="{StaticResource Card.GridSpacing}"
-                                             ClipToBounds="False" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:SeriesCardViewModel">
-            <views:MangaCardView />
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
-
-    <!-- Non-Interactive Top & Bottom Progressive Blur + Soft Fade Overlays -->
-    <controls:ScrollEdgeFadeOverlay Edge="Top"
-                                    Height="68"
-                                    VerticalAlignment="Top"
-                                    Margin="0,0,12,0"
-                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
-
-    <controls:ScrollEdgeFadeOverlay Edge="Bottom"
-                                    Height="40"
-                                    VerticalAlignment="Bottom"
-                                    Margin="0,0,12,0"
-                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
-
-    <!-- Compact Single-Row Floating Library Toolbar (~46px) -->
-    <Grid ColumnDefinitions="*,Auto"
-          ColumnSpacing="{StaticResource Space.3}"
-          VerticalAlignment="Top"
-          Height="46"
-          Margin="24,10,24,0">
-      <!-- Left: Title or Back-to-Folders Pill Breadcrumb + Inline Count + Scan Pill -->
-      <StackPanel Grid.Column="0"
-                  Orientation="Horizontal"
-                  Spacing="{StaticResource Space.2}"
-                  VerticalAlignment="Center">
-        <!-- Default Library Title -->
-        <TextBlock Text="{Binding Title}"
-                   IsVisible="{Binding !IsShowingBackToFolders}"
-                   FontSize="{StaticResource Font.Size.Title}"
-                   FontWeight="{StaticResource Font.Weight.SemiBold}"
-                   Foreground="{DynamicResource Brush.Text.Primary}"
-                   VerticalAlignment="Center" />
-
-        <!-- SubFolder Pill Breadcrumb -->
-        <StackPanel Orientation="Horizontal"
-                    Spacing="{StaticResource Space.2}"
-                    IsVisible="{Binding IsShowingBackToFolders}"
+  <Grid RowDefinitions="Auto,*"
+        RowSpacing="12"
+        Margin="12,4,12,12"
+        ClipToBounds="False">
+    <!-- Card 2: Top Toolbar Floating Glass Card -->
+    <controls:GlassSurface Grid.Row="0"
+                           CornerRadius="{StaticResource Radius.GlassPanel}"
+                           Padding="14,10"
+                           MinHeight="54"
+                           ClipToBounds="False"
+                           IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+        <!-- Left: Search Input + Inline Scan Status -->
+        <StackPanel Grid.Column="0"
+                    Orientation="Horizontal"
+                    Spacing="{StaticResource Space.3}"
                     VerticalAlignment="Center">
-          <Button Command="{Binding BackToFoldersCommand}"
+          <Grid Width="280" VerticalAlignment="Center">
+            <TextBox Text="{Binding SearchQuery, Mode=TwoWay}"
+                     PlaceholderText="Search title, author, tag, character..."
+                     MinHeight="34"
+                     Padding="32,6,30,6" />
+            <controls:MiharuIcon Kind="MagnifyingGlass"
+                                 IconSize="{StaticResource Icon.Size.Sm}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 HorizontalAlignment="Left"
+                                 VerticalAlignment="Center"
+                                 Margin="10,0,0,0"
+                                 IsHitTestVisible="False" />
+            <Button Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding ClearSearchCommand}"
+                    IsVisible="{Binding HasSearchQuery}"
+                    ToolTip.Tip="Clear search"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    MinWidth="26"
+                    MinHeight="26"
+                    Padding="4"
+                    Margin="0,0,3,0">
+              <controls:MiharuIcon Kind="X" IconSize="12" />
+            </Button>
+          </Grid>
+
+          <!-- Compact Inline Scan Status Pill -->
+          <Border IsVisible="{Binding HasScanStatus}"
+                  Background="{DynamicResource Brush.Surface.Secondary}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
                   CornerRadius="{StaticResource Radius.Capsule}"
                   Padding="10,5"
                   VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-              <controls:MiharuIcon Kind="ArrowLeft"
-                                   IconSize="{StaticResource Icon.Size.Sm}"
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <controls:MiharuIcon Kind="ArrowsClockwise"
+                                   IconSize="12"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
                                    VerticalAlignment="Center" />
-              <TextBlock Text="Back to Folders"
+              <TextBlock Text="{Binding ScanStatusText}"
                          FontSize="{StaticResource Font.Size.Caption}"
                          FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Right: Sort Dropdown, Rescan, Add Folder -->
+        <StackPanel Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="{StaticResource Space.2}"
+                    VerticalAlignment="Center">
+          <ComboBox ItemsSource="{Binding SortOptions}"
+                    SelectedItem="{Binding SelectedSortOption, Mode=TwoWay}"
+                    MinWidth="144"
+                    MinHeight="34"
+                    Padding="10,6"
+                    VerticalAlignment="Center" />
+
+          <Button Command="{Binding RefreshLibraryCommand}"
+                  ToolTip.Tip="Rescan library folders"
+                  Padding="10,6"
+                  MinHeight="34"
+                  VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <controls:MiharuIcon Kind="ArrowsClockwise"
+                                   IconSize="{StaticResource Icon.Size.Sm}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="Rescan"
+                         FontSize="{StaticResource Font.Size.Caption}"
                          VerticalAlignment="Center" />
             </StackPanel>
           </Button>
 
-          <TextBlock Text="·"
-                     FontSize="{StaticResource Font.Size.CardTitle}"
-                     Foreground="{DynamicResource Brush.Text.Muted}"
-                     VerticalAlignment="Center" />
-
-          <TextBlock Text="{Binding ActiveCategoryTitle}"
-                     FontSize="{StaticResource Font.Size.Subtitle}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}"
-                     TextTrimming="CharacterEllipsis"
-                     VerticalAlignment="Center" />
+          <Button Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding AddFolderCommand}"
+                  ToolTip.Tip="Add manga folder"
+                  Padding="12,6"
+                  MinHeight="34"
+                  VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <controls:MiharuIcon Kind="FolderPlus"
+                                   IsFilled="True"
+                                   IconSize="{StaticResource Icon.Size.Sm}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="Add Folder"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </StackPanel>
+      </Grid>
+    </controls:GlassSurface>
 
-        <!-- Subtle Inline Item Count -->
-        <TextBlock Text="{Binding SeriesCountLabel}"
-                   FontSize="{StaticResource Font.Size.Caption}"
-                   Foreground="{DynamicResource Brush.Text.Muted}"
-                   VerticalAlignment="Center"
-                   Margin="4,1,0,0" />
-
-        <!-- Compact Inline Scan Status Pill -->
-        <controls:GlassSurface IsVisible="{Binding HasScanStatus}"
-                               IsBlurEnabled="{Binding HasScanStatus}"
-                               IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
-                               CornerRadius="{StaticResource Radius.Capsule}"
-                               Padding="10,4"
-                               Margin="6,0,0,0"
-                               VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <controls:MiharuIcon Kind="ArrowsClockwise"
-                                 IconSize="12"
-                                 Foreground="{DynamicResource Brush.Accent.Primary}"
-                                 VerticalAlignment="Center" />
-            <TextBlock Text="{Binding ScanStatusText}"
-                       FontSize="{StaticResource Font.Size.Caption}"
-                       FontWeight="{StaticResource Font.Weight.Medium}"
+    <!-- Card 3: Main Content Floating Glass Card -->
+    <controls:GlassSurface Grid.Row="1"
+                           CornerRadius="{StaticResource Radius.GlassPanel}"
+                           Padding="0"
+                           ClipToBounds="False"
+                           IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
+      <Grid RowDefinitions="Auto,*">
+        <!-- Inner Header Row: Back to Folders + Active Folder/Section Title + Item Count -->
+        <Grid Grid.Row="0"
+              ColumnDefinitions="*,Auto"
+              Margin="20,16,20,12">
+          <StackPanel Grid.Column="0"
+                      Orientation="Horizontal"
+                      Spacing="{StaticResource Space.2}"
+                      VerticalAlignment="Center">
+            <!-- Default Library Title -->
+            <TextBlock Text="{Binding Title}"
+                       IsVisible="{Binding !IsShowingBackToFolders}"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
                        Foreground="{DynamicResource Brush.Text.Primary}"
                        VerticalAlignment="Center" />
-          </StackPanel>
-        </controls:GlassSurface>
-      </StackPanel>
 
-      <!-- Right: Compact Search, Sort, Rescan Icon, Add Folder Icon -->
-      <StackPanel Grid.Column="1"
-                  Orientation="Horizontal"
-                  Spacing="{StaticResource Space.2}"
-                  VerticalAlignment="Center">
-        <!-- Compact Search Box -->
-        <Grid Width="232" VerticalAlignment="Center">
-          <TextBox Text="{Binding SearchQuery, Mode=TwoWay}"
-                   PlaceholderText="Search title, tag, character..."
-                   MinHeight="34"
-                   Padding="32,6,30,6" />
-          <controls:MiharuIcon Kind="MagnifyingGlass"
-                               IconSize="{StaticResource Icon.Size.Sm}"
-                               Foreground="{DynamicResource Brush.Text.Muted}"
-                               HorizontalAlignment="Left"
-                               VerticalAlignment="Center"
-                               Margin="10,0,0,0"
-                               IsHitTestVisible="False" />
-          <Button Theme="{StaticResource IconButtonTheme}"
-                  Command="{Binding ClearSearchCommand}"
-                  IsVisible="{Binding HasSearchQuery}"
-                  ToolTip.Tip="Clear search"
-                  HorizontalAlignment="Right"
-                  VerticalAlignment="Center"
-                  MinWidth="26"
-                  MinHeight="26"
-                  Padding="4"
-                  Margin="0,0,3,0">
-            <controls:MiharuIcon Kind="X" IconSize="12" />
-          </Button>
+            <!-- Back to Folders Pill + Active Folder Title -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="{StaticResource Space.2}"
+                        IsVisible="{Binding IsShowingBackToFolders}"
+                        VerticalAlignment="Center">
+              <Button Command="{Binding BackToFoldersCommand}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,5"
+                      VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <controls:MiharuIcon Kind="ArrowLeft"
+                                       IconSize="{StaticResource Icon.Size.Sm}"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Text="Back to Folders"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.Medium}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <TextBlock Text="·"
+                         FontSize="{StaticResource Font.Size.CardTitle}"
+                         Foreground="{DynamicResource Brush.Text.Muted}"
+                         VerticalAlignment="Center" />
+
+              <TextBlock Text="{Binding ActiveCategoryTitle}"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding SeriesCountLabel}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Muted}"
+                       VerticalAlignment="Center"
+                       Margin="6,2,0,0" />
+          </StackPanel>
         </Grid>
 
-        <!-- Compact Sort Selector -->
-        <ComboBox ItemsSource="{Binding SortOptions}"
-                  SelectedItem="{Binding SelectedSortOption, Mode=TwoWay}"
-                  MinWidth="138"
-                  MinHeight="34"
-                  Padding="10,6"
-                  VerticalAlignment="Center" />
+        <!-- Body: Empty States, Folder Grid, or Manga Card Grid -->
+        <Panel Grid.Row="1">
+          <!-- Empty State: No Library Folders Configured -->
+          <Border IsVisible="{Binding ShowEmptyLibraryState}"
+                  Padding="{StaticResource Padding.EmptyCard}"
+                  CornerRadius="{StaticResource Radius.Lg}"
+                  Background="{DynamicResource Brush.Surface.Card}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  BoxShadow="{DynamicResource Shadow.Card}"
+                  MaxWidth="480"
+                  Margin="24"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+            <StackPanel Spacing="{StaticResource Space.4}" HorizontalAlignment="Center">
+              <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
+                     Width="56"
+                     Height="56"
+                     RenderOptions.BitmapInterpolationMode="HighQuality"
+                     HorizontalAlignment="Center" />
+              <StackPanel Spacing="{StaticResource Space.2}">
+                <TextBlock Text="Add your first manga folder"
+                           FontSize="{StaticResource Font.Size.Title}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="Choose a local folder containing CBZ/ZIP archives or loose-image chapters. Miharu scans incrementally and generates cached WebP covers in the background."
+                           FontSize="{StaticResource Font.Size.Body}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center" />
+              </StackPanel>
+              <Button Theme="{StaticResource PrimaryButtonTheme}"
+                      Command="{Binding AddFolderCommand}"
+                      HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                  <controls:MiharuIcon Kind="FolderPlus"
+                                       IsFilled="True"
+                                       IconSize="{StaticResource Icon.Size.Md}"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Text="Add Manga Folder" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
 
-        <!-- Rescan Icon Button -->
-        <Button Theme="{StaticResource IconButtonTheme}"
-                Command="{Binding RefreshLibraryCommand}"
-                ToolTip.Tip="Rescan library folders"
-                MinWidth="34"
-                MinHeight="34"
-                VerticalAlignment="Center">
-          <controls:MiharuIcon Kind="ArrowsClockwise"
-                               IconSize="{StaticResource Icon.Size.Md}" />
-        </Button>
+          <!-- Empty State: Folders Configured, Zero Series Found -->
+          <Border IsVisible="{Binding ShowEmptyRootsState}"
+                  Padding="{StaticResource Padding.EmptyCard}"
+                  CornerRadius="{StaticResource Radius.Lg}"
+                  Background="{DynamicResource Brush.Surface.Card}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  BoxShadow="{DynamicResource Shadow.Card}"
+                  MaxWidth="460"
+                  Margin="24"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+            <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+              <controls:MiharuIcon Kind="Books"
+                                   IconSize="{StaticResource Icon.Size.Hero}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   HorizontalAlignment="Center" />
+              <TextBlock Text="No manga series found"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="No readable CBZ/ZIP archives or chapter image folders were detected in your configured roots."
+                         FontSize="{StaticResource Font.Size.Body}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center" />
+              <Button Command="{Binding RefreshLibraryCommand}" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                  <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" />
+                  <TextBlock Text="Rescan Folders" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
 
-        <!-- Add Folder Primary Icon Button -->
-        <Button Theme="{StaticResource PrimaryButtonTheme}"
-                Command="{Binding AddFolderCommand}"
-                ToolTip.Tip="Add manga folder"
-                Padding="0"
-                Width="34"
-                Height="34"
-                VerticalAlignment="Center">
-          <controls:MiharuIcon Kind="FolderPlus"
-                               IsFilled="True"
-                               IconSize="{StaticResource Icon.Size.Md}" />
-        </Button>
-      </StackPanel>
-    </Grid>
-  </Panel>
+          <!-- Empty State: Active Search Returned Zero Matches -->
+          <Border IsVisible="{Binding IsEmptySearch}"
+                  Padding="{StaticResource Padding.EmptyCard}"
+                  CornerRadius="{StaticResource Radius.Lg}"
+                  Background="{DynamicResource Brush.Surface.Card}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  BoxShadow="{DynamicResource Shadow.Card}"
+                  MaxWidth="420"
+                  Margin="24"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+            <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+              <controls:MiharuIcon Kind="MagnifyingGlass"
+                                   IconSize="{StaticResource Icon.Size.Hero}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   HorizontalAlignment="Center" />
+              <TextBlock Text="No matching series"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Try searching by another title, author, tag, character, or year."
+                         FontSize="{StaticResource Font.Size.Body}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center" />
+              <Button Command="{Binding ClearSearchCommand}" HorizontalAlignment="Center">
+                <TextBlock Text="Clear Search" />
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <!-- SubFolder Category Grid (Lightweight Cards Inside Glass Content Card) -->
+          <ScrollViewer IsVisible="{Binding IsShowingFolderGrid}"
+                        HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding SubFolderCategories}"
+                          Margin="20,4,20,20"
+                          ClipToBounds="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:ResponsiveAutoFitPanel MinItemWidth="164"
+                                                   MaxItemWidth="216"
+                                                   ItemSpacing="{StaticResource Card.GridSpacing}"
+                                                   LineSpacing="{StaticResource Card.GridSpacing}"
+                                                   ClipToBounds="False" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SubFolderCategoryViewModel">
+                  <Button Theme="{StaticResource FolderCardButtonTheme}"
+                          Command="{Binding OpenCommand}"
+                          ToolTip.Tip="{Binding Name}">
+                    <StackPanel Spacing="{StaticResource Space.2}"
+                                HorizontalAlignment="Stretch">
+                      <controls:AspectRatioBox AspectRatio="0.6666667"
+                                               HorizontalAlignment="Stretch">
+                        <Border CornerRadius="{StaticResource Radius.Md}"
+                                Background="{DynamicResource Brush.Card.Placeholder}"
+                                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                                BorderThickness="{StaticResource Border.Thin}"
+                                ClipToBounds="True">
+                          <Panel>
+                            <controls:MiharuIcon Kind="Folder"
+                                                 IsFilled="True"
+                                                 IconSize="{StaticResource Icon.Size.Hero}"
+                                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Center"
+                                                 IsVisible="{Binding !HasPreviewCover}" />
+                            <Image Source="{Binding PreviewCoverBitmap}"
+                                   Stretch="UniformToFill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                                   IsVisible="{Binding HasPreviewCover}" />
+                          </Panel>
+                        </Border>
+                      </controls:AspectRatioBox>
+
+                      <StackPanel Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+                          <controls:MiharuIcon Kind="Folder"
+                                               IsFilled="{Binding IsAllSeries}"
+                                               IconSize="{StaticResource Icon.Size.Sm}"
+                                               Foreground="{DynamicResource Brush.Accent.Primary}"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}"
+                                     FontSize="{StaticResource Font.Size.CardTitle}"
+                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                     Foreground="{DynamicResource Brush.Text.Primary}"
+                                     MaxLines="1"
+                                     TextTrimming="CharacterEllipsis"
+                                     VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding SeriesCountLabel}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <!-- Responsive Manga Card Grid (Lightweight Cards Inside Glass Content Card) -->
+          <ScrollViewer IsVisible="{Binding IsShowingSeriesGrid}"
+                        HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding SeriesCards}"
+                          Margin="20,4,20,20"
+                          ClipToBounds="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:ResponsiveAutoFitPanel MinItemWidth="164"
+                                                   MaxItemWidth="216"
+                                                   ItemSpacing="{StaticResource Card.GridSpacing}"
+                                                   LineSpacing="{StaticResource Card.GridSpacing}"
+                                                   ClipToBounds="False" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SeriesCardViewModel">
+                  <views:MangaCardView />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </Grid>
+    </controls:GlassSurface>
+  </Grid>
 </UserControl>

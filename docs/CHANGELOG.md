@@ -7,10 +7,10 @@ All notable changes to Miharu are documented in this file.
 ### Added
 - **Series Metadata Editor & `ComicInfo.xml` Fields:** Extended `Series` and `ComicInfo.xml` parsing (`ComicInfoXmlParser`, `LocalLibraryScanner`) with `Year` and `Characters`, plus an idempotent SQLite v2 migration (`v002_SeriesMetadataFields`) adding `Year`, `Characters`, and `IsMetadataUserEdited`. `LocalLibraryScanner` now falls back to reading `ComicInfo.xml` from the first `.cbz`/`.zip` archive when not present in the series folder, and preserves user-edited metadata across rescans.
 - **In-View Metadata Editor Modal:** Added an **Edit Metadata** button and `GlassSurface` modal overlay on `SeriesDetailsView` (`EditMetadataViewModel`) to edit Title, Writer, Penciller, Release Year, Tags, Characters, and Summary off-thread via `LibraryOrchestrator.UpdateSeriesMetadataAsync`, with a **Reload from ComicInfo.xml** action and immediate refresh across Series Details, Library cards, and Search (now also matching `Characters` and `Year`).
-- **Responsive Auto-Fit Card Grids & Progressive Scroll Edge Fades:** Added `ResponsiveAutoFitPanel`, `AspectRatioBox` (2:3 cover aspect ratio), and non-interactive `ScrollEdgeFadeOverlay` (stepped `BackdropEffect` blur + canvas-color alpha fade) across Library, Favorites, Continue Reading, and Series Details.
+- **Responsive Auto-Fit Card Grids:** Added `ResponsiveAutoFitPanel` and `AspectRatioBox` (2:3 cover aspect ratio) across Library, Favorites, and Continue Reading so every row fills 100% of available width with zero trailing right gap.
 
 ### Changed
-- **Compact Library Top Toolbar:** Consolidated the Library header, folder breadcrumb, item count, search input, sort selector, and Rescan / Add Folder icon actions into a single ~46px floating toolbar row.
+- **3-Card Floating Glass Workspace Layout:** Structured Library, Favorites, and Continue Reading into three cohesive floating `GlassSurface` panels (Sidebar, Top Toolbar Card with Search / Sort / Rescan / Add Folder, and Main Content Card with `← Back to Folders` header and rounded scroll clipping), and simplified individual manga and folder cards inside the grid to lightweight rounded borders (`Brush.Surface.Card`) with no per-card `BackdropEffect`.
 
 ### Fixed
 - **Velopack Update Error Handling:** Replaced raw HTTP `404 (Not Found)` / network error strings in Settings → **Check for Updates** (`AppUpdateService`) with concise user-facing messages while keeping `GithubSource` download and restart-to-apply intact.

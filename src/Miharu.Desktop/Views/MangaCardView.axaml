@@ -5,11 +5,24 @@
              x:Class="Miharu.Desktop.Views.MangaCardView"
              x:DataType="vm:SeriesCardViewModel"
              ClipToBounds="False">
-  <controls:GlassSurface ClipToBounds="False"
-                         CornerRadius="{StaticResource Radius.Lg}"
-                         Padding="10"
-                         HorizontalAlignment="Stretch"
-                         IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
+  <UserControl.Styles>
+    <Style Selector="Border.manga-card">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Card}" />
+    </Style>
+    <Style Selector="Border.manga-card:pointerover">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.CardHover}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="manga-card"
+          CornerRadius="{StaticResource Radius.Card}"
+          BorderThickness="{StaticResource Border.Thin}"
+          Padding="10"
+          HorizontalAlignment="Stretch"
+          ClipToBounds="False">
     <StackPanel Spacing="{StaticResource Space.2}"
                 HorizontalAlignment="Stretch">
       <!-- 2:3 Cover Surface + Unobtrusive Favorite Toggle -->
@@ -23,7 +36,7 @@
                   VerticalAlignment="Stretch"
                   HorizontalContentAlignment="Stretch"
                   VerticalContentAlignment="Stretch">
-            <Border CornerRadius="{StaticResource Radius.Card}"
+            <Border CornerRadius="{StaticResource Radius.Md}"
                     Background="{DynamicResource Brush.Card.Placeholder}"
                     BorderBrush="{DynamicResource Brush.Border.Subtle}"
                     BorderThickness="{StaticResource Border.Thin}"
@@ -75,5 +88,5 @@
         </StackPanel>
       </Button>
     </StackPanel>
-  </controls:GlassSurface>
+  </Border>
 </UserControl>

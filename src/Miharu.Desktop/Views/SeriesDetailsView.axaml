@@ -7,7 +7,7 @@
   <Panel>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="24,24,24,44"
+      <StackPanel Margin="{StaticResource Padding.Section}"
                   Spacing="{StaticResource Space.6}"
                   MaxWidth="1040"
                   HorizontalAlignment="Stretch">
@@ -324,19 +324,6 @@
       </ItemsControl>
       </StackPanel>
     </ScrollViewer>
-
-    <!-- Non-Interactive Top & Bottom Progressive Blur + Soft Fade Overlays -->
-    <controls:ScrollEdgeFadeOverlay Edge="Top"
-                                    Height="28"
-                                    VerticalAlignment="Top"
-                                    Margin="0,0,12,0"
-                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
-
-    <controls:ScrollEdgeFadeOverlay Edge="Bottom"
-                                    Height="40"
-                                    VerticalAlignment="Bottom"
-                                    Margin="0,0,12,0"
-                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
 
     <!-- In-View GlassSurface Modal Overlay: Edit Metadata -->
     <Border IsVisible="{Binding IsEditMetadataOpen}"

@@ -2,9 +2,19 @@
 
 ## Current Status
 
-- **Milestone:** v0.1.2 (UI/UX Polish, Responsive Grid, Progressive Blur, Metadata Editor & `ComicInfo.xml`) — **Complete**
-- **Active Brief:** Implementation Brief #8 (`v0.1.2`)
-- **Overall State:** Brief #1 through Implementation Brief #8 (`v0.1.2`) complete and verified
+- **Milestone:** v0.1.2 (UI/UX Polish, 3-Card Floating Glass Layout, Responsive Grid, Metadata Editor & `ComicInfo.xml`) — **Complete**
+- **Active Brief:** Fix Brief #8.1 (`v0.1.2`)
+- **Overall State:** Brief #1 through Fix Brief #8.1 (`v0.1.2`) complete and verified
+
+## Fix Brief #8.1 (v0.1.2) Checklist
+
+- [x] **Removed `ScrollEdgeFadeOverlay`:** Deleted `ScrollEdgeFadeOverlay.cs`, removed unused `Brush.ScrollFade.Top` / `Brush.ScrollFade.Bottom` tokens from `Colors.axaml`, and stripped all scroll edge fade overlays from `LibraryView`, `FavoritesView`, `ContinueReadingView`, and `SeriesDetailsView`
+- [x] **3-Card Floating Glass Layout:** Refactored `LibraryView`, `FavoritesView`, and `ContinueReadingView` into two stacked floating `GlassSurface` cards (`Radius.GlassPanel` = `16`, `12px` outer/inter-card gap matching the Sidebar) beside the Sidebar `GlassSurface`: Top Toolbar Card (Search, Sort, Rescan, Add Folder, scan status pill) and Main Content Card (`← Back to Folders` + section/folder header + `ScrollViewer` + `ResponsiveAutoFitPanel`)
+- [x] **Lightweight Per-Card Styling (Zero Per-Card Blur):** Replaced per-card `GlassSurface` wrappers in `MangaCardView.axaml` and `SubFolderCategories` (`FolderCardButtonTheme`) with lightweight rounded borders (`Brush.Surface.Card`, hairline border, hover shadow elevation) while keeping responsive stretching and exact 2:3 `AspectRatioBox` covers
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (134/134 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.1.2.0`, zero stdout/stderr errors)
 
 ## Brief #8 (v0.1.2) Checklist
 
