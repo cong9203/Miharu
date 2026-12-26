@@ -1,5 +1,13 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Soft top/bottom alpha-fade mask for scrollable grids inside unified GlassSurface cards -->
+  <LinearGradientBrush x:Key="Brush.Scroll.OpacityMask" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0.00" Color="#00000000" />
+    <GradientStop Offset="0.09" Color="#FF000000" />
+    <GradientStop Offset="0.93" Color="#FF000000" />
+    <GradientStop Offset="1.00" Color="#00000000" />
+  </LinearGradientBrush>
+
   <!-- ScrollBar Thumb -->
   <ControlTheme x:Key="ScrollBarThumbTheme" TargetType="Thumb">
     <Setter Property="Background" Value="{DynamicResource Brush.ScrollThumb.Default}" />

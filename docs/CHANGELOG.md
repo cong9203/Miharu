@@ -10,7 +10,7 @@ All notable changes to Miharu are documented in this file.
 - **Responsive Auto-Fit Card Grids:** Added `ResponsiveAutoFitPanel` and `AspectRatioBox` (2:3 cover aspect ratio) across Library, Favorites, and Continue Reading so every row fills 100% of available width with zero trailing right gap.
 
 ### Changed
-- **3-Card Floating Glass Workspace Layout:** Structured Library, Favorites, and Continue Reading into three cohesive floating `GlassSurface` panels (Sidebar, Top Toolbar Card with Search / Sort / Rescan / Add Folder, and Main Content Card with `← Back to Folders` header and rounded scroll clipping), and simplified individual manga and folder cards inside the grid to lightweight rounded borders (`Brush.Surface.Card`) with no per-card `BackdropEffect`.
+- **Unified Floating Glass Workspace Card & True Progressive Blur:** Consolidated Library, Favorites, and Continue Reading into a single unified `GlassSurface` card beside the Sidebar with a floating single-row header inside the card, `OpacityMask` top/bottom alpha fade on the `ScrollViewer`, and transparent stepped `BackdropEffect` progressive blur strips (`ProgressiveBlurStrip`) so cards dissolve smoothly with zero opaque rectangular seams. Individual manga and folder cards inside the grid use lightweight rounded borders (`Brush.Surface.Card`) with no per-card `BackdropEffect`.
 
 ### Fixed
 - **Velopack Update Error Handling:** Replaced raw HTTP `404 (Not Found)` / network error strings in Settings → **Check for Updates** (`AppUpdateService`) with concise user-facing messages while keeping `GithubSource` download and restart-to-apply intact.

@@ -5,98 +5,107 @@
              xmlns:vm="using:Miharu.Desktop.ViewModels"
              x:Class="Miharu.Desktop.Views.FavoritesView"
              x:DataType="vm:FavoritesViewModel">
-  <Grid RowDefinitions="Auto,*"
-        RowSpacing="12"
-        Margin="12,4,12,12"
-        ClipToBounds="False">
-    <!-- Card 2: Top Header Floating Glass Card -->
-    <controls:GlassSurface Grid.Row="0"
-                           CornerRadius="{StaticResource Radius.GlassPanel}"
-                           Padding="18,12"
-                           MinHeight="54"
-                           ClipToBounds="False"
-                           IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-      <StackPanel Orientation="Horizontal"
-                  Spacing="{StaticResource Space.3}"
-                  VerticalAlignment="Center">
-        <TextBlock Text="{Binding Title}"
-                   FontSize="{StaticResource Font.Size.Title}"
-                   FontWeight="{StaticResource Font.Weight.SemiBold}"
-                   Foreground="{DynamicResource Brush.Text.Primary}"
-                   VerticalAlignment="Center" />
-        <TextBlock Text="{Binding FavoritesCountLabel}"
-                   FontSize="{StaticResource Font.Size.Caption}"
-                   Foreground="{DynamicResource Brush.Text.Muted}"
-                   VerticalAlignment="Center"
-                   Margin="0,2,0,0" />
-      </StackPanel>
-    </controls:GlassSurface>
+  <!-- Unified Favorites Floating Glass Card -->
+  <controls:GlassSurface Margin="12,4,12,12"
+                         CornerRadius="{StaticResource Radius.GlassPanel}"
+                         Padding="0"
+                         ClipToBounds="False"
+                         IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
+    <Panel>
+      <!-- Empty State -->
+      <Border IsVisible="{Binding IsEmpty}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              BoxShadow="{DynamicResource Shadow.Card}"
+              MaxWidth="440"
+              Margin="24,64,24,24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+          <controls:MiharuIcon Kind="Heart"
+                               IconSize="{StaticResource Icon.Size.Hero}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center" />
+          <TextBlock Text="No favorite series yet"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="Click the heart icon on any manga card in your Library to bookmark it here. Favorites are preserved across rescans."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+          <Button Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding GoToLibraryCommand}"
+                  HorizontalAlignment="Center">
+            <TextBlock Text="Browse Library" />
+          </Button>
+        </StackPanel>
+      </Border>
 
-    <!-- Card 3: Main Content Floating Glass Card -->
-    <controls:GlassSurface Grid.Row="1"
-                           CornerRadius="{StaticResource Radius.GlassPanel}"
-                           Padding="0"
-                           ClipToBounds="False"
-                           IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-      <Panel>
-        <!-- Empty State -->
-        <Border IsVisible="{Binding IsEmpty}"
-                Padding="{StaticResource Padding.EmptyCard}"
-                CornerRadius="{StaticResource Radius.Lg}"
-                Background="{DynamicResource Brush.Surface.Card}"
-                BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                BorderThickness="{StaticResource Border.Thin}"
-                BoxShadow="{DynamicResource Shadow.Card}"
-                MaxWidth="440"
-                Margin="24"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center">
-          <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
-            <controls:MiharuIcon Kind="Heart"
-                                 IconSize="{StaticResource Icon.Size.Hero}"
-                                 Foreground="{DynamicResource Brush.Text.Muted}"
-                                 HorizontalAlignment="Center" />
-            <TextBlock Text="No favorite series yet"
-                       FontSize="{StaticResource Font.Size.Title}"
-                       FontWeight="{StaticResource Font.Weight.SemiBold}"
-                       Foreground="{DynamicResource Brush.Text.Primary}"
-                       HorizontalAlignment="Center" />
-            <TextBlock Text="Click the heart icon on any manga card in your Library to bookmark it here. Favorites are preserved across rescans."
-                       FontSize="{StaticResource Font.Size.Body}"
-                       Foreground="{DynamicResource Brush.Text.Secondary}"
-                       TextWrapping="Wrap"
-                       TextAlignment="Center" />
-            <Button Theme="{StaticResource PrimaryButtonTheme}"
-                    Command="{Binding GoToLibraryCommand}"
-                    HorizontalAlignment="Center">
-              <TextBlock Text="Browse Library" />
-            </Button>
-          </StackPanel>
-        </Border>
+      <!-- Responsive Favorites Grid (Fills full card height with OpacityMask soft fade) -->
+      <ScrollViewer IsVisible="{Binding HasFavorites}"
+                    HorizontalScrollBarVisibility="Disabled"
+                    OpacityMask="{StaticResource Brush.Scroll.OpacityMask}">
+        <ItemsControl ItemsSource="{Binding FavoriteCards}"
+                      Margin="20,76,20,36"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
+                                               MaxItemWidth="216"
+                                               ItemSpacing="{StaticResource Card.GridSpacing}"
+                                               LineSpacing="{StaticResource Card.GridSpacing}"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SeriesCardViewModel">
+              <views:MangaCardView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
 
-        <!-- Responsive Favorites Grid -->
-        <ScrollViewer IsVisible="{Binding HasFavorites}"
-                      HorizontalScrollBarVisibility="Disabled">
-          <ItemsControl ItemsSource="{Binding FavoriteCards}"
-                        Margin="20,18,20,20"
-                        ClipToBounds="False">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                                 MaxItemWidth="216"
-                                                 ItemSpacing="{StaticResource Card.GridSpacing}"
-                                                 LineSpacing="{StaticResource Card.GridSpacing}"
-                                                 ClipToBounds="False" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:SeriesCardViewModel">
-                <views:MangaCardView />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-      </Panel>
-    </controls:GlassSurface>
-  </Grid>
+      <!-- Transparent Progressive Backdrop Blur Strips -->
+      <controls:ProgressiveBlurStrip Edge="Top"
+                                     Height="68"
+                                     VerticalAlignment="Top"
+                                     Margin="0,0,12,0"
+                                     IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+      <controls:ProgressiveBlurStrip Edge="Bottom"
+                                     Height="36"
+                                     VerticalAlignment="Bottom"
+                                     Margin="0,0,12,0"
+                                     IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+      <!-- Floating Top Header Row Inside Unified Glass Card -->
+      <Border VerticalAlignment="Top"
+              Height="58"
+              Padding="20,0"
+              Background="Transparent"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="0,0,0,1">
+        <StackPanel Orientation="Horizontal"
+                    Spacing="{StaticResource Space.3}"
+                    VerticalAlignment="Center">
+          <TextBlock Text="{Binding Title}"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     VerticalAlignment="Center" />
+          <TextBlock Text="{Binding FavoritesCountLabel}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Text.Muted}"
+                     VerticalAlignment="Center"
+                     Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
+    </Panel>
+  </controls:GlassSurface>
 </UserControl>

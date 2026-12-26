@@ -57,6 +57,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isFullscreen;
 
+    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
+    [ObservableProperty]
+    private bool _isGlassTunerOpen;
+
     public MainWindowViewModel(
         ThemeService themeService,
         DefaultDatabasePathProvider databasePathProvider,
@@ -93,6 +97,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ContinueReadingSection = new ContinueReadingViewModel(coverLoader, themeService, () => SelectSection(NavSection.Library));
         FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, themeService, () => SelectSection(NavSection.Library));
         SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider, orchestrator, folderPicker, updateService);
+        GlassTuner = new GlassTunerViewModel(themeService, () => IsGlassTunerOpen = false);
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
@@ -126,6 +131,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public ContinueReadingViewModel ContinueReadingSection { get; }
     public FavoritesViewModel FavoritesSection { get; }
     public SettingsSectionViewModel SettingsSection { get; }
+
+    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
+    public GlassTunerViewModel GlassTuner { get; }
 
     public bool HasActiveReader => _activeReader is not null;
 
@@ -208,6 +216,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void ToggleTheme() => _themeService.ToggleLightDark();
+
+    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
+    [RelayCommand]
+    private void ToggleGlassTuner() => IsGlassTunerOpen = !IsGlassTunerOpen;
 
     public void NotifyDatabaseReady()
     {
@@ -296,6 +308,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ContinueReadingSection.Dispose();
         FavoritesSection.Dispose();
         SettingsSection.Dispose();
+        GlassTuner.Dispose();
     }
 
     private void OnLibrarySeriesOpenRequested(object? sender, Series series) =>
