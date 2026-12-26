@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Extract release version
         shell: pwsh
@@ -76,10 +78,77 @@ jobs:
             --icon src/Miharu.Desktop/Assets/miharu.ico `
             --outputDir artifacts/releases
 
+      - name: Generate release notes
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_VERSION
+          $currentTag = "v$version"
+          $repo = "${{ github.repository }}"
+          $changelogPath = "docs/CHANGELOG.md"
+          $notesDir = "artifacts"
+          $notesPath = Join-Path $notesDir "release-notes.md"
+          New-Item -ItemType Directory -Path $notesDir -Force | Out-Null
+
+          $escapedVersion = [regex]::Escape($version)
+          $headingPattern = "^##\s+(?:\[v?$escapedVersion\]|v?$escapedVersion)(?:\s|$)"
+          $extracted = New-Object System.Collections.Generic.List[string]
+          $inSection = $false
+
+          if (Test-Path $changelogPath) {
+            foreach ($line in (Get-Content -Path $changelogPath -Encoding UTF8)) {
+              if (-not $inSection) {
+                if ($line -match $headingPattern) {
+                  $inSection = $true
+                }
+                continue
+              }
+
+              if ($line -match '^##\s+') {
+                break
+              }
+
+              $extracted.Add($line)
+            }
+          }
+
+          $notes = ($extracted -join "`n").Trim()
+
+          $prevTag = $null
+          $tags = @(git tag --sort=-version:refname | Where-Object { $_ -and $_ -ne $currentTag })
+          if ($tags.Count -gt 0) {
+            $prevTag = $tags[0]
+          }
+
+          if ([string]::IsNullOrWhiteSpace($notes)) {
+            Write-Host "No matching changelog section found for $version in $changelogPath; falling back to git commit history."
+            if ($prevTag) {
+              $commits = @(git log --no-merges --pretty=format:"- %s (%h)" "$prevTag..HEAD")
+            } else {
+              $commits = @(git log --no-merges -n 50 --pretty=format:"- %s (%h)")
+            }
+
+            if ($commits.Count -gt 0) {
+              $notes = "### Changes`n" + ($commits -join "`n")
+            } else {
+              $notes = "Release $currentTag."
+            }
+          } else {
+            Write-Host "Extracted release notes for $version from $changelogPath."
+          }
+
+          if ($prevTag) {
+            $notes = "$notes`n`n**Full Changelog**: https://github.com/$repo/compare/$prevTag...$currentTag"
+          }
+
+          Set-Content -Path $notesPath -Value $notes -Encoding UTF8
+          Write-Host "--- Generated release notes ($notesPath) ---"
+          Write-Host $notes
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.RELEASE_VERSION }}
           name: Miharu v${{ env.RELEASE_VERSION }}
-          generate_release_notes: true
+          body_path: artifacts/release-notes.md
+          generate_release_notes: false
           files: artifacts/releases/*
