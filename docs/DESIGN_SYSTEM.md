@@ -45,7 +45,24 @@ All tokens and control templates live in dedicated Avalonia `ResourceDictionary`
 - **Bottom Capsule Floating Pill:** Page scrubber/slider, current/total page counter, and compact mode toggles.
 - **Compact Popovers:** Reading direction, layout mode (single/double/webtoon), fit/zoom, and display settings rendered in crisp floating glass popovers anchored to the triggering pill button.
 
-## 5. Theme Rules
+## 5. Iconography & App Icon
+
+### Iconography (`MiharuIcon`)
+- All UI icons are rendered through a zero-dependency `MiharuIcon` control under `src/Miharu.Desktop/DesignSystem/` (no `Material.Icons.Avalonia` or other third-party icon packages).
+- Vector geometry uses official `@phosphor-icons/core` SVG paths with Avalonia 12.2.2 `[GeneratedStyledProperty]` properties:
+  - **Inactive / default state:** `Regular` (or `Bold` where higher optical weight is needed).
+  - **Active / selected state:** `Fill`.
+- Icon color, size, and state transitions MUST reference design tokens rather than hardcoded literals and maintain parity across Light and Dark themes.
+
+### App Icon & Branding Assets
+Miharu uses a dual-format branding asset convention under `src/Miharu.Desktop/Assets/`:
+
+| Asset | Format / Build Action | Purpose |
+| :--- | :--- | :--- |
+| `src/Miharu.Desktop/Assets/miharu.ico` | Multi-size Windows `.ico` wired via `<ApplicationIcon>` | Executable icon and Windows Taskbar icon. |
+| `src/Miharu.Desktop/Assets/miharu.png` | High-DPI PNG (`AvaloniaResource`) | Avalonia `Window.Icon`, Custom Titlebar branding, and in-app surfaces (e.g., About / Empty states). |
+
+## 6. Theme Rules
 
 - Always verify every new component in **both Light and Dark** themes.
 - Ensure specular borders stay subtle (`1px`, low-alpha white highlight on dark surfaces; crisp high-alpha white edge + subtle dark hairline on light surfaces).

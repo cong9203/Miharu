@@ -16,7 +16,12 @@ Before starting any task or proposing changes, always read:
   - `Avalonia.Themes.Fluent2`
   - `Avalonia.Themes.Simple`
   - `FluentAvalonia` (and any third-party Avalonia theme kit)
+  - `Material.Icons.Avalonia` (replaced by the zero-dependency `MiharuIcon` control below)
 - All control templates and visual tokens MUST live under `src/Miharu.Desktop/DesignSystem/`.
+- **Iconography:** Use the zero-dependency `MiharuIcon` control under `src/Miharu.Desktop/DesignSystem/` backed by official `@phosphor-icons/core` SVG paths (`Regular` & `Fill`, or `Bold` & `Fill`) with Avalonia 12.2.2 `[GeneratedStyledProperty]` instead of third-party icon packages.
+- **Branding Assets:** Keep custom application branding assets under `src/Miharu.Desktop/Assets/`:
+  - `miharu.ico` (multi-size Windows `.ico`) wired to `<ApplicationIcon>` for the executable and Windows Taskbar.
+  - `miharu.png` (high-DPI PNG `AvaloniaResource`) for `Window.Icon`, Custom Titlebar branding, and in-app surfaces (e.g., About / Empty states).
 - Use Avalonia 12.2.2 `[GeneratedStyledProperty]` for custom control styled properties where appropriate.
 - Keep compiled bindings (`AvaloniaUseCompiledBindingsByDefault=true`) enabled; always specify `x:DataType`.
 
