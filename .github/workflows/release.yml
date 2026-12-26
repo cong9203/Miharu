@@ -78,6 +78,11 @@ jobs:
             --icon src/Miharu.Desktop/Assets/miharu.ico `
             --outputDir artifacts/releases
 
+          # Release Setup .exe installer + Velopack update feed assets only (no Portable .zip)
+          Remove-Item -Path "artifacts/releases/*-Portable.zip" -Force -ErrorAction SilentlyContinue
+          Write-Host "Prepared release artifacts:"
+          Get-ChildItem -Path "artifacts/releases" | Select-Object -ExpandProperty Name
+
       - name: Generate release notes
         shell: pwsh
         run: |
