@@ -231,6 +231,63 @@ public sealed class LibraryOrchestrator : IDisposable
         }, cancellationToken);
 
     /// <summary>
+    /// Persists edited series metadata off the UI thread and broadcasts a library data change
+    /// so Series Details, Library cards, Favorites, and Search refresh immediately.
+    /// </summary>
+    public Task<Series?> UpdateSeriesMetadataAsync(
+        Guid seriesId,
+        SeriesMetadataUpdate metadata,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+
+        return Task.Run<Series?>(async () =>
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            CancellationToken ct = linkedCts.Token;
+
+            Series? updated = await _repository
+                .UpdateSeriesMetadataAsync(seriesId, metadata, DateTimeOffset.UtcNow, ct)
+                .ConfigureAwait(false);
+
+            if (updated is not null)
+            {
+                RaiseLibraryDataChanged();
+            }
+
+            return updated;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads <c>ComicInfo.xml</c> for a series from its folder or first archive off the UI thread.
+    /// </summary>
+    public Task<ComicInfoMetadata?> ReadSeriesComicInfoAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default) =>
+        Task.Run<ComicInfoMetadata?>(async () =>
+        {
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            CancellationToken ct = linkedCts.Token;
+
+            Series? series = await _repository.GetSeriesByIdAsync(seriesId, ct).ConfigureAwait(false);
+            if (series is null)
+            {
+                return null;
+            }
+
+            LibraryRoot? root = await _repository.GetLibraryRootByIdAsync(series.LibraryRootId, ct).ConfigureAwait(false);
+            if (root is null)
+            {
+                return null;
+            }
+
+            string relative = series.ExternalId.Replace('/', Path.DirectorySeparatorChar);
+            string seriesDirPath = Path.Combine(root.Path, relative);
+            return _scanner.ReadSeriesComicInfo(seriesDirPath);
+        }, cancellationToken);
+
+    /// <summary>
     /// Loads a single series along with all of its chapters and reading progress entries off the UI thread.
     /// </summary>
     public Task<SeriesDetailsSnapshot?> LoadSeriesDetailsAsync(Guid seriesId, CancellationToken cancellationToken = default) =>

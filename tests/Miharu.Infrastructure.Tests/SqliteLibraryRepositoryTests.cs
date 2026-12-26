@@ -53,7 +53,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         Assert.Equal("wal", journalMode, ignoreCase: true);
         Assert.Equal(1, foreignKeys);
-        Assert.Equal(1, migrationCount);
+        Assert.Equal(2, migrationCount);
     }
 
     [Fact]
@@ -249,5 +249,71 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         Assert.Equal(0, summaryB.TotalChapters);
         Assert.Equal(0, summaryB.CompletedChapters);
         Assert.Null(summaryB.LastReadAtUtc);
+    }
+
+    [Fact]
+    public async ValueTask UpdateSeriesMetadata_PersistsFieldsAndPreservesUserEditedFlagAcrossUpserts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Manga", @"D:\Manga", SourceType.Local, now), ct);
+
+        var inserted = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "Berserk", "Berserk", "Berserk",
+            "Original summary", "Kentaro Miura", "Kentaro Miura", "Action",
+            null, null, false, null, null, now, now,
+            Year: 1989, Characters: "Guts", IsMetadataUserEdited: false), ct);
+
+        Assert.Equal(1989, inserted.Year);
+        Assert.Equal("Guts", inserted.Characters);
+        Assert.False(inserted.IsMetadataUserEdited);
+
+        var updated = await _repository.UpdateSeriesMetadataAsync(
+            inserted.Id,
+            new SeriesMetadataUpdate(
+                Title: "Berserk Deluxe",
+                Writer: "Kentaro Miura",
+                Penciller: "Studio Gaga",
+                Year: 1990,
+                Tags: "Dark Fantasy, Seinen",
+                Characters: "Guts, Casca, Griffith",
+                Summary: "Edited summary",
+                IsMetadataUserEdited: true),
+            now.AddMinutes(5),
+            ct);
+
+        Assert.NotNull(updated);
+        Assert.Equal("Berserk Deluxe", updated.Title);
+        Assert.Equal("Berserk Deluxe", updated.SortTitle);
+        Assert.Equal("Studio Gaga", updated.Penciller);
+        Assert.Equal(1990, updated.Year);
+        Assert.Equal("Dark Fantasy, Seinen", updated.Tags);
+        Assert.Equal("Guts, Casca, Griffith", updated.Characters);
+        Assert.Equal("Edited summary", updated.Summary);
+        Assert.True(updated.IsMetadataUserEdited);
+
+        // Subsequent scanner UpsertSeriesAsync must NOT overwrite user-edited fields
+        var afterRescanUpsert = await _repository.UpsertSeriesAsync(inserted with
+        {
+            Title = "Scanner Title",
+            SortTitle = "Scanner Title",
+            Summary = "Scanner Summary",
+            Year = 1988,
+            Characters = "Scanner Char",
+            UpdatedAtUtc = now.AddMinutes(10)
+        }, ct);
+
+        Assert.Equal("Berserk Deluxe", afterRescanUpsert.Title);
+        Assert.Equal(1990, afterRescanUpsert.Year);
+        Assert.Equal("Guts, Casca, Griffith", afterRescanUpsert.Characters);
+        Assert.True(afterRescanUpsert.IsMetadataUserEdited);
+
+        // Re-running migrations on an already-migrated DB is idempotent
+        await _initializer.InitializeAsync(ct);
+        var fetched = await _repository.GetSeriesByIdAsync(inserted.Id, ct);
+        Assert.NotNull(fetched);
+        Assert.Equal("Berserk Deluxe", fetched.Title);
     }
 }

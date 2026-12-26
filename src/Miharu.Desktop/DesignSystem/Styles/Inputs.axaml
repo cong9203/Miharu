@@ -199,17 +199,20 @@
                  MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
                  MaxHeight="{TemplateBinding MaxDropDownHeight}"
                  IsLightDismissEnabled="True"
-                 VerticalOffset="4">
-            <Border Background="{DynamicResource Brush.Surface.Primary}"
-                    BorderBrush="{DynamicResource Brush.Border.Strong}"
-                    BorderThickness="{StaticResource Border.Thin}"
-                    CornerRadius="{StaticResource Radius.Md}"
-                    BoxShadow="{DynamicResource Shadow.Popover}"
-                    Padding="4">
-              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <ItemsPresenter x:Name="PART_ItemsPresenter"
-                                ItemsPanel="{TemplateBinding ItemsPanel}" />
-              </ScrollViewer>
+                 ShouldUseOverlayLayer="True"
+                 VerticalOffset="2">
+            <Border Background="Transparent" Padding="8,4,8,12">
+              <Border Background="{DynamicResource Brush.Surface.Primary}"
+                      BorderBrush="{DynamicResource Brush.Border.Strong}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Md}"
+                      BoxShadow="{DynamicResource Shadow.Popover}"
+                      Padding="4">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                  <ItemsPresenter x:Name="PART_ItemsPresenter"
+                                  ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </ScrollViewer>
+              </Border>
             </Border>
           </Popup>
         </Panel>

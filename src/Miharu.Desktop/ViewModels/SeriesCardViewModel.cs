@@ -49,6 +49,8 @@ public sealed partial class SeriesCardViewModel : ObservableObject
         Writer = series.Writer;
         Penciller = series.Penciller;
         Tags = series.Tags;
+        Year = series.Year;
+        Characters = series.Characters;
         CoverPath = series.CoverPath;
         DominantColorHex = series.DominantColorHex;
         CreatedAtUtc = series.CreatedAtUtc;
@@ -81,6 +83,10 @@ public sealed partial class SeriesCardViewModel : ObservableObject
     public string? Penciller { get; }
 
     public string? Tags { get; }
+
+    public int? Year { get; }
+
+    public string? Characters { get; }
 
     public string? CoverPath { get; }
 

@@ -11,4 +11,10 @@ public interface ILibraryScanner
     /// Incrementally scans the specified library root, preserving existing reading progress and user flags.
     /// </summary>
     Task<ScanResult> ScanAsync(LibraryRoot root, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads <c>ComicInfo.xml</c> metadata for a local series directory, checking directly inside the
+    /// series folder first and falling back to the first supported archive if present.
+    /// </summary>
+    ComicInfoMetadata? ReadSeriesComicInfo(string seriesDirectoryPath);
 }

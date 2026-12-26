@@ -61,26 +61,40 @@
       </Border>
 
       <!-- Responsive Favorites Grid -->
-      <ScrollViewer IsVisible="{Binding HasFavorites}"
-                    HorizontalScrollBarVisibility="Disabled">
-        <ItemsControl ItemsSource="{Binding FavoriteCards}"
-                      Margin="4,4,12,16"
-                      ClipToBounds="False">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal"
-                         ItemSpacing="{StaticResource Card.GridSpacing}"
-                         LineSpacing="{StaticResource Card.GridSpacing}"
-                         ClipToBounds="False" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SeriesCardViewModel">
-              <views:MangaCardView />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
+      <Panel IsVisible="{Binding HasFavorites}" ClipToBounds="False">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding FavoriteCards}"
+                        Margin="4,24,16,36"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel MinItemWidth="164"
+                                                 MaxItemWidth="216"
+                                                 ItemSpacing="{StaticResource Card.GridSpacing}"
+                                                 LineSpacing="{StaticResource Card.GridSpacing}"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SeriesCardViewModel">
+                <views:MangaCardView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <controls:ScrollEdgeFadeOverlay Edge="Top"
+                                        Height="28"
+                                        VerticalAlignment="Top"
+                                        Margin="0,0,12,0"
+                                        IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+        <controls:ScrollEdgeFadeOverlay Edge="Bottom"
+                                        Height="36"
+                                        VerticalAlignment="Bottom"
+                                        Margin="0,0,12,0"
+                                        IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+      </Panel>
     </Panel>
   </Grid>
 </UserControl>

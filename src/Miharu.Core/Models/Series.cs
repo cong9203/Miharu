@@ -20,4 +20,7 @@ public sealed record Series(
     ReadingMode? PreferredReadingMode,
     ReadingDirection? PreferredReadingDirection,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    int? Year = null,
+    string? Characters = null,
+    bool IsMetadataUserEdited = false);

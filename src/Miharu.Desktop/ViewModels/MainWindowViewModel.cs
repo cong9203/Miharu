@@ -90,7 +90,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PrimaryNavItems = [LibraryNavItem, ContinueReadingNavItem, FavoritesNavItem];
 
         LibrarySection = new LibraryViewModel(orchestrator, folderPicker, coverLoader, themeService);
-        ContinueReadingSection = new ContinueReadingViewModel(coverLoader, () => SelectSection(NavSection.Library));
+        ContinueReadingSection = new ContinueReadingViewModel(coverLoader, themeService, () => SelectSection(NavSection.Library));
         FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, themeService, () => SelectSection(NavSection.Library));
         SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider, orchestrator, folderPicker, updateService);
 
@@ -316,6 +316,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             returnSection,
             _orchestrator,
             _coverLoader,
+            _themeService,
             CloseSeriesDetails,
             OpenReaderFromSeriesDetails);
 

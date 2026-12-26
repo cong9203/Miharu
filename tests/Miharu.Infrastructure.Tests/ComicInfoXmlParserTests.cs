@@ -22,6 +22,8 @@ public sealed class ComicInfoXmlParserTests
               <Penciller>Kentaro Miura</Penciller>
               <Genre>Dark Fantasy, Action</Genre>
               <Tags>Action, Seinen, Classic</Tags>
+              <Year>1989</Year>
+              <Characters>Guts, Griffith, Casca</Characters>
               <PageCount>24</PageCount>
             </ComicInfo>
             """;
@@ -40,6 +42,8 @@ public sealed class ComicInfoXmlParserTests
         Assert.Equal("Dark Fantasy, Action", metadata.Genre);
         Assert.Equal("Action, Seinen, Classic", metadata.Tags);
         Assert.Equal(24, metadata.PageCount);
+        Assert.Equal(1989, metadata.Year);
+        Assert.Equal("Guts, Griffith, Casca", metadata.Characters);
         Assert.Equal("Dark Fantasy, Action, Seinen, Classic", metadata.GetCombinedTags());
     }
 
@@ -93,5 +97,25 @@ public sealed class ComicInfoXmlParserTests
         Assert.NotNull(metadata);
         Assert.Equal("Bonus Chapter", metadata.Title);
         Assert.Null(metadata.PageCount);
+    }
+
+    [Fact]
+    public void Parse_InvalidYear_IgnoresYearWithoutThrowing()
+    {
+        const string xml = """
+            <ComicInfo>
+              <Series>Vinland Saga</Series>
+              <Year>not-a-year</Year>
+              <Characters>Thorfinn, Askeladd</Characters>
+            </ComicInfo>
+            """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+        var metadata = _parser.Parse(stream);
+
+        Assert.NotNull(metadata);
+        Assert.Equal("Vinland Saga", metadata.Series);
+        Assert.Null(metadata.Year);
+        Assert.Equal("Thorfinn, Askeladd", metadata.Characters);
     }
 }

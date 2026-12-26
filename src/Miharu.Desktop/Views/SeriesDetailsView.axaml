@@ -4,12 +4,13 @@
              xmlns:vm="using:Miharu.Desktop.ViewModels"
              x:Class="Miharu.Desktop.Views.SeriesDetailsView"
              x:DataType="vm:SeriesDetailsViewModel">
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="{StaticResource Padding.Section}"
-                Spacing="{StaticResource Space.6}"
-                MaxWidth="1040"
-                HorizontalAlignment="Stretch">
+  <Panel>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="24,24,24,44"
+                  Spacing="{StaticResource Space.6}"
+                  MaxWidth="1040"
+                  HorizontalAlignment="Stretch">
       <!-- Top Back Navigation -->
       <Button Command="{Binding GoBackCommand}"
               HorizontalAlignment="Left"
@@ -62,12 +63,30 @@
                        Foreground="{DynamicResource Brush.Text.Primary}"
                        TextWrapping="Wrap" />
 
-            <TextBlock Text="{Binding AuthorsText}"
-                       IsVisible="{Binding HasAuthors}"
-                       FontSize="{StaticResource Font.Size.Subtitle}"
-                       FontWeight="{StaticResource Font.Weight.Medium}"
-                       Foreground="{DynamicResource Brush.Text.Secondary}"
-                       TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal"
+                        Spacing="{StaticResource Space.2}"
+                        VerticalAlignment="Center">
+              <TextBlock Text="{Binding AuthorsText}"
+                         IsVisible="{Binding HasAuthors}"
+                         FontSize="{StaticResource Font.Size.Subtitle}"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         VerticalAlignment="Center" />
+
+              <Border IsVisible="{Binding HasYear}"
+                      Background="{DynamicResource Brush.Chip.Background}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="8,2"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding YearText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+              </Border>
+            </StackPanel>
 
             <TextBlock Text="{Binding StatsText}"
                        FontSize="{StaticResource Font.Size.Caption}"
@@ -97,6 +116,36 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+
+          <!-- Characters Chips -->
+          <StackPanel Spacing="{StaticResource Space.1}"
+                      IsVisible="{Binding HasCharacters}">
+            <TextBlock Text="Characters"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Muted}" />
+            <ItemsControl ItemsSource="{Binding Characters}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Border Background="{DynamicResource Brush.Surface.Secondary}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="{StaticResource Radius.Sm}"
+                          Padding="8,3"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               Foreground="{DynamicResource Brush.Text.Secondary}" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
 
           <!-- Summary -->
           <TextBlock Text="{Binding Summary}"
@@ -138,6 +187,18 @@
                            VerticalAlignment="Center" />
               </StackPanel>
             </ToggleButton>
+
+            <Button Command="{Binding OpenEditMetadataCommand}"
+                    Padding="14,10"
+                    ToolTip.Tip="Edit series metadata">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <controls:MiharuIcon Kind="PencilSimple"
+                                     IconSize="{StaticResource Icon.Size.Md}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="Edit Metadata"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
           </StackPanel>
         </StackPanel>
       </Grid>
@@ -261,6 +322,184 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-    </StackPanel>
-  </ScrollViewer>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Non-Interactive Top & Bottom Progressive Blur + Soft Fade Overlays -->
+    <controls:ScrollEdgeFadeOverlay Edge="Top"
+                                    Height="28"
+                                    VerticalAlignment="Top"
+                                    Margin="0,0,12,0"
+                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+    <controls:ScrollEdgeFadeOverlay Edge="Bottom"
+                                    Height="40"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,12,0"
+                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+    <!-- In-View GlassSurface Modal Overlay: Edit Metadata -->
+    <Border IsVisible="{Binding IsEditMetadataOpen}"
+            Background="{DynamicResource Brush.Modal.Scrim}"
+            Padding="24">
+      <controls:GlassSurface DataContext="{Binding EditMetadata}"
+                             x:DataType="vm:EditMetadataViewModel"
+                             IsBlurEnabled="{Binding $parent[UserControl].((vm:SeriesDetailsViewModel)DataContext).IsEditMetadataOpen}"
+                             IsGlobalTransparencyEnabled="{Binding $parent[UserControl].((vm:SeriesDetailsViewModel)DataContext).IsGlassTransparencyEnabled}"
+                             CornerRadius="{StaticResource Radius.Lg}"
+                             Padding="24"
+                             MaxWidth="580"
+                             MaxHeight="660"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+          <!-- Modal Header -->
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Text="Edit Metadata"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Changes are saved locally and preserved across library rescans."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+            </StackPanel>
+
+            <Button Grid.Column="1"
+                    Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding CancelCommand}"
+                    ToolTip.Tip="Close"
+                    VerticalAlignment="Top">
+              <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+          </Grid>
+
+          <!-- Form Fields -->
+          <ScrollViewer Grid.Row="1"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="{StaticResource Space.3}" Margin="0,0,8,0">
+              <!-- Series Title -->
+              <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Text="Series Title"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBox Text="{Binding Title, Mode=TwoWay}"
+                         PlaceholderText="Enter series title" />
+              </StackPanel>
+
+              <!-- Author (Writer & Penciller) -->
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.3}">
+                <StackPanel Grid.Column="0" Spacing="{StaticResource Space.1}">
+                  <TextBlock Text="Writer / Author"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.Medium}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}" />
+                  <TextBox Text="{Binding Writer, Mode=TwoWay}"
+                           PlaceholderText="Author name" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                  <TextBlock Text="Penciller / Artist"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.Medium}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}" />
+                  <TextBox Text="{Binding Penciller, Mode=TwoWay}"
+                           PlaceholderText="Artist name" />
+                </StackPanel>
+              </Grid>
+
+              <!-- Release Year & Tags -->
+              <Grid ColumnDefinitions="132,*" ColumnSpacing="{StaticResource Space.3}">
+                <StackPanel Grid.Column="0" Spacing="{StaticResource Space.1}">
+                  <TextBlock Text="Release Year"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.Medium}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}" />
+                  <TextBox Text="{Binding YearText, Mode=TwoWay}"
+                           PlaceholderText="e.g. 2024" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                  <TextBlock Text="Tags (comma-separated)"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.Medium}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}" />
+                  <TextBox Text="{Binding Tags, Mode=TwoWay}"
+                           PlaceholderText="Action, Fantasy, Slice of Life" />
+                </StackPanel>
+              </Grid>
+
+              <!-- Characters -->
+              <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Text="Characters (comma-separated)"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBox Text="{Binding Characters, Mode=TwoWay}"
+                         PlaceholderText="Main characters..." />
+              </StackPanel>
+
+              <!-- Summary -->
+              <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Text="Summary"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBox Text="{Binding Summary, Mode=TwoWay}"
+                         PlaceholderText="Series synopsis..."
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         MinHeight="96"
+                         MaxHeight="160"
+                         VerticalContentAlignment="Top" />
+              </StackPanel>
+
+              <!-- Validation Error / Status Message -->
+              <TextBlock Text="{Binding ValidationError}"
+                         IsVisible="{Binding HasValidationError}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Status.Danger}"
+                         TextWrapping="Wrap" />
+
+              <TextBlock Text="{Binding StatusMessage}"
+                         IsVisible="{Binding HasStatusMessage}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Accent.Primary}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Footer Actions -->
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <Button Grid.Column="0"
+                    Command="{Binding ReloadFromComicInfoCommand}"
+                    HorizontalAlignment="Left"
+                    Padding="{StaticResource Padding.ButtonCompact}"
+                    ToolTip.Tip="Re-read metadata from ComicInfo.xml in the series folder or first archive">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <controls:MiharuIcon Kind="ArrowsClockwise"
+                                     IconSize="{StaticResource Icon.Size.Sm}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="Reload from ComicInfo.xml"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="{StaticResource Space.2}">
+              <Button Command="{Binding CancelCommand}"
+                      Content="Cancel" />
+              <Button Theme="{StaticResource PrimaryButtonTheme}"
+                      Command="{Binding SaveCommand}"
+                      Content="Save Changes" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </controls:GlassSurface>
+    </Border>
+  </Panel>
 </UserControl>

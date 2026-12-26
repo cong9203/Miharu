@@ -129,6 +129,10 @@
       <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
       <Setter Property="FontWeight" Value="{StaticResource Font.Weight.SemiBold}" />
     </Style>
+    <Style Selector="^.collapsed">
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0,9" />
+    </Style>
   </ControlTheme>
 
   <!-- Default ToggleButton -->

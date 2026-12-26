@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Models;
 using Miharu.Core.Sorting;
+using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 
 namespace Miharu.Desktop.ViewModels;
@@ -18,6 +19,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
 {
     private readonly LibraryOrchestrator _orchestrator;
     private readonly AsyncCoverImageLoader _coverLoader;
+    private readonly ThemeService _themeService;
     private readonly Action _navigateBack;
     private readonly Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> _openReader;
     private readonly List<Chapter> _orderedChapters = [];
@@ -54,17 +56,46 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     private bool _hasChapters;
 
+    [ObservableProperty]
+    private string _title = string.Empty;
+
+    [ObservableProperty]
+    private string? _summary;
+
+    [ObservableProperty]
+    private string? _authorsText;
+
+    [ObservableProperty]
+    private string? _yearText;
+
+    [ObservableProperty]
+    private IReadOnlyList<string> _tags = [];
+
+    [ObservableProperty]
+    private IReadOnlyList<string> _characters = [];
+
+    [ObservableProperty]
+    private bool _isGlassTransparencyEnabled = true;
+
+    [ObservableProperty]
+    private bool _isEditMetadataOpen;
+
+    [ObservableProperty]
+    private EditMetadataViewModel? _editMetadata;
+
     public SeriesDetailsViewModel(
         Series series,
         NavSection returnSection,
         LibraryOrchestrator orchestrator,
         AsyncCoverImageLoader coverLoader,
+        ThemeService themeService,
         Action navigateBack,
         Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> openReader)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(orchestrator);
         ArgumentNullException.ThrowIfNull(coverLoader);
+        ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(navigateBack);
         ArgumentNullException.ThrowIfNull(openReader);
 
@@ -72,21 +103,19 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         ReturnSection = returnSection;
         _orchestrator = orchestrator;
         _coverLoader = coverLoader;
+        _themeService = themeService;
         _navigateBack = navigateBack;
         _openReader = openReader;
 
-        Title = series.Title;
-        Summary = string.IsNullOrWhiteSpace(series.Summary) ? null : series.Summary.Trim();
-        HasSummary = !string.IsNullOrWhiteSpace(Summary);
-        AuthorsText = FormatAuthors(series.Writer, series.Penciller);
-        HasAuthors = !string.IsNullOrWhiteSpace(AuthorsText);
-        Tags = ParseTags(series.Tags);
-        HasTags = Tags.Count > 0;
         BackLabel = returnSection == NavSection.Favorites ? "Back to Favorites" : "Back to Library";
         _isFavorite = series.IsFavorite;
+        _isGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
+
+        ApplySeriesMetadata(series);
 
         _orchestrator.SeriesFavoriteChanged += OnSeriesFavoriteChanged;
         _orchestrator.LibraryDataChanged += OnLibraryDataChanged;
+        _themeService.ThemeChanged += OnThemeChanged;
 
         _ = LoadCoverAsync(series.CoverPath);
         _ = RefreshAsync();
@@ -98,19 +127,15 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
 
     public string BackLabel { get; }
 
-    public string Title { get; }
+    public bool HasSummary => !string.IsNullOrWhiteSpace(Summary);
 
-    public string? Summary { get; }
+    public bool HasAuthors => !string.IsNullOrWhiteSpace(AuthorsText);
 
-    public bool HasSummary { get; }
+    public bool HasYear => !string.IsNullOrWhiteSpace(YearText);
 
-    public string? AuthorsText { get; }
+    public bool HasTags => Tags.Count > 0;
 
-    public bool HasAuthors { get; }
-
-    public IReadOnlyList<string> Tags { get; }
-
-    public bool HasTags { get; }
+    public bool HasCharacters => Characters.Count > 0;
 
     public ObservableCollection<ChapterItemViewModel> Chapters { get; } = [];
 
@@ -135,6 +160,16 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     partial void OnHasChaptersChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyChapters));
 
     partial void OnCanStartReadingChanged(bool value) => PrimaryActionCommand.NotifyCanExecuteChanged();
+
+    partial void OnSummaryChanged(string? value) => OnPropertyChanged(nameof(HasSummary));
+
+    partial void OnAuthorsTextChanged(string? value) => OnPropertyChanged(nameof(HasAuthors));
+
+    partial void OnYearTextChanged(string? value) => OnPropertyChanged(nameof(HasYear));
+
+    partial void OnTagsChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasTags));
+
+    partial void OnCharactersChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasCharacters));
 
     partial void OnIsDescendingOrderChanged(bool value)
     {
@@ -177,6 +212,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
 
                 Series = snapshot.Series;
                 IsFavorite = snapshot.Series.IsFavorite;
+                ApplySeriesMetadata(snapshot.Series);
 
                 _orderedChapters.Clear();
                 _orderedChapters.AddRange(sorted);
@@ -233,6 +269,24 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     [RelayCommand]
     private void ToggleSortOrder() => IsDescendingOrder = !IsDescendingOrder;
 
+    [RelayCommand]
+    private void OpenEditMetadata()
+    {
+        EditMetadata = new EditMetadataViewModel(
+            Series,
+            _orchestrator,
+            OnMetadataSaved,
+            CloseEditMetadata);
+        IsEditMetadataOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseEditMetadata()
+    {
+        IsEditMetadataOpen = false;
+        EditMetadata = null;
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -243,6 +297,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         _disposed = true;
         _orchestrator.SeriesFavoriteChanged -= OnSeriesFavoriteChanged;
         _orchestrator.LibraryDataChanged -= OnLibraryDataChanged;
+        _themeService.ThemeChanged -= OnThemeChanged;
 
         CancellationTokenSource? loadCts = Interlocked.Exchange(ref _loadCts, null);
         loadCts?.Cancel();
@@ -473,17 +528,45 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         return null;
     }
 
-    private static IReadOnlyList<string> ParseTags(string? tags)
+    private void OnMetadataSaved(Series updatedSeries)
     {
-        if (string.IsNullOrWhiteSpace(tags))
+        Series = updatedSeries;
+        ApplySeriesMetadata(updatedSeries);
+        CloseEditMetadata();
+    }
+
+    private void ApplySeriesMetadata(Series series)
+    {
+        Title = series.Title;
+        Summary = string.IsNullOrWhiteSpace(series.Summary) ? null : series.Summary.Trim();
+        AuthorsText = FormatAuthors(series.Writer, series.Penciller);
+        YearText = series.Year.HasValue ? series.Year.Value.ToString(CultureInfo.InvariantCulture) : null;
+        Tags = ParseDelimitedList(series.Tags, maxItems: 12);
+        Characters = ParseDelimitedList(series.Characters, maxItems: 16);
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed)
+            {
+                IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
+            }
+        });
+    }
+
+    private static IReadOnlyList<string> ParseDelimitedList(string? raw, int maxItems)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
         {
             return [];
         }
 
-        return tags
+        return raw
             .Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(12)
+            .Take(maxItems)
             .ToArray();
     }
 }

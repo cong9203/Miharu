@@ -13,7 +13,9 @@ public sealed record ComicInfoMetadata(
     string? Penciller = null,
     string? Genre = null,
     string? Tags = null,
-    int? PageCount = null)
+    int? PageCount = null,
+    int? Year = null,
+    string? Characters = null)
 {
     /// <summary>
     /// Combines <see cref="Genre"/> and <see cref="Tags"/> into a single normalized comma-separated string, or <see langword="null"/> if empty.

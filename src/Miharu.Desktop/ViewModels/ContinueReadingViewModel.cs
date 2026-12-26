@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Models;
+using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 
 namespace Miharu.Desktop.ViewModels;
@@ -13,6 +15,7 @@ namespace Miharu.Desktop.ViewModels;
 public sealed partial class ContinueReadingViewModel : SectionViewModelBase, IDisposable
 {
     private readonly AsyncCoverImageLoader _coverLoader;
+    private readonly ThemeService _themeService;
     private readonly Action _navigateToLibrary;
     private CancellationTokenSource? _coverLoadCts;
 
@@ -20,10 +23,14 @@ public sealed partial class ContinueReadingViewModel : SectionViewModelBase, IDi
     private bool _hasItems;
 
     [ObservableProperty]
+    private bool _isGlassTransparencyEnabled = true;
+
+    [ObservableProperty]
     private string _itemCountLabel = "No reading history yet";
 
     public ContinueReadingViewModel(
         AsyncCoverImageLoader coverLoader,
+        ThemeService themeService,
         Action navigateToLibrary)
         : base(
             NavSection.ContinueReading,
@@ -31,10 +38,15 @@ public sealed partial class ContinueReadingViewModel : SectionViewModelBase, IDi
             "Pick up right where you left off.")
     {
         ArgumentNullException.ThrowIfNull(coverLoader);
+        ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(navigateToLibrary);
 
         _coverLoader = coverLoader;
+        _themeService = themeService;
         _navigateToLibrary = navigateToLibrary;
+
+        IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
+        _themeService.ThemeChanged += OnThemeChanged;
     }
 
     /// <summary>
@@ -87,7 +99,17 @@ public sealed partial class ContinueReadingViewModel : SectionViewModelBase, IDi
     [RelayCommand]
     private void GoToLibrary() => _navigateToLibrary();
 
-    public void Dispose() => CancelCoverLoads();
+    public void Dispose()
+    {
+        _themeService.ThemeChanged -= OnThemeChanged;
+        CancelCoverLoads();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+            IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled);
+    }
 
     private void CancelCoverLoads()
     {

@@ -21,6 +21,7 @@ public interface ILibraryRepository
     Task<IReadOnlyList<Series>> GetFavoriteSeriesAsync(CancellationToken cancellationToken = default);
     Task SetSeriesFavoriteAsync(Guid seriesId, bool isFavorite, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default);
     Task UpdateSeriesCoverAsync(Guid seriesId, string? coverPath, string? dominantColorHex, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default);
+    Task<Series?> UpdateSeriesMetadataAsync(Guid seriesId, SeriesMetadataUpdate metadata, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default);
     Task DeleteSeriesAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<Chapter> UpsertChapterAsync(Chapter chapter, CancellationToken cancellationToken = default);

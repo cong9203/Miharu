@@ -13,7 +13,7 @@
                   IsHitTestVisible="False"
                   Background="{TemplateBinding TransparencyBackgroundFallback}" />
           <Border Background="{TemplateBinding Background}" IsHitTestVisible="False" />
-          <VisualLayerManager>
+          <VisualLayerManager EnableOverlayLayer="True">
             <ContentPresenter x:Name="PART_ContentPresenter"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"

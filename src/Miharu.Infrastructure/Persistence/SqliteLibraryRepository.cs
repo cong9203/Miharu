@@ -117,24 +117,28 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             INSERT INTO Series (
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, CoverPath, DominantColorHex,
+                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
             )
             VALUES (
                 @Id, @LibraryRootId, @SourceType, @ExternalId, @Title, @SortTitle,
-                @Summary, @Writer, @Penciller, @Tags, @CoverPath, @DominantColorHex,
+                @Summary, @Writer, @Penciller, @Tags, @Year, @Characters, @IsMetadataUserEdited,
+                @CoverPath, @DominantColorHex,
                 @IsFavorite, @PreferredReadingMode, @PreferredReadingDirection,
                 @CreatedAtUtc, @UpdatedAtUtc
             )
             ON CONFLICT(LibraryRootId, ExternalId) DO UPDATE SET
                 SourceType = excluded.SourceType,
-                Title = excluded.Title,
-                SortTitle = excluded.SortTitle,
-                Summary = excluded.Summary,
-                Writer = excluded.Writer,
-                Penciller = excluded.Penciller,
-                Tags = excluded.Tags,
+                Title = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Title ELSE excluded.Title END,
+                SortTitle = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.SortTitle ELSE excluded.SortTitle END,
+                Summary = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Summary ELSE excluded.Summary END,
+                Writer = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Writer ELSE excluded.Writer END,
+                Penciller = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Penciller ELSE excluded.Penciller END,
+                Tags = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Tags ELSE excluded.Tags END,
+                Year = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Year ELSE excluded.Year END,
+                Characters = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Characters ELSE excluded.Characters END,
                 CoverPath = COALESCE(excluded.CoverPath, Series.CoverPath),
                 DominantColorHex = COALESCE(excluded.DominantColorHex, Series.DominantColorHex),
                 PreferredReadingMode = COALESCE(excluded.PreferredReadingMode, Series.PreferredReadingMode),
@@ -143,7 +147,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
 
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, CoverPath, DominantColorHex,
+                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
             FROM Series
@@ -164,6 +169,9 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 series.Writer,
                 series.Penciller,
                 series.Tags,
+                series.Year,
+                series.Characters,
+                IsMetadataUserEdited = series.IsMetadataUserEdited ? 1 : 0,
                 series.CoverPath,
                 series.DominantColorHex,
                 IsFavorite = series.IsFavorite ? 1 : 0,
@@ -183,7 +191,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, CoverPath, DominantColorHex,
+                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
             FROM Series
@@ -206,7 +215,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, CoverPath, DominantColorHex,
+                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
             FROM Series
@@ -231,7 +241,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, CoverPath, DominantColorHex,
+                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
             FROM Series
@@ -251,7 +262,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, CoverPath, DominantColorHex,
+                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
             FROM Series
@@ -273,7 +285,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, CoverPath, DominantColorHex,
+                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
             FROM Series
@@ -326,6 +339,62 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 UpdatedAtUtc = FormatTimestamp(updatedAtUtc)
             },
             cancellationToken: cancellationToken)).ConfigureAwait(false);
+    }
+
+    public async Task<Series?> UpdateSeriesMetadataAsync(
+        Guid seriesId,
+        SeriesMetadataUpdate metadata,
+        DateTimeOffset updatedAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        ArgumentException.ThrowIfNullOrWhiteSpace(metadata.Title);
+
+        string normalizedTitle = metadata.Title.Trim();
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        const string sql = """
+            UPDATE Series
+            SET Title = @Title,
+                SortTitle = @SortTitle,
+                Writer = @Writer,
+                Penciller = @Penciller,
+                Year = @Year,
+                Tags = @Tags,
+                Characters = @Characters,
+                Summary = @Summary,
+                IsMetadataUserEdited = @IsMetadataUserEdited,
+                UpdatedAtUtc = @UpdatedAtUtc
+            WHERE Id = @Id;
+
+            SELECT
+                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
+                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                CoverPath, DominantColorHex,
+                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
+                CreatedAtUtc, UpdatedAtUtc
+            FROM Series
+            WHERE Id = @Id;
+            """;
+
+        var row = await connection.QuerySingleOrDefaultAsync<SeriesRow>(new CommandDefinition(
+            sql,
+            new
+            {
+                Id = FormatGuid(seriesId),
+                Title = normalizedTitle,
+                SortTitle = normalizedTitle,
+                Writer = NormalizeOptional(metadata.Writer),
+                Penciller = NormalizeOptional(metadata.Penciller),
+                metadata.Year,
+                Tags = NormalizeOptional(metadata.Tags),
+                Characters = NormalizeOptional(metadata.Characters),
+                Summary = NormalizeOptional(metadata.Summary),
+                IsMetadataUserEdited = metadata.IsMetadataUserEdited ? 1 : 0,
+                UpdatedAtUtc = FormatTimestamp(updatedAtUtc)
+            },
+            cancellationToken: cancellationToken)).ConfigureAwait(false);
+
+        return row?.ToDomain();
     }
 
     public async Task DeleteSeriesAsync(Guid id, CancellationToken cancellationToken = default)
@@ -614,6 +683,9 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 s.Writer AS S_Writer,
                 s.Penciller AS S_Penciller,
                 s.Tags AS S_Tags,
+                s.Year AS S_Year,
+                s.Characters AS S_Characters,
+                s.IsMetadataUserEdited AS S_IsMetadataUserEdited,
                 s.CoverPath AS S_CoverPath,
                 s.DominantColorHex AS S_DominantColorHex,
                 s.IsFavorite AS S_IsFavorite,
@@ -705,6 +777,9 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
     private static DateTimeOffset? ParseNullableTimestamp(string? value) =>
         string.IsNullOrEmpty(value) ? null : ParseTimestamp(value);
 
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     private sealed class LibraryRootRow
     {
         public string Id { get; set; } = string.Empty;
@@ -735,6 +810,9 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         public string? Writer { get; set; }
         public string? Penciller { get; set; }
         public string? Tags { get; set; }
+        public long? Year { get; set; }
+        public string? Characters { get; set; }
+        public long IsMetadataUserEdited { get; set; }
         public string? CoverPath { get; set; }
         public string? DominantColorHex { get; set; }
         public long IsFavorite { get; set; }
@@ -760,7 +838,10 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             PreferredReadingMode is null ? null : (ReadingMode)PreferredReadingMode.Value,
             PreferredReadingDirection is null ? null : (ReadingDirection)PreferredReadingDirection.Value,
             ParseTimestamp(CreatedAtUtc),
-            ParseTimestamp(UpdatedAtUtc));
+            ParseTimestamp(UpdatedAtUtc),
+            Year is null ? null : (int)Year.Value,
+            Characters,
+            IsMetadataUserEdited != 0);
     }
 
     private sealed class ChapterRow
@@ -843,6 +924,9 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         public string? S_Writer { get; set; }
         public string? S_Penciller { get; set; }
         public string? S_Tags { get; set; }
+        public long? S_Year { get; set; }
+        public string? S_Characters { get; set; }
+        public long S_IsMetadataUserEdited { get; set; }
         public string? S_CoverPath { get; set; }
         public string? S_DominantColorHex { get; set; }
         public long S_IsFavorite { get; set; }
@@ -899,7 +983,10 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 S_PreferredReadingMode is null ? null : (ReadingMode)S_PreferredReadingMode.Value,
                 S_PreferredReadingDirection is null ? null : (ReadingDirection)S_PreferredReadingDirection.Value,
                 ParseTimestamp(S_CreatedAtUtc),
-                ParseTimestamp(S_UpdatedAtUtc)),
+                ParseTimestamp(S_UpdatedAtUtc),
+                S_Year is null ? null : (int)S_Year.Value,
+                S_Characters,
+                S_IsMetadataUserEdited != 0),
             new Chapter(
                 ParseGuid(C_Id),
                 ParseGuid(C_SeriesId),

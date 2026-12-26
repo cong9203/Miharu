@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using Miharu.Core.Abstractions;
@@ -50,10 +51,18 @@ public sealed class ComicInfoXmlParser : IMetadataParser
 
             int? pageCount = null;
             if (fields.TryGetValue("PageCount", out var rawPageCount) &&
-                int.TryParse(rawPageCount, out var parsedPageCount) &&
+                int.TryParse(rawPageCount, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedPageCount) &&
                 parsedPageCount >= 0)
             {
                 pageCount = parsedPageCount;
+            }
+
+            int? year = null;
+            if (fields.TryGetValue("Year", out var rawYear) &&
+                int.TryParse(rawYear, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedYear) &&
+                parsedYear is >= 1 and <= 9999)
+            {
+                year = parsedYear;
             }
 
             return new ComicInfoMetadata(
@@ -66,9 +75,11 @@ public sealed class ComicInfoXmlParser : IMetadataParser
                 Penciller: GetOrNull(fields, "Penciller"),
                 Genre: GetOrNull(fields, "Genre"),
                 Tags: GetOrNull(fields, "Tags"),
-                PageCount: pageCount);
+                PageCount: pageCount,
+                Year: year,
+                Characters: GetOrNull(fields, "Characters"));
         }
-        catch (XmlException)
+        catch (Exception ex) when (ex is XmlException or InvalidOperationException)
         {
             return null;
         }

@@ -189,62 +189,79 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
 
             seenSeriesExternalIds.Add(seriesExternalId);
 
-            var effectiveSeriesMetadata = seriesLevelMetadata ?? fallbackChapterMetadata;
-            var seriesTitle = !string.IsNullOrWhiteSpace(effectiveSeriesMetadata?.Series)
-                ? effectiveSeriesMetadata.Series!
-                : !string.IsNullOrWhiteSpace(seriesLevelMetadata?.Title)
-                    ? seriesLevelMetadata.Title!
-                    : existingSeries?.Title ?? seriesDirInfo.Name;
-
-            var summary = effectiveSeriesMetadata?.Summary ?? existingSeries?.Summary;
-            var writer = effectiveSeriesMetadata?.Writer ?? existingSeries?.Writer;
-            var penciller = effectiveSeriesMetadata?.Penciller ?? existingSeries?.Penciller;
-            var tags = effectiveSeriesMetadata?.GetCombinedTags() ?? existingSeries?.Tags;
-
             Series persistedSeries;
-            if (existingSeries is null)
+            if (existingSeries is { IsMetadataUserEdited: true })
             {
-                var newSeries = new Series(
-                    Id: Guid.NewGuid(),
-                    LibraryRootId: root.Id,
-                    SourceType: SourceType.Local,
-                    ExternalId: seriesExternalId,
-                    Title: seriesTitle,
-                    SortTitle: seriesTitle,
-                    Summary: summary,
-                    Writer: writer,
-                    Penciller: penciller,
-                    Tags: tags,
-                    CoverPath: null,
-                    DominantColorHex: null,
-                    IsFavorite: false,
-                    PreferredReadingMode: null,
-                    PreferredReadingDirection: null,
-                    CreatedAtUtc: now,
-                    UpdatedAtUtc: now);
-
-                persistedSeries = await _repository.UpsertSeriesAsync(newSeries, cancellationToken).ConfigureAwait(false);
-                seriesAdded++;
-            }
-            else if (HasSeriesMetadataChanged(existingSeries, seriesTitle, summary, writer, penciller, tags))
-            {
-                var updatedSeries = existingSeries with
-                {
-                    Title = seriesTitle,
-                    SortTitle = seriesTitle,
-                    Summary = summary,
-                    Writer = writer,
-                    Penciller = penciller,
-                    Tags = tags,
-                    UpdatedAtUtc = now
-                };
-
-                persistedSeries = await _repository.UpsertSeriesAsync(updatedSeries, cancellationToken).ConfigureAwait(false);
-                seriesUpdated++;
+                persistedSeries = existingSeries;
             }
             else
             {
-                persistedSeries = existingSeries;
+                var effectiveSeriesMetadata = seriesLevelMetadata
+                    ?? fallbackChapterMetadata
+                    ?? TryReadFirstUnchangedArchiveComicInfo(resolvedChapters, warnings);
+
+                var seriesTitle = !string.IsNullOrWhiteSpace(effectiveSeriesMetadata?.Series)
+                    ? effectiveSeriesMetadata.Series!
+                    : !string.IsNullOrWhiteSpace(seriesLevelMetadata?.Title)
+                        ? seriesLevelMetadata.Title!
+                        : existingSeries?.Title ?? seriesDirInfo.Name;
+
+                var summary = effectiveSeriesMetadata?.Summary ?? existingSeries?.Summary;
+                var writer = effectiveSeriesMetadata?.Writer ?? existingSeries?.Writer;
+                var penciller = effectiveSeriesMetadata?.Penciller ?? existingSeries?.Penciller;
+                var tags = effectiveSeriesMetadata?.GetCombinedTags() ?? existingSeries?.Tags;
+                var year = effectiveSeriesMetadata?.Year ?? existingSeries?.Year;
+                var characters = effectiveSeriesMetadata?.Characters ?? existingSeries?.Characters;
+
+                if (existingSeries is null)
+                {
+                    var newSeries = new Series(
+                        Id: Guid.NewGuid(),
+                        LibraryRootId: root.Id,
+                        SourceType: SourceType.Local,
+                        ExternalId: seriesExternalId,
+                        Title: seriesTitle,
+                        SortTitle: seriesTitle,
+                        Summary: summary,
+                        Writer: writer,
+                        Penciller: penciller,
+                        Tags: tags,
+                        CoverPath: null,
+                        DominantColorHex: null,
+                        IsFavorite: false,
+                        PreferredReadingMode: null,
+                        PreferredReadingDirection: null,
+                        CreatedAtUtc: now,
+                        UpdatedAtUtc: now,
+                        Year: year,
+                        Characters: characters,
+                        IsMetadataUserEdited: false);
+
+                    persistedSeries = await _repository.UpsertSeriesAsync(newSeries, cancellationToken).ConfigureAwait(false);
+                    seriesAdded++;
+                }
+                else if (HasSeriesMetadataChanged(existingSeries, seriesTitle, summary, writer, penciller, tags, year, characters))
+                {
+                    var updatedSeries = existingSeries with
+                    {
+                        Title = seriesTitle,
+                        SortTitle = seriesTitle,
+                        Summary = summary,
+                        Writer = writer,
+                        Penciller = penciller,
+                        Tags = tags,
+                        Year = year,
+                        Characters = characters,
+                        UpdatedAtUtc = now
+                    };
+
+                    persistedSeries = await _repository.UpsertSeriesAsync(updatedSeries, cancellationToken).ConfigureAwait(false);
+                    seriesUpdated++;
+                }
+                else
+                {
+                    persistedSeries = existingSeries;
+                }
             }
 
             foreach (var resolved in resolvedChapters)
@@ -299,6 +316,25 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
             ChaptersUnchanged: chaptersUnchanged,
             Duration: stopwatch.Elapsed,
             Warnings: warnings);
+    }
+
+    /// <inheritdoc />
+    public ComicInfoMetadata? ReadSeriesComicInfo(string seriesDirectoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(seriesDirectoryPath) || !Directory.Exists(seriesDirectoryPath))
+        {
+            return null;
+        }
+
+        var warnings = new List<string>();
+        var folderMetadata = TryReadDirectoryComicInfo(seriesDirectoryPath, warnings);
+        if (folderMetadata is not null)
+        {
+            return folderMetadata;
+        }
+
+        var candidates = DiscoverChapterCandidates(new DirectoryInfo(seriesDirectoryPath));
+        return TryReadFirstArchiveComicInfo(candidates, warnings);
     }
 
     /// <summary>
@@ -529,6 +565,47 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
         return new InspectedCandidate(candidate.DirectoryPageCount, metadata);
     }
 
+    private ComicInfoMetadata? TryReadFirstUnchangedArchiveComicInfo(List<ResolvedChapter> resolvedChapters, List<string> warnings)
+    {
+        var firstUnchangedArchive = resolvedChapters.FirstOrDefault(static r =>
+            r.IsUnchanged && r.Chapter.StorageType == ChapterStorageType.Archive);
+        if (firstUnchangedArchive is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var inspection = _archiveReader.Inspect(firstUnchangedArchive.Chapter.SourcePath, _metadataParser);
+            return inspection.Metadata;
+        }
+        catch (Exception ex) when (ex is ArchiveSecurityException or InvalidDataException or IOException)
+        {
+            warnings.Add($"Failed to read ComicInfo.xml from archive '{firstUnchangedArchive.Chapter.SourcePath}': {ex.Message}");
+            return null;
+        }
+    }
+
+    private ComicInfoMetadata? TryReadFirstArchiveComicInfo(List<ChapterCandidate> candidates, List<string> warnings)
+    {
+        var firstArchive = candidates.FirstOrDefault(static c => c.StorageType == ChapterStorageType.Archive);
+        if (firstArchive is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var inspection = _archiveReader.Inspect(firstArchive.SourcePath, _metadataParser);
+            return inspection.Metadata;
+        }
+        catch (Exception ex) when (ex is ArchiveSecurityException or InvalidDataException or IOException)
+        {
+            warnings.Add($"Failed to read ComicInfo.xml from archive '{firstArchive.SourcePath}': {ex.Message}");
+            return null;
+        }
+    }
+
     private ComicInfoMetadata? TryReadDirectoryComicInfo(string directoryPath, List<string> warnings)
     {
         var metadataPath = Directory.EnumerateFiles(directoryPath, "*", SearchOption.TopDirectoryOnly)
@@ -609,13 +686,17 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
         string? summary,
         string? writer,
         string? penciller,
-        string? tags) =>
+        string? tags,
+        int? year,
+        string? characters) =>
         !string.Equals(existing.Title, title, StringComparison.Ordinal) ||
         !string.Equals(existing.SortTitle, title, StringComparison.Ordinal) ||
         !string.Equals(existing.Summary, summary, StringComparison.Ordinal) ||
         !string.Equals(existing.Writer, writer, StringComparison.Ordinal) ||
         !string.Equals(existing.Penciller, penciller, StringComparison.Ordinal) ||
-        !string.Equals(existing.Tags, tags, StringComparison.Ordinal);
+        !string.Equals(existing.Tags, tags, StringComparison.Ordinal) ||
+        existing.Year != year ||
+        !string.Equals(existing.Characters, characters, StringComparison.Ordinal);
 
     private static DateTimeOffset TruncateToRoundtripUtc(DateTime utcTime)
     {

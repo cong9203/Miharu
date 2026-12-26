@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -432,7 +433,9 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         ContainsIgnoreCase(card.Title, query) ||
         ContainsIgnoreCase(card.Writer, query) ||
         ContainsIgnoreCase(card.Penciller, query) ||
-        ContainsIgnoreCase(card.Tags, query);
+        ContainsIgnoreCase(card.Tags, query) ||
+        ContainsIgnoreCase(card.Characters, query) ||
+        (card.Year.HasValue && card.Year.Value.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase));
 
     private static bool ContainsIgnoreCase(string? source, string value) =>
         !string.IsNullOrEmpty(source) && source.Contains(value, StringComparison.OrdinalIgnoreCase);

@@ -90,7 +90,12 @@ public sealed class SqliteDatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_Chapters_SeriesId ON Chapters(SeriesId);
                 CREATE INDEX IF NOT EXISTS IX_ReadingProgress_SeriesId ON ReadingProgress(SeriesId);
                 CREATE INDEX IF NOT EXISTS IX_ReadingProgress_LastReadAtUtc ON ReadingProgress(LastReadAtUtc DESC);
-                """)
+                """),
+        new(
+            Version: 2,
+            Name: "v002_SeriesMetadataFields",
+            Sql: string.Empty,
+            CustomApplyAsync: ApplySeriesMetadataFieldsMigrationAsync)
     ];
 
     public SqliteDatabaseInitializer(SqliteConnectionFactory connectionFactory)
@@ -146,10 +151,17 @@ public sealed class SqliteDatabaseInitializer
             }
 
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            await connection.ExecuteAsync(new CommandDefinition(
-                migration.Sql,
-                transaction: transaction,
-                cancellationToken: cancellationToken)).ConfigureAwait(false);
+            if (migration.CustomApplyAsync is not null)
+            {
+                await migration.CustomApplyAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            }
+            else if (!string.IsNullOrWhiteSpace(migration.Sql))
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    migration.Sql,
+                    transaction: transaction,
+                    cancellationToken: cancellationToken)).ConfigureAwait(false);
+            }
 
             await connection.ExecuteAsync(new CommandDefinition(
                 """
@@ -169,5 +181,51 @@ public sealed class SqliteDatabaseInitializer
         }
     }
 
-    private sealed record SchemaMigration(int Version, string Name, string Sql);
+    private static async Task ApplySeriesMetadataFieldsMigrationAsync(
+        SqliteConnection connection,
+        System.Data.Common.DbTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var existingColumns = (await connection.QueryAsync<TableColumnInfo>(new CommandDefinition(
+            "PRAGMA table_info(Series);",
+            transaction: transaction,
+            cancellationToken: cancellationToken)).ConfigureAwait(false))
+            .Select(static c => c.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!existingColumns.Contains("Year"))
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "ALTER TABLE Series ADD COLUMN Year INTEGER NULL;",
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+
+        if (!existingColumns.Contains("Characters"))
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "ALTER TABLE Series ADD COLUMN Characters TEXT NULL;",
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+
+        if (!existingColumns.Contains("IsMetadataUserEdited"))
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "ALTER TABLE Series ADD COLUMN IsMetadataUserEdited INTEGER NOT NULL DEFAULT 0;",
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+    }
+
+    private sealed class TableColumnInfo
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    private sealed record SchemaMigration(
+        int Version,
+        string Name,
+        string Sql,
+        Func<SqliteConnection, System.Data.Common.DbTransaction, CancellationToken, Task>? CustomApplyAsync = null);
 }

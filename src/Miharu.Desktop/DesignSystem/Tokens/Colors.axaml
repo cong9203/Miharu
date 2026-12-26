@@ -89,6 +89,19 @@
       <Color x:Key="Color.Reader.Canvas.Dark">#12141A</Color>
       <Color x:Key="Color.Reader.Canvas.PureBlack">#050507</Color>
       <Color x:Key="Color.Reader.PagePlaceholder">#E2E6EF</Color>
+
+      <!-- Scroll Edge Progressive Fade & Modal Scrim -->
+      <LinearGradientBrush x:Key="Brush.ScrollFade.Top" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#FFF5F6FA" />
+        <GradientStop Offset="0.48" Color="#CCF5F6FA" />
+        <GradientStop Offset="1.0" Color="#00F5F6FA" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Brush.ScrollFade.Bottom" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#00F5F6FA" />
+        <GradientStop Offset="0.58" Color="#C8F5F6FA" />
+        <GradientStop Offset="1.0" Color="#FFF5F6FA" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="Brush.Modal.Scrim" Color="#590F172A" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
@@ -179,6 +192,19 @@
       <Color x:Key="Color.Reader.Canvas.Dark">#12141A</Color>
       <Color x:Key="Color.Reader.Canvas.PureBlack">#050507</Color>
       <Color x:Key="Color.Reader.PagePlaceholder">#1E222D</Color>
+
+      <!-- Scroll Edge Progressive Fade & Modal Scrim -->
+      <LinearGradientBrush x:Key="Brush.ScrollFade.Top" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#FF111318" />
+        <GradientStop Offset="0.48" Color="#CC111318" />
+        <GradientStop Offset="1.0" Color="#00111318" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Brush.ScrollFade.Bottom" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#00111318" />
+        <GradientStop Offset="0.58" Color="#C8111318" />
+        <GradientStop Offset="1.0" Color="#FF111318" />
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="Brush.Modal.Scrim" Color="#8005070C" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

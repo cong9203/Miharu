@@ -19,7 +19,7 @@ namespace Miharu.Desktop.DesignSystem.Controls;
 public partial class GlassSurface : ContentControl
 {
     private static bool s_isStartupGlassDeferred;
-    private static event EventHandler? StartupDeferralChanged;
+    internal static event EventHandler? StartupDeferralChanged;
 
     private Panel? _clipHost;
     private Border? _backdropLayer;

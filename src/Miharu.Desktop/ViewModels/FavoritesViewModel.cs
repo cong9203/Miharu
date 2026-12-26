@@ -27,6 +27,9 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
     private bool _hasFavorites;
 
     [ObservableProperty]
+    private bool _isGlassTransparencyEnabled = true;
+
+    [ObservableProperty]
     private string _favoritesCountLabel = "No favorites yet";
 
     public FavoritesViewModel(
@@ -51,6 +54,7 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
 
         _orchestrator.SeriesFavoriteChanged += OnSeriesFavoriteChanged;
         _themeService.ThemeChanged += OnThemeChanged;
+        IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
     }
 
     /// <summary>
@@ -193,6 +197,7 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
         Dispatcher.UIThread.Post(() =>
         {
             bool enabled = _themeService.IsGlassTransparencyEnabled;
+            IsGlassTransparencyEnabled = enabled;
             foreach (SeriesCardViewModel card in FavoriteCards)
             {
                 card.IsGlassTransparencyEnabled = enabled;

@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
 using System.Reflection;
 using Velopack;
 using Velopack.Sources;
@@ -74,9 +77,65 @@ public sealed class AppUpdateService
                 _pendingUpdate = null;
                 return new UpdateCheckResult(
                     IsUpdateAvailable: false,
-                    StatusMessage: $"Could not check for updates: {ex.Message}");
+                    StatusMessage: FormatUpdateError(ex));
             }
         }, cancellationToken);
+
+    /// <summary>
+    /// Converts raw network or Velopack exceptions into concise, user-friendly status messages
+    /// without exposing raw HTTP status lines or stack details.
+    /// </summary>
+    public static string FormatUpdateError(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        if (FindInnerException<HttpRequestException>(exception) is { } httpEx)
+        {
+            if (httpEx.StatusCode == HttpStatusCode.NotFound ||
+                httpEx.Message.Contains("404", StringComparison.Ordinal))
+            {
+                return "No published release was found yet for this update channel.";
+            }
+
+            if (httpEx.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            {
+                return "GitHub rate limit reached. Please try again in a few minutes.";
+            }
+
+            return "Unable to reach GitHub Releases. Check your internet connection and try again.";
+        }
+
+        if (FindInnerException<SocketException>(exception) is not null ||
+            exception is TaskCanceledException or TimeoutException)
+        {
+            return "Unable to reach GitHub Releases. Check your internet connection and try again.";
+        }
+
+        if (exception.Message.Contains("404", StringComparison.Ordinal) ||
+            exception.Message.Contains("Not Found", StringComparison.OrdinalIgnoreCase))
+        {
+            return "No published release was found yet for this update channel.";
+        }
+
+        return "Could not complete the update check right now. Please try again later.";
+    }
+
+    private static TException? FindInnerException<TException>(Exception exception)
+        where TException : Exception
+    {
+        Exception? current = exception;
+        while (current is not null)
+        {
+            if (current is TException matched)
+            {
+                return matched;
+            }
+
+            current = current.InnerException;
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Downloads the pending update package off the UI thread and restarts Miharu to apply it.
@@ -114,6 +173,6 @@ public sealed class AppUpdateService
             return clean.StartsWith('v') ? clean : $"v{clean}";
         }
 
-        return "v0.1.0";
+        return "v0.1.2";
     }
 }

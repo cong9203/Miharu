@@ -60,21 +60,26 @@
       </Border>
 
       <!-- Continue Reading Grid -->
-      <ScrollViewer IsVisible="{Binding HasItems}"
-                    HorizontalScrollBarVisibility="Disabled">
-        <ItemsControl ItemsSource="{Binding Items}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal"
-                         ItemSpacing="{StaticResource Card.GridSpacing}"
-                         LineSpacing="{StaticResource Card.GridSpacing}" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ContinueReadingCardViewModel">
-              <Button Theme="{StaticResource ContinueCardButtonTheme}"
-                      Width="{StaticResource Card.ContinueWidth}"
-                      Command="{Binding ResumeCommand}">
+      <Panel IsVisible="{Binding HasItems}" ClipToBounds="False">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Items}"
+                        Margin="4,24,16,36"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel MinItemWidth="300"
+                                                 MaxItemWidth="440"
+                                                 ItemSpacing="{StaticResource Card.GridSpacing}"
+                                                 LineSpacing="{StaticResource Card.GridSpacing}"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ContinueReadingCardViewModel">
+                <Button Theme="{StaticResource ContinueCardButtonTheme}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        Command="{Binding ResumeCommand}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.3}">
                   <!-- 2:3 Cover Thumbnail -->
                   <Border Grid.Column="0"
@@ -136,8 +141,21 @@
               </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <controls:ScrollEdgeFadeOverlay Edge="Top"
+                                        Height="28"
+                                        VerticalAlignment="Top"
+                                        Margin="0,0,12,0"
+                                        IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+        <controls:ScrollEdgeFadeOverlay Edge="Bottom"
+                                        Height="36"
+                                        VerticalAlignment="Bottom"
+                                        Margin="0,0,12,0"
+                                        IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+      </Panel>
     </Panel>
   </Grid>
 </UserControl>

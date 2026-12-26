@@ -2,6 +2,21 @@
 
 All notable changes to Miharu are documented in this file.
 
+## [0.1.2] - 2026-12-26
+
+### Added
+- **Series Metadata Editor & `ComicInfo.xml` Fields:** Extended `Series` and `ComicInfo.xml` parsing (`ComicInfoXmlParser`, `LocalLibraryScanner`) with `Year` and `Characters`, plus an idempotent SQLite v2 migration (`v002_SeriesMetadataFields`) adding `Year`, `Characters`, and `IsMetadataUserEdited`. `LocalLibraryScanner` now falls back to reading `ComicInfo.xml` from the first `.cbz`/`.zip` archive when not present in the series folder, and preserves user-edited metadata across rescans.
+- **In-View Metadata Editor Modal:** Added an **Edit Metadata** button and `GlassSurface` modal overlay on `SeriesDetailsView` (`EditMetadataViewModel`) to edit Title, Writer, Penciller, Release Year, Tags, Characters, and Summary off-thread via `LibraryOrchestrator.UpdateSeriesMetadataAsync`, with a **Reload from ComicInfo.xml** action and immediate refresh across Series Details, Library cards, and Search (now also matching `Characters` and `Year`).
+- **Responsive Auto-Fit Card Grids & Progressive Scroll Edge Fades:** Added `ResponsiveAutoFitPanel`, `AspectRatioBox` (2:3 cover aspect ratio), and non-interactive `ScrollEdgeFadeOverlay` (stepped `BackdropEffect` blur + canvas-color alpha fade) across Library, Favorites, Continue Reading, and Series Details.
+
+### Changed
+- **Compact Library Top Toolbar:** Consolidated the Library header, folder breadcrumb, item count, search input, sort selector, and Rescan / Add Folder icon actions into a single ~46px floating toolbar row.
+
+### Fixed
+- **Velopack Update Error Handling:** Replaced raw HTTP `404 (Not Found)` / network error strings in Settings → **Check for Updates** (`AppUpdateService`) with concise user-facing messages while keeping `GithubSource` download and restart-to-apply intact.
+- **Square White Corners on `ComboBox` & `ToolTip`:** Added transparent `PopupRoot` and `OverlayPopupHost` templates, enabled `Win32PlatformOptions.OverlayPopups = true` and `ShouldUseOverlayLayer="True"` on `ComboBox` popups, and added outer shadow padding so rounded popups and tooltips render cleanly in Light and Dark modes.
+- **Collapsed Sidebar Alignment:** Centered the app icon, expand toggle, navigation icons, and Settings icon horizontally when the Sidebar is collapsed.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

@@ -223,7 +223,7 @@ public sealed partial class SettingsSectionViewModel : SectionViewModelBase, IDi
         }
         catch (Exception ex)
         {
-            UpdateStatusText = $"Update failed: {ex.Message}";
+            UpdateStatusText = AppUpdateService.FormatUpdateError(ex);
             IsInstallingUpdate = false;
         }
     }

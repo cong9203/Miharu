@@ -2,9 +2,24 @@
 
 ## Current Status
 
-- **Milestone:** v0.1.0 (Core Offline Manga Reader) — **Complete**
-- **Active Brief:** Release Audit — Finalize Miharu `v0.1.0`
-- **Overall State:** Brief #1 through Fix Brief #7.2 and v0.1.0 Release Audit complete and verified
+- **Milestone:** v0.1.2 (UI/UX Polish, Responsive Grid, Progressive Blur, Metadata Editor & `ComicInfo.xml`) — **Complete**
+- **Active Brief:** Implementation Brief #8 (`v0.1.2`)
+- **Overall State:** Brief #1 through Implementation Brief #8 (`v0.1.2`) complete and verified
+
+## Brief #8 (v0.1.2) Checklist
+
+- [x] **Version & Velopack Update Hardening (`v0.1.2`):** Bumped `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` to `0.1.2` / `0.1.2.0` in `Directory.Build.props`; hardened `AppUpdateService` (`GithubSource` -> `https://github.com/cong9203/Miharu`) and `SettingsSectionViewModel` with `FormatUpdateError` so HTTP `404 (Not Found)`, GitHub rate limits, network errors, and unpacked dev runs show concise user-friendly status messages instead of raw HTTP error text while keeping download + restart-to-apply intact
+- [x] **Responsive Auto-Fit Card Grid & 2:3 Aspect Ratio:** Added `ResponsiveAutoFitPanel` (`MinItemWidth="164"`, `MaxItemWidth="216"`, even full-width stretching) and `AspectRatioBox` (`2:3` dynamic height) under `DesignSystem/Controls/`, replacing fixed-width `WrapPanel` layouts across `LibraryView` (`SubFolderCategories` + `SeriesCards`), `FavoritesView`, and `ContinueReadingView` to eliminate trailing right gaps
+- [x] **Progressive Blur & Soft Fade Scroll Edges:** Added reusable non-interactive `ScrollEdgeFadeOverlay` (stepped `Visual.BackdropEffect` blur strips strictly gated by `IsGlassTransparencyEnabled` and visibility, layered under Light/Dark `Brush.ScrollFade.Top` / `Brush.ScrollFade.Bottom` gradients) across `LibraryView`, `FavoritesView`, `ContinueReadingView`, and `SeriesDetailsView`
+- [x] **Compact Single-Row Library Top Toolbar:** Replaced the stacked Library header + subtitle + action rows with a single ~46px floating toolbar row (`Library` or `← Back to Folders · <Folder>` pill breadcrumb + inline item count + scan status pill on the left; compact Search, Sort `ComboBox`, Rescan icon button, and Add Folder primary icon button on the right)
+- [x] **Transparent Popups, ToolTips & Collapsed Sidebar Alignment:** Added Zero-Theme `PopupRoot` and `OverlayPopupHost` `ControlTheme` templates (`Background="Transparent"`, `TransparencyLevelHint="Transparent"`), enabled `Win32PlatformOptions.OverlayPopups = true` and `ShouldUseOverlayLayer="True"` on `ComboBox` `PART_Popup` with outer shadow padding on `ToolTip` and `ComboBox` dropdowns (eliminating square white corners in Light & Dark modes), and centered all collapsed Sidebar icons via `NavItemButtonTheme.collapsed`
+- [x] **Metadata Model, SQLite v2 Migration & `ComicInfo.xml`:** Extended `Series` and `ComicInfoMetadata` with `Year`, `Characters`, and `IsMetadataUserEdited`; added idempotent SQLite migration `v002_SeriesMetadataFields` and `ILibraryRepository.UpdateSeriesMetadataAsync` (with `ON CONFLICT` protection for user-edited series); enhanced `ComicInfoXmlParser` and `LocalLibraryScanner` to read `ComicInfo.xml` from both series folders and the first `.cbz`/`.zip` archive while preserving user edits across rescans
+- [x] **Metadata Editor Modal & Extended Search:** Added `PencilSimple` icon, `Year` badge and `Characters` chips on `SeriesDetailsView`, an in-view `GlassSurface` **Edit Metadata** modal (`EditMetadataViewModel`) with **Reload from ComicInfo.xml** support and off-thread `LibraryOrchestrator.UpdateSeriesMetadataAsync`, and extended Library search to match `Characters` and `Year`
+- [x] Added xUnit v3 tests covering `ComicInfoXmlParser` (`Year`, `Characters`, invalid year), `LocalLibraryScanner` (folder + archive `ComicInfo.xml` and `IsMetadataUserEdited` preservation across rescans), and `SqliteLibraryRepository` (idempotent v2 migration and `UpdateSeriesMetadataAsync`)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (134/134 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.1.2.0`, zero stdout/stderr errors)
 
 ## v0.1.0 Release Audit Checklist
 
@@ -207,7 +222,7 @@
 
 ## Active Tasks
 
-- **v0.1.0 (Core Offline Manga Reader) complete and verified** (131/131 xUnit v3 tests passing, 0 warnings, 0 errors, Release publish & smoke test verified). Ready for manual `v0.1.0` release tag and future v0.3.0 Online Sources planning.
+- **v0.1.2 (UI/UX Polish, Responsive Grid, Progressive Blur, Metadata Editor & `ComicInfo.xml`) complete and verified** (134/134 xUnit v3 tests passing, 0 warnings, 0 errors, Release smoke test verified). Ready for manual `v0.1.2` release tag after visual verification.
 
 ## Risks & Watchlist
 

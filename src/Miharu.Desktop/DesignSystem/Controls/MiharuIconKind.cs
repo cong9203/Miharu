@@ -38,5 +38,6 @@ public enum MiharuIconKind
     Rows,
     SkipBack,
     SkipForward,
-    ArrowsDownUp
+    ArrowsDownUp,
+    PencilSimple
 }

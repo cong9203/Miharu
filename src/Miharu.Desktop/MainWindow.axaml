@@ -126,7 +126,7 @@
               <!-- Collapsed Header -->
               <StackPanel IsVisible="{Binding IsSidebarCollapsed}"
                           Spacing="{StaticResource Space.2}"
-                          HorizontalAlignment="Center"
+                          HorizontalAlignment="Stretch"
                           Margin="0,2,0,0">
                 <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
                        Width="22"
@@ -138,10 +138,13 @@
                 <Button Theme="{StaticResource IconButtonTheme}"
                         Command="{Binding ToggleSidebarCommand}"
                         ToolTip.Tip="Expand sidebar"
-                        HorizontalAlignment="Center">
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Padding="0,7">
                   <controls:MiharuIcon Kind="SidebarSimple"
                                        IsFilled="False"
-                                       IconSize="{StaticResource Icon.Size.Md}" />
+                                       IconSize="{StaticResource Icon.Size.Md}"
+                                       HorizontalAlignment="Center" />
                 </Button>
               </StackPanel>
 
@@ -161,9 +164,12 @@
                 <DataTemplate x:DataType="vm:NavItemViewModel">
                   <Button Theme="{StaticResource NavItemButtonTheme}"
                           Classes.active="{Binding IsSelected}"
+                          Classes.collapsed="{Binding !IsExpanded}"
                           Command="{Binding SelectCommand}"
                           ToolTip.Tip="{Binding Title}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="{StaticResource Space.3}"
+                                HorizontalAlignment="Center">
                       <controls:MiharuIcon Kind="{Binding Icon}"
                                            IsFilled="{Binding IsSelected}"
                                            IconSize="{StaticResource Icon.Size.Md}"
@@ -188,9 +194,12 @@
                       DataContext="{Binding SettingsNavItem}"
                       x:DataType="vm:NavItemViewModel"
                       Classes.active="{Binding IsSelected}"
+                      Classes.collapsed="{Binding !IsExpanded}"
                       Command="{Binding SelectCommand}"
                       ToolTip.Tip="{Binding Title}">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="{StaticResource Space.3}"
+                            HorizontalAlignment="Center">
                   <controls:MiharuIcon Kind="{Binding Icon}"
                                        IsFilled="{Binding IsSelected}"
                                        IconSize="{StaticResource Icon.Size.Md}"
