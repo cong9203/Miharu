@@ -68,6 +68,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ContinueReadingSection = new ContinueReadingViewModel(coverLoader, () => SelectSection(NavSection.Library));
         FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, () => SelectSection(NavSection.Library));
         SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider, orchestrator, folderPicker);
+        // TODO: Temporary glass tuner — remove once values are finalized.
+        GlassTuner = new GlassTunerViewModel(themeService);
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
@@ -95,6 +97,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public ContinueReadingViewModel ContinueReadingSection { get; }
     public FavoritesViewModel FavoritesSection { get; }
     public SettingsSectionViewModel SettingsSection { get; }
+
+    // TODO: Temporary glass tuner — remove once values are finalized.
+    public GlassTunerViewModel GlassTuner { get; }
 
     public double SidebarWidth => IsSidebarCollapsed ? CollapsedSidebarWidth : ExpandedSidebarWidth;
 
@@ -241,5 +246,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         IsDarkTheme = _themeService.IsDarkTheme;
         IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
+        GlassTuningOptions.Shared.ApplyThemeDefaultsIfUnmodified(IsDarkTheme);
     }
 }

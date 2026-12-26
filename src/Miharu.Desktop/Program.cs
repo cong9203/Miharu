@@ -1,4 +1,5 @@
 using Avalonia;
+using LiquidGlassAvaloniaUI;
 
 namespace Miharu.Desktop;
 
@@ -14,5 +15,6 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .UseLiquidGlassDefaults()
             .LogToTrace();
 }

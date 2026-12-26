@@ -5,7 +5,7 @@ Miharu uses an **Internal Floating Glass** aesthetic crafted for consistent, cri
 ## 1. Visual Direction
 
 - **Zero-Theme Base:** All control templates and visual tokens live under `src/Miharu.Desktop/DesignSystem/` with zero reliance on `Avalonia.Themes.Fluent`, `Fluent2`, `Simple`, `FluentAvalonia`, or `Material.Icons.Avalonia`.
-- **Internal Floating Glass:** Translucent floating panels (Sidebar, Top/Bottom Reader Pills, Popovers) layered over a soft, subtly tinted canvas. Glass effects are rendered internally within Avalonia/Skia so appearance stays consistent across Windows 10 and Windows 11 without relying solely on OS Mica/Acrylic. Live blur is disabled whenever a surface is hidden, collapsed, or glass transparency is turned off.
+- **Internal Floating Glass:** Translucent floating panels (Sidebar, scan status pill, Top/Bottom Reader Pills, Popovers) layered over a soft, subtly tinted canvas. Glass surfaces wrap **`LiquidGlassAvaloniaUI`** (`LiquidGlassSurface` inside `GlassSurface`, initialized via `.UseLiquidGlassDefaults()`) for physically-based GPU liquid glass (G² continuous corners, Snell refraction, specular glare, and cast shadow) that stays consistent across Windows 10 and Windows 11 without relying on OS Mica/Acrylic. Live blur is automatically disabled whenever a surface is hidden, collapsed, startup-deferred during Frame 1 uncloak, or glass transparency is turned off.
 - **Borderless Custom Titlebar:** Clean integrated chrome preserving native Windows 11 rounded corners, Aero Snap, and edge resizing via `WindowDecorations="BorderOnly"`, `ExtendClientAreaToDecorationsHint="True"`, and `ExtendClientAreaTitleBarHeightHint="-1"` (never `None`).
 - **Light & Dark Mode:** First-class parity for both themes (`Light` and `Dark`), plus `Default` following the system preference.
 
@@ -59,8 +59,8 @@ Miharu uses a dual-format branding asset convention under `src/Miharu.Desktop/As
 
 | Asset | Format / Build Action | Purpose |
 | :--- | :--- | :--- |
-| `src/Miharu.Desktop/Assets/miharu.ico` | Multi-size Windows `.ico` wired via `<ApplicationIcon>` | Executable icon and Windows Taskbar icon. |
-| `src/Miharu.Desktop/Assets/miharu.png` | High-DPI PNG (`AvaloniaResource`) | Avalonia `Window.Icon`, Custom Titlebar branding, and in-app surfaces (e.g., About / Empty states). |
+| `src/Miharu.Desktop/Assets/miharu.ico` | Multi-size Windows `.ico` wired via `<ApplicationIcon>` and `<AvaloniaResource>` | Executable icon, `Window.Icon`, and crisp DPI-matched Windows Taskbar icon. |
+| `src/Miharu.Desktop/Assets/miharu.png` | High-DPI PNG (`AvaloniaResource`) | Custom Titlebar branding (`RenderOptions.BitmapInterpolationMode="HighQuality"`, `UseLayoutRounding="True"`) and in-app surfaces (e.g., About / Empty states). |
 
 ## 6. Theme Rules
 

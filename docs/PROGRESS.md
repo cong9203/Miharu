@@ -3,8 +3,20 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #6 — Library Grid, Manga Cards, Folder Picker & Background Scan UI
-- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, Brief #5, and Brief #6 complete and verified
+- **Active Brief:** Implementation Brief #6.1 — `LiquidGlassAvaloniaUI` Integration, Temporary Glass Tuner, Crisp App Icons & Code-Style Cleanup
+- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, Brief #5, Brief #6, and Brief #6.1 complete and verified
+
+## Brief #6.1 Checklist
+
+- [x] `LiquidGlassAvaloniaUI` (`1.2.0`) Integration: Added centrally in `Directory.Packages.props` and `Miharu.Desktop.csproj`, configured `.UseLiquidGlassDefaults()` in `Program.cs`, and upgraded `GlassSurface` (`GlassSurface.cs` / `GlassSurface.axaml`) to wrap `LiquidGlassSurface` with exact G² continuous rounded corners, automatic live-blur gating when hidden/collapsed/disabled, and `SetStartupGlassDeferral` until after Frame 1 uncloak
+- [x] Temporary Removable Glass Tuning Panel: Added `GlassTuningOptions`, `GlassTunerViewModel`, and collapsible `GlassTunerPanel` drawer in `MainWindow` (clearly marked `// TODO: Temporary glass tuner — remove once values are finalized`) exposing all 30 configurable `LiquidGlassSurface` properties live with Reset Defaults and Copy Values (XAML to clipboard)
+- [x] Crisp Taskbar & Titlebar Icons: Wired `MainWindow.Icon` to `avares://Miharu.Desktop/Assets/miharu.ico` (`<AvaloniaResource>` + `<ApplicationIcon>`) for DPI-exact Windows Taskbar rendering and set `UseLayoutRounding="True"` alongside `RenderOptions.BitmapInterpolationMode="HighQuality"` on the Titlebar `miharu.png` image
+- [x] `LruPageCache.cs` Cleanup: Resolved `IDE0028` (collection expression `[]`), `IDE0059` (removed redundant `= null` on `out` variable `removed`), and `IDE0340` (`nameof(LruPageCache<>)`)
+- [x] Updated `AGENTS.md` and `docs/DESIGN_SYSTEM.md` to document `LiquidGlassAvaloniaUI` and dual-asset icon rules
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Brief #6 Checklist
 

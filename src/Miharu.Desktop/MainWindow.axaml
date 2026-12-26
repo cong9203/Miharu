@@ -1,11 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+        xmlns:views="using:Miharu.Desktop.Views"
         xmlns:vm="using:Miharu.Desktop.ViewModels"
         x:Class="Miharu.Desktop.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Miharu"
-        Icon="avares://Miharu.Desktop/Assets/miharu.png"
+        Icon="avares://Miharu.Desktop/Assets/miharu.ico"
         Width="1180"
         Height="740"
         MinWidth="760"
@@ -48,6 +49,7 @@
                    Width="20"
                    Height="20"
                    RenderOptions.BitmapInterpolationMode="HighQuality"
+                   UseLayoutRounding="True"
                    VerticalAlignment="Center"
                    IsHitTestVisible="False" />
 
@@ -59,10 +61,21 @@
                        IsHitTestVisible="False" />
           </StackPanel>
 
-          <!-- Right: Theme Toggle + Native-style Caption Buttons -->
+          <!-- Right: Temporary Glass Tuner Toggle + Theme Toggle + Native-style Caption Buttons -->
           <StackPanel Grid.Column="2"
                       Orientation="Horizontal"
                       VerticalAlignment="Stretch">
+            <!-- TODO: Temporary glass tuner — remove once values are finalized. -->
+            <Button Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding GlassTuner.ToggleOpenCommand}"
+                    ToolTip.Tip="Toggle Glass Tuner (Temporary)"
+                    Margin="0,0,2,0"
+                    VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="SlidersHorizontal"
+                                   IsFilled="{Binding GlassTuner.IsOpen}"
+                                   IconSize="{StaticResource Icon.Size.Md}" />
+            </Button>
+
             <Button Theme="{StaticResource IconButtonTheme}"
                     Command="{Binding ToggleThemeCommand}"
                     ToolTip.Tip="{Binding ThemeToggleTooltip}"
@@ -167,8 +180,15 @@
         </controls:GlassSurface>
 
         <!-- Content Area -->
-        <ContentControl Grid.Column="1"
-                        Content="{Binding CurrentSection}" />
+        <Panel Grid.Column="1">
+          <ContentControl Content="{Binding CurrentSection}" />
+
+          <!-- TODO: Temporary glass tuner — remove once values are finalized. -->
+          <views:GlassTunerPanel DataContext="{Binding GlassTuner}"
+                                 IsVisible="{Binding IsOpen}"
+                                 HorizontalAlignment="Right"
+                                 VerticalAlignment="Stretch" />
+        </Panel>
       </Grid>
     </Grid>
   </Panel>

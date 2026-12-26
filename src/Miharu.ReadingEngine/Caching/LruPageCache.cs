@@ -9,7 +9,7 @@ public sealed class LruPageCache<TPage> : IDisposable
     where TPage : IDisposable
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<PageCacheKey, CacheEntry<TPage>> _entries = new();
+    private readonly Dictionary<PageCacheKey, CacheEntry<TPage>> _entries = [];
     private readonly LinkedList<CacheEntry<TPage>> _lruOrder = new();
     private readonly int _maxCachedPages;
     private readonly long? _maxMemoryBytes;
@@ -118,7 +118,7 @@ public sealed class LruPageCache<TPage> : IDisposable
     /// </summary>
     public bool Remove(PageCacheKey key)
     {
-        CacheEntry<TPage>? removed = null;
+        CacheEntry<TPage>? removed;
 
         lock (_gate)
         {
@@ -223,7 +223,7 @@ public sealed class LruPageCache<TPage> : IDisposable
         if (isDisposed)
         {
             page.Dispose();
-            throw new ObjectDisposedException(nameof(LruPageCache<TPage>));
+            throw new ObjectDisposedException(nameof(LruPageCache<>));
         }
 
         ReleaseEntries(toRelease);

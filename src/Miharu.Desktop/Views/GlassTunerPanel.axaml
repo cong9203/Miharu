@@ -1,0 +1,411 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.GlassTunerPanel"
+             x:DataType="vm:GlassTunerViewModel">
+  <!-- TODO: Temporary glass tuner — remove once values are finalized. -->
+  <Border Width="336"
+          Margin="{StaticResource Margin.Sidebar}"
+          CornerRadius="{StaticResource Radius.Lg}"
+          Background="{DynamicResource Brush.Surface.Primary}"
+          BorderBrush="{DynamicResource Brush.Border.Strong}"
+          BorderThickness="{StaticResource Border.Thin}"
+          BoxShadow="{DynamicResource Shadow.Popover}">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <!-- Header -->
+      <Border Grid.Row="0"
+              Padding="{StaticResource Padding.GlassPanel}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+              <controls:MiharuIcon Kind="SlidersHorizontal"
+                                   IsFilled="True"
+                                   IconSize="{StaticResource Icon.Size.Sm}"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="Glass Tuner (Temp)"
+                         FontSize="{StaticResource Font.Size.CardTitle}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="Live LiquidGlassSurface parameters"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       Foreground="{DynamicResource Brush.Text.Muted}" />
+          </StackPanel>
+
+          <Button Grid.Column="1"
+                  Theme="{StaticResource IconButtonTheme}"
+                  Command="{Binding CloseCommand}"
+                  ToolTip.Tip="Close Glass Tuner"
+                  VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- Scrollable Parameter Groups -->
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="{StaticResource Padding.GlassPanel}" Spacing="{StaticResource Space.4}">
+          <!-- 1. Preset & Geometry -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="PRESET &amp; GEOMETRY"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+
+            <Grid ColumnDefinitions="*,150" ColumnSpacing="{StaticResource Space.2}">
+              <TextBlock Grid.Column="0" Text="Preset" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding Presets}" SelectedItem="{Binding Options.Preset, Mode=TwoWay}" MinHeight="30" Padding="8,4" />
+            </Grid>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="CornerSmoothing" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.CornerSmoothing, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding Options.CornerSmoothing, Mode=TwoWay}" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+              <TextBlock Grid.Column="0" Text="IsInteractive" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
+              <ToggleButton Grid.Column="1" IsChecked="{Binding Options.IsInteractive, Mode=TwoWay}" MinWidth="68" Padding="8,4">
+                <TextBlock Text="On" FontSize="{StaticResource Font.Size.Caption}" />
+              </ToggleButton>
+            </Grid>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="InteractiveScaleDip" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.InteractiveScaleDip, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="20" Value="{Binding Options.InteractiveScaleDip, Mode=TwoWay}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 2. Blur & Tint -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="BLUR &amp; TINT"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="BlurRadius" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.BlurRadius, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="64" Value="{Binding Options.BlurRadius, Mode=TwoWay}" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+              <TextBlock Grid.Column="0" Text="BlurEdge" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
+              <ToggleButton Grid.Column="1" IsChecked="{Binding Options.BlurEdge, Mode=TwoWay}" MinWidth="68" Padding="8,4">
+                <TextBlock Text="On" FontSize="{StaticResource Font.Size.Caption}" />
+              </ToggleButton>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,130" ColumnSpacing="{StaticResource Space.2}">
+              <TextBlock Grid.Column="0" Text="Tint (ARGB Hex)" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Text="{Binding Options.TintHex, Mode=TwoWay}" MinHeight="30" Padding="8,4" FontSize="{StaticResource Font.Size.Caption}" />
+            </Grid>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="Tint Alpha" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.TintAlpha, StringFormat={}{0:F0}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="255" Value="{Binding Options.TintAlpha, Mode=TwoWay}" />
+            </StackPanel>
+
+            <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
+              <Button Command="{Binding ApplyQuickTintCommand}" CommandParameter="#00000000" Padding="8,4" FontSize="{StaticResource Font.Size.Micro}" Content="Clear" />
+              <Button Command="{Binding ApplyQuickTintCommand}" CommandParameter="#1AFFFFFF" Padding="8,4" FontSize="{StaticResource Font.Size.Micro}" Content="Light" />
+              <Button Command="{Binding ApplyQuickTintCommand}" CommandParameter="#6010141C" Padding="8,4" FontSize="{StaticResource Font.Size.Micro}" Content="Dark" />
+              <Button Command="{Binding ApplyAccentTintCommand}" Padding="8,4" FontSize="{StaticResource Font.Size.Micro}" Content="Accent" />
+            </WrapPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 3. Refraction & Optics -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="REFRACTION &amp; OPTICS"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="IndexOfRefraction" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.IndexOfRefraction, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="1.0" Maximum="2.0" Value="{Binding Options.IndexOfRefraction, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="RefractionDistance" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.RefractionDistance, StringFormat={}{0:F3}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="0.5" Value="{Binding Options.RefractionDistance, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="RefractionThickness" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.RefractionThickness, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="80" Value="{Binding Options.RefractionThickness, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="Dispersion" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.Dispersion, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="30" Value="{Binding Options.Dispersion, Mode=TwoWay}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 4. Fresnel Rim -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="FRESNEL RIM"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="FresnelIntensity" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.FresnelIntensity, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="2" Value="{Binding Options.FresnelIntensity, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="FresnelRange" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.FresnelRange, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="100" Value="{Binding Options.FresnelRange, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="FresnelHardness" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.FresnelHardness, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding Options.FresnelHardness, Mode=TwoWay}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 5. Specular Glare -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="SPECULAR GLARE"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="GlareIntensity" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.GlareIntensity, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="2" Value="{Binding Options.GlareIntensity, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="GlareOppositeIntensity" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.GlareOppositeIntensity, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="2" Value="{Binding Options.GlareOppositeIntensity, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="GlareRange" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.GlareRange, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="100" Value="{Binding Options.GlareRange, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="GlareHardness" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.GlareHardness, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding Options.GlareHardness, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="GlareConvergence" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.GlareConvergence, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding Options.GlareConvergence, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="GlareAngle" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.GlareAngle, StringFormat={}{0:F1}°}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="-180" Maximum="180" Value="{Binding Options.GlareAngle, Mode=TwoWay}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 6. Dark Edge Separation -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="DARK EDGE SEPARATION"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="DarkEdgeIntensity" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.DarkEdgeIntensity, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="2" Value="{Binding Options.DarkEdgeIntensity, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="DarkEdgeWidth" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.DarkEdgeWidth, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="10" Value="{Binding Options.DarkEdgeWidth, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="DarkEdgeRange" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.DarkEdgeRange, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="2" Value="{Binding Options.DarkEdgeRange, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="DarkEdgeFade" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.DarkEdgeFade, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding Options.DarkEdgeFade, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="DarkEdgeSoftness" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.DarkEdgeSoftness, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="5" Value="{Binding Options.DarkEdgeSoftness, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="DarkEdgeLighting" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.DarkEdgeLighting, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding Options.DarkEdgeLighting, Mode=TwoWay}" />
+            </StackPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 7. Cast Shadow -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="CAST SHADOW"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="ShadowIntensity" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.ShadowIntensity, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1" Value="{Binding Options.ShadowIntensity, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="ShadowExpand" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.ShadowExpand, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="60" Value="{Binding Options.ShadowExpand, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="ShadowOffset X" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.ShadowOffsetX, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="-40" Maximum="40" Value="{Binding Options.ShadowOffsetX, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="ShadowOffset Y" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.ShadowOffsetY, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="-40" Maximum="40" Value="{Binding Options.ShadowOffsetY, Mode=TwoWay}" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,130" ColumnSpacing="{StaticResource Space.2}">
+              <TextBlock Grid.Column="0" Text="ShadowColor (Hex)" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Text="{Binding Options.ShadowColorHex, Mode=TwoWay}" MinHeight="30" Padding="8,4" FontSize="{StaticResource Font.Size.Caption}" />
+            </Grid>
+
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="Shadow Alpha" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.ShadowAlpha, StringFormat={}{0:F0}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="255" Value="{Binding Options.ShadowAlpha, Mode=TwoWay}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Footer Actions -->
+      <Border Grid.Row="2"
+              Padding="{StaticResource Padding.GlassPanel}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="0,1,0,0">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.2}">
+          <Button Grid.Column="0"
+                  Command="{Binding ResetDefaultsCommand}"
+                  HorizontalAlignment="Stretch">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+              <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+              <TextBlock Text="Reset Defaults" FontSize="{StaticResource Font.Size.Caption}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Grid.Column="1"
+                  Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding CopyValuesCommand}"
+                  HorizontalAlignment="Stretch">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+              <controls:MiharuIcon Kind="Copy" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding CopyButtonLabel}" FontSize="{StaticResource Font.Size.Caption}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>
