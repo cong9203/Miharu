@@ -3,10 +3,11 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <!-- UI -->
+    <!-- UI & Packaging -->
     <PackageVersion Include="Avalonia" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageVersion Include="Velopack" Version="1.2.161" />
 
     <!-- Imaging & Data -->
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />

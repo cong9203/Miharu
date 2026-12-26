@@ -45,6 +45,7 @@ public sealed partial class SettingsSectionViewModel : SectionViewModelBase, IDi
     private readonly ThemeService _themeService;
     private readonly LibraryOrchestrator _orchestrator;
     private readonly IFolderPickerService _folderPicker;
+    private readonly AppUpdateService _updateService;
     private bool _isSyncing;
 
     [ObservableProperty]
@@ -62,26 +63,45 @@ public sealed partial class SettingsSectionViewModel : SectionViewModelBase, IDi
     [ObservableProperty]
     private bool _isScanning;
 
+    [ObservableProperty]
+    private bool _isCheckingUpdates;
+
+    [ObservableProperty]
+    private bool _isInstallingUpdate;
+
+    [ObservableProperty]
+    private bool _hasPendingUpdate;
+
+    [ObservableProperty]
+    private string _updateStatusText = string.Empty;
+
     public SettingsSectionViewModel(
         ThemeService themeService,
         DefaultDatabasePathProvider databasePathProvider,
         LibraryOrchestrator orchestrator,
-        IFolderPickerService folderPicker)
+        IFolderPickerService folderPicker,
+        AppUpdateService updateService)
         : base(
             NavSection.Settings,
             "Settings",
-            "Appearance, Internal Floating Glass, library folders, and local storage preferences.")
+            "Appearance, Internal Floating Glass, library folders, updates, and local storage preferences.")
     {
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(databasePathProvider);
         ArgumentNullException.ThrowIfNull(orchestrator);
         ArgumentNullException.ThrowIfNull(folderPicker);
+        ArgumentNullException.ThrowIfNull(updateService);
 
         _themeService = themeService;
         _orchestrator = orchestrator;
         _folderPicker = folderPicker;
+        _updateService = updateService;
         StorageModeLabel = databasePathProvider.Mode.ToString();
         DatabasePathLabel = databasePathProvider.DatabasePath;
+        AppVersionLabel = updateService.CurrentVersionLabel;
+        _updateStatusText = updateService.IsInstalled
+            ? "Check GitHub Releases for newer versions."
+            : "Unpacked/development build (auto-updates activate in installed releases).";
 
         ThemePreferences = [ThemePreference.System, ThemePreference.Light, ThemePreference.Dark];
         AccentSwatches = ThemeService.AccentPresets
@@ -108,6 +128,10 @@ public sealed partial class SettingsSectionViewModel : SectionViewModelBase, IDi
 
     public string DatabasePathLabel { get; }
 
+    public string AppVersionLabel { get; }
+
+    public bool CanInstallUpdate => HasPendingUpdate && !IsInstallingUpdate;
+
     partial void OnHasLibraryRootsChanged(bool value)
     {
         OnPropertyChanged(nameof(HasNoLibraryRoots));
@@ -115,6 +139,21 @@ public sealed partial class SettingsSectionViewModel : SectionViewModelBase, IDi
     }
 
     partial void OnIsScanningChanged(bool value) => RefreshLibraryCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsCheckingUpdatesChanged(bool value) => CheckForUpdatesCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsInstallingUpdateChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        CheckForUpdatesCommand.NotifyCanExecuteChanged();
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnHasPendingUpdateChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+    }
 
     public void ApplySnapshot(LibrarySnapshot snapshot)
     {
@@ -151,6 +190,43 @@ public sealed partial class SettingsSectionViewModel : SectionViewModelBase, IDi
     private Task RefreshLibraryAsync() => _orchestrator.RescanAllAsync();
 
     private bool CanRefreshLibrary() => HasLibraryRoots && !IsScanning;
+
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
+    private async Task CheckForUpdatesAsync()
+    {
+        IsCheckingUpdates = true;
+        UpdateStatusText = "Checking for updates...";
+        try
+        {
+            UpdateCheckResult result = await _updateService.CheckForUpdatesAsync().ConfigureAwait(true);
+            HasPendingUpdate = result.IsUpdateAvailable;
+            UpdateStatusText = result.StatusMessage;
+        }
+        finally
+        {
+            IsCheckingUpdates = false;
+        }
+    }
+
+    private bool CanCheckForUpdates() => !IsCheckingUpdates && !IsInstallingUpdate;
+
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
+    private async Task InstallUpdateAsync()
+    {
+        IsInstallingUpdate = true;
+        UpdateStatusText = "Downloading update...";
+        try
+        {
+            await _updateService.DownloadAndApplyUpdateAsync(
+                percent => Dispatcher.UIThread.Post(() => UpdateStatusText = $"Downloading update... {percent}%"))
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText = $"Update failed: {ex.Message}";
+            IsInstallingUpdate = false;
+        }
+    }
 
     public void Dispose()
     {

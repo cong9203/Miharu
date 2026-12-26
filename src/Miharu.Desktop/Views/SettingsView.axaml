@@ -262,6 +262,65 @@
           </Grid>
         </StackPanel>
       </Border>
+
+      <!-- About & Updates Card -->
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Primary}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              BoxShadow="{DynamicResource Shadow.Card}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.4}">
+          <Image Grid.Column="0"
+                 Source="avares://Miharu.Desktop/Assets/miharu.png"
+                 Width="36"
+                 Height="36"
+                 RenderOptions.BitmapInterpolationMode="HighQuality"
+                 UseLayoutRounding="True"
+                 VerticalAlignment="Center" />
+
+          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+              <TextBlock Text="Miharu"
+                         FontSize="{StaticResource Font.Size.Subtitle}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         VerticalAlignment="Center" />
+              <Border Background="{DynamicResource Brush.Chip.Background}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="8,2"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding AppVersionLabel}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+              </Border>
+            </StackPanel>
+            <TextBlock Text="{Binding UpdateStatusText}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      Spacing="{StaticResource Space.2}"
+                      VerticalAlignment="Center">
+            <Button Command="{Binding CheckForUpdatesCommand}"
+                    ToolTip.Tip="Check GitHub Releases for updates">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" />
+                <TextBlock Text="Check for Updates" />
+              </StackPanel>
+            </Button>
+
+            <Button Theme="{StaticResource PrimaryButtonTheme}"
+                    IsVisible="{Binding CanInstallUpdate}"
+                    Command="{Binding InstallUpdateCommand}"
+                    Content="Install &amp; Restart" />
+          </StackPanel>
+        </Grid>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

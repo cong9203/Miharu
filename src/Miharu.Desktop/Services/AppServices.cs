@@ -36,6 +36,7 @@ public sealed class AppServices : IDisposable
         ThemeService = new ThemeService();
         FolderPickerService = new AvaloniaFolderPickerService();
         CoverImageLoader = new AsyncCoverImageLoader();
+        UpdateService = new AppUpdateService();
         LibraryOrchestrator = new LibraryOrchestrator(LibraryRepository, LibraryScanner, CoverSyncService);
 
         MainWindowViewModel = new MainWindowViewModel(
@@ -45,7 +46,8 @@ public sealed class AppServices : IDisposable
             FolderPickerService,
             CoverImageLoader,
             MangaSource,
-            PageDecoder);
+            PageDecoder,
+            UpdateService);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }
@@ -67,6 +69,7 @@ public sealed class AppServices : IDisposable
     public ThemeService ThemeService { get; }
     public AvaloniaFolderPickerService FolderPickerService { get; }
     public AsyncCoverImageLoader CoverImageLoader { get; }
+    public AppUpdateService UpdateService { get; }
     public LibraryOrchestrator LibraryOrchestrator { get; }
     public MainWindowViewModel MainWindowViewModel { get; }
 

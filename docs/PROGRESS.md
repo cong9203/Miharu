@@ -8,6 +8,7 @@
 
 ## v0.1.0 Release Audit Checklist
 
+- [x] **Velopack & Automated GitHub Actions Release:** Added `Velopack 1.2.161` to `Directory.Packages.props` and `Miharu.Desktop.csproj`, wired `VelopackApp.Build().Run()` at the top of `Program.Main`, added `AppUpdateService` (`GithubSource` -> `https://github.com/cong9203/Miharu`) with Settings **About & Updates** (`v0.1.0` badge + "Check for Updates" / "Install & Restart" buttons), and created `.github/workflows/release.yml` (automated `windows-latest` format/build/test, ReadyToRun self-contained `win-x64` publish, `vpk pack`, and `softprops/action-gh-release@v2` GitHub Release on `v*` tags)
 - [x] **Codebase Hygiene Sweep:** Verified zero `TODO`/`FIXME`/`HACK` comments, zero temporary tuner or `ExperimentalAcrylic` remnants, and cleaned stale Brief #7 doc comments across ViewModels
 - [x] **Version & Assembly Metadata:** Set `<Version>0.1.0</Version>`, `<AssemblyVersion>0.1.0.0</AssemblyVersion>`, `<FileVersion>0.1.0.0</FileVersion>`, `<Product>Miharu</Product>`, `<Authors>Miharu Contributors</Authors>`, and `<Copyright>` in `Directory.Build.props`, plus `<AssemblyTitle>Miharu</AssemblyTitle>` and `<Description>` in `Miharu.Desktop.csproj`
 - [x] **Documentation Sync:** Updated `README.md` (v0.1.0 features, `Avalonia 12.2.2` / `SkiaSharp 3.119.4` / native `BackdropEffect` stack, complete layout including `Miharu.ReadingEngine.Tests`, build/test/publish commands), created `docs/CHANGELOG.md` for `v0.1.0`, and finalized `docs/PROGRESS.md`

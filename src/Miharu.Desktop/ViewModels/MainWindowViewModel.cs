@@ -64,7 +64,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IFolderPickerService folderPicker,
         AsyncCoverImageLoader coverLoader,
         IMangaSource mangaSource,
-        SkiaPageDecoder pageDecoder)
+        SkiaPageDecoder pageDecoder,
+        AppUpdateService updateService)
     {
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(databasePathProvider);
@@ -73,6 +74,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(coverLoader);
         ArgumentNullException.ThrowIfNull(mangaSource);
         ArgumentNullException.ThrowIfNull(pageDecoder);
+        ArgumentNullException.ThrowIfNull(updateService);
 
         _themeService = themeService;
         _orchestrator = orchestrator;
@@ -90,7 +92,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection = new LibraryViewModel(orchestrator, folderPicker, coverLoader, themeService);
         ContinueReadingSection = new ContinueReadingViewModel(coverLoader, () => SelectSection(NavSection.Library));
         FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, themeService, () => SelectSection(NavSection.Library));
-        SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider, orchestrator, folderPicker);
+        SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider, orchestrator, folderPicker, updateService);
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
