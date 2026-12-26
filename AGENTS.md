@@ -18,7 +18,7 @@ Before starting any task or proposing changes, always read:
   - `FluentAvalonia` (and any third-party Avalonia theme kit)
   - `Material.Icons.Avalonia` (replaced by the zero-dependency `MiharuIcon` control below)
 - All control templates and visual tokens MUST live under `src/Miharu.Desktop/DesignSystem/`.
-- **Native Glass Rendering:** Internal Floating Glass (`GlassSurface` under `src/Miharu.Desktop/DesignSystem/`) uses **native Avalonia 12.2.2** `ExperimentalAcrylicBorder` / `ExperimentalAcrylicMaterial` (`BackgroundSource="Digger"`) with zero third-party glass or theme packages.
+- **Native Glass Rendering:** Internal Floating Glass (`GlassSurface` under `src/Miharu.Desktop/DesignSystem/`) uses **native Avalonia 12.2** `Visual.BackdropEffect` (`BlurEffect`, `BackdropEffectBoundsSource="Layout"`) so floating panels blur only the in-app Avalonia canvas with a 100% opaque `MainWindow` (zero OS Acrylic/Mica desktop bleed-through and zero third-party glass or theme packages).
 - **Iconography:** Use the zero-dependency `MiharuIcon` control under `src/Miharu.Desktop/DesignSystem/` backed by official `@phosphor-icons/core` SVG paths (`Regular` & `Fill`, or `Bold` & `Fill`) with Avalonia 12.2.2 `[GeneratedStyledProperty]` instead of third-party icon packages.
 - **Branding Assets:** Keep custom application branding assets under `src/Miharu.Desktop/Assets/`:
   - `miharu.ico` (multi-size Windows `.ico`) wired to `<ApplicationIcon>` and `<AvaloniaResource>` for the executable, `Window.Icon`, and Windows Taskbar.

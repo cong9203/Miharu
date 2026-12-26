@@ -32,7 +32,7 @@
                          Foreground="{DynamicResource Brush.Text.Primary}"
                          VerticalAlignment="Center" />
             </StackPanel>
-            <TextBlock Text="Native Avalonia Acrylic &amp; Ambient Tint"
+            <TextBlock Text="Avalonia 12.2 BackdropEffect &amp; Ambient Tint"
                        FontSize="{StaticResource Font.Size.Micro}"
                        Foreground="{DynamicResource Brush.Text.Muted}" />
           </StackPanel>
@@ -75,17 +75,35 @@
 
           <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
-          <!-- 2. Native ExperimentalAcrylicMaterial -->
+          <!-- 2. Native Avalonia 12.2 BackdropEffect -->
           <StackPanel Spacing="{StaticResource Space.2}">
-            <TextBlock Text="ACRYLIC MATERIAL (NATIVE)"
+            <TextBlock Text="BACKDROP EFFECT (AVALONIA 12.2)"
                        FontSize="{StaticResource Font.Size.Micro}"
                        FontWeight="{StaticResource Font.Weight.SemiBold}"
                        Foreground="{DynamicResource Brush.Accent.Primary}" />
 
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="BlurEffect.Radius" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding Options.BlurRadius, StringFormat={}{0:F1}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="64" Value="{Binding Options.BlurRadius, Mode=TwoWay}" />
+            </StackPanel>
+
             <Grid ColumnDefinitions="*,140" ColumnSpacing="{StaticResource Space.2}">
-              <TextBlock Grid.Column="0" Text="BackgroundSource" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
-              <ComboBox Grid.Column="1" ItemsSource="{Binding BackgroundSources}" SelectedItem="{Binding Options.BackgroundSource, Mode=TwoWay}" MinHeight="30" Padding="8,4" />
+              <TextBlock Grid.Column="0" Text="BackdropEffectCache" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
+              <ComboBox Grid.Column="1" ItemsSource="{Binding CacheModes}" SelectedItem="{Binding Options.CacheMode, Mode=TwoWay}" MinHeight="30" Padding="8,4" />
             </Grid>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 3. Glass Tint & Surface Rims -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <TextBlock Text="GLASS TINT &amp; RIMS"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Accent.Primary}" />
 
             <Grid ColumnDefinitions="*,130" ColumnSpacing="{StaticResource Space.2}">
               <TextBlock Grid.Column="0" Text="TintColor (Hex)" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
@@ -106,37 +124,6 @@
               </Grid>
               <Slider Minimum="0" Maximum="1" Value="{Binding Options.TintOpacity, Mode=TwoWay}" />
             </StackPanel>
-
-            <StackPanel Spacing="2">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0" Text="MaterialOpacity" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
-                <TextBlock Grid.Column="1" Text="{Binding Options.MaterialOpacity, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
-              </Grid>
-              <Slider Minimum="0" Maximum="1" Value="{Binding Options.MaterialOpacity, Mode=TwoWay}" />
-            </StackPanel>
-
-            <StackPanel Spacing="2">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0" Text="PlatformCompensation" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" />
-                <TextBlock Grid.Column="1" Text="{Binding Options.PlatformTransparencyCompensationLevel, StringFormat={}{0:F2}}" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Primary}" />
-              </Grid>
-              <Slider Minimum="0" Maximum="1" Value="{Binding Options.PlatformTransparencyCompensationLevel, Mode=TwoWay}" />
-            </StackPanel>
-
-            <Grid ColumnDefinitions="*,130" ColumnSpacing="{StaticResource Space.2}">
-              <TextBlock Grid.Column="0" Text="FallbackColor (Hex)" FontSize="{StaticResource Font.Size.Caption}" Foreground="{DynamicResource Brush.Text.Secondary}" VerticalAlignment="Center" />
-              <TextBox Grid.Column="1" Text="{Binding Options.FallbackColorHex, Mode=TwoWay}" MinHeight="30" Padding="8,4" FontSize="{StaticResource Font.Size.Caption}" />
-            </Grid>
-          </StackPanel>
-
-          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
-
-          <!-- 3. Surface Borders -->
-          <StackPanel Spacing="{StaticResource Space.2}">
-            <TextBlock Text="SURFACE RIMS"
-                       FontSize="{StaticResource Font.Size.Micro}"
-                       FontWeight="{StaticResource Font.Weight.SemiBold}"
-                       Foreground="{DynamicResource Brush.Accent.Primary}" />
 
             <StackPanel Spacing="2">
               <Grid ColumnDefinitions="*,Auto">

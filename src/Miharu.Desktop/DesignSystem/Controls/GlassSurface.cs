@@ -8,13 +8,13 @@ using Avalonia.Media;
 namespace Miharu.Desktop.DesignSystem.Controls;
 
 /// <summary>
-/// Internal Floating Glass surface container backed by native Avalonia 12.2.2
-/// <see cref="ExperimentalAcrylicBorder"/> / <see cref="ExperimentalAcrylicMaterial"/> with crisp
-/// rounded corners, automatic live-acrylic gating whenever hidden, collapsed, startup-deferred,
-/// or glass transparency is disabled, and clean opaque fallback.
+/// Internal Floating Glass surface container backed by native Avalonia 12.2
+/// <see cref="Visual.BackdropEffect"/> (<see cref="BlurEffect"/>) so floating surfaces blur only
+/// the in-app Avalonia canvas underneath with zero OS desktop bleed-through and clean opaque fallback.
 /// </summary>
 [PseudoClasses(":blur-active", ":blur-disabled")]
-[TemplatePart("PART_AcrylicBorder", typeof(ExperimentalAcrylicBorder))]
+[TemplatePart("PART_BackdropLayer", typeof(Border))]
+[TemplatePart("PART_TintLayer", typeof(Border))]
 [TemplatePart("PART_SpecularBorder", typeof(Border))]
 [TemplatePart("PART_HairlineBorder", typeof(Border))]
 public partial class GlassSurface : ContentControl
@@ -22,8 +22,8 @@ public partial class GlassSurface : ContentControl
     private static bool s_isStartupGlassDeferred;
     private static event EventHandler? StartupDeferralChanged;
 
-    private ExperimentalAcrylicBorder? _acrylicBorder;
-    private ExperimentalAcrylicMaterial? _material;
+    private Border? _backdropLayer;
+    private Border? _tintLayer;
     private Border? _specularBorder;
     private Border? _hairlineBorder;
     private bool _isSubscribed;
@@ -37,13 +37,13 @@ public partial class GlassSurface : ContentControl
     }
 
     /// <summary>
-    /// Gets whether live acrylic glass rendering is currently deferred during startup Frame 1 uncloak.
+    /// Gets whether live backdrop blur rendering is currently deferred during startup Frame 1 uncloak.
     /// </summary>
     public static bool IsStartupGlassDeferred => s_isStartupGlassDeferred;
 
     /// <summary>
     /// Enables or disables startup glass deferral across all <see cref="GlassSurface"/> instances
-    /// so Frame 1 renders cleanly before live acrylic backdrop sampling activates.
+    /// so Frame 1 renders cleanly before GPU backdrop blur activates.
     /// </summary>
     public static void SetStartupGlassDeferral(bool deferred)
     {
@@ -57,7 +57,7 @@ public partial class GlassSurface : ContentControl
     }
 
     /// <summary>
-    /// Gets or sets whether live frosted acrylic glass is enabled for this surface.
+    /// Gets or sets whether live backdrop blur is enabled for this surface.
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = true)]
     public partial bool IsBlurEnabled { get; set; }
@@ -69,7 +69,7 @@ public partial class GlassSurface : ContentControl
     public partial bool IsGlobalTransparencyEnabled { get; set; }
 
     /// <summary>
-    /// Gets whether live acrylic rendering is effectively active on this surface right now.
+    /// Gets whether live backdrop blur is effectively active on this surface right now.
     /// Automatically evaluates to <see langword="false"/> when hidden, collapsed, startup-deferred,
     /// or global glass transparency is turned off.
     /// </summary>
@@ -84,7 +84,8 @@ public partial class GlassSurface : ContentControl
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        _acrylicBorder = e.NameScope.Find<ExperimentalAcrylicBorder>("PART_AcrylicBorder");
+        _backdropLayer = e.NameScope.Find<Border>("PART_BackdropLayer");
+        _tintLayer = e.NameScope.Find<Border>("PART_TintLayer");
         _specularBorder = e.NameScope.Find<Border>("PART_SpecularBorder");
         _hairlineBorder = e.NameScope.Find<Border>("PART_HairlineBorder");
         UpdateGlassState();
@@ -102,9 +103,10 @@ public partial class GlassSurface : ContentControl
         base.OnDetachedFromVisualTree(e);
         Unsubscribe();
 
-        if (_acrylicBorder is not null)
+        if (_backdropLayer is not null)
         {
-            _acrylicBorder.IsVisible = false;
+            _backdropLayer.BackdropEffect = null;
+            _backdropLayer.IsVisible = false;
         }
     }
 
@@ -140,24 +142,41 @@ public partial class GlassSurface : ContentControl
 
     private void ApplyTuningParameters()
     {
+        GlassTuningOptions options = GlassTuningOptions.Shared;
+
         if (_specularBorder is not null)
         {
-            _specularBorder.Opacity = GlassTuningOptions.Shared.SpecularBorderOpacity;
+            _specularBorder.Opacity = options.SpecularBorderOpacity;
         }
 
         if (_hairlineBorder is not null)
         {
-            _hairlineBorder.Opacity = GlassTuningOptions.Shared.HairlineBorderOpacity;
+            _hairlineBorder.Opacity = options.HairlineBorderOpacity;
         }
 
-        if (_acrylicBorder is null || !IsEffectiveBlurActive)
+        if (_tintLayer is not null)
+        {
+            _tintLayer.Background = options.CreateTintBrush();
+        }
+
+        if (_backdropLayer is null || !IsEffectiveBlurActive)
         {
             return;
         }
 
-        _material ??= GlassTuningOptions.Shared.CreateMaterial();
-        GlassTuningOptions.Shared.ApplyTo(_material);
-        _acrylicBorder.Material = _material;
+        _backdropLayer.BackdropEffectCache = options.CreateBackdropEffectCache();
+        if (options.BlurRadius <= 0.01)
+        {
+            _backdropLayer.BackdropEffect = null;
+        }
+        else if (_backdropLayer.BackdropEffect is BlurEffect existing)
+        {
+            existing.Radius = options.BlurRadius;
+        }
+        else
+        {
+            _backdropLayer.BackdropEffect = new BlurEffect { Radius = options.BlurRadius };
+        }
     }
 
     private void UpdateGlassState()
@@ -166,30 +185,40 @@ public partial class GlassSurface : ContentControl
         PseudoClasses.Set(":blur-active", active);
         PseudoClasses.Set(":blur-disabled", !active);
 
+        GlassTuningOptions options = GlassTuningOptions.Shared;
+
         if (_specularBorder is not null)
         {
-            _specularBorder.Opacity = GlassTuningOptions.Shared.SpecularBorderOpacity;
+            _specularBorder.Opacity = options.SpecularBorderOpacity;
         }
 
         if (_hairlineBorder is not null)
         {
-            _hairlineBorder.Opacity = GlassTuningOptions.Shared.HairlineBorderOpacity;
+            _hairlineBorder.Opacity = options.HairlineBorderOpacity;
         }
 
-        if (_acrylicBorder is null)
+        if (_tintLayer is not null)
+        {
+            _tintLayer.Background = options.CreateTintBrush();
+            _tintLayer.IsVisible = active;
+        }
+
+        if (_backdropLayer is null)
         {
             return;
         }
 
         if (!active)
         {
-            _acrylicBorder.IsVisible = false;
+            _backdropLayer.BackdropEffect = null;
+            _backdropLayer.IsVisible = false;
             return;
         }
 
-        _material ??= GlassTuningOptions.Shared.CreateMaterial();
-        GlassTuningOptions.Shared.ApplyTo(_material);
-        _acrylicBorder.Material = _material;
-        _acrylicBorder.IsVisible = true;
+        _backdropLayer.BackdropEffectCache = options.CreateBackdropEffectCache();
+        _backdropLayer.BackdropEffect = options.BlurRadius > 0.01
+            ? new BlurEffect { Radius = options.BlurRadius }
+            : null;
+        _backdropLayer.IsVisible = true;
     }
 }

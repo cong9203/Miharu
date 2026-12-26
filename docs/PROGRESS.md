@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #6.2 — Native Avalonia Frosted Glass & Native Glass + Ambient Tint Tuner
-- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, Brief #5, Brief #6, Brief #6.1, and Brief #6.2 complete and verified
+- **Active Brief:** Fix Brief #6.3 — Switch `GlassSurface` to Native Avalonia 12.2 `BackdropEffect`
+- **Overall State:** Brief #1 through Fix Brief #6.3 complete and verified
+
+## Fix Brief #6.3 Checklist
+
+- [x] Removed `ExperimentalAcrylicBorder` / `ExperimentalAcrylicMaterial` completely; `MainWindow` remains 100% opaque (`Background="{DynamicResource Brush.Canvas.Base}"`) with zero OS desktop bleed-through
+- [x] `GlassSurface` (`GlassSurface.cs` / `GlassSurface.axaml`): Switched to native Avalonia 12.2 `Visual.BackdropEffect` (`BlurEffect`, `BackdropEffectBoundsSource="Layout"`, selectable `BackdropEffectCache` `Default`/`Retained`/`Volatile`) on the rounded `ClipToBounds` backdrop layer; sets `BackdropEffect = null` and falls back to `Brush.Glass.FillOpaque` when hidden, collapsed, startup-deferred, or glass transparency is off
+- [x] Temporary Tuning Panel (`GlassTunerPanel` / `GlassTunerViewModel` / `GlassTuningOptions`): Updated to control `BlurEffect.Radius`, `BackdropEffectCache` (`Default`/`Retained`/`Volatile`), glass tint color/opacity, specular & hairline border opacities, and **Ambient Tint** (`IsAmbientTintEnabled`, `AmbientTintOpacity`) live with **Reset Defaults** and **Copy Values**
+- [x] Updated `AGENTS.md` and `docs/DESIGN_SYSTEM.md` to document native Avalonia 12.2 `Visual.BackdropEffect` (`BlurEffect`)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Brief #6.2 Checklist
 

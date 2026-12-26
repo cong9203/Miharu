@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,7 +8,7 @@ namespace Miharu.Desktop.ViewModels;
 
 // TODO: Temporary glass & ambient tuner — remove once values are finalized.
 /// <summary>
-/// ViewModel for the temporary, removable native Avalonia frosted glass and Ambient Tint tuning drawer.
+/// ViewModel for the temporary, removable native Avalonia 12.2 <c>BackdropEffect</c> and Ambient Tint tuning drawer.
 /// Drives <see cref="GlassTuningOptions.Shared"/> and <see cref="ThemeService"/> in real time.
 /// </summary>
 public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
@@ -35,10 +34,11 @@ public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(themeService);
         _themeService = themeService;
 
-        BackgroundSources =
+        CacheModes =
         [
-            AcrylicBackgroundSource.Digger,
-            AcrylicBackgroundSource.None
+            GlassBackdropCacheMode.Default,
+            GlassBackdropCacheMode.Retained,
+            GlassBackdropCacheMode.Volatile
         ];
 
         SyncAmbientTintFromThemeService();
@@ -47,7 +47,7 @@ public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
 
     public GlassTuningOptions Options => GlassTuningOptions.Shared;
 
-    public IReadOnlyList<AcrylicBackgroundSource> BackgroundSources { get; }
+    public IReadOnlyList<GlassBackdropCacheMode> CacheModes { get; }
 
     public void AttachClipboard(Func<string, Task> copyToClipboardAsync)
     {

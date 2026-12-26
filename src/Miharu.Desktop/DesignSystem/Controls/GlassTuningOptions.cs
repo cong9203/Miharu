@@ -5,10 +5,20 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Miharu.Desktop.DesignSystem.Controls;
 
+/// <summary>
+/// Selectable <see cref="Avalonia.Visual.BackdropEffectCache"/> mode for native Avalonia 12.2 backdrop blur.
+/// </summary>
+public enum GlassBackdropCacheMode
+{
+    Default,
+    Retained,
+    Volatile
+}
+
 // TODO: Temporary glass & ambient tuner — remove once values are finalized.
 /// <summary>
-/// Shared live-bound parameter bag exposing every configurable native Avalonia 12.2.2
-/// <see cref="ExperimentalAcrylicMaterial"/> property and surface rim opacity so all
+/// Shared live-bound parameter bag exposing Avalonia 12.2 <see cref="Avalonia.Visual.BackdropEffect"/>
+/// (<see cref="BlurEffect"/>), <see cref="BackdropEffectCache"/>, glass tint, and rim opacities so all
 /// <see cref="GlassSurface"/> instances update in real time during visual tuning.
 /// </summary>
 public sealed partial class GlassTuningOptions : ObservableObject
@@ -24,24 +34,19 @@ public sealed partial class GlassTuningOptions : ObservableObject
 
     public bool HasUserOverrides { get; private set; }
 
-    // --- Native ExperimentalAcrylicMaterial Properties ---
+    // --- Native Avalonia 12.2 BackdropEffect ---
     [ObservableProperty]
-    private AcrylicBackgroundSource _backgroundSource = AcrylicBackgroundSource.Digger;
+    private double _blurRadius = 20.0;
 
+    [ObservableProperty]
+    private GlassBackdropCacheMode _cacheMode = GlassBackdropCacheMode.Default;
+
+    // --- Glass Tint Overlay ---
     [ObservableProperty]
     private string _tintColorHex = "#FAFBFD";
 
     [ObservableProperty]
-    private double _tintOpacity = 0.85;
-
-    [ObservableProperty]
-    private double _materialOpacity = 0.65;
-
-    [ObservableProperty]
-    private double _platformTransparencyCompensationLevel;
-
-    [ObservableProperty]
-    private string _fallbackColorHex = "#F4F6FA";
+    private double _tintOpacity = 0.72;
 
     // --- Surface Specular & Hairline Rim Opacity ---
     [ObservableProperty]
@@ -52,7 +57,15 @@ public sealed partial class GlassTuningOptions : ObservableObject
 
     public Color TintColor => ParseColorOrDefault(TintColorHex, Colors.White);
 
-    public Color FallbackColor => ParseColorOrDefault(FallbackColorHex, Colors.White);
+    public IBrush CreateTintBrush() => new SolidColorBrush(TintColor, Math.Clamp(TintOpacity, 0.0, 1.0));
+
+    public BackdropEffectCache? CreateBackdropEffectCache() =>
+        CacheMode switch
+        {
+            GlassBackdropCacheMode.Retained => new RetainedBackdropEffectCache(),
+            GlassBackdropCacheMode.Volatile => new VolatileBackdropEffectCache(),
+            _ => null
+        };
 
     public void ApplyThemeDefaultsIfUnmodified(bool isDarkTheme)
     {
@@ -69,24 +82,20 @@ public sealed partial class GlassTuningOptions : ObservableObject
         _isBatchUpdating = true;
         try
         {
-            BackgroundSource = AcrylicBackgroundSource.Digger;
+            BlurRadius = 20.0;
+            CacheMode = GlassBackdropCacheMode.Default;
 
             if (isDarkTheme)
             {
                 TintColorHex = "#1A1E27";
-                TintOpacity = 0.82;
-                MaterialOpacity = 0.62;
-                FallbackColorHex = "#1A1E27";
+                TintOpacity = 0.68;
             }
             else
             {
                 TintColorHex = "#FAFBFD";
-                TintOpacity = 0.85;
-                MaterialOpacity = 0.65;
-                FallbackColorHex = "#F4F6FA";
+                TintOpacity = 0.72;
             }
 
-            PlatformTransparencyCompensationLevel = 0.0;
             SpecularBorderOpacity = 1.0;
             HairlineBorderOpacity = 1.0;
             HasUserOverrides = false;
@@ -97,42 +106,24 @@ public sealed partial class GlassTuningOptions : ObservableObject
         }
 
         OnPropertyChanged(nameof(TintColor));
-        OnPropertyChanged(nameof(FallbackColor));
-    }
-
-    public ExperimentalAcrylicMaterial CreateMaterial() =>
-        new()
-        {
-            BackgroundSource = BackgroundSource,
-            TintColor = TintColor,
-            TintOpacity = TintOpacity,
-            MaterialOpacity = MaterialOpacity,
-            PlatformTransparencyCompensationLevel = PlatformTransparencyCompensationLevel,
-            FallbackColor = FallbackColor
-        };
-
-    public void ApplyTo(ExperimentalAcrylicMaterial material)
-    {
-        ArgumentNullException.ThrowIfNull(material);
-
-        material.BackgroundSource = BackgroundSource;
-        material.TintColor = TintColor;
-        material.TintOpacity = TintOpacity;
-        material.MaterialOpacity = MaterialOpacity;
-        material.PlatformTransparencyCompensationLevel = PlatformTransparencyCompensationLevel;
-        material.FallbackColor = FallbackColor;
     }
 
     public string FormatAsXaml(bool? isAmbientTintEnabled = null, double? ambientTintOpacity = null)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("<ExperimentalAcrylicMaterial");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"    BackgroundSource=\"{BackgroundSource}\"");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"    TintColor=\"{FormatRgbHex(TintColor)}\"");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"    TintOpacity=\"{TintOpacity:F2}\"");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"    MaterialOpacity=\"{MaterialOpacity:F2}\"");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"    PlatformTransparencyCompensationLevel=\"{PlatformTransparencyCompensationLevel:F2}\"");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"    FallbackColor=\"{FormatRgbHex(FallbackColor)}\" />");
+        sb.AppendLine("<!-- Native Avalonia 12.2 BackdropEffect -->");
+        sb.AppendLine("<Border BackdropEffectBoundsSource=\"Layout\"");
+        if (CacheMode != GlassBackdropCacheMode.Default)
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"        BackdropEffectCache=\"{CacheMode}\"");
+        }
+
+        sb.AppendLine(">");
+        sb.AppendLine("  <Border.BackdropEffect>");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"    <BlurEffect Radius=\"{BlurRadius:F1}\" />");
+        sb.AppendLine("  </Border.BackdropEffect>");
+        sb.AppendLine("</Border>");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"<!-- TintColor=\"{FormatRgbHex(TintColor)}\" TintOpacity=\"{TintOpacity:F2}\" -->");
         sb.AppendLine(CultureInfo.InvariantCulture, $"<!-- SpecularBorderOpacity=\"{SpecularBorderOpacity:F2}\" HairlineBorderOpacity=\"{HairlineBorderOpacity:F2}\" -->");
 
         if (isAmbientTintEnabled.HasValue && ambientTintOpacity.HasValue)
@@ -155,18 +146,9 @@ public sealed partial class GlassTuningOptions : ObservableObject
         }
     }
 
-    partial void OnFallbackColorHexChanged(string value)
-    {
-        if (!_isBatchUpdating)
-        {
-            HasUserOverrides = true;
-            OnPropertyChanged(nameof(FallbackColor));
-        }
-    }
-
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (!_isBatchUpdating && e.PropertyName is not (nameof(TintColor) or nameof(FallbackColor)))
+        if (!_isBatchUpdating && e.PropertyName != nameof(TintColor))
         {
             HasUserOverrides = true;
         }

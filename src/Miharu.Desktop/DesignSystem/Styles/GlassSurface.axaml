@@ -11,40 +11,51 @@
       <ControlTemplate>
         <Border CornerRadius="{TemplateBinding CornerRadius}"
                 BoxShadow="{DynamicResource Shadow.GlassPanel}">
-          <Panel>
-            <!-- Native Avalonia 12.2.2 frosted acrylic surface with crisp CornerRadius clipping -->
-            <ExperimentalAcrylicBorder x:Name="PART_AcrylicBorder"
-                                       CornerRadius="{TemplateBinding CornerRadius}"
-                                       IsHitTestVisible="False" />
+          <Border CornerRadius="{TemplateBinding CornerRadius}"
+                  ClipToBounds="True">
+            <Panel>
+              <!-- Native Avalonia 12.2 GPU BackdropEffect (blurs in-app canvas only, zero desktop bleed-through) -->
+              <Border x:Name="PART_BackdropLayer"
+                      IsHitTestVisible="False"
+                      Background="Transparent"
+                      CornerRadius="{TemplateBinding CornerRadius}"
+                      BackdropEffectBoundsSource="Layout" />
 
-            <!-- Clean opaque fallback when hidden, collapsed, startup-deferred, or glass transparency is turned off -->
-            <Border x:Name="PART_FallbackSurface"
-                    IsVisible="False"
-                    IsHitTestVisible="False"
-                    Background="{DynamicResource Brush.Glass.FillOpaque}"
-                    CornerRadius="{TemplateBinding CornerRadius}" />
+              <!-- Translucent glass tint over the blurred in-app backdrop -->
+              <Border x:Name="PART_TintLayer"
+                      IsHitTestVisible="False"
+                      Background="{DynamicResource Brush.Glass.Fill}"
+                      CornerRadius="{TemplateBinding CornerRadius}" />
 
-            <!-- Subtle specular inner rim -->
-            <Border x:Name="PART_SpecularBorder"
-                    IsHitTestVisible="False"
-                    BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="{TemplateBinding CornerRadius}" />
+              <!-- Clean opaque fallback when hidden, collapsed, startup-deferred, or glass transparency is turned off -->
+              <Border x:Name="PART_FallbackSurface"
+                      IsVisible="False"
+                      IsHitTestVisible="False"
+                      Background="{DynamicResource Brush.Glass.FillOpaque}"
+                      CornerRadius="{TemplateBinding CornerRadius}" />
 
-            <!-- Crisp outer hairline border -->
-            <Border x:Name="PART_HairlineBorder"
-                    IsHitTestVisible="False"
-                    BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"
-                    BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="{TemplateBinding CornerRadius}" />
+              <!-- Subtle specular inner rim -->
+              <Border x:Name="PART_SpecularBorder"
+                      IsHitTestVisible="False"
+                      BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}"
+                      CornerRadius="{TemplateBinding CornerRadius}" />
 
-            <ContentPresenter x:Name="PART_ContentPresenter"
-                              Margin="{TemplateBinding Padding}"
-                              Content="{TemplateBinding Content}"
-                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-          </Panel>
+              <!-- Crisp outer hairline border -->
+              <Border x:Name="PART_HairlineBorder"
+                      IsHitTestVisible="False"
+                      BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"
+                      BorderThickness="{TemplateBinding BorderThickness}"
+                      CornerRadius="{TemplateBinding CornerRadius}" />
+
+              <ContentPresenter x:Name="PART_ContentPresenter"
+                                Margin="{TemplateBinding Padding}"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </Panel>
+          </Border>
         </Border>
       </ControlTemplate>
     </Setter>
