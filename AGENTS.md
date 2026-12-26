@@ -18,7 +18,7 @@ Before starting any task or proposing changes, always read:
   - `FluentAvalonia` (and any third-party Avalonia theme kit)
   - `Material.Icons.Avalonia` (replaced by the zero-dependency `MiharuIcon` control below)
 - All control templates and visual tokens MUST live under `src/Miharu.Desktop/DesignSystem/`.
-- **Approved Glass Rendering Library:** `LiquidGlassAvaloniaUI` (`LiquidGlassSurface`, wrapped by `GlassSurface` under `src/Miharu.Desktop/DesignSystem/`) is approved for GPU-accelerated internal liquid glass rendering (exact G² continuous corners, Snell refraction, specular glare, and cast shadows) with zero third-party theme kit dependencies.
+- **Native Glass Rendering:** Internal Floating Glass (`GlassSurface` under `src/Miharu.Desktop/DesignSystem/`) uses **native Avalonia 12.2.2** `ExperimentalAcrylicBorder` / `ExperimentalAcrylicMaterial` (`BackgroundSource="Digger"`) with zero third-party glass or theme packages.
 - **Iconography:** Use the zero-dependency `MiharuIcon` control under `src/Miharu.Desktop/DesignSystem/` backed by official `@phosphor-icons/core` SVG paths (`Regular` & `Fill`, or `Bold` & `Fill`) with Avalonia 12.2.2 `[GeneratedStyledProperty]` instead of third-party icon packages.
 - **Branding Assets:** Keep custom application branding assets under `src/Miharu.Desktop/Assets/`:
   - `miharu.ico` (multi-size Windows `.ico`) wired to `<ApplicationIcon>` and `<AvaloniaResource>` for the executable, `Window.Icon`, and Windows Taskbar.
@@ -79,7 +79,7 @@ Enforce the 4-layer dependency graph without exception:
 
 ## 7. Mandatory Documentation Lookup (MCP — Never Guess APIs)
 
-- Use **Context7 MCP** to look up up-to-date documentation for third-party libraries and frameworks (**Avalonia 12.2.2**, **LiquidGlassAvaloniaUI**, **SkiaSharp**, **xUnit v3**, **Dapper**, etc.) before writing or modifying code — never guess APIs from memory.
+- Use **Context7 MCP** to look up up-to-date documentation for third-party libraries and frameworks (**Avalonia 12.2.2**, **SkiaSharp**, **xUnit v3**, **Dapper**, etc.) before writing or modifying code — never guess APIs from memory.
 - Use **Microsoft Learn MCP** to look up official documentation for **.NET 11 / C# 15**, BCL, `Microsoft.Data.Sqlite`, `System.IO.Compression`, `Microsoft.Extensions.DependencyInjection`, and `Microsoft.Testing.Platform`.
 
 ## 8. Git Workflow

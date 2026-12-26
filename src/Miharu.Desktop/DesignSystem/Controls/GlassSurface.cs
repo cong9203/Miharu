@@ -3,42 +3,47 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
-using LiquidGlassAvaloniaUI;
+using Avalonia.Media;
 
 namespace Miharu.Desktop.DesignSystem.Controls;
 
 /// <summary>
-/// Internal Floating Glass surface container backed by <see cref="LiquidGlassSurface"/> with
-/// exact G² continuous rounded corners, automatic live-blur gating whenever hidden, collapsed,
-/// startup-deferred, or glass transparency is disabled, and clean opaque fallback.
+/// Internal Floating Glass surface container backed by native Avalonia 12.2.2
+/// <see cref="ExperimentalAcrylicBorder"/> / <see cref="ExperimentalAcrylicMaterial"/> with crisp
+/// rounded corners, automatic live-acrylic gating whenever hidden, collapsed, startup-deferred,
+/// or glass transparency is disabled, and clean opaque fallback.
 /// </summary>
 [PseudoClasses(":blur-active", ":blur-disabled")]
-[TemplatePart("PART_LiquidGlass", typeof(LiquidGlassSurface))]
+[TemplatePart("PART_AcrylicBorder", typeof(ExperimentalAcrylicBorder))]
+[TemplatePart("PART_SpecularBorder", typeof(Border))]
+[TemplatePart("PART_HairlineBorder", typeof(Border))]
 public partial class GlassSurface : ContentControl
 {
     private static bool s_isStartupGlassDeferred;
     private static event EventHandler? StartupDeferralChanged;
 
-    private LiquidGlassSurface? _liquidGlass;
+    private ExperimentalAcrylicBorder? _acrylicBorder;
+    private ExperimentalAcrylicMaterial? _material;
+    private Border? _specularBorder;
+    private Border? _hairlineBorder;
     private bool _isSubscribed;
 
     static GlassSurface()
     {
         IsBlurEnabledProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
-        BlurRadiusProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsGlobalTransparencyEnabledProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsVisibleProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         BoundsProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
     }
 
     /// <summary>
-    /// Gets whether live liquid glass rendering is currently deferred during startup Frame 1 uncloak.
+    /// Gets whether live acrylic glass rendering is currently deferred during startup Frame 1 uncloak.
     /// </summary>
     public static bool IsStartupGlassDeferred => s_isStartupGlassDeferred;
 
     /// <summary>
     /// Enables or disables startup glass deferral across all <see cref="GlassSurface"/> instances
-    /// so Frame 1 renders cleanly before GPU backdrop shaders activate.
+    /// so Frame 1 renders cleanly before live acrylic backdrop sampling activates.
     /// </summary>
     public static void SetStartupGlassDeferral(bool deferred)
     {
@@ -52,16 +57,10 @@ public partial class GlassSurface : ContentControl
     }
 
     /// <summary>
-    /// Gets or sets whether live blur is enabled for this surface.
+    /// Gets or sets whether live frosted acrylic glass is enabled for this surface.
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = true)]
     public partial bool IsBlurEnabled { get; set; }
-
-    /// <summary>
-    /// Gets or sets the fallback backdrop blur radius in device-independent pixels.
-    /// </summary>
-    [GeneratedStyledProperty(DefaultValue = 16.0)]
-    public partial double BlurRadius { get; set; }
 
     /// <summary>
     /// Gets or sets whether application-wide glass transparency is currently enabled.
@@ -70,7 +69,7 @@ public partial class GlassSurface : ContentControl
     public partial bool IsGlobalTransparencyEnabled { get; set; }
 
     /// <summary>
-    /// Gets whether live liquid glass rendering is effectively active on this surface right now.
+    /// Gets whether live acrylic rendering is effectively active on this surface right now.
     /// Automatically evaluates to <see langword="false"/> when hidden, collapsed, startup-deferred,
     /// or global glass transparency is turned off.
     /// </summary>
@@ -85,8 +84,9 @@ public partial class GlassSurface : ContentControl
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        _liquidGlass = e.NameScope.Find<LiquidGlassSurface>("PART_LiquidGlass");
-        ApplyTuningParameters();
+        _acrylicBorder = e.NameScope.Find<ExperimentalAcrylicBorder>("PART_AcrylicBorder");
+        _specularBorder = e.NameScope.Find<Border>("PART_SpecularBorder");
+        _hairlineBorder = e.NameScope.Find<Border>("PART_HairlineBorder");
         UpdateGlassState();
     }
 
@@ -94,7 +94,6 @@ public partial class GlassSurface : ContentControl
     {
         base.OnAttachedToVisualTree(e);
         Subscribe();
-        ApplyTuningParameters();
         UpdateGlassState();
     }
 
@@ -103,9 +102,9 @@ public partial class GlassSurface : ContentControl
         base.OnDetachedFromVisualTree(e);
         Unsubscribe();
 
-        if (_liquidGlass is not null)
+        if (_acrylicBorder is not null)
         {
-            _liquidGlass.IsVisible = false;
+            _acrylicBorder.IsVisible = false;
         }
     }
 
@@ -118,7 +117,7 @@ public partial class GlassSurface : ContentControl
 
         _isSubscribed = true;
         StartupDeferralChanged += OnStartupDeferralChanged;
-        // TODO: Temporary glass tuner — remove subscription once values are finalized.
+        // TODO: Temporary glass & ambient tuner — remove subscription once values are finalized.
         GlassTuningOptions.Shared.PropertyChanged += OnTuningPropertyChanged;
     }
 
@@ -131,7 +130,7 @@ public partial class GlassSurface : ContentControl
 
         _isSubscribed = false;
         StartupDeferralChanged -= OnStartupDeferralChanged;
-        // TODO: Temporary glass tuner — remove subscription once values are finalized.
+        // TODO: Temporary glass & ambient tuner — remove subscription once values are finalized.
         GlassTuningOptions.Shared.PropertyChanged -= OnTuningPropertyChanged;
     }
 
@@ -141,12 +140,24 @@ public partial class GlassSurface : ContentControl
 
     private void ApplyTuningParameters()
     {
-        if (_liquidGlass is null)
+        if (_specularBorder is not null)
+        {
+            _specularBorder.Opacity = GlassTuningOptions.Shared.SpecularBorderOpacity;
+        }
+
+        if (_hairlineBorder is not null)
+        {
+            _hairlineBorder.Opacity = GlassTuningOptions.Shared.HairlineBorderOpacity;
+        }
+
+        if (_acrylicBorder is null || !IsEffectiveBlurActive)
         {
             return;
         }
 
-        GlassTuningOptions.Shared.ApplyTo(_liquidGlass);
+        _material ??= GlassTuningOptions.Shared.CreateMaterial();
+        GlassTuningOptions.Shared.ApplyTo(_material);
+        _acrylicBorder.Material = _material;
     }
 
     private void UpdateGlassState()
@@ -155,11 +166,30 @@ public partial class GlassSurface : ContentControl
         PseudoClasses.Set(":blur-active", active);
         PseudoClasses.Set(":blur-disabled", !active);
 
-        if (_liquidGlass is null)
+        if (_specularBorder is not null)
+        {
+            _specularBorder.Opacity = GlassTuningOptions.Shared.SpecularBorderOpacity;
+        }
+
+        if (_hairlineBorder is not null)
+        {
+            _hairlineBorder.Opacity = GlassTuningOptions.Shared.HairlineBorderOpacity;
+        }
+
+        if (_acrylicBorder is null)
         {
             return;
         }
 
-        _liquidGlass.IsVisible = active;
+        if (!active)
+        {
+            _acrylicBorder.IsVisible = false;
+            return;
+        }
+
+        _material ??= GlassTuningOptions.Shared.CreateMaterial();
+        GlassTuningOptions.Shared.ApplyTo(_material);
+        _acrylicBorder.Material = _material;
+        _acrylicBorder.IsVisible = true;
     }
 }

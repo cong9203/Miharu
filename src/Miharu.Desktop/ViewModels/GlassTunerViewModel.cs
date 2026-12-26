@@ -1,7 +1,7 @@
+using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using LiquidGlassAvaloniaUI;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 
@@ -9,7 +9,7 @@ namespace Miharu.Desktop.ViewModels;
 
 // TODO: Temporary glass & ambient tuner — remove once values are finalized.
 /// <summary>
-/// ViewModel for the temporary, removable Liquid Glass and Ambient Tint parameter tuning drawer.
+/// ViewModel for the temporary, removable native Avalonia frosted glass and Ambient Tint tuning drawer.
 /// Drives <see cref="GlassTuningOptions.Shared"/> and <see cref="ThemeService"/> in real time.
 /// </summary>
 public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
@@ -35,14 +35,10 @@ public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(themeService);
         _themeService = themeService;
 
-        Presets =
+        BackgroundSources =
         [
-            LiquidGlassPreset.Subtle,
-            LiquidGlassPreset.Regular,
-            LiquidGlassPreset.Frosted,
-            LiquidGlassPreset.Dark,
-            LiquidGlassPreset.Clear,
-            LiquidGlassPreset.Lens
+            AcrylicBackgroundSource.Digger,
+            AcrylicBackgroundSource.None
         ];
 
         SyncAmbientTintFromThemeService();
@@ -51,7 +47,7 @@ public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
 
     public GlassTuningOptions Options => GlassTuningOptions.Shared;
 
-    public IReadOnlyList<LiquidGlassPreset> Presets { get; }
+    public IReadOnlyList<AcrylicBackgroundSource> BackgroundSources { get; }
 
     public void AttachClipboard(Func<string, Task> copyToClipboardAsync)
     {
@@ -102,7 +98,7 @@ public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
     {
         if (!string.IsNullOrWhiteSpace(hex))
         {
-            Options.TintHex = hex;
+            Options.TintColorHex = hex;
         }
     }
 
@@ -112,7 +108,7 @@ public sealed partial class GlassTunerViewModel : ObservableObject, IDisposable
         string hex = _themeService.GlobalAccentHex.TrimStart('#');
         if (hex.Length == 6)
         {
-            Options.TintHex = $"#24{hex}";
+            Options.TintColorHex = $"#{hex}";
         }
     }
 

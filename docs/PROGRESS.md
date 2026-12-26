@@ -3,13 +3,16 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #6.2 — Add Ambient Tint Controls to Temporary Tuning Panel
+- **Active Brief:** Implementation Brief #6.2 — Native Avalonia Frosted Glass & Native Glass + Ambient Tint Tuner
 - **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, Brief #5, Brief #6, Brief #6.1, and Brief #6.2 complete and verified
 
 ## Brief #6.2 Checklist
 
-- [x] `ThemeService`: Added live `IsAmbientTintEnabled`, `AmbientTintOpacity`, `DefaultAmbientTintOpacity`, `SetAmbientTintEnabled`, `SetAmbientTintOpacity`, and `ResetAmbientTintDefaults`; normalized `Brush.AmbientTint.Primary` stops so `Opacity.AmbientTint` directly controls peak wash intensity (`0.00..1.00`, defaulting to theme-derived `0.10` Light / `0.14` Dark) in both Light and Dark modes
-- [x] Temporary Tuning Panel (`GlassTunerPanel` / `GlassTunerViewModel` / `GlassTuningOptions`): Added **Ambient Tint** section with enable/disable toggle and opacity slider (`0.00..1.00`) with live numeric readout; included Ambient Tint in **Reset Defaults** and **Copy Values** output (under `// TODO: Temporary glass & ambient tuner — remove once values are finalized`)
+- [x] Removed third-party glass package from `Directory.Packages.props`, `Miharu.Desktop.csproj`, `Program.cs`, source code, and documentation (zero third-party glass or theme dependencies)
+- [x] Native Avalonia 12.2.2 `GlassSurface` (`GlassSurface.cs` / `GlassSurface.axaml`): Implemented frosted glass using `ExperimentalAcrylicBorder` + `ExperimentalAcrylicMaterial` (`BackgroundSource="Digger"`) with crisp `CornerRadius` clipping, specular/hairline rims, Frame 1 startup deferral, and clean `Brush.Glass.FillOpaque` fallback when hidden/collapsed/disabled
+- [x] `ThemeService`: Added live `IsAmbientTintEnabled`, `AmbientTintOpacity`, `DefaultAmbientTintOpacity`, `SetAmbientTintEnabled`, `SetAmbientTintOpacity`, and `ResetAmbientTintDefaults`; normalized `Brush.AmbientTint.Primary` stops so `Opacity.AmbientTint` directly controls peak wash intensity (`0.00..1.00`, defaulting to `0.10` Light / `0.14` Dark) in both Light and Dark modes
+- [x] Temporary Removable Tuning Panel (`GlassTunerPanel` / `GlassTunerViewModel` / `GlassTuningOptions`): Exposes all native `ExperimentalAcrylicMaterial` properties (`BackgroundSource`, `TintColor`, `TintOpacity`, `MaterialOpacity`, `PlatformTransparencyCompensationLevel`, `FallbackColor`), surface rim opacities (`SpecularBorderOpacity`, `HairlineBorderOpacity`), and **Ambient Tint** controls (`IsAmbientTintEnabled`, `AmbientTintOpacity`) live with **Reset Defaults** and **Copy Values** (XAML to clipboard)
+- [x] Updated `AGENTS.md` and `docs/DESIGN_SYSTEM.md` to document native Avalonia `ExperimentalAcrylicBorder` / `ExperimentalAcrylicMaterial`
 - [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
 - [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
 - [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
@@ -17,11 +20,9 @@
 
 ## Brief #6.1 Checklist
 
-- [x] `LiquidGlassAvaloniaUI` (`1.2.0`) Integration: Added centrally in `Directory.Packages.props` and `Miharu.Desktop.csproj`, configured `.UseLiquidGlassDefaults()` in `Program.cs`, and upgraded `GlassSurface` (`GlassSurface.cs` / `GlassSurface.axaml`) to wrap `LiquidGlassSurface` with exact G² continuous rounded corners, automatic live-blur gating when hidden/collapsed/disabled, and `SetStartupGlassDeferral` until after Frame 1 uncloak
-- [x] Temporary Removable Glass Tuning Panel: Added `GlassTuningOptions`, `GlassTunerViewModel`, and collapsible `GlassTunerPanel` drawer in `MainWindow` (clearly marked `// TODO: Temporary glass tuner — remove once values are finalized`) exposing all 30 configurable `LiquidGlassSurface` properties live with Reset Defaults and Copy Values (XAML to clipboard)
 - [x] Crisp Taskbar & Titlebar Icons: Wired `MainWindow.Icon` to `avares://Miharu.Desktop/Assets/miharu.ico` (`<AvaloniaResource>` + `<ApplicationIcon>`) for DPI-exact Windows Taskbar rendering and set `UseLayoutRounding="True"` alongside `RenderOptions.BitmapInterpolationMode="HighQuality"` on the Titlebar `miharu.png` image
 - [x] `LruPageCache.cs` Cleanup: Resolved `IDE0028` (collection expression `[]`), `IDE0059` (removed redundant `= null` on `out` variable `removed`), and `IDE0340` (`nameof(LruPageCache<>)`)
-- [x] Updated `AGENTS.md` and `docs/DESIGN_SYSTEM.md` to document `LiquidGlassAvaloniaUI` and dual-asset icon rules
+- [x] Added Frame 1 startup glass deferral (`GlassSurface.SetStartupGlassDeferral`) and temporary removable glass tuning drawer scaffolding (upgraded to native Avalonia acrylic in Brief #6.2)
 - [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
 - [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
 - [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
