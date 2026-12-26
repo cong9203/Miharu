@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Models;
 using Miharu.Core.Sorting;
+using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 
 namespace Miharu.Desktop.ViewModels;
@@ -16,6 +17,7 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
 {
     private readonly LibraryOrchestrator _orchestrator;
     private readonly AsyncCoverImageLoader _coverLoader;
+    private readonly ThemeService _themeService;
     private readonly Action _navigateToLibrary;
     private readonly Dictionary<Guid, Series> _seriesLookup = [];
     private readonly Dictionary<Guid, SeriesProgressSummary> _progressLookup = [];
@@ -30,6 +32,7 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
     public FavoritesViewModel(
         LibraryOrchestrator orchestrator,
         AsyncCoverImageLoader coverLoader,
+        ThemeService themeService,
         Action navigateToLibrary)
         : base(
             NavSection.Favorites,
@@ -38,13 +41,16 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
     {
         ArgumentNullException.ThrowIfNull(orchestrator);
         ArgumentNullException.ThrowIfNull(coverLoader);
+        ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(navigateToLibrary);
 
         _orchestrator = orchestrator;
         _coverLoader = coverLoader;
+        _themeService = themeService;
         _navigateToLibrary = navigateToLibrary;
 
         _orchestrator.SeriesFavoriteChanged += OnSeriesFavoriteChanged;
+        _themeService.ThemeChanged += OnThemeChanged;
     }
 
     /// <summary>
@@ -85,7 +91,12 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
                      .ThenBy(static s => s.Title, NaturalStringComparer.OrdinalIgnoreCase))
         {
             _progressLookup.TryGetValue(series.Id, out SeriesProgressSummary? progress);
-            var card = new SeriesCardViewModel(series, progress, _orchestrator, OpenSeries);
+            var card = new SeriesCardViewModel(
+                series,
+                progress,
+                _orchestrator,
+                OpenSeries,
+                isGlassTransparencyEnabled: _themeService.IsGlassTransparencyEnabled);
             FavoriteCards.Add(card);
             _ = card.LoadCoverAsync(_coverLoader, coverCt);
         }
@@ -110,6 +121,7 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
     public void Dispose()
     {
         _orchestrator.SeriesFavoriteChanged -= OnSeriesFavoriteChanged;
+        _themeService.ThemeChanged -= OnThemeChanged;
         CancelCoverLoads();
     }
 
@@ -143,7 +155,12 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
             if (_seriesLookup.TryGetValue(e.SeriesId, out Series? addedSeries))
             {
                 _progressLookup.TryGetValue(e.SeriesId, out SeriesProgressSummary? progress);
-                var card = new SeriesCardViewModel(addedSeries, progress, _orchestrator, OpenSeries);
+                var card = new SeriesCardViewModel(
+                    addedSeries,
+                    progress,
+                    _orchestrator,
+                    OpenSeries,
+                    isGlassTransparencyEnabled: _themeService.IsGlassTransparencyEnabled);
 
                 int insertIndex = 0;
                 while (insertIndex < FavoriteCards.Count &&
@@ -169,6 +186,18 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
             1 => "1 favorited series",
             _ => $"{FavoriteCards.Count} favorited series"
         };
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            bool enabled = _themeService.IsGlassTransparencyEnabled;
+            foreach (SeriesCardViewModel card in FavoriteCards)
+            {
+                card.IsGlassTransparencyEnabled = enabled;
+            }
+        });
     }
 
     private void CancelCoverLoads()

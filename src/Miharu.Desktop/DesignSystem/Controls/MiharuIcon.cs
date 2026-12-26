@@ -13,7 +13,7 @@ public partial class MiharuIcon : Control
 {
     static MiharuIcon()
     {
-        AffectsRender<MiharuIcon>(KindProperty, IsFilledProperty, ForegroundProperty);
+        AffectsRender<MiharuIcon>(KindProperty, IsFilledProperty, ForegroundProperty, TextElement.ForegroundProperty);
         AffectsMeasure<MiharuIcon>(IconSizeProperty);
     }
 
@@ -40,6 +40,31 @@ public partial class MiharuIcon : Control
     /// </summary>
     [GeneratedStyledProperty(Inherits = true)]
     public partial IBrush? Foreground { get; set; }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        InvalidateVisual();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        ActualThemeVariantChanged -= OnActualThemeVariantChanged;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == ForegroundProperty || change.Property == TextElement.ForegroundProperty)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e) => InvalidateVisual();
 
     protected override Size MeasureOverride(Size availableSize)
     {

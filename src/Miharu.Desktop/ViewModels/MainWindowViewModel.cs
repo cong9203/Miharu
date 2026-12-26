@@ -17,7 +17,7 @@ namespace Miharu.Desktop.ViewModels;
 /// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
-    public const double ExpandedSidebarWidth = 228.0;
+    public const double ExpandedSidebarWidth = 204.0;
     public const double CollapsedSidebarWidth = 64.0;
 
     private readonly ThemeService _themeService;
@@ -89,7 +89,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         LibrarySection = new LibraryViewModel(orchestrator, folderPicker, coverLoader, themeService);
         ContinueReadingSection = new ContinueReadingViewModel(coverLoader, () => SelectSection(NavSection.Library));
-        FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, () => SelectSection(NavSection.Library));
+        FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, themeService, () => SelectSection(NavSection.Library));
         SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider, orchestrator, folderPicker);
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>

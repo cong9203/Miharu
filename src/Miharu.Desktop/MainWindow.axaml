@@ -31,41 +31,9 @@
         <Border Background="Transparent"
                 WindowDecorationProperties.ElementRole="TitleBar" />
 
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <!-- Left: Sidebar Toggle + App Branding -->
-          <StackPanel Grid.Column="0"
-                      Orientation="Horizontal"
-                      VerticalAlignment="Center"
-                      Margin="12,0,0,0"
-                      Spacing="{StaticResource Space.2}">
-            <Button Theme="{StaticResource IconButtonTheme}"
-                    IsVisible="{Binding !IsInReaderMode}"
-                    Command="{Binding ToggleSidebarCommand}"
-                    ToolTip.Tip="Toggle sidebar"
-                    VerticalAlignment="Center">
-              <controls:MiharuIcon Kind="SidebarSimple"
-                                   IsFilled="{Binding !IsSidebarCollapsed}"
-                                   IconSize="{StaticResource Icon.Size.Md}" />
-            </Button>
-
-            <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
-                   Width="20"
-                   Height="20"
-                   RenderOptions.BitmapInterpolationMode="HighQuality"
-                   UseLayoutRounding="True"
-                   VerticalAlignment="Center"
-                   IsHitTestVisible="False" />
-
-            <TextBlock Text="Miharu"
-                       FontSize="{StaticResource Font.Size.CardTitle}"
-                       FontWeight="{StaticResource Font.Weight.SemiBold}"
-                       Foreground="{DynamicResource Brush.Text.Primary}"
-                       VerticalAlignment="Center"
-                       IsHitTestVisible="False" />
-          </StackPanel>
-
+        <Grid ColumnDefinitions="*,Auto">
           <!-- Right: Theme Toggle + Native-style Caption Buttons -->
-          <StackPanel Grid.Column="2"
+          <StackPanel Grid.Column="1"
                       Orientation="Horizontal"
                       VerticalAlignment="Stretch">
             <Button Theme="{StaticResource IconButtonTheme}"
@@ -118,9 +86,72 @@
             </Transitions>
           </controls:GlassSurface.Transitions>
 
-          <Grid RowDefinitions="*,Auto">
+          <Grid RowDefinitions="Auto,*,Auto">
+            <!-- Sidebar Header: App Branding + Collapse/Expand Toggle -->
+            <StackPanel Grid.Row="0" Spacing="{StaticResource Space.2}" Margin="0,2,0,8">
+              <!-- Expanded Header -->
+              <Grid IsVisible="{Binding !IsSidebarCollapsed}"
+                    ColumnDefinitions="*,Auto"
+                    Margin="6,2,2,0">
+                <StackPanel Grid.Column="0"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource Space.2}"
+                            VerticalAlignment="Center">
+                  <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
+                         Width="20"
+                         Height="20"
+                         RenderOptions.BitmapInterpolationMode="HighQuality"
+                         UseLayoutRounding="True"
+                         VerticalAlignment="Center"
+                         IsHitTestVisible="False" />
+                  <TextBlock Text="Miharu"
+                             FontSize="{StaticResource Font.Size.CardTitle}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Text.Primary}"
+                             VerticalAlignment="Center"
+                             IsHitTestVisible="False" />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Theme="{StaticResource IconButtonTheme}"
+                        Command="{Binding ToggleSidebarCommand}"
+                        ToolTip.Tip="Collapse sidebar"
+                        VerticalAlignment="Center">
+                  <controls:MiharuIcon Kind="SidebarSimple"
+                                       IsFilled="True"
+                                       IconSize="{StaticResource Icon.Size.Md}" />
+                </Button>
+              </Grid>
+
+              <!-- Collapsed Header -->
+              <StackPanel IsVisible="{Binding IsSidebarCollapsed}"
+                          Spacing="{StaticResource Space.2}"
+                          HorizontalAlignment="Center"
+                          Margin="0,2,0,0">
+                <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
+                       Width="22"
+                       Height="22"
+                       RenderOptions.BitmapInterpolationMode="HighQuality"
+                       UseLayoutRounding="True"
+                       HorizontalAlignment="Center"
+                       IsHitTestVisible="False" />
+                <Button Theme="{StaticResource IconButtonTheme}"
+                        Command="{Binding ToggleSidebarCommand}"
+                        ToolTip.Tip="Expand sidebar"
+                        HorizontalAlignment="Center">
+                  <controls:MiharuIcon Kind="SidebarSimple"
+                                       IsFilled="False"
+                                       IconSize="{StaticResource Icon.Size.Md}" />
+                </Button>
+              </StackPanel>
+
+              <Border Height="1"
+                      Margin="4,2,4,0"
+                      Background="{DynamicResource Brush.Border.Subtle}" />
+            </StackPanel>
+
             <!-- Primary Navigation -->
-            <ItemsControl Grid.Row="0" ItemsSource="{Binding PrimaryNavItems}">
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding PrimaryNavItems}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <StackPanel Spacing="{StaticResource Space.1}" />
@@ -148,7 +179,7 @@
             </ItemsControl>
 
             <!-- Bottom Pinned Settings -->
-            <StackPanel Grid.Row="1" Spacing="{StaticResource Space.2}">
+            <StackPanel Grid.Row="2" Spacing="{StaticResource Space.2}">
               <Border Height="1"
                       Margin="4,4"
                       Background="{DynamicResource Brush.Border.Subtle}" />

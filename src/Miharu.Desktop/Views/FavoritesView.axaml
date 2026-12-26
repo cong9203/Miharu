@@ -63,12 +63,15 @@
       <!-- Responsive Favorites Grid -->
       <ScrollViewer IsVisible="{Binding HasFavorites}"
                     HorizontalScrollBarVisibility="Disabled">
-        <ItemsControl ItemsSource="{Binding FavoriteCards}">
+        <ItemsControl ItemsSource="{Binding FavoriteCards}"
+                      Margin="4,4,12,16"
+                      ClipToBounds="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <WrapPanel Orientation="Horizontal"
                          ItemSpacing="{StaticResource Card.GridSpacing}"
-                         LineSpacing="{StaticResource Card.GridSpacing}" />
+                         LineSpacing="{StaticResource Card.GridSpacing}"
+                         ClipToBounds="False" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>

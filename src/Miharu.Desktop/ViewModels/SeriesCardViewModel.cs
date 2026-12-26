@@ -22,11 +22,16 @@ public sealed partial class SeriesCardViewModel : ObservableObject
     [ObservableProperty]
     private Bitmap? _coverBitmap;
 
+    [ObservableProperty]
+    private bool _isGlassTransparencyEnabled = true;
+
     public SeriesCardViewModel(
         Series series,
         SeriesProgressSummary? progress,
         LibraryOrchestrator orchestrator,
-        Action<SeriesCardViewModel> openSeries)
+        Action<SeriesCardViewModel> openSeries,
+        string? categoryFolder = null,
+        bool isGlassTransparencyEnabled = true)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(orchestrator);
@@ -37,6 +42,8 @@ public sealed partial class SeriesCardViewModel : ObservableObject
 
         Series = series;
         SeriesId = series.Id;
+        CategoryFolder = categoryFolder;
+        _isGlassTransparencyEnabled = isGlassTransparencyEnabled;
         Title = series.Title;
         SortTitle = series.SortTitle;
         Writer = series.Writer;
@@ -62,6 +69,8 @@ public sealed partial class SeriesCardViewModel : ObservableObject
     public Series Series { get; }
 
     public Guid SeriesId { get; }
+
+    public string? CategoryFolder { get; }
 
     public string Title { get; }
 

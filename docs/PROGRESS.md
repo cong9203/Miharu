@@ -3,8 +3,20 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Brief #7 — Series Details, Adaptive Cover Tint & Immersive SkiaSharp Reader
-- **Overall State:** Brief #1 through Brief #7 complete and verified
+- **Active Brief:** Brief #7.1 — Final UI Polish (Compact Sidebar Header, Live Icon Theme Sync, SubFolder Categories & Glass Manga Cards)
+- **Overall State:** Brief #1 through Brief #7.1 complete and verified
+
+## Brief #7.1 Checklist
+
+- [x] **Compact Sidebar Width (~10% Narrower):** Reduced `Sidebar.ExpandedWidth` / `MainWindowViewModel.ExpandedSidebarWidth` from `228` to `204` DIPs for a sleeker floating rail with more Library grid width
+- [x] **Live `MiharuIcon` Theme Color Sync:** Registered `TextElement.ForegroundProperty` in `AffectsRender<MiharuIcon>(...)` and hooked `ActualThemeVariantChanged` + `OnPropertyChanged` invalidation in `MiharuIcon.cs` so every vector icon repaints instantaneously on Light/Dark theme switch without needing hover or click
+- [x] **Sidebar Header Branding & Toggle:** Moved App Icon (`miharu.png`), `"Miharu"` title, and Sidebar Collapse/Expand toggle inside the floating `GlassSurface` Sidebar header (with clean expanded horizontal and collapsed vertical layouts), leaving the top custom Titlebar clean and draggable with right-aligned theme toggle and window caption buttons
+- [x] **SubFolder Category Navigation (`SubFolderCategories`):** Added `SubFolderCategoryViewModel` and folder-first browsing in `LibraryViewModel` / `LibraryView.axaml` (extracting `segments[0]` when series sit under a subfolder, prepending `"All Series"`, hiding the Series grid until a folder is clicked or search is active, and providing a `"Back to Folders"` breadcrumb button)
+- [x] **Glass Card Containers:** Wrapped `MangaCardView.axaml` and `SubFolderCategories` folder cards in `GlassSurface` containers matching the Sidebar's frosted glass aesthetic (with live `IsGlassTransparencyEnabled` sync across `LibraryViewModel` and `FavoritesViewModel` and unclipped elevation shadows)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (119/119 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Brief #7 Checklist
 
