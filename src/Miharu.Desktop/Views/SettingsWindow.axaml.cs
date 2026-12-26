@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using Miharu.Desktop.Services;
 using Miharu.Desktop.ViewModels;
 
 namespace Miharu.Desktop.Views;
@@ -12,6 +14,17 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         Activated += OnWindowActivated;
         UpdateWindowStateVisuals();
+    }
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        bool hasWindowOverlay = OverlayLayer.GetOverlayLayer(this) is not null;
+        bool hasContentOverlay = PART_RootShell is not null && OverlayLayer.GetOverlayLayer(PART_RootShell) is not null;
+        CrashLogger.LogMessage(
+            "INFO",
+            "SettingsWindow.OnOpened",
+            $"OverlayLayer status: Window={hasWindowOverlay}, Content={hasContentOverlay}");
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
