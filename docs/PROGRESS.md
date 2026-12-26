@@ -3,8 +3,18 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #2 — Core Domain Models, SQLite Storage & Local Library Scanner
-- **Overall State:** Brief #1, Brief #1.1, and Brief #2 complete and verified
+- **Active Brief:** Implementation Brief #3 — SkiaSharp Image Pipeline (WebP Thumbnail Cache & Adaptive Dominant Color)
+- **Overall State:** Brief #1, Brief #1.1, Brief #2, and Brief #3 complete and verified
+
+## Brief #3 Checklist
+
+- [x] `Miharu.Core`: Added pure `.NET 11` cover/color models and abstractions (`CoverMetadataResult`, `CoverSyncResult`, `ICoverCacheService`, `IDominantColorExtractor`) plus `ILibraryRepository.UpdateSeriesCoverAsync` with zero external package references
+- [x] `Miharu.Infrastructure.Imaging`: Implemented `ICachePathProvider`, `DefaultCachePathProvider` (Installed & Portable modes aligned with `DefaultDatabasePathProvider`), `CoverPipelineOptions`, `SkiaPageDecoder` (`SKCodec.GetScaledDimensions`, EXIF origin handling, modern `SKSamplingOptions` with zero obsolete APIs), `SkiaDominantColorExtractor` (24-bucket circular HSL clustering, contrast clamping, `#64748B` monochrome fallback), `SkiaCoverPipeline` (`cover.*` priority over chapter 1 page 0, atomic `.tmp` → move WebP caching, cache-hit dominant color extraction when DB hex is missing), and `CoverSyncService` (`SemaphoreSlim` bounded concurrency with resilient warning capture)
+- [x] `Miharu.Infrastructure.Persistence`: Implemented targeted `SqliteLibraryRepository.UpdateSeriesCoverAsync` without disturbing `IsFavorite` or `ReadingProgress`
+- [x] Added xUnit v3 tests using programmatic in-memory `SKBitmap` fixtures (`SkiaDominantColorExtractorTests`, `SkiaCoverPipelineTests`, `CoverSyncServiceTests`) — zero binary image blobs checked into Git
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (58/58 passed)
 
 ## Brief #2 Checklist
 
@@ -51,7 +61,7 @@
 
 ## Active Tasks
 
-- Ready for Implementation Brief #3 (SkiaSharp thumbnail generation & dominant cover color extraction).
+- Ready for Implementation Brief #4 (`Miharu.ReadingEngine`: LRU page cache, double-page pairing, webtoon layout & reading session state).
 
 ## Risks & Watchlist
 

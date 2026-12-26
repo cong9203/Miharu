@@ -307,6 +307,27 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             cancellationToken: cancellationToken)).ConfigureAwait(false);
     }
 
+    public async Task UpdateSeriesCoverAsync(Guid seriesId, string? coverPath, string? dominantColorHex, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await connection.ExecuteAsync(new CommandDefinition(
+            """
+            UPDATE Series
+            SET CoverPath = @CoverPath,
+                DominantColorHex = @DominantColorHex,
+                UpdatedAtUtc = @UpdatedAtUtc
+            WHERE Id = @Id;
+            """,
+            new
+            {
+                Id = FormatGuid(seriesId),
+                CoverPath = coverPath,
+                DominantColorHex = dominantColorHex,
+                UpdatedAtUtc = FormatTimestamp(updatedAtUtc)
+            },
+            cancellationToken: cancellationToken)).ConfigureAwait(false);
+    }
+
     public async Task DeleteSeriesAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
