@@ -72,10 +72,10 @@ Enforce the 4-layer dependency graph without exception:
 - Always update `docs/PROGRESS.md` immediately after completing a feature, bug fix, or milestone (only **after** build and tests pass).
 - Update `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/TECHNICAL_DECISIONS.md`, and `docs/CHANGELOG.md` whenever changes touch those areas.
 - **Changelog Style (`docs/CHANGELOG.md`):**
-  - Keep entries plain and direct.
-  - No marketing buzzwords or hype adjectives.
-  - Focus on user-visible changes and real fixes.
-  - Include brief, concrete technical detail for core changes.
+  - `docs/CHANGELOG.md` is **strictly user-facing** (used directly as GitHub Release notes).
+  - Never include C#/XAML class names, ViewModel names, XAML part names, file paths, migration IDs, method names, or intermediate refactors within the same unreleased version.
+  - Keep each bullet to one concise sentence focused on user-visible features, improvements, and fixes.
+  - Keep technical implementation details in `docs/PROGRESS.md` only.
 
 ## 7. Mandatory Documentation Lookup (MCP — Never Guess APIs)
 
