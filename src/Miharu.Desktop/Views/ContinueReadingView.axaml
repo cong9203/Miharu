@@ -4,13 +4,7 @@
              xmlns:vm="using:Miharu.Desktop.ViewModels"
              x:Class="Miharu.Desktop.Views.ContinueReadingView"
              x:DataType="vm:ContinueReadingViewModel">
-  <!-- Unified Continue Reading Floating Glass Card -->
-  <controls:GlassSurface Margin="12,4,12,12"
-                         CornerRadius="{StaticResource Radius.GlassPanel}"
-                         Padding="0"
-                         ClipToBounds="False"
-                         IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-    <Panel>
+  <Panel>
       <!-- Empty State -->
       <Border IsVisible="{Binding IsEmpty}"
               Padding="{StaticResource Padding.EmptyCard}"
@@ -159,5 +153,4 @@
         </StackPanel>
       </Border>
     </Panel>
-  </controls:GlassSurface>
 </UserControl>

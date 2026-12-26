@@ -26,6 +26,9 @@
     <DataTemplate DataType="vm:SeriesDetailsViewModel">
       <views:SeriesDetailsView />
     </DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel">
+      <views:SettingsView />
+    </DataTemplate>
     <DataTemplate DataType="vm:ReaderViewModel">
       <views:ReaderView />
     </DataTemplate>

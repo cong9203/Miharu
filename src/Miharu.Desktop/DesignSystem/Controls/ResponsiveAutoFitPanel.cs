@@ -10,6 +10,8 @@ namespace Miharu.Desktop.DesignSystem.Controls;
 /// </summary>
 public partial class ResponsiveAutoFitPanel : Panel
 {
+    private readonly List<Control> _rowBuffer = new(16);
+
     static ResponsiveAutoFitPanel()
     {
         AffectsMeasure<ResponsiveAutoFitPanel>(
@@ -106,7 +108,7 @@ public partial class ResponsiveAutoFitPanel : Panel
         double gapY = Math.Max(0.0, LineSpacing);
         (int columns, double cellWidth) = ComputeLayout(finalSize.Width, gapX);
 
-        var rowBuffer = new List<Control>(columns);
+        _rowBuffer.Clear();
         double y = 0.0;
         double currentRowHeight = 0.0;
 
@@ -117,22 +119,23 @@ public partial class ResponsiveAutoFitPanel : Panel
                 continue;
             }
 
-            rowBuffer.Add(child);
+            _rowBuffer.Add(child);
             currentRowHeight = Math.Max(currentRowHeight, child.DesiredSize.Height);
 
-            if (rowBuffer.Count >= columns)
+            if (_rowBuffer.Count >= columns)
             {
-                ArrangeRow(rowBuffer, y, cellWidth, currentRowHeight, gapX);
+                ArrangeRow(_rowBuffer, y, cellWidth, currentRowHeight, gapX);
                 y += currentRowHeight + gapY;
-                rowBuffer.Clear();
+                _rowBuffer.Clear();
                 currentRowHeight = 0.0;
             }
         }
 
-        if (rowBuffer.Count > 0)
+        if (_rowBuffer.Count > 0)
         {
-            ArrangeRow(rowBuffer, y, cellWidth, currentRowHeight, gapX);
+            ArrangeRow(_rowBuffer, y, cellWidth, currentRowHeight, gapX);
             y += currentRowHeight;
+            _rowBuffer.Clear();
         }
 
         return new Size(finalSize.Width, Math.Max(finalSize.Height, y));

@@ -24,6 +24,14 @@ public partial class GlassSurface : ContentControl
     private Panel? _clipHost;
     private Border? _backdropLayer;
     private Border? _tintLayer;
+    private RectangleGeometry? _clipHostGeometry;
+    private RectangleGeometry? _backdropClipGeometry;
+    private double _lastClipWidth = double.NaN;
+    private double _lastClipHeight = double.NaN;
+    private double _lastClipCorner = double.NaN;
+    private bool _hasValidBounds;
+    private bool? _appliedBlurActive;
+    private double _appliedBlurRadius = double.NaN;
     private bool _isSubscribed;
 
     static GlassSurface()
@@ -32,7 +40,7 @@ public partial class GlassSurface : ContentControl
         BlurRadiusProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsGlobalTransparencyEnabledProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsVisibleProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
-        BoundsProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.OnGeometryOrVisibilityChanged());
+        BoundsProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.OnBoundsChanged());
         CornerRadiusProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateRoundedClip());
     }
 
@@ -89,18 +97,19 @@ public partial class GlassSurface : ContentControl
         Bounds.Width > 0 &&
         Bounds.Height > 0;
 
-    protected override void OnSizeChanged(SizeChangedEventArgs e)
-    {
-        base.OnSizeChanged(e);
-        UpdateRoundedClip();
-    }
-
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
         _clipHost = e.NameScope.Find<Panel>("PART_ClipHost");
         _backdropLayer = e.NameScope.Find<Border>("PART_BackdropLayer");
         _tintLayer = e.NameScope.Find<Border>("PART_TintLayer");
+        _clipHostGeometry = null;
+        _backdropClipGeometry = null;
+        _lastClipWidth = double.NaN;
+        _lastClipHeight = double.NaN;
+        _lastClipCorner = double.NaN;
+        _appliedBlurActive = null;
+        _appliedBlurRadius = double.NaN;
         UpdateRoundedClip();
         UpdateGlassState();
     }
@@ -127,6 +136,9 @@ public partial class GlassSurface : ContentControl
             StartupDeferralChanged -= OnStartupDeferralChanged;
         }
 
+        _appliedBlurActive = null;
+        _appliedBlurRadius = double.NaN;
+
         if (_backdropLayer is not null)
         {
             _backdropLayer.BackdropEffect = null;
@@ -136,10 +148,21 @@ public partial class GlassSurface : ContentControl
 
     private void OnStartupDeferralChanged(object? sender, EventArgs e) => UpdateGlassState();
 
-    private void OnGeometryOrVisibilityChanged()
+    private void OnBoundsChanged()
     {
         UpdateRoundedClip();
-        UpdateGlassState();
+
+        bool hasValidBounds =
+            double.IsFinite(Bounds.Width) &&
+            double.IsFinite(Bounds.Height) &&
+            Bounds.Width > 0 &&
+            Bounds.Height > 0;
+
+        if (hasValidBounds != _hasValidBounds)
+        {
+            _hasValidBounds = hasValidBounds;
+            UpdateGlassState();
+        }
     }
 
     private void UpdateRoundedClip()
@@ -158,22 +181,65 @@ public partial class GlassSurface : ContentControl
 
         double maxRadius = Math.Min(width, height) / 2.0;
         double corner = Math.Clamp(CornerRadius.TopLeft, 0.0, maxRadius);
+
+        if (Math.Abs(width - _lastClipWidth) < 0.01 &&
+            Math.Abs(height - _lastClipHeight) < 0.01 &&
+            Math.Abs(corner - _lastClipCorner) < 0.01)
+        {
+            return;
+        }
+
+        _lastClipWidth = width;
+        _lastClipHeight = height;
+        _lastClipCorner = corner;
+
         var rect = new Rect(0, 0, width, height);
 
         if (_clipHost is not null)
         {
-            _clipHost.Clip = new RectangleGeometry(rect, corner, corner);
+            if (_clipHostGeometry is null)
+            {
+                _clipHostGeometry = new RectangleGeometry(rect, corner, corner);
+                _clipHost.Clip = _clipHostGeometry;
+            }
+            else
+            {
+                _clipHostGeometry.Rect = rect;
+                _clipHostGeometry.RadiusX = corner;
+                _clipHostGeometry.RadiusY = corner;
+            }
         }
 
         if (_backdropLayer is not null)
         {
-            _backdropLayer.Clip = new RectangleGeometry(rect, corner, corner);
+            if (_backdropClipGeometry is null)
+            {
+                _backdropClipGeometry = new RectangleGeometry(rect, corner, corner);
+                _backdropLayer.Clip = _backdropClipGeometry;
+            }
+            else
+            {
+                _backdropClipGeometry.Rect = rect;
+                _backdropClipGeometry.RadiusX = corner;
+                _backdropClipGeometry.RadiusY = corner;
+            }
         }
     }
 
     private void UpdateGlassState()
     {
         bool active = IsEffectiveBlurActive;
+        double effectiveRadius = active && double.IsFinite(BlurRadius) && BlurRadius > 0.01 ? BlurRadius : 0.0;
+
+        if (_appliedBlurActive == active &&
+            (!active || Math.Abs(_appliedBlurRadius - effectiveRadius) < 0.01))
+        {
+            return;
+        }
+
+        _appliedBlurActive = active;
+        _appliedBlurRadius = effectiveRadius;
+
         PseudoClasses.Set(":blur-active", active);
         PseudoClasses.Set(":blur-disabled", !active);
 
@@ -194,10 +260,9 @@ public partial class GlassSurface : ContentControl
             return;
         }
 
-        _backdropLayer.BackdropEffect = double.IsFinite(BlurRadius) && BlurRadius > 0.01
-            ? new BlurEffect { Radius = BlurRadius }
+        _backdropLayer.BackdropEffect = effectiveRadius > 0.01
+            ? new BlurEffect { Radius = effectiveRadius }
             : null;
         _backdropLayer.IsVisible = true;
-        _backdropLayer.InvalidateVisual();
     }
 }

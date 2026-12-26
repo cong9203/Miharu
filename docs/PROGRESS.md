@@ -2,9 +2,21 @@
 
 ## Current Status
 
-- **Milestone:** v0.1.2 (UI/UX Polish, Unified Glass Layout, Dedicated Non-Modal Settings Window, Metadata Editor & Crash Diagnostics) — **Complete**
-- **Active Brief:** Brief #9.3 (`v0.1.2`)
-- **Overall State:** Brief #1 through Brief #9.3 (`v0.1.2`) complete and verified
+- **Milestone:** v0.1.2 (UI/UX Polish, 2-Card Floating Glass Layout, Integrated Settings Tab, Smooth Sidebar, Metadata Editor & Crash Diagnostics) — **Complete**
+- **Active Brief:** Brief #9.4 (`v0.1.2`)
+- **Overall State:** Brief #1 through Brief #9.4 (`v0.1.2`) complete and verified
+
+## Brief #9.4 (v0.1.2) Checklist
+
+- [x] **Full-Height Sidebar & 2-Card Right Pane (`MainWindow.axaml`):** Removed the standalone top titlebar strip in normal shell mode so the Sidebar `GlassSurface` extends full height (`Margin.Sidebar = 12,12,0,12`) flush with a 2-card right pane — **Top Card** (`56px`, Library Search + Sort on the left when on Library, native OS `TitleBar` drag & double-click-maximize space in the middle, rounded `TopCardCaptionButtonTheme` / `TopCardCloseCaptionButtonTheme` buttons on the far right) and persistent **Bottom Card** hosting all section views; added a slim draggable titlebar only in windowed Reader mode (`IsInReaderMode && !IsFullscreen`)
+- [x] **Bottom Card Header Actions & Sidebar Footer:** Kept **Rescan** and **Add Folder** on the right side of the Bottom Card header row in `LibraryView.axaml` (on the same line as `Library` / `← Back to Folders · <Folder>` and item count); moved the Light/Dark theme toggle to the bottom of the Sidebar next to **Settings** separated by a subtle vertical divider (no horizontal divider above it), with a centered vertical stack in collapsed mode
+- [x] **Integrated Settings Tab (`SettingsView` / `SettingsViewModel`):** Removed `SettingsWindow.axaml`, `SettingsWindow.axaml.cs`, `SettingsWindowViewModel.cs`, and `AvaloniaFolderPickerService.AttachSecondary`; integrated Settings directly as a tab inside `MainWindow`'s shared Bottom Card with left category rail, all 5 categories (**General**, **Library & Reader**, **Storage & Backup**, **Keyboard Shortcuts**, **About**), instant-apply behavior, and in-view `GlassSurface` confirmation dialog
+- [x] **Smooth Sidebar Collapse / Expand Optimization:** Eliminated per-frame `new BlurEffect` reallocations and `InvalidateVisual()` calls during resize/width transitions in `GlassSurface.cs` and `HeaderBlurBackdrop.cs`, cached and updated `RectangleGeometry` clips in place (removing redundant `OnSizeChanged` duplicate updates), reused `ResponsiveAutoFitPanel._rowBuffer`, and clipped Sidebar inner content cleanly during width transitions
+- [x] **Wider Accent-Colored Animated `ToggleSwitch`:** Widened `ToggleSwitch` from `50×26` to `56×26` (`30×20` oval thumb, `20px` travel) in `Inputs.axaml`, replaced hardcoded green `Brush.Toggle.TrackOn` with dynamic `{DynamicResource Brush.Accent.Primary}` (removing unused tokens from `Colors.axaml`), and wired Avalonia's `ToggleSwitch.KnobTransitions` (`DoubleTransition` on `Canvas.Left`) + `BrushTransition` on track `Background`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (136/136 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, `FileVersion=0.1.2.0`, zero stdout/stderr errors)
 
 ## Brief #9.3 (v0.1.2) Checklist
 
@@ -267,7 +279,7 @@
 
 ## Active Tasks
 
-- **v0.1.2 (Brief #8 through Brief #9) complete and verified** (136/136 xUnit v3 tests passing, 0 warnings, 0 errors, Release smoke test verified). Ready for manual `v0.1.2` release tag.
+- **v0.1.2 (Brief #8 through Brief #9.4) complete and verified** (136/136 xUnit v3 tests passing, 0 warnings, 0 errors, Release smoke test verified). Ready for manual `v0.1.2` release tag.
 
 ## Risks & Watchlist
 

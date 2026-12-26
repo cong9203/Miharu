@@ -9,7 +9,6 @@ namespace Miharu.Desktop.Services;
 public sealed class AvaloniaFolderPickerService : IFolderPickerService
 {
     private Func<TopLevel?>? _primaryTopLevelProvider;
-    private Func<TopLevel?>? _secondaryTopLevelProvider;
 
     /// <summary>
     /// Attaches the primary resolver used to obtain the main <see cref="TopLevel"/> window.
@@ -18,15 +17,6 @@ public sealed class AvaloniaFolderPickerService : IFolderPickerService
     {
         ArgumentNullException.ThrowIfNull(topLevelProvider);
         _primaryTopLevelProvider = topLevelProvider;
-    }
-
-    /// <summary>
-    /// Attaches an optional secondary resolver (e.g., an open non-modal <c>SettingsWindow</c>)
-    /// preferred when active so OS pickers parent cleanly over it.
-    /// </summary>
-    public void AttachSecondary(Func<TopLevel?>? topLevelProvider)
-    {
-        _secondaryTopLevelProvider = topLevelProvider;
     }
 
     public async Task<string?> PickFolderAsync(string title, CancellationToken cancellationToken = default)
@@ -115,14 +105,5 @@ public sealed class AvaloniaFolderPickerService : IFolderPickerService
         return files.Count == 0 ? null : files[0].TryGetLocalPath();
     }
 
-    private TopLevel? ResolveTopLevel()
-    {
-        TopLevel? secondary = _secondaryTopLevelProvider?.Invoke();
-        if (secondary is Window { IsVisible: true, IsActive: true })
-        {
-            return secondary;
-        }
-
-        return _primaryTopLevelProvider?.Invoke() ?? secondary;
-    }
+    private TopLevel? ResolveTopLevel() => _primaryTopLevelProvider?.Invoke();
 }

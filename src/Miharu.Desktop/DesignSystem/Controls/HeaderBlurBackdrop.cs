@@ -13,6 +13,8 @@ namespace Miharu.Desktop.DesignSystem.Controls;
 public partial class HeaderBlurBackdrop : Border
 {
     private bool _isSubscribed;
+    private bool? _appliedActive;
+    private double _appliedRadius = double.NaN;
 
     static HeaderBlurBackdrop()
     {
@@ -61,6 +63,8 @@ public partial class HeaderBlurBackdrop : Border
             GlassSurface.StartupDeferralChanged -= OnStartupDeferralChanged;
         }
 
+        _appliedActive = null;
+        _appliedRadius = double.NaN;
         BackdropEffect = null;
     }
 
@@ -78,13 +82,22 @@ public partial class HeaderBlurBackdrop : Border
                       double.IsFinite(BlurRadius) &&
                       BlurRadius > 0.01;
 
+        double effectiveRadius = active ? BlurRadius : 0.0;
+        if (_appliedActive == active &&
+            (!active || Math.Abs(_appliedRadius - effectiveRadius) < 0.01))
+        {
+            return;
+        }
+
+        _appliedActive = active;
+        _appliedRadius = effectiveRadius;
+
         if (!active)
         {
             BackdropEffect = null;
             return;
         }
 
-        BackdropEffect = new BlurEffect { Radius = BlurRadius };
-        InvalidateVisual();
+        BackdropEffect = new BlurEffect { Radius = effectiveRadius };
     }
 }

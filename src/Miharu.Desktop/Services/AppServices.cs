@@ -54,7 +54,7 @@ public sealed class AppServices : IDisposable
             CoverSyncService,
             DatabaseBackupService);
 
-        SettingsWindowViewModel = new SettingsWindowViewModel(
+        SettingsViewModel = new SettingsViewModel(
             SettingsService,
             ThemeService,
             DatabasePathProvider,
@@ -73,7 +73,7 @@ public sealed class AppServices : IDisposable
             MangaSource,
             PageDecoder,
             UpdateService,
-            SettingsWindowViewModel);
+            SettingsViewModel);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }
@@ -99,7 +99,7 @@ public sealed class AppServices : IDisposable
     public AsyncCoverImageLoader CoverImageLoader { get; }
     public AppUpdateService UpdateService { get; }
     public LibraryOrchestrator LibraryOrchestrator { get; }
-    public SettingsWindowViewModel SettingsWindowViewModel { get; }
+    public SettingsViewModel SettingsViewModel { get; }
     public MainWindowViewModel MainWindowViewModel { get; }
 
     /// <summary>
@@ -111,7 +111,7 @@ public sealed class AppServices : IDisposable
     public void Dispose()
     {
         MainWindowViewModel.Dispose();
-        SettingsWindowViewModel.Dispose();
+        SettingsViewModel.Dispose();
         LibraryOrchestrator.Dispose();
         CoverImageLoader.Dispose();
         SettingsService.Dispose();

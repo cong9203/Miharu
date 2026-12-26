@@ -35,9 +35,12 @@ All tokens and control templates live in dedicated Avalonia `ResourceDictionary`
 ## 4. Core Layouts
 
 ### Library Shell
-- **Collapsible Floating Glass Sidebar:** Anchored with margin from window edges, rounded corners, specular border, icons + labels when expanded, compact icon rail when collapsed.
-- **Main Content Area:** Adaptive grid of **Clean Manga Cards** sitting over the ambient-tinted canvas.
+- **Full-Height Collapsible Floating Glass Sidebar:** Extends flush with the top and bottom of the right pane (`12px` outer margin, rounded `Radius.GlassPanel` corners, specular border), featuring an elevated brand card at the top, icons + labels when expanded (or compact centered icon rail when collapsed), and a bottom footer pairing **Settings** and the **Light/Dark Theme Toggle** separated by a subtle vertical divider (no horizontal divider above).
+- **2-Card Right Pane:**
+  - **Top Floating Glass Card:** Houses Library Search and Sort controls on the left (when viewing Library), an open native-draggable `TitleBar` drag & double-click-maximize surface in the middle, and rounded window caption buttons (Minimize / Maximize / Close) on the far right — eliminating any separate top window titlebar strip in normal shell mode (windowed Reader mode shows a slim draggable titlebar only when `!IsFullscreen`).
+  - **Bottom Floating Glass Card:** Persistent shared content card hosting Library (with **Rescan** and **Add Folder** on the right of the floating header row), Continue Reading, Favorites, Series Details, and the integrated **Settings** tab (left category rail + right scrollable content + in-view confirmation overlay).
 - **Clean Manga Card:** High-contrast cover image with rounded clipping, **title below cover**, and a **thin reading progress bar** directly underneath. Avoid cluttering covers with stacked badges or dense metadata overlays.
+- **Oval `ToggleSwitch`:** `56×26` capsule track with a `30×20` white oval thumb, dynamic `Brush.Accent.Primary` On-state track color, smooth `KnobTransitions` (`Canvas.Left`) slide, and `BrushTransition` track cross-fade.
 
 ### Reader Immersive HUD
 - Full-bleed manga canvas with auto-hiding controls on idle or tap/click.

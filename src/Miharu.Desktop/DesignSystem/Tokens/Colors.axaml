@@ -71,9 +71,8 @@
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#0F0F172A" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.Tint" Color="#99FAFBFD" />
 
-      <!-- iOS/macOS 26 Oval ToggleSwitch -->
+      <!-- iOS/macOS 26 Oval ToggleSwitch (On-state uses Brush.Accent.Primary) -->
       <SolidColorBrush x:Key="Brush.Toggle.TrackOff" Color="#D8DCE4" />
-      <SolidColorBrush x:Key="Brush.Toggle.TrackOn" Color="#34C759" />
       <SolidColorBrush x:Key="Brush.Toggle.Thumb" Color="#FFFFFF" />
 
       <!-- Scrollbar & Slider Tracks -->
@@ -171,9 +170,8 @@
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#40000000" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.Tint" Color="#A61A1E27" />
 
-      <!-- iOS/macOS 26 Oval ToggleSwitch -->
+      <!-- iOS/macOS 26 Oval ToggleSwitch (On-state uses Brush.Accent.Primary) -->
       <SolidColorBrush x:Key="Brush.Toggle.TrackOff" Color="#333A48" />
-      <SolidColorBrush x:Key="Brush.Toggle.TrackOn" Color="#30D158" />
       <SolidColorBrush x:Key="Brush.Toggle.Thumb" Color="#FFFFFF" />
 
       <!-- Scrollbar & Slider Tracks -->

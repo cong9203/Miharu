@@ -5,13 +5,7 @@
              xmlns:vm="using:Miharu.Desktop.ViewModels"
              x:Class="Miharu.Desktop.Views.LibraryView"
              x:DataType="vm:LibraryViewModel">
-  <!-- Unified Library Floating Glass Card -->
-  <controls:GlassSurface Margin="12,4,12,12"
-                         CornerRadius="{StaticResource Radius.GlassPanel}"
-                         Padding="0"
-                         ClipToBounds="False"
-                         IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-    <Panel>
+  <Panel>
       <!-- Empty States (Centered inside unified card) -->
       <Panel Margin="24,64,24,24">
         <!-- Empty State: No Library Folders Configured -->
@@ -296,44 +290,11 @@
             </Border>
           </StackPanel>
 
-          <!-- Right: Compact Search, Sort, Rescan, Add Folder -->
+          <!-- Right: Rescan & Add Folder Actions -->
           <StackPanel Grid.Column="1"
                       Orientation="Horizontal"
                       Spacing="{StaticResource Space.2}"
                       VerticalAlignment="Center">
-            <Grid Width="228" VerticalAlignment="Center">
-              <TextBox Text="{Binding SearchQuery, Mode=TwoWay}"
-                       PlaceholderText="Search title, tag, character..."
-                       MinHeight="34"
-                       Padding="32,6,30,6" />
-              <controls:MiharuIcon Kind="MagnifyingGlass"
-                                   IconSize="{StaticResource Icon.Size.Sm}"
-                                   Foreground="{DynamicResource Brush.Text.Muted}"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Center"
-                                   Margin="10,0,0,0"
-                                   IsHitTestVisible="False" />
-              <Button Theme="{StaticResource IconButtonTheme}"
-                      Command="{Binding ClearSearchCommand}"
-                      IsVisible="{Binding HasSearchQuery}"
-                      ToolTip.Tip="Clear search"
-                      HorizontalAlignment="Right"
-                      VerticalAlignment="Center"
-                      MinWidth="26"
-                      MinHeight="26"
-                      Padding="4"
-                      Margin="0,0,3,0">
-                <controls:MiharuIcon Kind="X" IconSize="12" />
-              </Button>
-            </Grid>
-
-            <ComboBox ItemsSource="{Binding SortOptions}"
-                      SelectedItem="{Binding SelectedSortOption, Mode=TwoWay}"
-                      MinWidth="138"
-                      MinHeight="34"
-                      Padding="10,6"
-                      VerticalAlignment="Center" />
-
             <Button Theme="{StaticResource IconButtonTheme}"
                     Command="{Binding RefreshLibraryCommand}"
                     ToolTip.Tip="Rescan library folders"
@@ -359,5 +320,4 @@
         </Grid>
       </Border>
     </Panel>
-  </controls:GlassSurface>
 </UserControl>

@@ -106,6 +106,35 @@
     </Style>
   </ControlTheme>
 
+  <!-- Floating Top Card Window Caption Button (Rounded) -->
+  <ControlTheme x:Key="TopCardCaptionButtonTheme" TargetType="Button" BasedOn="{StaticResource IconButtonTheme}">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Pressed}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- Floating Top Card Close Caption Button (Rounded, Semantic Danger Hover) -->
+  <ControlTheme x:Key="TopCardCloseCaptionButtonTheme" TargetType="Button" BasedOn="{StaticResource TopCardCaptionButtonTheme}">
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Chrome.CloseHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Chrome.CloseForegroundHover}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Brush.Chrome.ClosePressed}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Chrome.CloseForegroundHover}" />
+    </Style>
+  </ControlTheme>
+
   <!-- Floating Glass Sidebar Navigation Button -->
   <ControlTheme x:Key="NavItemButtonTheme" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="Transparent" />

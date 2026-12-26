@@ -18,7 +18,7 @@ using Miharu.ReadingEngine.Session;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
-/// Categories displayed in the dedicated non-modal <c>SettingsWindow</c> sidebar.
+/// Categories displayed in the integrated Settings tab.
 /// </summary>
 public enum SettingsCategory
 {
@@ -30,7 +30,7 @@ public enum SettingsCategory
 }
 
 /// <summary>
-/// Sidebar navigation item for <see cref="SettingsWindowViewModel"/>.
+/// Category navigation item for <see cref="SettingsViewModel"/>.
 /// </summary>
 public sealed partial class SettingsCategoryItemViewModel : ObservableObject
 {
@@ -92,10 +92,10 @@ public sealed record SettingsOptionItem<T>(T Value, string Label)
 public sealed record KeyboardShortcutEntry(string Keys, string Action);
 
 /// <summary>
-/// ViewModel for the dedicated non-modal <c>SettingsWindow</c> (2 floating glass cards),
-/// with instant-apply persistence across all 5 categories.
+/// ViewModel for the integrated Settings tab hosted inside <see cref="MainWindow"/>,
+/// with instant-apply persistence across all 5 categories and confirmation dialogs.
 /// </summary>
-public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposable
+public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposable
 {
     private readonly AppSettingsService _settingsService;
     private readonly ThemeService _themeService;
@@ -112,9 +112,6 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
 
     [ObservableProperty]
     private SettingsCategory _selectedCategory = SettingsCategory.General;
-
-    [ObservableProperty]
-    private bool _isMaximized;
 
     [ObservableProperty]
     private bool _isGlassTransparencyEnabled = true;
@@ -196,7 +193,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     private string _updateStatusText = string.Empty;
 
-    // In-window Confirmation Overlay
+    // In-view Confirmation Overlay
     [ObservableProperty]
     private bool _isConfirmationOpen;
 
@@ -209,7 +206,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     private string _confirmationConfirmLabel = "Confirm";
 
-    public SettingsWindowViewModel(
+    public SettingsViewModel(
         AppSettingsService settingsService,
         ThemeService themeService,
         DefaultDatabasePathProvider databasePathProvider,
@@ -218,6 +215,10 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         AsyncCoverImageLoader coverLoader,
         IFolderPickerService folderPicker,
         AppUpdateService updateService)
+        : base(
+            NavSection.Settings,
+            "Settings",
+            "Customize appearance, library, reader, and storage.")
     {
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
@@ -381,8 +382,6 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         _ => "General"
     };
 
-    public MiharuIconKind MaximizeRestoreIcon => IsMaximized ? MiharuIconKind.Copy : MiharuIconKind.Square;
-    public string MaximizeRestoreTooltip => IsMaximized ? "Restore" : "Maximize";
     public bool HasNoLibraryRoots => !HasLibraryRoots;
     public bool HasStorageStatus => !string.IsNullOrWhiteSpace(StorageStatusText);
     public bool CanInstallUpdate => HasPendingUpdate && !IsInstallingUpdate;
@@ -405,12 +404,6 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         {
             _ = RefreshCoverCacheSizeAsync();
         }
-    }
-
-    partial void OnIsMaximizedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(MaximizeRestoreIcon));
-        OnPropertyChanged(nameof(MaximizeRestoreTooltip));
     }
 
     partial void OnHasLibraryRootsChanged(bool value)
@@ -600,7 +593,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         _settingsService.Update(s => s with { AutoCheckUpdatesOnStartup = value });
     }
 
-    public void OnWindowActivated()
+    public void OnActivated()
     {
         if (SelectedCategory == SettingsCategory.StorageAndBackup)
         {
@@ -678,7 +671,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         }
         catch (Exception ex)
         {
-            CrashLogger.LogException("SettingsWindowViewModel.ClearCoverCacheAsync", ex);
+            CrashLogger.LogException("SettingsViewModel.ClearCoverCacheAsync", ex);
             StorageStatusText = $"Failed to clear cover cache: {ex.Message}";
         }
         finally
@@ -724,7 +717,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         }
         catch (Exception ex)
         {
-            CrashLogger.LogException("SettingsWindowViewModel.ExportBackupAsync", ex, $"Destination={destination}");
+            CrashLogger.LogException("SettingsViewModel.ExportBackupAsync", ex, $"Destination={destination}");
             StorageStatusText = $"Backup export failed: {ex.Message}";
         }
         finally
@@ -787,7 +780,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         }
         catch (Exception ex)
         {
-            CrashLogger.LogException("SettingsWindowViewModel.InstallUpdateAsync", ex);
+            CrashLogger.LogException("SettingsViewModel.InstallUpdateAsync", ex);
             UpdateStatusText = AppUpdateService.FormatUpdateError(ex);
             IsInstallingUpdate = false;
         }
@@ -847,7 +840,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         }
         catch (Exception ex)
         {
-            CrashLogger.LogException("SettingsWindowViewModel.RefreshCoverCacheSizeAsync", ex);
+            CrashLogger.LogException("SettingsViewModel.RefreshCoverCacheSizeAsync", ex);
             if (!_disposed)
             {
                 CoverCacheSizeLabel = "Unavailable";
@@ -880,7 +873,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         }
         catch (Exception ex)
         {
-            CrashLogger.LogException("SettingsWindowViewModel.ExecuteRestoreBackupAsync", ex, $"Source={sourcePath}");
+            CrashLogger.LogException("SettingsViewModel.ExecuteRestoreBackupAsync", ex, $"Source={sourcePath}");
             StorageStatusText = $"Restore failed: {ex.Message}";
         }
         finally
@@ -917,7 +910,7 @@ public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposa
         }
         catch (Exception ex)
         {
-            CrashLogger.LogException("SettingsWindowViewModel.OpenDirectoryInExplorer", ex, $"Path={directoryPath}");
+            CrashLogger.LogException("SettingsViewModel.OpenDirectoryInExplorer", ex, $"Path={directoryPath}");
             StorageStatusText = $"Could not open folder: {ex.Message}";
         }
     }
