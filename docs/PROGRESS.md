@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Fix Brief #6.3 — Switch `GlassSurface` to Native Avalonia 12.2 `BackdropEffect`
-- **Overall State:** Brief #1 through Fix Brief #6.3 complete and verified
+- **Active Brief:** Fix Brief #6.4 — Elevated 3D `GlassSurface` Depth & Live `BlurRadius`
+- **Overall State:** Brief #1 through Fix Brief #6.4 complete and verified
+
+## Fix Brief #6.4 Checklist
+
+- [x] Kept Sidebar in its dedicated `Column 0` next to the content host without overlapping scrollable content
+- [x] Upgraded `Elevation.axaml` (`Shadow.GlassPanel` 2-layer physical elevation shadows for Light & Dark) and `Colors.axaml` (diagonal `Brush.Glass.SpecularBorder`, vertical `Brush.Glass.Sheen`, and crisp `Brush.Glass.InnerHighlight`)
+- [x] Updated `GlassSurface.axaml` with unclipped outer shadow border (`ClipToBounds="False"`), internal vertical glass sheen, crisp `1px` top inner highlight, and directional specular rim
+- [x] Updated `GlassSurface.cs` to reassign `new BlurEffect { Radius = ... }` and call `InvalidateVisual()` on `PART_BackdropLayer` so live `BlurRadius` changes from the temporary tuning panel apply immediately without stale compositor state
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Fix Brief #6.3 Checklist
 

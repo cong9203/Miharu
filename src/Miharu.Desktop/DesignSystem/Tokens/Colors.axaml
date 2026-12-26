@@ -54,9 +54,18 @@
       <SolidColorBrush x:Key="Brush.Glass.FillOpaque" Color="#F4F6FA" />
       <SolidColorBrush x:Key="Brush.Glass.BackdropTint" Color="#66EEF2F9" />
       <x:Double x:Key="Blur.Glass.Radius">18</x:Double>
-      <SolidColorBrush x:Key="Brush.Glass.SpecularBorder" Color="#CCFFFFFF" />
+      <LinearGradientBrush x:Key="Brush.Glass.SpecularBorder" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0.0" Color="#F0FFFFFF" />
+        <GradientStop Offset="0.45" Color="#66FFFFFF" />
+        <GradientStop Offset="1.0" Color="#220F172A" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Brush.Glass.Sheen" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#55FFFFFF" />
+        <GradientStop Offset="0.35" Color="#1AFFFFFF" />
+        <GradientStop Offset="1.0" Color="#00FFFFFF" />
+      </LinearGradientBrush>
       <SolidColorBrush x:Key="Brush.Glass.HairlineBorder" Color="#180F172A" />
-      <SolidColorBrush x:Key="Brush.Glass.InnerHighlight" Color="#99FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Glass.InnerHighlight" Color="#B8FFFFFF" />
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#0F0F172A" />
 
       <!-- Scrollbar & Slider Tracks -->
@@ -123,9 +132,18 @@
       <SolidColorBrush x:Key="Brush.Glass.FillOpaque" Color="#1A1E27" />
       <SolidColorBrush x:Key="Brush.Glass.BackdropTint" Color="#55222836" />
       <x:Double x:Key="Blur.Glass.Radius">18</x:Double>
-      <SolidColorBrush x:Key="Brush.Glass.SpecularBorder" Color="#24FFFFFF" />
+      <LinearGradientBrush x:Key="Brush.Glass.SpecularBorder" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Offset="0.0" Color="#48FFFFFF" />
+        <GradientStop Offset="0.45" Color="#18FFFFFF" />
+        <GradientStop Offset="1.0" Color="#0AFFFFFF" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Brush.Glass.Sheen" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#1EFFFFFF" />
+        <GradientStop Offset="0.35" Color="#08FFFFFF" />
+        <GradientStop Offset="1.0" Color="#00FFFFFF" />
+      </LinearGradientBrush>
       <SolidColorBrush x:Key="Brush.Glass.HairlineBorder" Color="#18FFFFFF" />
-      <SolidColorBrush x:Key="Brush.Glass.InnerHighlight" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="Brush.Glass.InnerHighlight" Color="#28FFFFFF" />
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#40000000" />
 
       <!-- Scrollbar & Slider Tracks -->

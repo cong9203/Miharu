@@ -165,18 +165,10 @@ public partial class GlassSurface : ContentControl
         }
 
         _backdropLayer.BackdropEffectCache = options.CreateBackdropEffectCache();
-        if (options.BlurRadius <= 0.01)
-        {
-            _backdropLayer.BackdropEffect = null;
-        }
-        else if (_backdropLayer.BackdropEffect is BlurEffect existing)
-        {
-            existing.Radius = options.BlurRadius;
-        }
-        else
-        {
-            _backdropLayer.BackdropEffect = new BlurEffect { Radius = options.BlurRadius };
-        }
+        _backdropLayer.BackdropEffect = options.BlurRadius > 0.01
+            ? new BlurEffect { Radius = options.BlurRadius }
+            : null;
+        _backdropLayer.InvalidateVisual();
     }
 
     private void UpdateGlassState()
@@ -220,5 +212,6 @@ public partial class GlassSurface : ContentControl
             ? new BlurEffect { Radius = options.BlurRadius }
             : null;
         _backdropLayer.IsVisible = true;
+        _backdropLayer.InvalidateVisual();
     }
 }

@@ -9,8 +9,10 @@
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
     <Setter Property="Template">
       <ControlTemplate>
+        <!-- Unclipped outer elevation host so 2-layer physical drop shadow is never clipped -->
         <Border CornerRadius="{TemplateBinding CornerRadius}"
-                BoxShadow="{DynamicResource Shadow.GlassPanel}">
+                BoxShadow="{DynamicResource Shadow.GlassPanel}"
+                ClipToBounds="False">
           <Border CornerRadius="{TemplateBinding CornerRadius}"
                   ClipToBounds="True">
             <Panel>
@@ -27,6 +29,19 @@
                       Background="{DynamicResource Brush.Glass.Fill}"
                       CornerRadius="{TemplateBinding CornerRadius}" />
 
+              <!-- Subtle top-to-bottom vertical glass sheen -->
+              <Border x:Name="PART_SheenLayer"
+                      IsHitTestVisible="False"
+                      Background="{DynamicResource Brush.Glass.Sheen}"
+                      CornerRadius="{TemplateBinding CornerRadius}" />
+
+              <!-- Crisp 1px top inner highlight -->
+              <Border x:Name="PART_TopInnerHighlight"
+                      IsHitTestVisible="False"
+                      BorderBrush="{DynamicResource Brush.Glass.InnerHighlight}"
+                      BorderThickness="0,1,0,0"
+                      CornerRadius="{TemplateBinding CornerRadius}" />
+
               <!-- Clean opaque fallback when hidden, collapsed, startup-deferred, or glass transparency is turned off -->
               <Border x:Name="PART_FallbackSurface"
                       IsVisible="False"
@@ -34,7 +49,7 @@
                       Background="{DynamicResource Brush.Glass.FillOpaque}"
                       CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Subtle specular inner rim -->
+              <!-- Directional diagonal specular rim -->
               <Border x:Name="PART_SpecularBorder"
                       IsHitTestVisible="False"
                       BorderBrush="{TemplateBinding BorderBrush}"
@@ -62,6 +77,12 @@
 
     <Style Selector="^:blur-disabled /template/ Border#PART_FallbackSurface">
       <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:blur-disabled /template/ Border#PART_SheenLayer">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:blur-disabled /template/ Border#PART_TopInnerHighlight">
+      <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="^:blur-disabled /template/ Border#PART_SpecularBorder">
       <Setter Property="IsVisible" Value="False" />
