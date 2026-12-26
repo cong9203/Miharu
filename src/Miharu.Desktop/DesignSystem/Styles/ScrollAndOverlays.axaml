@@ -78,7 +78,8 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <VisualLayerManager>
+        <VisualLayerManager EnableOverlayLayer="True"
+                            EnableAdornerLayer="True">
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Background="{TemplateBinding Background}"
                             Content="{TemplateBinding Content}"
@@ -97,7 +98,8 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <VisualLayerManager>
+        <VisualLayerManager EnableOverlayLayer="True"
+                            EnableAdornerLayer="True">
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Background="{TemplateBinding Background}"
                             Content="{TemplateBinding Content}"
