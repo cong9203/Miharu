@@ -199,7 +199,6 @@
                  MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
                  MaxHeight="{TemplateBinding MaxDropDownHeight}"
                  IsLightDismissEnabled="True"
-                 ShouldUseOverlayLayer="True"
                  VerticalOffset="2">
             <Border Background="Transparent" Padding="8,4,8,12">
               <Border Background="{DynamicResource Brush.Surface.Primary}"
