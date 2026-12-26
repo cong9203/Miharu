@@ -202,12 +202,9 @@
                                      FontSize="{StaticResource Font.Size.Caption}"
                                      Foreground="{DynamicResource Brush.Text.Muted}" />
                         </StackPanel>
-                        <ToggleButton Grid.Column="1"
+                        <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding IsAdaptiveCoverTintEnabled, Mode=TwoWay}"
-                                      MinWidth="76"
-                                      VerticalAlignment="Center">
-                          <TextBlock Text="Enabled" />
-                        </ToggleButton>
+                                      VerticalAlignment="Center" />
                       </Grid>
 
                       <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
@@ -219,12 +216,9 @@
                                    FontWeight="{StaticResource Font.Weight.Medium}"
                                    Foreground="{DynamicResource Brush.Text.Primary}"
                                    VerticalAlignment="Center" />
-                        <ToggleButton Grid.Column="1"
+                        <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding IsGlassTransparencyEnabled, Mode=TwoWay}"
-                                      MinWidth="76"
-                                      VerticalAlignment="Center">
-                          <TextBlock Text="Enabled" />
-                        </ToggleButton>
+                                      VerticalAlignment="Center" />
                       </Grid>
 
                       <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
@@ -236,12 +230,9 @@
                                    FontWeight="{StaticResource Font.Weight.Medium}"
                                    Foreground="{DynamicResource Brush.Text.Primary}"
                                    VerticalAlignment="Center" />
-                        <ToggleButton Grid.Column="1"
+                        <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding IsAmbientTintEnabled, Mode=TwoWay}"
-                                      MinWidth="76"
-                                      VerticalAlignment="Center">
-                          <TextBlock Text="Enabled" />
-                        </ToggleButton>
+                                      VerticalAlignment="Center" />
                       </Grid>
                     </StackPanel>
                   </Border>
@@ -345,12 +336,9 @@
                                      FontWeight="{StaticResource Font.Weight.Medium}"
                                      Foreground="{DynamicResource Brush.Text.Primary}"
                                      VerticalAlignment="Center" />
-                          <ToggleButton Grid.Column="1"
+                          <ToggleSwitch Grid.Column="1"
                                         IsChecked="{Binding AutoScanOnStartup, Mode=TwoWay}"
-                                        MinWidth="76"
-                                        VerticalAlignment="Center">
-                            <TextBlock Text="Enabled" />
-                          </ToggleButton>
+                                        VerticalAlignment="Center" />
                         </Grid>
 
                         <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
@@ -424,12 +412,9 @@
                                        FontSize="{StaticResource Font.Size.Caption}"
                                        Foreground="{DynamicResource Brush.Text.Muted}" />
                           </StackPanel>
-                          <ToggleButton Grid.Column="1"
+                          <ToggleSwitch Grid.Column="1"
                                         IsChecked="{Binding DefaultOffsetFirstPage, Mode=TwoWay}"
-                                        MinWidth="76"
-                                        VerticalAlignment="Center">
-                            <TextBlock Text="Enabled" />
-                          </ToggleButton>
+                                        VerticalAlignment="Center" />
                         </Grid>
 
                         <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
@@ -489,12 +474,9 @@
                                      FontWeight="{StaticResource Font.Weight.Medium}"
                                      Foreground="{DynamicResource Brush.Text.Primary}"
                                      VerticalAlignment="Center" />
-                          <ToggleButton Grid.Column="1"
+                          <ToggleSwitch Grid.Column="1"
                                         IsChecked="{Binding IsHudAutoHideEnabled, Mode=TwoWay}"
-                                        MinWidth="76"
-                                        VerticalAlignment="Center">
-                            <TextBlock Text="Enabled" />
-                          </ToggleButton>
+                                        VerticalAlignment="Center" />
                         </Grid>
                       </StackPanel>
                     </Border>
@@ -799,12 +781,9 @@
                                    FontWeight="{StaticResource Font.Weight.Medium}"
                                    Foreground="{DynamicResource Brush.Text.Primary}"
                                    VerticalAlignment="Center" />
-                        <ToggleButton Grid.Column="1"
+                        <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding AutoCheckUpdatesOnStartup, Mode=TwoWay}"
-                                      MinWidth="76"
-                                      VerticalAlignment="Center">
-                          <TextBlock Text="Enabled" />
-                        </ToggleButton>
+                                      VerticalAlignment="Center" />
                       </Grid>
                     </StackPanel>
                   </Border>

@@ -60,7 +60,14 @@
                       Background="{DynamicResource Brush.Glass.FillOpaque}"
                       CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Directional diagonal specular rim (1.0 in Light, 0.0 in Dark) -->
+              <ContentPresenter x:Name="PART_ContentPresenter"
+                                Margin="{TemplateBinding Padding}"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+
+              <!-- Even specular rim layered on top so Padding="0" content never occludes edges/corners -->
               <Border x:Name="PART_SpecularBorder"
                       IsHitTestVisible="False"
                       Opacity="{DynamicResource Opacity.Glass.SpecularBorder}"
@@ -68,20 +75,13 @@
                       BorderThickness="{TemplateBinding BorderThickness}"
                       CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Crisp outer hairline border -->
+              <!-- Crisp outer hairline border layered on top -->
               <Border x:Name="PART_HairlineBorder"
                       IsHitTestVisible="False"
                       Opacity="{DynamicResource Opacity.Glass.HairlineBorder}"
                       BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"
                       BorderThickness="{TemplateBinding BorderThickness}"
                       CornerRadius="{TemplateBinding CornerRadius}" />
-
-              <ContentPresenter x:Name="PART_ContentPresenter"
-                                Margin="{TemplateBinding Padding}"
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
             </Panel>
           </Border>
         </Grid>

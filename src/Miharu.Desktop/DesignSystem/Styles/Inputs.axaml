@@ -199,8 +199,9 @@
                  MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
                  MaxHeight="{TemplateBinding MaxDropDownHeight}"
                  IsLightDismissEnabled="True"
-                 VerticalOffset="2">
-            <Border Background="Transparent" Padding="8,4,8,12">
+                 HorizontalOffset="-18"
+                 VerticalOffset="-6">
+            <Border Background="Transparent" Padding="18,10,18,24">
               <Border Background="{DynamicResource Brush.Surface.Primary}"
                       BorderBrush="{DynamicResource Brush.Border.Strong}"
                       BorderThickness="{StaticResource Border.Thin}"
@@ -223,6 +224,70 @@
     </Style>
     <Style Selector="^:dropdownopen">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- iOS / macOS 26 Oval ToggleSwitch -->
+  <ControlTheme x:Key="{x:Type ToggleSwitch}" TargetType="ToggleSwitch">
+    <Setter Property="Width" Value="50" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinWidth" Value="50" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="OnContent" Value="{x:Null}" />
+    <Setter Property="OffContent" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="PART_SwitchTrack"
+                Width="50"
+                Height="26"
+                CornerRadius="13"
+                Background="{DynamicResource Brush.Toggle.TrackOff}"
+                ClipToBounds="False">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="Background"
+                               Duration="{StaticResource Duration.Fast}" />
+            </Transitions>
+          </Border.Transitions>
+
+          <Canvas x:Name="PART_SwitchKnobBounds"
+                  Width="44"
+                  Height="20"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center">
+            <Grid x:Name="PART_MovingKnobs"
+                  Width="28"
+                  Height="20"
+                  RenderTransform="translateX(0px)">
+              <Grid.Transitions>
+                <Transitions>
+                  <TransformOperationsTransition Property="RenderTransform"
+                                                 Duration="{StaticResource Duration.Normal}"
+                                                 Easing="CubicEaseOut" />
+                </Transitions>
+              </Grid.Transitions>
+              <Border x:Name="PART_SwitchThumb"
+                      Width="28"
+                      Height="20"
+                      CornerRadius="10"
+                      Background="{DynamicResource Brush.Toggle.Thumb}"
+                      BoxShadow="{DynamicResource Shadow.ToggleThumb}" />
+            </Grid>
+          </Canvas>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:checked /template/ Border#PART_SwitchTrack">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toggle.TrackOn}" />
+    </Style>
+    <Style Selector="^:checked /template/ Grid#PART_MovingKnobs">
+      <Setter Property="RenderTransform" Value="translateX(16px)" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.45" />
     </Style>
   </ControlTheme>
 </ResourceDictionary>

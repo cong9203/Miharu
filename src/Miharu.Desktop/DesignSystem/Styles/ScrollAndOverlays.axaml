@@ -121,13 +121,13 @@
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="Transparent" Padding="8">
+        <Border Background="Transparent" Padding="16,12,16,18">
           <Border Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}"
                   Padding="{TemplateBinding Padding}"
-                  BoxShadow="{DynamicResource Shadow.Popover}">
+                  BoxShadow="{DynamicResource Shadow.Tooltip}">
             <ContentPresenter Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}" />
           </Border>

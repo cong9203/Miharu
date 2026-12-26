@@ -219,7 +219,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             _ = card.LoadCoverAsync(_coverLoader, coverCt);
         }
 
-        RebuildSubFolderCategories(coverCt);
+        RebuildSubFolderCategories(rootsById, coverCt);
 
         HasAnySeries = _allCards.Count > 0;
         ApplyFilterAndSort();
@@ -316,7 +316,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         UpdateSeriesCountLabel(query);
     }
 
-    private void RebuildSubFolderCategories(CancellationToken coverCt)
+    private void RebuildSubFolderCategories(IReadOnlyDictionary<Guid, LibraryRoot> rootsById, CancellationToken coverCt)
     {
         SubFolderCategories.Clear();
 
@@ -328,41 +328,46 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
         if (groups.Count > 0)
         {
-            string? allSeriesCover = _allCards
-                .OrderBy(static c => c.SortTitle, NaturalStringComparer.OrdinalIgnoreCase)
-                .Select(static c => c.CoverPath)
-                .FirstOrDefault(static p => !string.IsNullOrWhiteSpace(p));
+            string[] allRootPaths = rootsById.Values
+                .Select(static r => r.Path)
+                .Where(static p => !string.IsNullOrWhiteSpace(p))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
 
             var allCategory = new SubFolderCategoryViewModel(
                 name: "All Series",
                 categoryKey: AllSeriesCategoryKey,
                 isAllSeries: true,
                 seriesCount: _allCards.Count,
-                previewCoverPath: allSeriesCover,
                 isGlassTransparencyEnabled: IsGlassTransparencyEnabled,
                 openCategory: OpenCategory);
             SubFolderCategories.Add(allCategory);
-            _ = allCategory.LoadPreviewCoverAsync(_coverLoader, coverCt);
+            _ = allCategory.LoadTotalSizeAsync(allRootPaths, coverCt);
 
             foreach (IGrouping<string, SeriesCardViewModel> group in groups)
             {
                 List<SeriesCardViewModel> orderedMembers = group
                     .OrderBy(static c => c.SortTitle, NaturalStringComparer.OrdinalIgnoreCase)
                     .ToList();
-                string? previewCover = orderedMembers
-                    .Select(static c => c.CoverPath)
-                    .FirstOrDefault(static p => !string.IsNullOrWhiteSpace(p));
+
+                string[] categoryDirs = orderedMembers
+                    .Select(m => rootsById.TryGetValue(m.Series.LibraryRootId, out LibraryRoot? root)
+                        ? Path.Combine(root.Path, group.Key)
+                        : null)
+                    .Where(static p => !string.IsNullOrWhiteSpace(p))
+                    .Cast<string>()
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
 
                 var category = new SubFolderCategoryViewModel(
                     name: group.Key,
                     categoryKey: group.Key,
                     isAllSeries: false,
                     seriesCount: orderedMembers.Count,
-                    previewCoverPath: previewCover,
                     isGlassTransparencyEnabled: IsGlassTransparencyEnabled,
                     openCategory: OpenCategory);
                 SubFolderCategories.Add(category);
-                _ = category.LoadPreviewCoverAsync(_coverLoader, coverCt);
+                _ = category.LoadTotalSizeAsync(categoryDirs, coverCt);
             }
         }
 

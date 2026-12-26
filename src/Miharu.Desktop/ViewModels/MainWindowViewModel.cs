@@ -134,6 +134,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public ContinueReadingViewModel ContinueReadingSection { get; }
     public FavoritesViewModel FavoritesSection { get; }
 
+    public string AppVersionLabel => _updateService.CurrentVersionLabel;
+
     public bool HasActiveReader => _activeReader is not null;
 
     public double SidebarWidth => IsSidebarCollapsed ? CollapsedSidebarWidth : ExpandedSidebarWidth;

@@ -56,10 +56,10 @@
       <x:Double x:Key="Blur.Glass.Radius">35</x:Double>
       <x:Double x:Key="Opacity.Glass.SpecularBorder">0.70</x:Double>
       <x:Double x:Key="Opacity.Glass.HairlineBorder">0.50</x:Double>
-      <LinearGradientBrush x:Key="Brush.Glass.SpecularBorder" StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Offset="0.0" Color="#F0FFFFFF" />
-        <GradientStop Offset="0.45" Color="#66FFFFFF" />
-        <GradientStop Offset="1.0" Color="#220F172A" />
+      <LinearGradientBrush x:Key="Brush.Glass.SpecularBorder" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#E6FFFFFF" />
+        <GradientStop Offset="0.5" Color="#99FFFFFF" />
+        <GradientStop Offset="1.0" Color="#66FFFFFF" />
       </LinearGradientBrush>
       <LinearGradientBrush x:Key="Brush.Glass.Sheen" StartPoint="0%,0%" EndPoint="0%,100%">
         <GradientStop Offset="0.0" Color="#55FFFFFF" />
@@ -69,6 +69,12 @@
       <SolidColorBrush x:Key="Brush.Glass.HairlineBorder" Color="#180F172A" />
       <SolidColorBrush x:Key="Brush.Glass.InnerHighlight" Color="#B8FFFFFF" />
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#0F0F172A" />
+      <SolidColorBrush x:Key="Brush.HeaderBlur.Tint" Color="#99FAFBFD" />
+
+      <!-- iOS/macOS 26 Oval ToggleSwitch -->
+      <SolidColorBrush x:Key="Brush.Toggle.TrackOff" Color="#D8DCE4" />
+      <SolidColorBrush x:Key="Brush.Toggle.TrackOn" Color="#34C759" />
+      <SolidColorBrush x:Key="Brush.Toggle.Thumb" Color="#FFFFFF" />
 
       <!-- Scrollbar & Slider Tracks -->
       <SolidColorBrush x:Key="Brush.Track.Inactive" Color="#240F172A" />
@@ -150,10 +156,10 @@
       <x:Double x:Key="Blur.Glass.Radius">30</x:Double>
       <x:Double x:Key="Opacity.Glass.SpecularBorder">0.50</x:Double>
       <x:Double x:Key="Opacity.Glass.HairlineBorder">0.40</x:Double>
-      <LinearGradientBrush x:Key="Brush.Glass.SpecularBorder" StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Offset="0.0" Color="#48FFFFFF" />
-        <GradientStop Offset="0.45" Color="#18FFFFFF" />
-        <GradientStop Offset="1.0" Color="#0AFFFFFF" />
+      <LinearGradientBrush x:Key="Brush.Glass.SpecularBorder" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#44FFFFFF" />
+        <GradientStop Offset="0.5" Color="#24FFFFFF" />
+        <GradientStop Offset="1.0" Color="#18FFFFFF" />
       </LinearGradientBrush>
       <LinearGradientBrush x:Key="Brush.Glass.Sheen" StartPoint="0%,0%" EndPoint="0%,100%">
         <GradientStop Offset="0.0" Color="#1EFFFFFF" />
@@ -163,6 +169,12 @@
       <SolidColorBrush x:Key="Brush.Glass.HairlineBorder" Color="#18FFFFFF" />
       <SolidColorBrush x:Key="Brush.Glass.InnerHighlight" Color="#28FFFFFF" />
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#40000000" />
+      <SolidColorBrush x:Key="Brush.HeaderBlur.Tint" Color="#A61A1E27" />
+
+      <!-- iOS/macOS 26 Oval ToggleSwitch -->
+      <SolidColorBrush x:Key="Brush.Toggle.TrackOff" Color="#333A48" />
+      <SolidColorBrush x:Key="Brush.Toggle.TrackOn" Color="#30D158" />
+      <SolidColorBrush x:Key="Brush.Toggle.Thumb" Color="#FFFFFF" />
 
       <!-- Scrollbar & Slider Tracks -->
       <SolidColorBrush x:Key="Brush.Track.Inactive" Color="#26F8FAFC" />

@@ -25,7 +25,6 @@ public partial class HeaderBlurBackdrop : Border
     public HeaderBlurBackdrop()
     {
         IsHitTestVisible = false;
-        Background = Brushes.Transparent;
         BackdropEffectBoundsSource = BackdropEffectBoundsSource.Layout;
     }
 

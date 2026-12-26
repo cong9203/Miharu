@@ -125,16 +125,16 @@
         </Border>
       </Panel>
 
-      <!-- SubFolder Category Grid -->
+      <!-- SubFolder Category Grid (Compact Horizontal Icon Cards) -->
       <ScrollViewer IsVisible="{Binding IsShowingFolderGrid}"
                     HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding SubFolderCategories}"
-                      Margin="20,70,20,20"
+                      Margin="20,70,20,24"
                       ClipToBounds="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                               MaxItemWidth="216"
+              <controls:ResponsiveAutoFitPanel MinItemWidth="232"
+                                               MaxItemWidth="320"
                                                ItemSpacing="{StaticResource Card.GridSpacing}"
                                                LineSpacing="{StaticResource Card.GridSpacing}"
                                                ClipToBounds="False" />
@@ -145,51 +145,42 @@
               <Button Theme="{StaticResource FolderCardButtonTheme}"
                       Command="{Binding OpenCommand}"
                       ToolTip.Tip="{Binding Name}">
-                <StackPanel Spacing="{StaticResource Space.2}"
-                            HorizontalAlignment="Stretch">
-                  <controls:AspectRatioBox AspectRatio="0.6666667"
-                                           HorizontalAlignment="Stretch">
-                    <Border CornerRadius="{StaticResource Radius.Md}"
-                            Background="{DynamicResource Brush.Card.Placeholder}"
-                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                            BorderThickness="{StaticResource Border.Thin}"
-                            ClipToBounds="True">
-                      <Panel>
-                        <controls:MiharuIcon Kind="Folder"
-                                             IsFilled="True"
-                                             IconSize="{StaticResource Icon.Size.Hero}"
-                                             Foreground="{DynamicResource Brush.Text.Muted}"
-                                             HorizontalAlignment="Center"
-                                             VerticalAlignment="Center"
-                                             IsVisible="{Binding !HasPreviewCover}" />
-                        <Image Source="{Binding PreviewCoverBitmap}"
-                               Stretch="UniformToFill"
-                               RenderOptions.BitmapInterpolationMode="HighQuality"
-                               IsVisible="{Binding HasPreviewCover}" />
-                      </Panel>
-                    </Border>
-                  </controls:AspectRatioBox>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                  <!-- Left: Rounded-Square Accent-Tinted Icon Badge -->
+                  <Border Grid.Column="0"
+                          Width="52"
+                          Height="52"
+                          CornerRadius="{StaticResource Radius.Card}"
+                          Background="{DynamicResource Brush.Accent.Subtle}"
+                          VerticalAlignment="Center">
+                    <controls:MiharuIcon Kind="Folder"
+                                         IsFilled="True"
+                                         IconSize="24"
+                                         Foreground="{DynamicResource Brush.Accent.Primary}"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Center" />
+                  </Border>
 
-                  <StackPanel Spacing="2">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-                      <controls:MiharuIcon Kind="Folder"
-                                           IsFilled="{Binding IsAllSeries}"
-                                           IconSize="{StaticResource Icon.Size.Sm}"
-                                           Foreground="{DynamicResource Brush.Accent.Primary}"
-                                           VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Name}"
-                                 FontSize="{StaticResource Font.Size.CardTitle}"
-                                 FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                 Foreground="{DynamicResource Brush.Text.Primary}"
-                                 MaxLines="1"
-                                 TextTrimming="CharacterEllipsis"
-                                 VerticalAlignment="Center" />
-                    </StackPanel>
+                  <!-- Right: Folder Name, Accent Series Count, Subtle Total Size -->
+                  <StackPanel Grid.Column="1"
+                              Spacing="2"
+                              VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}"
+                               FontSize="{StaticResource Font.Size.Subtitle}"
+                               FontWeight="{StaticResource Font.Weight.SemiBold}"
+                               Foreground="{DynamicResource Brush.Text.Primary}"
+                               MaxLines="1"
+                               TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding SeriesCountLabel}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               FontWeight="{StaticResource Font.Weight.SemiBold}"
+                               Foreground="{DynamicResource Brush.Accent.Primary}" />
+                    <TextBlock Text="{Binding TotalSizeLabel}"
+                               IsVisible="{Binding HasTotalSize}"
                                FontSize="{StaticResource Font.Size.Caption}"
                                Foreground="{DynamicResource Brush.Text.Muted}" />
                   </StackPanel>
-                </StackPanel>
+                </Grid>
               </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -219,10 +210,11 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- Single Uniform Top Header Backdrop Blur -->
+      <!-- Single Uniform Top Header Backdrop Blur with Translucent Tint -->
       <controls:HeaderBlurBackdrop Height="58"
                                    VerticalAlignment="Top"
                                    Margin="0,0,12,0"
+                                   Background="{DynamicResource Brush.HeaderBlur.Tint}"
                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
 
       <!-- Floating Top Header Row Inside Unified Glass Card -->

@@ -3,8 +3,20 @@
 ## Current Status
 
 - **Milestone:** v0.1.2 (UI/UX Polish, Unified Glass Layout, Dedicated Non-Modal Settings Window, Metadata Editor & Crash Diagnostics) — **Complete**
-- **Active Brief:** Brief #9 (`v0.1.2`)
-- **Overall State:** Brief #1 through Brief #9 (`v0.1.2`) complete and verified
+- **Active Brief:** Brief #9.3 (`v0.1.2`)
+- **Overall State:** Brief #1 through Brief #9.3 (`v0.1.2`) complete and verified
+
+## Brief #9.3 (v0.1.2) Checklist
+
+- [x] **iOS/macOS 26 Oval `ToggleSwitch`:** Added Zero-Theme `ToggleSwitch` template (`PART_SwitchKnobBounds` + `PART_MovingKnobs`, elongated horizontal white oval thumb, smooth slide + track color transitions, Light/Dark `Brush.Toggle.TrackOff`/`TrackOn`/`Thumb` tokens) in `Inputs.axaml` and replaced all 7 boolean pill toggles in `SettingsWindow.axaml`
+- [x] **Compact Horizontal SubFolder Category Cards:** Replaced cover-thumbnail folder cards in `LibraryView.axaml` with horizontal cards (left 52×52 rounded-square accent-tinted folder icon badge; right bold folder name, accent series count, and off-thread computed folder size via `SubFolderCategoryViewModel.LoadTotalSizeAsync`)
+- [x] **Sidebar Brand Header Card & Divider Removal:** Removed top/bottom horizontal divider lines inside the Sidebar and placed app branding (`34px` `miharu.png` with soft drop shadow, `"Miharu"` + version pill, `"by Cong Tran"`) inside an elevated rounded card layer (with centered unclipped collapsed layout)
+- [x] **Toolbar Blur Tint & `GlassSurface` Even Rim Border:** Added Light/Dark `Brush.HeaderBlur.Tint` tokens (`#99FAFBFD` Light / `#A61A1E27` Dark) on `HeaderBlurBackdrop` across Library, Favorites, and Continue Reading; layered `PART_SpecularBorder` and `PART_HairlineBorder` above `PART_ContentPresenter` in `GlassSurface.axaml` with an even vertical specular gradient so all four sides and corners render crisply
+- [x] **Unclipped Card, ToolTip & Dropdown Shadows:** Enabled explicit `ClipToBounds="False"` on `ItemsControl`, `FolderCardButtonTheme`, and `ContinueCardButtonTheme`; softened `Shadow.Popover` and added `Shadow.Tooltip` with generous transparent outer breathing room (`16,12,16,18` on `ToolTip`, `18,10,18,24` on `ComboBox` `PART_Popup`) so shadows fade completely with zero rectangular cutoff
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (136/136 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, `FileVersion=0.1.2.0`, zero stdout/stderr errors)
 
 ## Brief #9 (v0.1.2) Checklist
 
