@@ -1,0 +1,263 @@
+using System.IO.Compression;
+using System.Text;
+using Microsoft.Data.Sqlite;
+using Miharu.Core.Models;
+using Miharu.Infrastructure.Persistence;
+using Miharu.Infrastructure.Scanning;
+
+namespace Miharu.Infrastructure.Tests;
+
+public sealed class LocalLibraryScannerTests : IAsyncLifetime
+{
+    private readonly string _tempDir;
+    private readonly string _libraryDir;
+    private readonly string _dbPath;
+    private SqliteLibraryRepository _repository = null!;
+    private LocalLibraryScanner _scanner = null!;
+
+    public LocalLibraryScannerTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"miharu-scan-tests-{Guid.NewGuid():N}");
+        _libraryDir = Path.Combine(_tempDir, "Library");
+        _dbPath = Path.Combine(_tempDir, "miharu.db");
+        Directory.CreateDirectory(_libraryDir);
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        var factory = new SqliteConnectionFactory(DefaultDatabasePathProvider.ForPath(_dbPath), pooling: false);
+        var initializer = new SqliteDatabaseInitializer(factory);
+        await initializer.InitializeAsync(TestContext.Current.CancellationToken);
+
+        _repository = new SqliteLibraryRepository(factory);
+        _scanner = new LocalLibraryScanner(_repository);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_tempDir))
+        {
+            Directory.Delete(_tempDir, recursive: true);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async ValueTask ScanAsync_MixedThreeTierAndTwoTierLibrary_IndexesMetadataAndNormalizesExternalIds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        // 3-tier series: Volume folder containing both CBZ archive and image folder.
+        var s1Vol1 = Path.Combine(_libraryDir, "Alpha", "Vol 1");
+        Directory.CreateDirectory(s1Vol1);
+        CreateCbz(
+            Path.Combine(s1Vol1, "Ch 1.cbz"),
+            pageNames: ["01.jpg", "02.jpg", "03.jpg"],
+            comicInfoXml: """
+                <ComicInfo>
+                  <Series>Alpha Chronicle</Series>
+                  <Title>First Step</Title>
+                  <Volume>1</Volume>
+                  <Number>1</Number>
+                  <Summary>Opening arc.</Summary>
+                  <Writer>Jane Doe</Writer>
+                  <Genre>Fantasy</Genre>
+                </ComicInfo>
+                """);
+
+        var s1Vol1Ch2 = Path.Combine(s1Vol1, "Ch 2");
+        CreateImageFolder(s1Vol1Ch2, ["page_1.png", "page_2.webp"]);
+
+        // 2-tier series: archive and image folder directly under series directory.
+        var s2 = Path.Combine(_libraryDir, "Beta");
+        Directory.CreateDirectory(s2);
+        CreateCbz(Path.Combine(s2, "Ch 10.cbz"), ["01.jpg", "02.jpg"]);
+        CreateImageFolder(Path.Combine(s2, "Ch 2"), ["01.jpg"]);
+
+        // Series containing a malicious traversal archive that must be rejected without crashing the scan.
+        var badArchivePath = Path.Combine(s2, "Bad.cbz");
+        using (var zip = ZipFile.Open(badArchivePath, ZipArchiveMode.Create))
+        {
+            var entry = zip.CreateEntry("../evil.jpg");
+            using var stream = entry.Open();
+            stream.Write([1, 2, 3]);
+        }
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Main", _libraryDir, SourceType.Local, DateTimeOffset.UtcNow), ct);
+
+        var result = await _scanner.ScanAsync(root, ct);
+
+        Assert.Equal(2, result.SeriesAdded);
+        Assert.Equal(4, result.ChaptersAdded);
+        Assert.Equal(0, result.SeriesRemoved);
+        Assert.Equal(0, result.ChaptersRemoved);
+        Assert.Single(result.Warnings);
+        Assert.Contains("Bad.cbz", result.Warnings[0], StringComparison.OrdinalIgnoreCase);
+
+        var seriesList = await _repository.GetSeriesByRootAsync(root.Id, ct);
+        Assert.Equal(2, seriesList.Count);
+
+        var alpha = Assert.Single(seriesList, static s => s.ExternalId == "Alpha");
+        Assert.Equal("Alpha Chronicle", alpha.Title);
+        Assert.Equal("Opening arc.", alpha.Summary);
+        Assert.Equal("Jane Doe", alpha.Writer);
+        Assert.Equal("Fantasy", alpha.Tags);
+
+        var alphaChapters = await _repository.GetChaptersBySeriesAsync(alpha.Id, ct);
+        Assert.Equal(2, alphaChapters.Count);
+        Assert.All(alphaChapters, static c => Assert.DoesNotContain('\\', c.ExternalId));
+        Assert.Equal("Vol 1/Ch 1.cbz", alphaChapters[0].ExternalId);
+        Assert.Equal("First Step", alphaChapters[0].Title);
+        Assert.Equal("Vol 1", alphaChapters[0].VolumeName);
+        Assert.Equal(1, alphaChapters[0].VolumeNumber);
+        Assert.Equal(1, alphaChapters[0].ChapterNumber);
+        Assert.Equal(3, alphaChapters[0].PageCount);
+
+        Assert.Equal("Vol 1/Ch 2", alphaChapters[1].ExternalId);
+        Assert.Equal(ChapterStorageType.Directory, alphaChapters[1].StorageType);
+        Assert.Equal("Vol 1", alphaChapters[1].VolumeName);
+        Assert.Equal(1, alphaChapters[1].VolumeNumber);
+        Assert.Equal(2, alphaChapters[1].ChapterNumber);
+        Assert.Equal(2, alphaChapters[1].PageCount);
+
+        var beta = Assert.Single(seriesList, static s => s.ExternalId == "Beta");
+        var betaChapters = await _repository.GetChaptersBySeriesAsync(beta.Id, ct);
+        Assert.Equal(["Ch 2", "Ch 10.cbz"], betaChapters.Select(static c => c.ExternalId).ToArray());
+    }
+
+    [Fact]
+    public async ValueTask ScanAsync_IncrementalRescan_PreservesProgressAndFavoriteAndRemovesDeletedItems()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var seriesDir = Path.Combine(_libraryDir, "Gamma");
+        Directory.CreateDirectory(seriesDir);
+        var ch1Path = Path.Combine(seriesDir, "Ch 1.cbz");
+        var ch2Path = Path.Combine(seriesDir, "Ch 2.cbz");
+        CreateCbz(ch1Path, ["01.jpg", "02.jpg"]);
+        CreateCbz(ch2Path, ["01.jpg", "02.jpg"]);
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Main", _libraryDir, SourceType.Local, DateTimeOffset.UtcNow), ct);
+
+        await _scanner.ScanAsync(root, ct);
+
+        var series = Assert.Single(await _repository.GetSeriesByRootAsync(root.Id, ct));
+        var ch1 = Assert.Single(await _repository.GetChaptersBySeriesAsync(series.Id, ct), static c => c.ExternalId == "Ch 1.cbz");
+
+        await _repository.SetSeriesFavoriteAsync(series.Id, true, DateTimeOffset.UtcNow, ct);
+        await _repository.UpsertReadingProgressAsync(new ReadingProgress(
+            ch1.Id, series.Id, CurrentPageIndex: 1, TotalPages: 2, IsCompleted: false,
+            ReadingMode.SinglePage, ReadingDirection.RightToLeft, DateTimeOffset.UtcNow), ct);
+
+        // Delete Ch 2 and add Ch 3 while leaving Ch 1 untouched.
+        File.Delete(ch2Path);
+        CreateCbz(Path.Combine(seriesDir, "Ch 3.cbz"), ["01.jpg", "02.jpg", "03.jpg"]);
+
+        var rescan = await _scanner.ScanAsync(root, ct);
+
+        Assert.Equal(0, rescan.SeriesAdded);
+        Assert.Equal(0, rescan.SeriesRemoved);
+        Assert.Equal(1, rescan.ChaptersAdded);
+        Assert.Equal(1, rescan.ChaptersRemoved);
+        Assert.Equal(1, rescan.ChaptersUnchanged);
+
+        var persistedSeries = await _repository.GetSeriesByIdAsync(series.Id, ct);
+        Assert.NotNull(persistedSeries);
+        Assert.True(persistedSeries.IsFavorite);
+
+        var persistedProgress = await _repository.GetReadingProgressAsync(ch1.Id, ct);
+        Assert.NotNull(persistedProgress);
+        Assert.Equal(1, persistedProgress.CurrentPageIndex);
+
+        var remaining = await _repository.GetChaptersBySeriesAsync(series.Id, ct);
+        Assert.Equal(["Ch 1.cbz", "Ch 3.cbz"], remaining.Select(static c => c.ExternalId).ToArray());
+    }
+
+    [Fact]
+    public async ValueTask ScanAsync_LooseImagesInSeriesFolder_CreatesSingleChapterWithDotExternalId()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var oneshotDir = Path.Combine(_libraryDir, "Oneshot");
+        CreateImageFolder(oneshotDir, ["01.jpg", "02.jpg", "03.png"]);
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Main", _libraryDir, SourceType.Local, DateTimeOffset.UtcNow), ct);
+
+        var result = await _scanner.ScanAsync(root, ct);
+
+        Assert.Equal(1, result.SeriesAdded);
+        Assert.Equal(1, result.ChaptersAdded);
+
+        var series = Assert.Single(await _repository.GetSeriesByRootAsync(root.Id, ct));
+        var chapter = Assert.Single(await _repository.GetChaptersBySeriesAsync(series.Id, ct));
+        Assert.Equal(".", chapter.ExternalId);
+        Assert.Equal("Oneshot", chapter.Title);
+        Assert.Equal(3, chapter.PageCount);
+    }
+
+    [Fact]
+    public async ValueTask ScanAsync_RemovedSeriesDirectory_DeletesSeriesAndCascadesChapters()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tempSeriesDir = Path.Combine(_libraryDir, "Ephemeral");
+        Directory.CreateDirectory(tempSeriesDir);
+        CreateCbz(Path.Combine(tempSeriesDir, "Ch 1.cbz"), ["01.jpg"]);
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Main", _libraryDir, SourceType.Local, DateTimeOffset.UtcNow), ct);
+
+        await _scanner.ScanAsync(root, ct);
+        var series = Assert.Single(await _repository.GetSeriesByRootAsync(root.Id, ct));
+        Assert.Single(await _repository.GetChaptersBySeriesAsync(series.Id, ct));
+
+        Directory.Delete(tempSeriesDir, recursive: true);
+
+        var rescan = await _scanner.ScanAsync(root, ct);
+        Assert.Equal(1, rescan.SeriesRemoved);
+        Assert.Empty(await _repository.GetSeriesByRootAsync(root.Id, ct));
+        Assert.Empty(await _repository.GetChaptersBySeriesAsync(series.Id, ct));
+    }
+
+    [Fact]
+    public void NormalizeRelativeExternalId_ConvertsBackslashesToForwardSlashes()
+    {
+        var baseDir = Path.Combine(_libraryDir, "SeriesA");
+        var nested = Path.Combine(baseDir, "Vol 1", "Ch 01.cbz");
+
+        var externalId = LocalLibraryScanner.NormalizeRelativeExternalId(baseDir, nested);
+
+        Assert.Equal("Vol 1/Ch 01.cbz", externalId);
+        Assert.DoesNotContain('\\', externalId);
+    }
+
+    private static void CreateCbz(string path, IEnumerable<string> pageNames, string? comicInfoXml = null)
+    {
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (var page in pageNames)
+        {
+            var entry = zip.CreateEntry(page);
+            using var stream = entry.Open();
+            stream.Write(Encoding.UTF8.GetBytes($"img:{page}"));
+        }
+
+        if (comicInfoXml is not null)
+        {
+            var entry = zip.CreateEntry("ComicInfo.xml");
+            using var stream = entry.Open();
+            stream.Write(Encoding.UTF8.GetBytes(comicInfoXml));
+        }
+    }
+
+    private static void CreateImageFolder(string directory, IEnumerable<string> pageNames)
+    {
+        Directory.CreateDirectory(directory);
+        foreach (var page in pageNames)
+        {
+            File.WriteAllBytes(Path.Combine(directory, page), Encoding.UTF8.GetBytes($"img:{page}"));
+        }
+    }
+}

@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #1.1 — Docs Restructure & Strict `AGENTS.md` Alignment
-- **Overall State:** Brief #1 and Brief #1.1 complete and verified
+- **Active Brief:** Implementation Brief #2 — Core Domain Models, SQLite Storage & Local Library Scanner
+- **Overall State:** Brief #1, Brief #1.1, and Brief #2 complete and verified
+
+## Brief #2 Checklist
+
+- [x] `Miharu.Core`: Added pure `.NET 11` domain models (`LibraryRoot`, `Series`, `Chapter`, `ReadingProgress`, `ContinueReadingItem`, `ComicInfoMetadata`, `PageEntry`, `ScanResult`, `SourceType`, `ChapterStorageType`, `ReadingMode`, `ReadingDirection`), source-agnostic interfaces (`IMangaSource`, `IPageProvider`, `IMetadataParser`, `ILibraryRepository`, `ILibraryScanner`), and overflow-safe `NaturalStringComparer` with zero external package references
+- [x] `Miharu.Infrastructure.Persistence`: Implemented `StorageMode`, `IDatabasePathProvider`, `DefaultDatabasePathProvider` (Installed & Portable modes), `SqliteConnectionFactory` (`PRAGMA foreign_keys = ON`, busy timeout), `SqliteDatabaseInitializer` (WAL mode + versioned transactional migrations), and Dapper-based `SqliteLibraryRepository` (parameterized queries, internal row DTOs, idempotent upserts preserving user flags/progress, and `GetContinueReadingAsync`)
+- [x] `Miharu.Infrastructure.Archives` & `Metadata`: Implemented `ArchiveSecurityOptions`, `ArchiveSecurityException`, `ArchiveSecurityGuard` (path traversal, drive/ADS, entry count, size, and compression ratio checks), `BoundedReadStream`, XXE-safe `ComicInfoXmlParser` (`System.Xml.Linq`), `LocalArchiveReader`, `LocalPageProvider`, and `LocalMangaSource`
+- [x] `Miharu.Infrastructure.Scanning`: Implemented incremental 3-tier (`Root > Series > Volume > Chapter`) and 2-tier (`Root > Series > Chapter`, plus loose-image fallback) `LocalLibraryScanner` with forward-slash-normalized `ExternalId` values, non-fatal warning capture for unsafe/corrupt archives, and full preservation of `ReadingProgress`, `IsFavorite`, `CoverPath`, and `DominantColorHex`
+- [x] Added comprehensive xUnit v3 tests in `Miharu.Core.Tests` and `Miharu.Infrastructure.Tests` covering `NaturalStringComparer`, `ComicInfoXmlParser`, archive security guards & readers, SQLite migrations/CRUD/cascade/Continue Reading, and incremental 3-tier/2-tier scanning
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (44/44 passed)
 
 ## Brief #1.1 Checklist
 
@@ -40,7 +51,7 @@
 
 ## Active Tasks
 
-- Ready for Implementation Brief #2 (Design System tokens / domain models / database schema).
+- Ready for Implementation Brief #3 (SkiaSharp thumbnail generation & dominant cover color extraction).
 
 ## Risks & Watchlist
 

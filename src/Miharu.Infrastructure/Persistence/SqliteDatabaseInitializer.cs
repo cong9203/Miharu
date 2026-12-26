@@ -1,0 +1,173 @@
+using Dapper;
+using Microsoft.Data.Sqlite;
+
+namespace Miharu.Infrastructure.Persistence;
+
+/// <summary>
+/// Configures WAL mode (for file-backed databases) and executes versioned SQLite schema migrations.
+/// </summary>
+public sealed class SqliteDatabaseInitializer
+{
+    private readonly SqliteConnectionFactory _connectionFactory;
+
+    private static readonly IReadOnlyList<SchemaMigration> Migrations =
+    [
+        new(
+            Version: 1,
+            Name: "v001_InitialSchema",
+            Sql: """
+                CREATE TABLE IF NOT EXISTS LibraryRoots (
+                    Id TEXT PRIMARY KEY,
+                    Name TEXT NOT NULL,
+                    Path TEXT NOT NULL UNIQUE,
+                    SourceType INTEGER NOT NULL,
+                    CreatedAtUtc TEXT NOT NULL,
+                    LastScannedAtUtc TEXT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS Series (
+                    Id TEXT PRIMARY KEY,
+                    LibraryRootId TEXT NOT NULL,
+                    SourceType INTEGER NOT NULL,
+                    ExternalId TEXT NOT NULL,
+                    Title TEXT NOT NULL,
+                    SortTitle TEXT NOT NULL,
+                    Summary TEXT NULL,
+                    Writer TEXT NULL,
+                    Penciller TEXT NULL,
+                    Tags TEXT NULL,
+                    CoverPath TEXT NULL,
+                    DominantColorHex TEXT NULL,
+                    IsFavorite INTEGER NOT NULL DEFAULT 0,
+                    PreferredReadingMode INTEGER NULL,
+                    PreferredReadingDirection INTEGER NULL,
+                    CreatedAtUtc TEXT NOT NULL,
+                    UpdatedAtUtc TEXT NOT NULL,
+                    UNIQUE (LibraryRootId, ExternalId),
+                    FOREIGN KEY (LibraryRootId) REFERENCES LibraryRoots(Id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS Chapters (
+                    Id TEXT PRIMARY KEY,
+                    SeriesId TEXT NOT NULL,
+                    SourceType INTEGER NOT NULL,
+                    ExternalId TEXT NOT NULL,
+                    Title TEXT NOT NULL,
+                    VolumeName TEXT NULL,
+                    VolumeNumber REAL NULL,
+                    ChapterNumber REAL NULL,
+                    SortKey TEXT NOT NULL,
+                    StorageType INTEGER NOT NULL,
+                    SourcePath TEXT NOT NULL,
+                    PageCount INTEGER NOT NULL,
+                    FileSizeBytes INTEGER NOT NULL,
+                    FileModifiedAtUtc TEXT NOT NULL,
+                    Summary TEXT NULL,
+                    Writer TEXT NULL,
+                    Penciller TEXT NULL,
+                    Tags TEXT NULL,
+                    CreatedAtUtc TEXT NOT NULL,
+                    UpdatedAtUtc TEXT NOT NULL,
+                    UNIQUE (SeriesId, ExternalId),
+                    FOREIGN KEY (SeriesId) REFERENCES Series(Id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS ReadingProgress (
+                    ChapterId TEXT PRIMARY KEY,
+                    SeriesId TEXT NOT NULL,
+                    CurrentPageIndex INTEGER NOT NULL,
+                    TotalPages INTEGER NOT NULL,
+                    IsCompleted INTEGER NOT NULL DEFAULT 0,
+                    ReadingMode INTEGER NOT NULL,
+                    ReadingDirection INTEGER NOT NULL,
+                    LastReadAtUtc TEXT NOT NULL,
+                    FOREIGN KEY (ChapterId) REFERENCES Chapters(Id) ON DELETE CASCADE,
+                    FOREIGN KEY (SeriesId) REFERENCES Series(Id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS IX_Series_LibraryRootId ON Series(LibraryRootId);
+                CREATE INDEX IF NOT EXISTS IX_Series_IsFavorite ON Series(IsFavorite);
+                CREATE INDEX IF NOT EXISTS IX_Chapters_SeriesId ON Chapters(SeriesId);
+                CREATE INDEX IF NOT EXISTS IX_ReadingProgress_SeriesId ON ReadingProgress(SeriesId);
+                CREATE INDEX IF NOT EXISTS IX_ReadingProgress_LastReadAtUtc ON ReadingProgress(LastReadAtUtc DESC);
+                """)
+    ];
+
+    public SqliteDatabaseInitializer(SqliteConnectionFactory connectionFactory)
+    {
+        ArgumentNullException.ThrowIfNull(connectionFactory);
+        _connectionFactory = connectionFactory;
+    }
+
+    /// <summary>
+    /// Ensures the database is initialized with WAL mode (when file-backed) and all pending migrations applied.
+    /// </summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await InitializeConnectionAsync(connection, _connectionFactory.IsInMemory, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Applies pending migrations on an already-open connection (used directly for <c>:memory:</c> databases).
+    /// </summary>
+    public static async Task InitializeConnectionAsync(
+        SqliteConnection connection,
+        bool isInMemory = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            isInMemory
+                ? "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;"
+                : "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;",
+            cancellationToken: cancellationToken)).ConfigureAwait(false);
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            """
+            CREATE TABLE IF NOT EXISTS SchemaMigrations (
+                Version INTEGER PRIMARY KEY,
+                Name TEXT NOT NULL,
+                AppliedAtUtc TEXT NOT NULL
+            );
+            """,
+            cancellationToken: cancellationToken)).ConfigureAwait(false);
+
+        var appliedVersions = (await connection.QueryAsync<int>(new CommandDefinition(
+            "SELECT Version FROM SchemaMigrations;",
+            cancellationToken: cancellationToken)).ConfigureAwait(false)).ToHashSet();
+
+        foreach (var migration in Migrations.OrderBy(static m => m.Version))
+        {
+            if (appliedVersions.Contains(migration.Version))
+            {
+                continue;
+            }
+
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await connection.ExecuteAsync(new CommandDefinition(
+                migration.Sql,
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                INSERT INTO SchemaMigrations (Version, Name, AppliedAtUtc)
+                VALUES (@Version, @Name, @AppliedAtUtc);
+                """,
+                new
+                {
+                    migration.Version,
+                    migration.Name,
+                    AppliedAtUtc = DateTimeOffset.UtcNow.ToString("O")
+                },
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private sealed record SchemaMigration(int Version, string Name, string Sql);
+}

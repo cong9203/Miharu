@@ -1,0 +1,37 @@
+using Miharu.Core.Models;
+
+namespace Miharu.Core.Abstractions;
+
+/// <summary>
+/// Persistence contract for library roots, series, chapters, and reading progress.
+/// </summary>
+public interface ILibraryRepository
+{
+    Task<LibraryRoot> UpsertLibraryRootAsync(LibraryRoot root, CancellationToken cancellationToken = default);
+    Task<LibraryRoot?> GetLibraryRootByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<LibraryRoot>> GetLibraryRootsAsync(CancellationToken cancellationToken = default);
+    Task DeleteLibraryRootAsync(Guid id, CancellationToken cancellationToken = default);
+    Task UpdateLibraryRootLastScannedAsync(Guid id, DateTimeOffset scannedAtUtc, CancellationToken cancellationToken = default);
+
+    Task<Series> UpsertSeriesAsync(Series series, CancellationToken cancellationToken = default);
+    Task<Series?> GetSeriesByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Series?> GetSeriesByExternalIdAsync(Guid libraryRootId, string externalId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Series>> GetAllSeriesAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Series>> GetSeriesByRootAsync(Guid libraryRootId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Series>> GetFavoriteSeriesAsync(CancellationToken cancellationToken = default);
+    Task SetSeriesFavoriteAsync(Guid seriesId, bool isFavorite, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default);
+    Task DeleteSeriesAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<Chapter> UpsertChapterAsync(Chapter chapter, CancellationToken cancellationToken = default);
+    Task<Chapter?> GetChapterByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Chapter?> GetChapterByExternalIdAsync(Guid seriesId, string externalId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Chapter>> GetChaptersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
+    Task DeleteChapterAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task UpsertReadingProgressAsync(ReadingProgress progress, CancellationToken cancellationToken = default);
+    Task<ReadingProgress?> GetReadingProgressAsync(Guid chapterId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ReadingProgress>> GetReadingProgressBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
+    Task DeleteReadingProgressAsync(Guid chapterId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ContinueReadingItem>> GetContinueReadingAsync(int limit = 20, CancellationToken cancellationToken = default);
+}

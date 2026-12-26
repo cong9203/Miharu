@@ -1,0 +1,207 @@
+using Dapper;
+using Microsoft.Data.Sqlite;
+using Miharu.Core.Models;
+using Miharu.Infrastructure.Persistence;
+
+namespace Miharu.Infrastructure.Tests;
+
+public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
+{
+    private readonly string _tempDir;
+    private readonly string _dbPath;
+    private SqliteConnectionFactory _connectionFactory = null!;
+    private SqliteDatabaseInitializer _initializer = null!;
+    private SqliteLibraryRepository _repository = null!;
+
+    public SqliteLibraryRepositoryTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"miharu-db-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+        _dbPath = Path.Combine(_tempDir, "miharu.db");
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        var pathProvider = DefaultDatabasePathProvider.ForPath(_dbPath, StorageMode.Portable);
+        _connectionFactory = new SqliteConnectionFactory(pathProvider, pooling: false);
+        _initializer = new SqliteDatabaseInitializer(_connectionFactory);
+        await _initializer.InitializeAsync(TestContext.Current.CancellationToken);
+        _repository = new SqliteLibraryRepository(_connectionFactory);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_tempDir))
+        {
+            Directory.Delete(_tempDir, recursive: true);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async ValueTask Initialize_FileBackedDatabase_EnablesWalAndForeignKeysAndIsIdempotent()
+    {
+        // Re-running initialization must succeed without duplicating migrations.
+        await _initializer.InitializeAsync(TestContext.Current.CancellationToken);
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(TestContext.Current.CancellationToken);
+        var journalMode = await connection.ExecuteScalarAsync<string>("PRAGMA journal_mode;");
+        var foreignKeys = await connection.ExecuteScalarAsync<long>("PRAGMA foreign_keys;");
+        var migrationCount = await connection.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM SchemaMigrations;");
+
+        Assert.Equal("wal", journalMode, ignoreCase: true);
+        Assert.Equal(1, foreignKeys);
+        Assert.Equal(1, migrationCount);
+    }
+
+    [Fact]
+    public async ValueTask InitializeConnection_InMemoryDatabase_AppliesMigrationsAndEnablesForeignKeys()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+
+        await SqliteDatabaseInitializer.InitializeConnectionAsync(connection, isInMemory: true, ct);
+
+        var foreignKeys = await connection.ExecuteScalarAsync<long>("PRAGMA foreign_keys;");
+        var tableCount = await connection.ExecuteScalarAsync<long>(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('LibraryRoots', 'Series', 'Chapters', 'ReadingProgress', 'SchemaMigrations');");
+
+        Assert.Equal(1, foreignKeys);
+        Assert.Equal(5, tableCount);
+    }
+
+    [Fact]
+    public void DefaultDatabasePathProvider_SupportsPortableAndInstalledModes()
+    {
+        var appBase = Path.Combine(_tempDir, "app");
+        var localAppData = Path.Combine(_tempDir, "localappdata");
+        Directory.CreateDirectory(appBase);
+
+        var installed = DefaultDatabasePathProvider.Create(appBaseDirectory: appBase, localAppDataDirectory: localAppData);
+        Assert.Equal(StorageMode.Installed, installed.Mode);
+        Assert.Equal(Path.Combine(localAppData, "Miharu", "miharu.db"), installed.DatabasePath);
+
+        File.WriteAllText(Path.Combine(appBase, DefaultDatabasePathProvider.PortableMarkerFileName), string.Empty);
+        var portable = DefaultDatabasePathProvider.Create(appBaseDirectory: appBase, localAppDataDirectory: localAppData);
+        Assert.Equal(StorageMode.Portable, portable.Mode);
+        Assert.Equal(Path.Combine(appBase, "data", "miharu.db"), portable.DatabasePath);
+    }
+
+    [Fact]
+    public async ValueTask UpsertSeries_OnConflict_PreservesIdFavoriteCoverAndDominantColor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Manga", @"D:\Manga", SourceType.Local, now),
+            ct);
+
+        var original = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "Berserk", "Berserk", "Berserk",
+            "Old summary", "Miura", null, "Seinen", "covers/berserk.webp", "#3A1F2D",
+            IsFavorite: false, PreferredReadingMode: ReadingMode.SinglePage,
+            PreferredReadingDirection: ReadingDirection.RightToLeft, now, now), ct);
+
+        await _repository.SetSeriesFavoriteAsync(original.Id, true, now.AddMinutes(1), ct);
+
+        // Simulate scanner upsert where CoverPath, DominantColorHex, and IsFavorite are unset/default.
+        var updated = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "Berserk", "Berserk Deluxe", "Berserk Deluxe",
+            "Updated summary", "Kentaro Miura", "Kentaro Miura", "Dark Fantasy",
+            CoverPath: null, DominantColorHex: null, IsFavorite: false,
+            PreferredReadingMode: null, PreferredReadingDirection: null,
+            now.AddMinutes(2), now.AddMinutes(2)), ct);
+
+        Assert.Equal(original.Id, updated.Id);
+        Assert.Equal("Berserk Deluxe", updated.Title);
+        Assert.Equal("Updated summary", updated.Summary);
+        Assert.True(updated.IsFavorite);
+        Assert.Equal("covers/berserk.webp", updated.CoverPath);
+        Assert.Equal("#3A1F2D", updated.DominantColorHex);
+        Assert.Equal(ReadingMode.SinglePage, updated.PreferredReadingMode);
+        Assert.Equal(ReadingDirection.RightToLeft, updated.PreferredReadingDirection);
+
+        var favorites = await _repository.GetFavoriteSeriesAsync(ct);
+        Assert.Single(favorites);
+        Assert.Equal(original.Id, favorites[0].Id);
+    }
+
+    [Fact]
+    public async ValueTask GetContinueReading_ReturnsMostRecentChapterPerSeriesOrderedDescending()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var baseTime = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Manga", @"D:\Manga", SourceType.Local, baseTime), ct);
+
+        var seriesA = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "SeriesA", "Series A", "Series A",
+            null, null, null, null, null, null, false, null, null, baseTime, baseTime), ct);
+
+        var seriesB = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "SeriesB", "Series B", "Series B",
+            null, null, null, null, null, null, false, null, null, baseTime, baseTime), ct);
+
+        var chA1 = await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), seriesA.Id, SourceType.Local, "Ch 1.cbz", "Ch 1",
+            null, null, 1, "Ch 1", ChapterStorageType.Archive, @"D:\Manga\SeriesA\Ch 1.cbz",
+            20, 1000, baseTime, null, null, null, null, baseTime, baseTime), ct);
+
+        var chA2 = await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), seriesA.Id, SourceType.Local, "Ch 2.cbz", "Ch 2",
+            null, null, 2, "Ch 2", ChapterStorageType.Archive, @"D:\Manga\SeriesA\Ch 2.cbz",
+            22, 1100, baseTime, null, null, null, null, baseTime, baseTime), ct);
+
+        var chB1 = await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), seriesB.Id, SourceType.Local, "Ch 1.cbz", "Ch 1",
+            null, null, 1, "Ch 1", ChapterStorageType.Archive, @"D:\Manga\SeriesB\Ch 1.cbz",
+            18, 900, baseTime, null, null, null, null, baseTime, baseTime), ct);
+
+        await _repository.UpsertReadingProgressAsync(new ReadingProgress(
+            chA1.Id, seriesA.Id, 19, 20, true, ReadingMode.SinglePage, ReadingDirection.RightToLeft, baseTime.AddHours(1)), ct);
+        await _repository.UpsertReadingProgressAsync(new ReadingProgress(
+            chB1.Id, seriesB.Id, 5, 18, false, ReadingMode.Webtoon, ReadingDirection.TopToBottom, baseTime.AddHours(2)), ct);
+        await _repository.UpsertReadingProgressAsync(new ReadingProgress(
+            chA2.Id, seriesA.Id, 7, 22, false, ReadingMode.SinglePage, ReadingDirection.RightToLeft, baseTime.AddHours(3)), ct);
+
+        var continueReading = await _repository.GetContinueReadingAsync(limit: 10, ct);
+
+        Assert.Equal(2, continueReading.Count);
+        Assert.Equal(seriesA.Id, continueReading[0].Series.Id);
+        Assert.Equal(chA2.Id, continueReading[0].Chapter.Id);
+        Assert.Equal(7, continueReading[0].Progress.CurrentPageIndex);
+
+        Assert.Equal(seriesB.Id, continueReading[1].Series.Id);
+        Assert.Equal(chB1.Id, continueReading[1].Chapter.Id);
+    }
+
+    [Fact]
+    public async ValueTask DeleteLibraryRoot_CascadesSeriesChaptersAndProgress()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Temp", @"D:\Temp", SourceType.Local, now), ct);
+        var series = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "S1", "S1", "S1",
+            null, null, null, null, null, null, false, null, null, now, now), ct);
+        var chapter = await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), series.Id, SourceType.Local, "C1.cbz", "C1",
+            null, null, 1, "C1", ChapterStorageType.Archive, @"D:\Temp\S1\C1.cbz",
+            10, 100, now, null, null, null, null, now, now), ct);
+        await _repository.UpsertReadingProgressAsync(new ReadingProgress(
+            chapter.Id, series.Id, 3, 10, false, ReadingMode.SinglePage, ReadingDirection.RightToLeft, now), ct);
+
+        await _repository.DeleteLibraryRootAsync(root.Id, ct);
+
+        Assert.Null(await _repository.GetSeriesByIdAsync(series.Id, ct));
+        Assert.Null(await _repository.GetChapterByIdAsync(chapter.Id, ct));
+        Assert.Null(await _repository.GetReadingProgressAsync(chapter.Id, ct));
+    }
+}
