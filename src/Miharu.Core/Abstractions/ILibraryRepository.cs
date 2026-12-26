@@ -35,4 +35,5 @@ public interface ILibraryRepository
     Task DeleteReadingProgressAsync(Guid chapterId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ContinueReadingItem>> GetContinueReadingAsync(int limit = 20, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SeriesProgressSummary>> GetSeriesProgressSummariesAsync(CancellationToken cancellationToken = default);
 }

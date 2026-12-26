@@ -667,6 +667,28 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         return rows.Select(static r => r.ToDomain()).ToList();
     }
 
+    public async Task<IReadOnlyList<SeriesProgressSummary>> GetSeriesProgressSummariesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        const string sql = """
+            SELECT
+                s.Id AS SeriesId,
+                COUNT(c.Id) AS TotalChapters,
+                COALESCE(SUM(CASE WHEN rp.IsCompleted = 1 THEN 1 ELSE 0 END), 0) AS CompletedChapters,
+                MAX(rp.LastReadAtUtc) AS LastReadAtUtc
+            FROM Series s
+            LEFT JOIN Chapters c ON c.SeriesId = s.Id
+            LEFT JOIN ReadingProgress rp ON rp.ChapterId = c.Id
+            GROUP BY s.Id;
+            """;
+
+        var rows = await connection.QueryAsync<SeriesProgressSummaryRow>(new CommandDefinition(
+            sql,
+            cancellationToken: cancellationToken)).ConfigureAwait(false);
+
+        return rows.Select(static r => r.ToDomain()).ToList();
+    }
+
     private static string FormatGuid(Guid value) => value.ToString("D");
 
     private static string FormatTimestamp(DateTimeOffset value) =>
@@ -908,5 +930,19 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 (ReadingMode)P_ReadingMode,
                 (ReadingDirection)P_ReadingDirection,
                 ParseTimestamp(P_LastReadAtUtc)));
+    }
+
+    private sealed class SeriesProgressSummaryRow
+    {
+        public string SeriesId { get; set; } = string.Empty;
+        public long TotalChapters { get; set; }
+        public long CompletedChapters { get; set; }
+        public string? LastReadAtUtc { get; set; }
+
+        public SeriesProgressSummary ToDomain() => new(
+            ParseGuid(SeriesId),
+            (int)TotalChapters,
+            (int)CompletedChapters,
+            ParseNullableTimestamp(LastReadAtUtc));
     }
 }

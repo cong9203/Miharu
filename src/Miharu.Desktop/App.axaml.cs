@@ -22,10 +22,14 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
+            var mainWindow = new MainWindow
             {
                 DataContext = Services.MainWindowViewModel
             };
+
+            Services.FolderPickerService.Attach(() => mainWindow);
+            desktop.MainWindow = mainWindow;
+            desktop.Exit += (_, _) => Services.Dispose();
 
             _ = InitializeBackendAsync(Services);
         }

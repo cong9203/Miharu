@@ -14,8 +14,14 @@
   </Application.Resources>
 
   <Application.DataTemplates>
-    <DataTemplate DataType="vm:SectionPlaceholderViewModel">
-      <views:SectionPlaceholderView />
+    <DataTemplate DataType="vm:LibraryViewModel">
+      <views:LibraryView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ContinueReadingViewModel">
+      <views:ContinueReadingView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:FavoritesViewModel">
+      <views:FavoritesView />
     </DataTemplate>
     <DataTemplate DataType="vm:SettingsSectionViewModel">
       <views:SettingsView />

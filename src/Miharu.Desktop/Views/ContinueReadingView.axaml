@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.ContinueReadingView"
+             x:DataType="vm:ContinueReadingViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="{StaticResource Padding.Section}">
+    <!-- Header -->
+    <StackPanel Grid.Row="0" Spacing="{StaticResource Space.1}" Margin="0,0,0,20">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+        <TextBlock Text="{Binding Title}"
+                   FontSize="{StaticResource Font.Size.Display}"
+                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                   Foreground="{DynamicResource Brush.Text.Primary}"
+                   VerticalAlignment="Center" />
+        <TextBlock Text="{Binding ItemCountLabel}"
+                   FontSize="{StaticResource Font.Size.Body}"
+                   Foreground="{DynamicResource Brush.Text.Muted}"
+                   VerticalAlignment="Bottom"
+                   Margin="0,0,0,4" />
+      </StackPanel>
+      <TextBlock Text="{Binding Subtitle}"
+                 FontSize="{StaticResource Font.Size.Body}"
+                 Foreground="{DynamicResource Brush.Text.Secondary}" />
+    </StackPanel>
+
+    <Panel Grid.Row="1">
+      <!-- Empty State -->
+      <Border IsVisible="{Binding IsEmpty}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              Background="{DynamicResource Brush.Surface.Primary}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              BoxShadow="{DynamicResource Shadow.Card}"
+              MaxWidth="440"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+          <controls:MiharuIcon Kind="ClockCounterClockwise"
+                               IconSize="{StaticResource Icon.Size.Hero}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center" />
+          <TextBlock Text="Nothing in progress yet"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="Chapters you open will appear here automatically with your exact page progress."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+          <Button Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding GoToLibraryCommand}"
+                  HorizontalAlignment="Center">
+            <TextBlock Text="Browse Library" />
+          </Button>
+        </StackPanel>
+      </Border>
+
+      <!-- Continue Reading Grid -->
+      <ScrollViewer IsVisible="{Binding HasItems}"
+                    HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Items}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal"
+                         ItemSpacing="{StaticResource Card.GridSpacing}"
+                         LineSpacing="{StaticResource Card.GridSpacing}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ContinueReadingCardViewModel">
+              <Button Theme="{StaticResource ContinueCardButtonTheme}"
+                      Width="{StaticResource Card.ContinueWidth}"
+                      Command="{Binding ResumeCommand}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.3}">
+                  <!-- 2:3 Cover Thumbnail -->
+                  <Border Grid.Column="0"
+                          Width="{StaticResource Card.ContinueCoverWidth}"
+                          Height="{StaticResource Card.ContinueCoverHeight}"
+                          CornerRadius="{StaticResource Radius.Md}"
+                          Background="{DynamicResource Brush.Card.Placeholder}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          ClipToBounds="True">
+                    <Panel>
+                      <controls:MiharuIcon Kind="BookOpen"
+                                           IconSize="{StaticResource Icon.Size.Md}"
+                                           Foreground="{DynamicResource Brush.Text.Muted}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasCover}" />
+                      <Image Source="{Binding CoverBitmap}"
+                             Stretch="UniformToFill"
+                             RenderOptions.BitmapInterpolationMode="HighQuality"
+                             IsVisible="{Binding HasCover}" />
+                    </Panel>
+                  </Border>
+
+                  <!-- Series + Chapter + Page Progress -->
+                  <Grid Grid.Column="1" RowDefinitions="*,Auto" VerticalAlignment="Stretch">
+                    <StackPanel Grid.Row="0" Spacing="{StaticResource Space.1}">
+                      <TextBlock Text="{Binding SeriesTitle}"
+                                 FontSize="{StaticResource Font.Size.CardTitle}"
+                                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                 Foreground="{DynamicResource Brush.Text.Primary}"
+                                 MaxLines="2"
+                                 TextWrapping="Wrap"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding ChapterTitle}"
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 Foreground="{DynamicResource Brush.Text.Secondary}"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Spacing="{StaticResource Space.1}">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding PageProgressText}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding LastReadText}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </Grid>
+                      <ProgressBar Minimum="0"
+                                   Maximum="100"
+                                   Value="{Binding ProgressPercent}" />
+                    </StackPanel>
+                  </Grid>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Panel>
+  </Grid>
+</UserControl>

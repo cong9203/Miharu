@@ -3,12 +3,14 @@
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
       <BoxShadows x:Key="Shadow.Card">0 2 10 0 #120F172A</BoxShadows>
+      <BoxShadows x:Key="Shadow.CardHover">0 8 22 -2 #220F172A</BoxShadows>
       <BoxShadows x:Key="Shadow.GlassPanel">0 8 28 -4 #180F172A, 0 2 8 0 #0D0F172A</BoxShadows>
       <BoxShadows x:Key="Shadow.Popover">0 12 32 -4 #240F172A, 0 2 8 0 #120F172A</BoxShadows>
       <BoxShadows x:Key="Shadow.Pill">0 8 24 -4 #1E0F172A</BoxShadows>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <BoxShadows x:Key="Shadow.Card">0 4 14 0 #40000000</BoxShadows>
+      <BoxShadows x:Key="Shadow.CardHover">0 10 26 -2 #66000000</BoxShadows>
       <BoxShadows x:Key="Shadow.GlassPanel">0 12 32 -4 #66000000, 0 2 8 0 #38000000</BoxShadows>
       <BoxShadows x:Key="Shadow.Popover">0 16 36 -4 #7A000000, 0 4 12 0 #48000000</BoxShadows>
       <BoxShadows x:Key="Shadow.Pill">0 10 28 -4 #6E000000</BoxShadows>

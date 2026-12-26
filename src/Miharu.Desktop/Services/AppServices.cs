@@ -1,11 +1,11 @@
 using Miharu.Core.Abstractions;
+using Miharu.Desktop.DesignSystem.Theme;
+using Miharu.Desktop.ViewModels;
 using Miharu.Infrastructure.Archives;
 using Miharu.Infrastructure.Imaging;
 using Miharu.Infrastructure.Metadata;
 using Miharu.Infrastructure.Persistence;
 using Miharu.Infrastructure.Scanning;
-using Miharu.Desktop.DesignSystem.Theme;
-using Miharu.Desktop.ViewModels;
 
 namespace Miharu.Desktop.Services;
 
@@ -13,7 +13,7 @@ namespace Miharu.Desktop.Services;
 /// Lightweight, compile-time-safe Composition Root wiring <c>Miharu.Core</c>,
 /// <c>Miharu.Infrastructure</c>, <c>ThemeService</c>, and Desktop Shell ViewModels.
 /// </summary>
-public sealed class AppServices
+public sealed class AppServices : IDisposable
 {
     public AppServices()
     {
@@ -34,7 +34,16 @@ public sealed class AppServices
         CoverSyncService = new CoverSyncService(LibraryRepository, CoverCacheService);
 
         ThemeService = new ThemeService();
-        MainWindowViewModel = new MainWindowViewModel(ThemeService, DatabasePathProvider);
+        FolderPickerService = new AvaloniaFolderPickerService();
+        CoverImageLoader = new AsyncCoverImageLoader();
+        LibraryOrchestrator = new LibraryOrchestrator(LibraryRepository, LibraryScanner, CoverSyncService);
+
+        MainWindowViewModel = new MainWindowViewModel(
+            ThemeService,
+            DatabasePathProvider,
+            LibraryOrchestrator,
+            FolderPickerService,
+            CoverImageLoader);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }
@@ -54,6 +63,9 @@ public sealed class AppServices
     public CoverSyncService CoverSyncService { get; }
 
     public ThemeService ThemeService { get; }
+    public AvaloniaFolderPickerService FolderPickerService { get; }
+    public AsyncCoverImageLoader CoverImageLoader { get; }
+    public LibraryOrchestrator LibraryOrchestrator { get; }
     public MainWindowViewModel MainWindowViewModel { get; }
 
     /// <summary>
@@ -61,4 +73,11 @@ public sealed class AppServices
     /// </summary>
     public Task InitializeAsync(CancellationToken cancellationToken = default) =>
         Task.Run(() => DatabaseInitializer.InitializeAsync(cancellationToken), cancellationToken);
+
+    public void Dispose()
+    {
+        MainWindowViewModel.Dispose();
+        LibraryOrchestrator.Dispose();
+        CoverImageLoader.Dispose();
+    }
 }

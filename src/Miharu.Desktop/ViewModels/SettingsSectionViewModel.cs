@@ -1,7 +1,11 @@
+using System.Collections.ObjectModel;
 using Avalonia.Media;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Models;
 using Miharu.Desktop.DesignSystem.Theme;
+using Miharu.Desktop.Services;
 using Miharu.Infrastructure.Persistence;
 
 namespace Miharu.Desktop.ViewModels;
@@ -36,9 +40,11 @@ public sealed partial class AccentSwatchViewModel : ObservableObject
 /// ViewModel for the Settings section, exposing live controls for Theme Mode, Adaptive Accent Color,
 /// Internal Floating Glass transparency, and local storage status.
 /// </summary>
-public sealed partial class SettingsSectionViewModel : SectionViewModelBase
+public sealed partial class SettingsSectionViewModel : SectionViewModelBase, IDisposable
 {
     private readonly ThemeService _themeService;
+    private readonly LibraryOrchestrator _orchestrator;
+    private readonly IFolderPickerService _folderPicker;
     private bool _isSyncing;
 
     [ObservableProperty]
@@ -50,13 +56,30 @@ public sealed partial class SettingsSectionViewModel : SectionViewModelBase
     [ObservableProperty]
     private string _databaseStatus = "Initializing SQLite database...";
 
-    public SettingsSectionViewModel(ThemeService themeService, DefaultDatabasePathProvider databasePathProvider)
+    [ObservableProperty]
+    private bool _hasLibraryRoots;
+
+    [ObservableProperty]
+    private bool _isScanning;
+
+    public SettingsSectionViewModel(
+        ThemeService themeService,
+        DefaultDatabasePathProvider databasePathProvider,
+        LibraryOrchestrator orchestrator,
+        IFolderPickerService folderPicker)
         : base(
             NavSection.Settings,
             "Settings",
-            "Appearance, Internal Floating Glass, and local storage preferences.")
+            "Appearance, Internal Floating Glass, library folders, and local storage preferences.")
     {
+        ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(databasePathProvider);
+        ArgumentNullException.ThrowIfNull(orchestrator);
+        ArgumentNullException.ThrowIfNull(folderPicker);
+
         _themeService = themeService;
+        _orchestrator = orchestrator;
+        _folderPicker = folderPicker;
         StorageModeLabel = databasePathProvider.Mode.ToString();
         DatabasePathLabel = databasePathProvider.DatabasePath;
 
@@ -69,16 +92,76 @@ public sealed partial class SettingsSectionViewModel : SectionViewModelBase
             .ToArray();
 
         SyncFromThemeService();
-        _themeService.ThemeChanged += (_, _) => SyncFromThemeService();
+        _themeService.ThemeChanged += OnThemeChanged;
+        _orchestrator.ScanStateChanged += OnScanStateChanged;
     }
 
     public IReadOnlyList<ThemePreference> ThemePreferences { get; }
 
     public IReadOnlyList<AccentSwatchViewModel> AccentSwatches { get; }
 
+    public ObservableCollection<LibraryRootItemViewModel> LibraryRoots { get; } = [];
+
+    public bool HasNoLibraryRoots => !HasLibraryRoots;
+
     public string StorageModeLabel { get; }
 
     public string DatabasePathLabel { get; }
+
+    partial void OnHasLibraryRootsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(HasNoLibraryRoots));
+        RefreshLibraryCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsScanningChanged(bool value) => RefreshLibraryCommand.NotifyCanExecuteChanged();
+
+    public void ApplySnapshot(LibrarySnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        LibraryRoots.Clear();
+        foreach (LibraryRoot root in snapshot.Roots)
+        {
+            Guid rootId = root.Id;
+            LibraryRoots.Add(new LibraryRootItemViewModel(
+                root,
+                new AsyncRelayCommand(() => RemoveFolderAsync(rootId))));
+        }
+
+        HasLibraryRoots = LibraryRoots.Count > 0;
+    }
+
+    [RelayCommand]
+    private async Task AddFolderAsync()
+    {
+        string? folderPath = await _folderPicker.PickFolderAsync("Select Manga Library Folder").ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(folderPath))
+        {
+            return;
+        }
+
+        await _orchestrator.AddRootAndScanAsync(folderPath).ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private Task RemoveFolderAsync(Guid rootId) => _orchestrator.RemoveRootAsync(rootId);
+
+    [RelayCommand(CanExecute = nameof(CanRefreshLibrary))]
+    private Task RefreshLibraryAsync() => _orchestrator.RescanAllAsync();
+
+    private bool CanRefreshLibrary() => HasLibraryRoots && !IsScanning;
+
+    public void Dispose()
+    {
+        _themeService.ThemeChanged -= OnThemeChanged;
+        _orchestrator.ScanStateChanged -= OnScanStateChanged;
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => SyncFromThemeService();
+
+    private void OnScanStateChanged(object? sender, LibraryScanStateChangedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => IsScanning = e.IsScanning);
 
     partial void OnSelectedThemePreferenceChanged(ThemePreference value)
     {

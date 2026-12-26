@@ -63,6 +63,11 @@
       <SolidColorBrush x:Key="Brush.Track.Inactive" Color="#240F172A" />
       <SolidColorBrush x:Key="Brush.ScrollThumb.Default" Color="#330F172A" />
       <SolidColorBrush x:Key="Brush.ScrollThumb.Hover" Color="#590F172A" />
+
+      <!-- Manga Card Surfaces & Overlays -->
+      <SolidColorBrush x:Key="Brush.Card.Placeholder" Color="#E6EAF2" />
+      <SolidColorBrush x:Key="Brush.Card.FavoriteBackdrop" Color="#CCF4F6FA" />
+      <SolidColorBrush x:Key="Brush.Status.Favorite" Color="#E11D48" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
@@ -127,6 +132,11 @@
       <SolidColorBrush x:Key="Brush.Track.Inactive" Color="#26F8FAFC" />
       <SolidColorBrush x:Key="Brush.ScrollThumb.Default" Color="#33F8FAFC" />
       <SolidColorBrush x:Key="Brush.ScrollThumb.Hover" Color="#59F8FAFC" />
+
+      <!-- Manga Card Surfaces & Overlays -->
+      <SolidColorBrush x:Key="Brush.Card.Placeholder" Color="#222631" />
+      <SolidColorBrush x:Key="Brush.Card.FavoriteBackdrop" Color="#CC181B22" />
+      <SolidColorBrush x:Key="Brush.Status.Favorite" Color="#FB7185" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

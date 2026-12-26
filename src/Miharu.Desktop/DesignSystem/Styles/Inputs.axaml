@@ -26,7 +26,7 @@
                         Padding="{TemplateBinding Padding}">
             <Panel>
               <TextBlock x:Name="PART_Watermark"
-                         Text="{TemplateBinding Watermark}"
+                         Text="{TemplateBinding PlaceholderText}"
                          Foreground="{DynamicResource Brush.Text.Muted}"
                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                          IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"

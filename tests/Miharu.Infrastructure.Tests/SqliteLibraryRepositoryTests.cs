@@ -204,4 +204,50 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         Assert.Null(await _repository.GetChapterByIdAsync(chapter.Id, ct));
         Assert.Null(await _repository.GetReadingProgressAsync(chapter.Id, ct));
     }
+
+    [Fact]
+    public async ValueTask GetSeriesProgressSummaries_AggregatesChapterCountsAndLastRead()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var baseTime = new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero);
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Manga", @"D:\Manga", SourceType.Local, baseTime), ct);
+
+        var seriesA = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "SeriesA", "Series A", "Series A",
+            null, null, null, null, null, null, false, null, null, baseTime, baseTime), ct);
+        var seriesB = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "SeriesB", "Series B", "Series B",
+            null, null, null, null, null, null, false, null, null, baseTime, baseTime), ct);
+
+        var chA1 = await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), seriesA.Id, SourceType.Local, "Ch 1.cbz", "Ch 1",
+            null, null, 1, "Ch 1", ChapterStorageType.Archive, @"D:\Manga\SeriesA\Ch 1.cbz",
+            20, 1000, baseTime, null, null, null, null, baseTime, baseTime), ct);
+        var chA2 = await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), seriesA.Id, SourceType.Local, "Ch 2.cbz", "Ch 2",
+            null, null, 2, "Ch 2", ChapterStorageType.Archive, @"D:\Manga\SeriesA\Ch 2.cbz",
+            24, 1200, baseTime, null, null, null, null, baseTime, baseTime), ct);
+
+        await _repository.UpsertReadingProgressAsync(new ReadingProgress(
+            chA1.Id, seriesA.Id, 19, 20, true, ReadingMode.SinglePage, ReadingDirection.RightToLeft, baseTime.AddHours(1)), ct);
+        await _repository.UpsertReadingProgressAsync(new ReadingProgress(
+            chA2.Id, seriesA.Id, 4, 24, false, ReadingMode.SinglePage, ReadingDirection.RightToLeft, baseTime.AddHours(3)), ct);
+
+        var summaries = (await _repository.GetSeriesProgressSummariesAsync(ct))
+            .ToDictionary(static s => s.SeriesId);
+
+        Assert.Equal(2, summaries.Count);
+
+        var summaryA = summaries[seriesA.Id];
+        Assert.Equal(2, summaryA.TotalChapters);
+        Assert.Equal(1, summaryA.CompletedChapters);
+        Assert.Equal(baseTime.AddHours(3), summaryA.LastReadAtUtc);
+
+        var summaryB = summaries[seriesB.Id];
+        Assert.Equal(0, summaryB.TotalChapters);
+        Assert.Equal(0, summaryB.CompletedChapters);
+        Assert.Null(summaryB.LastReadAtUtc);
+    }
 }

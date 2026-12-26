@@ -26,5 +26,7 @@ public enum MiharuIconKind
     SlidersHorizontal,
     ArrowsOut,
     BookOpen,
-    Sparkle
+    Sparkle,
+    Folder,
+    Trash
 }

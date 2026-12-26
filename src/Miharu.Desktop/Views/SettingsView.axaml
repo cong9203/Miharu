@@ -119,6 +119,103 @@
         </StackPanel>
       </Border>
 
+      <!-- Library Folders Card -->
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Primary}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              BoxShadow="{DynamicResource Shadow.Card}">
+        <StackPanel Spacing="{StaticResource Space.4}">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="Folder"
+                                   IsFilled="True"
+                                   IconSize="{StaticResource Icon.Size.Md}"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="Library Folders"
+                         FontSize="{StaticResource Font.Size.Subtitle}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+
+            <Button Grid.Column="1"
+                    Command="{Binding RefreshLibraryCommand}"
+                    ToolTip.Tip="Rescan all library folders"
+                    VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" />
+                <TextBlock Text="Rescan" />
+              </StackPanel>
+            </Button>
+
+            <Button Grid.Column="2"
+                    Theme="{StaticResource PrimaryButtonTheme}"
+                    Command="{Binding AddFolderCommand}"
+                    VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <controls:MiharuIcon Kind="FolderPlus" IsFilled="True" IconSize="{StaticResource Icon.Size.Sm}" />
+                <TextBlock Text="Add Folder" />
+              </StackPanel>
+            </Button>
+          </Grid>
+
+          <TextBlock IsVisible="{Binding HasNoLibraryRoots}"
+                     Text="No manga folders configured yet. Add a local folder to begin scanning."
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}" />
+
+          <ItemsControl IsVisible="{Binding HasLibraryRoots}"
+                        ItemsSource="{Binding LibraryRoots}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{StaticResource Space.2}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LibraryRootItemViewModel">
+                <Border Padding="{StaticResource Padding.GlassPanel}"
+                        CornerRadius="{StaticResource Radius.Md}"
+                        Background="{DynamicResource Brush.Surface.Secondary}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                    <controls:MiharuIcon Grid.Column="0"
+                                         Kind="Folder"
+                                         IconSize="{StaticResource Icon.Size.Md}"
+                                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                                         VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}"
+                                 FontSize="{StaticResource Font.Size.Body}"
+                                 FontWeight="{StaticResource Font.Weight.Medium}"
+                                 Foreground="{DynamicResource Brush.Text.Primary}"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Path}"
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 Foreground="{DynamicResource Brush.Text.Secondary}"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding LastScannedLabel}"
+                                 FontSize="{StaticResource Font.Size.Micro}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}" />
+                    </StackPanel>
+                    <Button Grid.Column="2"
+                            Theme="{StaticResource DangerIconButtonTheme}"
+                            Command="{Binding RemoveCommand}"
+                            ToolTip.Tip="Remove folder from library"
+                            VerticalAlignment="Center">
+                      <controls:MiharuIcon Kind="Trash" IconSize="{StaticResource Icon.Size.Sm}" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
       <!-- Storage & Database Status Card -->
       <Border Padding="{StaticResource Padding.Card}"
               CornerRadius="{StaticResource Radius.Card}"

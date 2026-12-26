@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #5 — Zero-Theme Design System, `MiharuIcon`, App Icon & Desktop Shell
-- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, and Brief #5 complete and verified
+- **Active Brief:** Implementation Brief #6 — Library Grid, Manga Cards, Folder Picker & Background Scan UI
+- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, Brief #5, and Brief #6 complete and verified
+
+## Brief #6 Checklist
+
+- [x] `Miharu.Core` & `Miharu.Infrastructure`: Added pure `.NET 11` `SeriesProgressSummary` record and single-query indexed `ILibraryRepository.GetSeriesProgressSummariesAsync` in `SqliteLibraryRepository` (eliminating N+1 queries for card completion bars and Recently Read sorting) plus xUnit v3 test coverage in `SqliteLibraryRepositoryTests`
+- [x] `Miharu.Desktop.DesignSystem`: Added official `@phosphor-icons/core` `Folder` and `Trash` icons, Light & Dark Manga Card tokens (`Brush.Card.Placeholder`, `Brush.Card.FavoriteBackdrop`, `Brush.Status.Favorite`, `Shadow.CardHover`, 2:3 card dimensions), Zero-Theme `ProgressBar` and card/favorite/danger `ControlTheme` templates in `CardsAndProgress.axaml`, and updated `TextBox` template to Avalonia 12 `PlaceholderText`
+- [x] `Miharu.Desktop.Services`: Implemented `IFolderPickerService` / `AvaloniaFolderPickerService` (`TopLevel.StorageProvider.OpenFolderPickerAsync`), `LibraryOrchestrator` (off-thread `Task.Run` SQLite + deduplicated background scanning + `CoverSyncService` cover sync + change broadcasts), and `AsyncCoverImageLoader` (bounded LRU off-thread WebP `Bitmap` cache with safe GC-based eviction to prevent `ObjectDisposedException` during scrolling)
+- [x] `Miharu.Desktop.ViewModels` & `Views`: Replaced all placeholder views with real data-driven `LibraryView`, `MangaCardView`, `ContinueReadingView`, `FavoritesView`, and Settings **Library Folders** management; wired instant client-side search (title/author/tag), natural/recent sorting, persistent favorite toggling, subtle floating glass scan status pill, and startup async snapshot loading
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Brief #5 Checklist
 
@@ -83,7 +94,7 @@
 
 ## Active Tasks
 
-- Ready for Implementation Brief #6 (`Miharu.Desktop`: Library Grid, Clean Manga Cards, Folder Picker & Scan UI).
+- Ready for Implementation Brief #7 (`Miharu.Desktop`: Series Details with Adaptive Cover Color & Zero-Copy SkiaSharp Reader Canvas + Immersive HUD).
 
 ## Risks & Watchlist
 

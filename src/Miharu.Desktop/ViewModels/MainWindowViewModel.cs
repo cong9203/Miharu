@@ -1,22 +1,27 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
+using Miharu.Desktop.Services;
 using Miharu.Infrastructure.Persistence;
 
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
 /// Root ViewModel for the Desktop Shell (<see cref="MainWindow"/>), managing sidebar navigation,
-/// collapsible floating glass rail state, theme polarity, and startup initialization status.
+/// collapsible floating glass rail state, theme polarity, startup initialization, and live library sync.
 /// </summary>
-public sealed partial class MainWindowViewModel : ObservableObject
+public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
     public const double ExpandedSidebarWidth = 228.0;
     public const double CollapsedSidebarWidth = 64.0;
 
     private readonly ThemeService _themeService;
+    private readonly LibraryOrchestrator _orchestrator;
     private readonly IReadOnlyDictionary<NavSection, SectionViewModelBase> _sections;
+    private CancellationTokenSource? _refreshCts;
+    private bool _disposed;
 
     [ObservableProperty]
     private NavSection _selectedSection = NavSection.Library;
@@ -36,9 +41,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isMaximized;
 
-    public MainWindowViewModel(ThemeService themeService, DefaultDatabasePathProvider databasePathProvider)
+    public MainWindowViewModel(
+        ThemeService themeService,
+        DefaultDatabasePathProvider databasePathProvider,
+        LibraryOrchestrator orchestrator,
+        IFolderPickerService folderPicker,
+        AsyncCoverImageLoader coverLoader)
     {
+        ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(databasePathProvider);
+        ArgumentNullException.ThrowIfNull(orchestrator);
+        ArgumentNullException.ThrowIfNull(folderPicker);
+        ArgumentNullException.ThrowIfNull(coverLoader);
+
         _themeService = themeService;
+        _orchestrator = orchestrator;
 
         LibraryNavItem = new NavItemViewModel(NavSection.Library, "Library", MiharuIconKind.Books, new RelayCommand(() => SelectSection(NavSection.Library))) { IsSelected = true };
         ContinueReadingNavItem = new NavItemViewModel(NavSection.ContinueReading, "Continue Reading", MiharuIconKind.ClockCounterClockwise, new RelayCommand(() => SelectSection(NavSection.ContinueReading)));
@@ -47,37 +64,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         PrimaryNavItems = [LibraryNavItem, ContinueReadingNavItem, FavoritesNavItem];
 
-        SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider);
+        LibrarySection = new LibraryViewModel(orchestrator, folderPicker, coverLoader, themeService);
+        ContinueReadingSection = new ContinueReadingViewModel(coverLoader, () => SelectSection(NavSection.Library));
+        FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, () => SelectSection(NavSection.Library));
+        SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider, orchestrator, folderPicker);
+
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
-            [NavSection.Library] = new SectionPlaceholderViewModel(
-                NavSection.Library,
-                "Library",
-                "Your local manga shelves, cleanly organized.",
-                "Add local manga folders to scan CBZ/ZIP archives and loose-image chapters with automatic WebP covers and adaptive dominant color.",
-                "Full Library Grid, Manga Cards & Folder Scanner arrive in Brief #6.",
-                MiharuIconKind.Books),
-            [NavSection.ContinueReading] = new SectionPlaceholderViewModel(
-                NavSection.ContinueReading,
-                "Continue Reading",
-                "Pick up right where you left off.",
-                "Recently opened chapters and reading progress across all series will appear here automatically.",
-                "Continue Reading shelf wiring arrives in Brief #6.",
-                MiharuIconKind.ClockCounterClockwise),
-            [NavSection.Favorites] = new SectionPlaceholderViewModel(
-                NavSection.Favorites,
-                "Favorites",
-                "Quick access to your bookmarked series.",
-                "Starred manga series are preserved across library rescans and displayed here.",
-                "Favorites filtering and cover grid arrive in Brief #6.",
-                MiharuIconKind.Heart),
+            [NavSection.Library] = LibrarySection,
+            [NavSection.ContinueReading] = ContinueReadingSection,
+            [NavSection.Favorites] = FavoritesSection,
             [NavSection.Settings] = SettingsSection
         };
 
         _currentSection = _sections[NavSection.Library];
 
         SyncThemeProperties();
-        _themeService.ThemeChanged += (_, _) => SyncThemeProperties();
+        _themeService.ThemeChanged += OnThemeChanged;
+        _orchestrator.LibraryDataChanged += OnLibraryDataChanged;
     }
 
     public NavItemViewModel LibraryNavItem { get; }
@@ -87,6 +91,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public IReadOnlyList<NavItemViewModel> PrimaryNavItems { get; }
 
+    public LibraryViewModel LibrarySection { get; }
+    public ContinueReadingViewModel ContinueReadingSection { get; }
+    public FavoritesViewModel FavoritesSection { get; }
     public SettingsSectionViewModel SettingsSection { get; }
 
     public double SidebarWidth => IsSidebarCollapsed ? CollapsedSidebarWidth : ExpandedSidebarWidth;
@@ -149,11 +156,86 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void ToggleTheme() => _themeService.ToggleLightDark();
 
-    public void NotifyDatabaseReady() =>
+    public void NotifyDatabaseReady()
+    {
         SettingsSection.UpdateDatabaseStatus("Ready (SQLite WAL mode active)");
+        _ = RefreshLibrarySnapshotAsync();
+    }
 
     public void NotifyDatabaseError(string message) =>
         SettingsSection.UpdateDatabaseStatus($"Initialization error: {message}");
+
+    /// <summary>
+    /// Reloads a unified <see cref="LibrarySnapshot"/> off the UI thread and pushes it to all sections.
+    /// </summary>
+    public async Task RefreshLibrarySnapshotAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _refreshCts, new CancellationTokenSource());
+        previous?.Cancel();
+        previous?.Dispose();
+
+        CancellationToken ct = _refreshCts?.Token ?? CancellationToken.None;
+        try
+        {
+            LibrarySnapshot snapshot = await _orchestrator.LoadSnapshotAsync(ct).ConfigureAwait(false);
+            if (ct.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ct.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+
+                LibrarySection.ApplySnapshot(snapshot);
+                ContinueReadingSection.ApplySnapshot(snapshot);
+                FavoritesSection.ApplySnapshot(snapshot);
+                SettingsSection.ApplySnapshot(snapshot);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer refresh or shutdown.
+        }
+        catch (Exception ex)
+        {
+            Dispatcher.UIThread.Post(() =>
+                SettingsSection.UpdateDatabaseStatus($"Library load error: {ex.Message}"));
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _themeService.ThemeChanged -= OnThemeChanged;
+        _orchestrator.LibraryDataChanged -= OnLibraryDataChanged;
+
+        CancellationTokenSource? cts = Interlocked.Exchange(ref _refreshCts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+
+        LibrarySection.Dispose();
+        ContinueReadingSection.Dispose();
+        FavoritesSection.Dispose();
+        SettingsSection.Dispose();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => SyncThemeProperties();
+
+    private void OnLibraryDataChanged(object? sender, EventArgs e) => _ = RefreshLibrarySnapshotAsync();
 
     private void SyncThemeProperties()
     {
