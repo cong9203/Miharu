@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Implementation Brief #4 — `Miharu.ReadingEngine` (Layout, Double-Page Pairing, LRU Cache & Preload)
-- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, and Brief #4 complete and verified
+- **Active Brief:** Implementation Brief #5 — Zero-Theme Design System, `MiharuIcon`, App Icon & Desktop Shell
+- **Overall State:** Brief #1, Brief #1.1, Brief #2, Brief #3, Brief #4, and Brief #5 complete and verified
+
+## Brief #5 Checklist
+
+- [x] `Miharu.Core.Theming`: Implemented pure `.NET 11` `RgbColor`, `AdaptiveAccentPalette`, and `AdaptiveColorCalculator` (HSL clamping, WCAG 2.1 AA >= 4.5:1 contrast enforcement against canvas and text-on-accent, hover/pressed & ambient tint derivation) plus 24 new unit tests in `Miharu.Core.Tests`
+- [x] `Miharu.Desktop.DesignSystem`: Created Light & Dark `ThemeDictionaries` tokens (`Colors`, `Typography`, `Spacing`, `Radii`, `Elevation`, `Motion`), runtime `ThemeService` (System/Light/Dark switching, global accent presets + dynamic cover override hook, global glass transparency toggle), zero-dependency `MiharuIcon` backed by `@phosphor-icons/core` 256x256 Regular/Fill SVG paths using Avalonia 12.2.2 `[GeneratedStyledProperty]`, `GlassSurface` with automatic live-blur gating when hidden/collapsed/disabled, and Zero-Theme `ControlTheme` templates (`Window` with `VisualLayerManager`, `ContentControl`, `ItemsControl`, `UserControl`, `GlassSurface`, `Button`, `ToggleButton`, `TextBox`, `Slider`, `ComboBox`, `ScrollViewer`, `ScrollBar`, `ToolTip`)
+- [x] App Icon & Assets: Wired `src/Miharu.Desktop/Assets/miharu.ico` via `<ApplicationIcon>` and `src/Miharu.Desktop/Assets/miharu.png` via `<AvaloniaResource>` into `Window.Icon` and Custom Titlebar branding
+- [x] Desktop Shell & Composition Root: Implemented zero-dependency `AppServices` Composition Root with async off-thread SQLite WAL initialization, `MainWindow` with `WindowDecorations="BorderOnly"` + `ExtendClientAreaToDecorationsHint="True"` + `ExtendClientAreaTitleBarHeightHint="-1"` + `WindowDecorationProperties.ElementRole="TitleBar"` + `OffScreenMargin` maximize compensation, collapsible floating glass Sidebar (`Library`, `Continue Reading`, `Favorites`, bottom-pinned `Settings`), and interactive Settings appearance controls
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (117/117 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Brief #4 Checklist
 
@@ -72,7 +83,7 @@
 
 ## Active Tasks
 
-- Ready for Implementation Brief #5 (`Miharu.Desktop`: Design System foundation, custom window chrome, and Reader HUD / Library shell).
+- Ready for Implementation Brief #6 (`Miharu.Desktop`: Library Grid, Clean Manga Cards, Folder Picker & Scan UI).
 
 ## Risks & Watchlist
 

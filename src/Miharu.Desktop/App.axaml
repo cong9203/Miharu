@@ -1,6 +1,24 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             xmlns:views="using:Miharu.Desktop.Views"
              x:Class="Miharu.Desktop.App"
              RequestedThemeVariant="Default">
-  <!-- Zero-Theme Base: custom design tokens and control templates live under DesignSystem/. -->
+  <!-- Zero-Theme Base: all design tokens and ControlThemes live under DesignSystem/. -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/MiharuDesignSystem.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.DataTemplates>
+    <DataTemplate DataType="vm:SectionPlaceholderViewModel">
+      <views:SectionPlaceholderView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SettingsSectionViewModel">
+      <views:SettingsView />
+    </DataTemplate>
+  </Application.DataTemplates>
 </Application>

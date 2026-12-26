@@ -1,0 +1,132 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <!-- Semantic Canvas & Surfaces -->
+      <Color x:Key="Color.Canvas.Base">#F5F6FA</Color>
+      <SolidColorBrush x:Key="Brush.Canvas.Base" Color="#F5F6FA" />
+      <SolidColorBrush x:Key="Brush.Surface.Primary" Color="#FAFBFD" />
+      <SolidColorBrush x:Key="Brush.Surface.Secondary" Color="#EEF1F6" />
+      <SolidColorBrush x:Key="Brush.Surface.Hover" Color="#120F172A" />
+      <SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#1F0F172A" />
+      <SolidColorBrush x:Key="Brush.Surface.Selected" Color="#186366F1" />
+
+      <!-- Text Hierarchy -->
+      <Color x:Key="Color.Text.Primary">#111827</Color>
+      <SolidColorBrush x:Key="Brush.Text.Primary" Color="#111827" />
+      <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#4B5563" />
+      <SolidColorBrush x:Key="Brush.Text.Muted" Color="#6B7280" />
+      <SolidColorBrush x:Key="Brush.Text.OnAccent" Color="#F8FAFC" />
+
+      <!-- Borders & Hairlines -->
+      <SolidColorBrush x:Key="Brush.Border.Subtle" Color="#1A0F172A" />
+      <SolidColorBrush x:Key="Brush.Border.Strong" Color="#330F172A" />
+
+      <!-- Accent & Status (Accent brushes are dynamically refreshed by ThemeService) -->
+      <Color x:Key="Color.Accent.Primary">#4F46E5</Color>
+      <SolidColorBrush x:Key="Brush.Accent.Primary" Color="#4F46E5" />
+      <SolidColorBrush x:Key="Brush.Accent.Hover" Color="#4338CA" />
+      <SolidColorBrush x:Key="Brush.Accent.Pressed" Color="#3730A3" />
+      <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="#1F4F46E5" />
+      <SolidColorBrush x:Key="Brush.Status.Danger" Color="#DC2626" />
+      <SolidColorBrush x:Key="Brush.Status.Success" Color="#16A34A" />
+      <SolidColorBrush x:Key="Brush.Status.Warning" Color="#D97706" />
+
+      <!-- Window Chrome Caption Buttons -->
+      <SolidColorBrush x:Key="Brush.Chrome.CloseHover" Color="#E81123" />
+      <SolidColorBrush x:Key="Brush.Chrome.ClosePressed" Color="#C50F1F" />
+      <SolidColorBrush x:Key="Brush.Chrome.CloseForegroundHover" Color="#F8FAFC" />
+
+      <!-- Ambient Canvas Tint -->
+      <x:Double x:Key="Opacity.AmbientTint">1.0</x:Double>
+      <RadialGradientBrush x:Key="Brush.AmbientTint.Primary"
+                           Center="18%,12%"
+                           GradientOrigin="18%,12%"
+                           RadiusX="75%"
+                           RadiusY="75%">
+        <GradientStop Offset="0.0" Color="#1A6366F1" />
+        <GradientStop Offset="0.55" Color="#0A6366F1" />
+        <GradientStop Offset="1.0" Color="#006366F1" />
+      </RadialGradientBrush>
+
+      <!-- Internal Floating Glass (never pure #FFFFFF) -->
+      <SolidColorBrush x:Key="Brush.Glass.Fill" Color="#CCFAFBFD" />
+      <SolidColorBrush x:Key="Brush.Glass.FillOpaque" Color="#F4F6FA" />
+      <SolidColorBrush x:Key="Brush.Glass.BackdropTint" Color="#66EEF2F9" />
+      <x:Double x:Key="Blur.Glass.Radius">18</x:Double>
+      <SolidColorBrush x:Key="Brush.Glass.SpecularBorder" Color="#CCFFFFFF" />
+      <SolidColorBrush x:Key="Brush.Glass.HairlineBorder" Color="#180F172A" />
+      <SolidColorBrush x:Key="Brush.Glass.InnerHighlight" Color="#99FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#0F0F172A" />
+
+      <!-- Scrollbar & Slider Tracks -->
+      <SolidColorBrush x:Key="Brush.Track.Inactive" Color="#240F172A" />
+      <SolidColorBrush x:Key="Brush.ScrollThumb.Default" Color="#330F172A" />
+      <SolidColorBrush x:Key="Brush.ScrollThumb.Hover" Color="#590F172A" />
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <!-- Semantic Canvas & Surfaces -->
+      <Color x:Key="Color.Canvas.Base">#111318</Color>
+      <SolidColorBrush x:Key="Brush.Canvas.Base" Color="#111318" />
+      <SolidColorBrush x:Key="Brush.Surface.Primary" Color="#181B22" />
+      <SolidColorBrush x:Key="Brush.Surface.Secondary" Color="#20242E" />
+      <SolidColorBrush x:Key="Brush.Surface.Hover" Color="#14F8FAFC" />
+      <SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#24F8FAFC" />
+      <SolidColorBrush x:Key="Brush.Surface.Selected" Color="#2E818CF8" />
+
+      <!-- Text Hierarchy -->
+      <Color x:Key="Color.Text.Primary">#F3F4F6</Color>
+      <SolidColorBrush x:Key="Brush.Text.Primary" Color="#F3F4F6" />
+      <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#A1A7B5" />
+      <SolidColorBrush x:Key="Brush.Text.Muted" Color="#717786" />
+      <SolidColorBrush x:Key="Brush.Text.OnAccent" Color="#0F172A" />
+
+      <!-- Borders & Hairlines -->
+      <SolidColorBrush x:Key="Brush.Border.Subtle" Color="#1CF8FAFC" />
+      <SolidColorBrush x:Key="Brush.Border.Strong" Color="#33F8FAFC" />
+
+      <!-- Accent & Status (Accent brushes are dynamically refreshed by ThemeService) -->
+      <Color x:Key="Color.Accent.Primary">#818CF8</Color>
+      <SolidColorBrush x:Key="Brush.Accent.Primary" Color="#818CF8" />
+      <SolidColorBrush x:Key="Brush.Accent.Hover" Color="#9BA4FA" />
+      <SolidColorBrush x:Key="Brush.Accent.Pressed" Color="#6366F1" />
+      <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="#2E818CF8" />
+      <SolidColorBrush x:Key="Brush.Status.Danger" Color="#F87171" />
+      <SolidColorBrush x:Key="Brush.Status.Success" Color="#4ADE80" />
+      <SolidColorBrush x:Key="Brush.Status.Warning" Color="#FBBF24" />
+
+      <!-- Window Chrome Caption Buttons -->
+      <SolidColorBrush x:Key="Brush.Chrome.CloseHover" Color="#E81123" />
+      <SolidColorBrush x:Key="Brush.Chrome.ClosePressed" Color="#C50F1F" />
+      <SolidColorBrush x:Key="Brush.Chrome.CloseForegroundHover" Color="#F8FAFC" />
+
+      <!-- Ambient Canvas Tint -->
+      <x:Double x:Key="Opacity.AmbientTint">1.0</x:Double>
+      <RadialGradientBrush x:Key="Brush.AmbientTint.Primary"
+                           Center="18%,12%"
+                           GradientOrigin="18%,12%"
+                           RadiusX="75%"
+                           RadiusY="75%">
+        <GradientStop Offset="0.0" Color="#24818CF8" />
+        <GradientStop Offset="0.55" Color="#0D818CF8" />
+        <GradientStop Offset="1.0" Color="#00818CF8" />
+      </RadialGradientBrush>
+
+      <!-- Internal Floating Glass (never pure #000000) -->
+      <SolidColorBrush x:Key="Brush.Glass.Fill" Color="#C41A1E27" />
+      <SolidColorBrush x:Key="Brush.Glass.FillOpaque" Color="#1A1E27" />
+      <SolidColorBrush x:Key="Brush.Glass.BackdropTint" Color="#55222836" />
+      <x:Double x:Key="Blur.Glass.Radius">18</x:Double>
+      <SolidColorBrush x:Key="Brush.Glass.SpecularBorder" Color="#24FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Glass.HairlineBorder" Color="#18FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Glass.InnerHighlight" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#40000000" />
+
+      <!-- Scrollbar & Slider Tracks -->
+      <SolidColorBrush x:Key="Brush.Track.Inactive" Color="#26F8FAFC" />
+      <SolidColorBrush x:Key="Brush.ScrollThumb.Default" Color="#33F8FAFC" />
+      <SolidColorBrush x:Key="Brush.ScrollThumb.Hover" Color="#59F8FAFC" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

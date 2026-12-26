@@ -1,0 +1,7 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="using:System">
+  <sys:TimeSpan x:Key="Duration.Fast">0:0:0.12</sys:TimeSpan>
+  <sys:TimeSpan x:Key="Duration.Normal">0:0:0.20</sys:TimeSpan>
+  <sys:TimeSpan x:Key="Duration.Slow">0:0:0.32</sys:TimeSpan>
+</ResourceDictionary>

@@ -1,0 +1,53 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls">
+  <ControlTheme x:Key="{x:Type controls:GlassSurface}" TargetType="controls:GlassSurface">
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
+    <Setter Property="Padding" Value="{StaticResource Padding.GlassPanel}" />
+    <Setter Property="BlurRadius" Value="{DynamicResource Blur.Glass.Radius}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Glass.Fill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Glass.SpecularBorder}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border CornerRadius="{TemplateBinding CornerRadius}"
+                BoxShadow="{DynamicResource Shadow.GlassPanel}"
+                BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"
+                BorderThickness="{StaticResource Border.Thin}">
+          <Border CornerRadius="{TemplateBinding CornerRadius}"
+                  ClipToBounds="True">
+            <Panel>
+              <!-- Dedicated backdrop layer: BlurEffect is applied/cleared here so foreground content stays crisp -->
+              <Border x:Name="PART_BackdropLayer"
+                      IsHitTestVisible="False"
+                      Background="{DynamicResource Brush.Glass.BackdropTint}"
+                      CornerRadius="{TemplateBinding CornerRadius}" />
+
+              <!-- Translucent or opaque glass body with subtle specular rim -->
+              <Border x:Name="PART_SurfaceFill"
+                      IsHitTestVisible="False"
+                      Background="{TemplateBinding Background}"
+                      BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}"
+                      CornerRadius="{TemplateBinding CornerRadius}" />
+
+              <ContentPresenter x:Name="PART_ContentPresenter"
+                                Margin="{TemplateBinding Padding}"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </Panel>
+          </Border>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:blur-disabled">
+      <Setter Property="Background" Value="{DynamicResource Brush.Glass.FillOpaque}" />
+    </Style>
+    <Style Selector="^:blur-disabled /template/ Border#PART_BackdropLayer">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

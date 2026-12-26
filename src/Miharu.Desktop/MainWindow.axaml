@@ -1,15 +1,175 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+        xmlns:vm="using:Miharu.Desktop.ViewModels"
         x:Class="Miharu.Desktop.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
         Title="Miharu"
-        Width="1024"
-        Height="680"
-        WindowStartupLocation="CenterScreen">
-  <Grid>
-    <TextBlock Text="Miharu — Desktop Manga Reader"
-               HorizontalAlignment="Center"
-               VerticalAlignment="Center"
-               FontSize="20"
-               FontWeight="SemiBold" />
-  </Grid>
+        Icon="avares://Miharu.Desktop/Assets/miharu.png"
+        Width="1180"
+        Height="740"
+        MinWidth="760"
+        MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        Background="{DynamicResource Brush.Canvas.Base}">
+  <Panel>
+    <!-- Adaptive Dynamic Color ambient wash over the neutral canvas -->
+    <Border IsHitTestVisible="False"
+            Background="{DynamicResource Brush.AmbientTint.Primary}"
+            Opacity="{DynamicResource Opacity.AmbientTint}" />
+
+    <Grid x:Name="PART_RootShell" RowDefinitions="Auto,*">
+      <!-- Borderless Custom Titlebar -->
+      <Grid Grid.Row="0" Height="{StaticResource TitleBar.Height}">
+        <!-- Native OS drag & double-click-maximize surface -->
+        <Border Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar" />
+
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <!-- Left: Sidebar Toggle + App Branding -->
+          <StackPanel Grid.Column="0"
+                      Orientation="Horizontal"
+                      VerticalAlignment="Center"
+                      Margin="12,0,0,0"
+                      Spacing="{StaticResource Space.2}">
+            <Button Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding ToggleSidebarCommand}"
+                    ToolTip.Tip="Toggle sidebar"
+                    VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="SidebarSimple"
+                                   IsFilled="{Binding !IsSidebarCollapsed}"
+                                   IconSize="{StaticResource Icon.Size.Md}" />
+            </Button>
+
+            <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
+                   Width="20"
+                   Height="20"
+                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                   VerticalAlignment="Center"
+                   IsHitTestVisible="False" />
+
+            <TextBlock Text="Miharu"
+                       FontSize="{StaticResource Font.Size.CardTitle}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       VerticalAlignment="Center"
+                       IsHitTestVisible="False" />
+          </StackPanel>
+
+          <!-- Right: Theme Toggle + Native-style Caption Buttons -->
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      VerticalAlignment="Stretch">
+            <Button Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding ToggleThemeCommand}"
+                    ToolTip.Tip="{Binding ThemeToggleTooltip}"
+                    Margin="0,0,6,0"
+                    VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="{Binding ThemeToggleIcon}"
+                                   IconSize="{StaticResource Icon.Size.Md}" />
+            </Button>
+
+            <Button Theme="{StaticResource CaptionButtonTheme}"
+                    Click="OnMinimizeClick"
+                    ToolTip.Tip="Minimize">
+              <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+
+            <Button Theme="{StaticResource CaptionButtonTheme}"
+                    Click="OnMaximizeRestoreClick"
+                    ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
+              <controls:MiharuIcon Kind="{Binding MaximizeRestoreIcon}" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+
+            <Button Theme="{StaticResource CloseCaptionButtonTheme}"
+                    Click="OnCloseClick"
+                    ToolTip.Tip="Close">
+              <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Grid>
+
+      <!-- Main Body: Floating Glass Sidebar + Section Content Host -->
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+        <!-- Collapsible Floating Glass Sidebar -->
+        <controls:GlassSurface Grid.Column="0"
+                               Width="{Binding SidebarWidth}"
+                               IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
+                               Margin="{StaticResource Margin.Sidebar}"
+                               Padding="8"
+                               CornerRadius="{StaticResource Radius.Lg}">
+          <controls:GlassSurface.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Width"
+                                Duration="{StaticResource Duration.Normal}"
+                                Easing="CubicEaseOut" />
+            </Transitions>
+          </controls:GlassSurface.Transitions>
+
+          <Grid RowDefinitions="*,Auto">
+            <!-- Primary Navigation -->
+            <ItemsControl Grid.Row="0" ItemsSource="{Binding PrimaryNavItems}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="{StaticResource Space.1}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:NavItemViewModel">
+                  <Button Theme="{StaticResource NavItemButtonTheme}"
+                          Classes.active="{Binding IsSelected}"
+                          Command="{Binding SelectCommand}"
+                          ToolTip.Tip="{Binding Title}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                      <controls:MiharuIcon Kind="{Binding Icon}"
+                                           IsFilled="{Binding IsSelected}"
+                                           IconSize="{StaticResource Icon.Size.Md}"
+                                           VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Title}"
+                                 IsVisible="{Binding IsExpanded}"
+                                 VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Bottom Pinned Settings -->
+            <StackPanel Grid.Row="1" Spacing="{StaticResource Space.2}">
+              <Border Height="1"
+                      Margin="4,4"
+                      Background="{DynamicResource Brush.Border.Subtle}" />
+
+              <Button Theme="{StaticResource NavItemButtonTheme}"
+                      DataContext="{Binding SettingsNavItem}"
+                      x:DataType="vm:NavItemViewModel"
+                      Classes.active="{Binding IsSelected}"
+                      Command="{Binding SelectCommand}"
+                      ToolTip.Tip="{Binding Title}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+                  <controls:MiharuIcon Kind="{Binding Icon}"
+                                       IsFilled="{Binding IsSelected}"
+                                       IconSize="{StaticResource Icon.Size.Md}"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Title}"
+                             IsVisible="{Binding IsExpanded}"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
+        </controls:GlassSurface>
+
+        <!-- Content Area -->
+        <ContentControl Grid.Column="1"
+                        Content="{Binding CurrentSection}" />
+      </Grid>
+    </Grid>
+  </Panel>
 </Window>
