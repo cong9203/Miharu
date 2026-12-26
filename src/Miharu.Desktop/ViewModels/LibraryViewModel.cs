@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Library;
 using Miharu.Core.Models;
 using Miharu.Core.Sorting;
 using Miharu.Desktop.DesignSystem.Theme;
@@ -15,7 +16,7 @@ namespace Miharu.Desktop.ViewModels;
 /// </summary>
 public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 {
-    public const string AllSeriesCategoryKey = "__ALL_SERIES__";
+    public const string AllSeriesCategoryKey = LibraryCategoryHelper.AllSeriesCategoryKey;
 
     private readonly LibraryOrchestrator _orchestrator;
     private readonly IFolderPickerService _folderPicker;
@@ -105,25 +106,17 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SearchQuery);
 
-    public bool HasSubFolderCategories => SubFolderCategories.Count > 0;
+    public bool HasCategoryFolders => SubFolderCategories.Count > 1;
 
     public bool ShowEmptyLibraryState => !HasRoots && !IsScanning;
 
     public bool ShowEmptyRootsState => HasRoots && !HasAnySeries && !IsScanning;
 
-    public bool ShowCategoryGrid =>
-        HasSubFolderCategories &&
-        SelectedCategoryFolder is null &&
-        !HasSearchQuery &&
-        !ShowEmptyLibraryState &&
-        !ShowEmptyRootsState;
+    public bool IsShowingFolderGrid => ComputeVisibilityState().IsShowingFolderGrid;
 
-    public bool ShowSeriesGrid => !ShowCategoryGrid && SeriesCards.Count > 0;
+    public bool IsShowingSeriesGrid => ComputeVisibilityState().IsShowingSeriesGrid;
 
-    public bool ShowBackToFolders =>
-        HasSubFolderCategories &&
-        SelectedCategoryFolder is not null &&
-        !HasSearchQuery;
+    public bool IsShowingBackToFolders => ComputeVisibilityState().IsShowingBackToFolders;
 
     public string ActiveCategoryTitle =>
         SelectedCategoryFolder == AllSeriesCategoryKey
@@ -133,15 +126,11 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     partial void OnSearchQueryChanged(string value)
     {
         OnPropertyChanged(nameof(HasSearchQuery));
-        OnPropertyChanged(nameof(ShowCategoryGrid));
-        OnPropertyChanged(nameof(ShowBackToFolders));
         ApplyFilterAndSort();
     }
 
     partial void OnSelectedCategoryFolderChanged(string? value)
     {
-        OnPropertyChanged(nameof(ShowCategoryGrid));
-        OnPropertyChanged(nameof(ShowBackToFolders));
         OnPropertyChanged(nameof(ActiveCategoryTitle));
         ApplyFilterAndSort();
     }
@@ -156,8 +145,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         OnPropertyChanged(nameof(HasScanStatus));
         OnPropertyChanged(nameof(ShowEmptyLibraryState));
         OnPropertyChanged(nameof(ShowEmptyRootsState));
-        OnPropertyChanged(nameof(ShowCategoryGrid));
-        OnPropertyChanged(nameof(ShowSeriesGrid));
+        NotifyVisibilityPropertiesChanged();
         RefreshLibraryCommand.NotifyCanExecuteChanged();
     }
 
@@ -170,16 +158,19 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     {
         OnPropertyChanged(nameof(ShowEmptyLibraryState));
         OnPropertyChanged(nameof(ShowEmptyRootsState));
-        OnPropertyChanged(nameof(ShowCategoryGrid));
-        OnPropertyChanged(nameof(ShowSeriesGrid));
+        NotifyVisibilityPropertiesChanged();
         RefreshLibraryCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnHasAnySeriesChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowEmptyRootsState));
-        OnPropertyChanged(nameof(ShowCategoryGrid));
-        OnPropertyChanged(nameof(ShowSeriesGrid));
+        NotifyVisibilityPropertiesChanged();
+    }
+
+    partial void OnIsEmptySearchChanged(bool value)
+    {
+        NotifyVisibilityPropertiesChanged();
     }
 
     /// <summary>
@@ -287,24 +278,10 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private void ApplyFilterAndSort()
     {
         string query = SearchQuery.Trim();
-        IEnumerable<SeriesCardViewModel> filtered;
-
-        if (!string.IsNullOrEmpty(query))
-        {
-            filtered = _allCards.Where(card => MatchesSearch(card, query));
-        }
-        else if (HasSubFolderCategories &&
-                 SelectedCategoryFolder is not null &&
-                 !string.Equals(SelectedCategoryFolder, AllSeriesCategoryKey, StringComparison.Ordinal))
-        {
-            string targetCategory = SelectedCategoryFolder;
-            filtered = _allCards.Where(card =>
-                string.Equals(card.CategoryFolder, targetCategory, StringComparison.OrdinalIgnoreCase));
-        }
-        else
-        {
-            filtered = _allCards;
-        }
+        IEnumerable<SeriesCardViewModel> filtered = _allCards.Where(card =>
+            (!string.IsNullOrEmpty(query) && MatchesSearch(card, query)) ||
+            (string.IsNullOrEmpty(query) &&
+             (!HasCategoryFolders || LibraryCategoryHelper.MatchesCategory(card.CategoryFolder, SelectedCategoryFolder, query))));
 
         LibrarySortOption sortMode = SelectedSortOption?.Value ?? LibrarySortOption.TitleAscending;
         IEnumerable<SeriesCardViewModel> ordered = sortMode switch
@@ -328,9 +305,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         }
 
         IsEmptySearch = HasAnySeries && !string.IsNullOrEmpty(query) && SeriesCards.Count == 0;
-        OnPropertyChanged(nameof(ShowCategoryGrid));
-        OnPropertyChanged(nameof(ShowSeriesGrid));
-        OnPropertyChanged(nameof(ShowBackToFolders));
+        NotifyVisibilityPropertiesChanged();
         UpdateSeriesCountLabel(query);
     }
 
@@ -391,32 +366,29 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             SelectedCategoryFolder = null;
         }
 
-        OnPropertyChanged(nameof(HasSubFolderCategories));
-        OnPropertyChanged(nameof(ShowCategoryGrid));
-        OnPropertyChanged(nameof(ShowBackToFolders));
+        NotifyVisibilityPropertiesChanged();
+    }
+
+    private LibraryVisibilityState ComputeVisibilityState() =>
+        LibraryCategoryHelper.ComputeVisibilityState(
+            hasAnySeries: HasAnySeries,
+            categoryCount: SubFolderCategories.Count,
+            selectedCategoryFolder: SelectedCategoryFolder,
+            searchQuery: SearchQuery,
+            isEmptySearch: IsEmptySearch);
+
+    private void NotifyVisibilityPropertiesChanged()
+    {
+        OnPropertyChanged(nameof(HasCategoryFolders));
+        OnPropertyChanged(nameof(IsShowingFolderGrid));
+        OnPropertyChanged(nameof(IsShowingSeriesGrid));
+        OnPropertyChanged(nameof(IsShowingBackToFolders));
     }
 
     private static string? ExtractCategoryFolder(Series series, IReadOnlyDictionary<Guid, LibraryRoot> rootsById)
     {
-        if (string.IsNullOrWhiteSpace(series.ExternalId))
-        {
-            return null;
-        }
-
-        string relativePath = series.ExternalId;
-        if (Path.IsPathRooted(relativePath) &&
-            rootsById.TryGetValue(series.LibraryRootId, out LibraryRoot? root) &&
-            !string.IsNullOrWhiteSpace(root.Path))
-        {
-            relativePath = Path.GetRelativePath(root.Path, relativePath);
-        }
-
-        string[] segments = relativePath
-            .Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(static s => s is not "." and not "..")
-            .ToArray();
-
-        return segments.Length >= 2 ? segments[0] : null;
+        rootsById.TryGetValue(series.LibraryRootId, out LibraryRoot? root);
+        return LibraryCategoryHelper.ExtractCategoryFolder(root?.Path, series.ExternalId);
     }
 
     private void UpdateSeriesCountLabel(string query)
@@ -439,14 +411,14 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             return;
         }
 
-        if (ShowCategoryGrid)
+        if (IsShowingFolderGrid)
         {
             int folderCount = Math.Max(0, SubFolderCategories.Count - 1);
             SeriesCountLabel = $"{folderCount} {(folderCount == 1 ? "folder" : "folders")} · {_allCards.Count} series";
             return;
         }
 
-        if (ShowBackToFolders &&
+        if (IsShowingBackToFolders &&
             !string.Equals(SelectedCategoryFolder, AllSeriesCategoryKey, StringComparison.Ordinal))
         {
             SeriesCountLabel = $"{SeriesCards.Count} series in {SelectedCategoryFolder}";

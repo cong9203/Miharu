@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Brief #7.1 — Final UI Polish (Compact Sidebar Header, Live Icon Theme Sync, SubFolder Categories & Glass Manga Cards)
-- **Overall State:** Brief #1 through Brief #7.1 complete and verified
+- **Active Brief:** Fix Brief #7.2 — Fix `SubFolderCategories` Path Extraction, Folder Grid Visibility & "Back to Folders" Button
+- **Overall State:** Brief #1 through Fix Brief #7.2 complete and verified
+
+## Fix Brief #7.2 Checklist
+
+- [x] `Miharu.Infrastructure.Scanning`: Updated `LocalLibraryScanner` with `DiscoverSeriesDirectories` / `IsCategorySubFolder` so nested `Root/CategoryFolder/SeriesName/...` directories emit multi-segment `Series.ExternalId` values (`CategoryFolder/SeriesName`) while preserving direct 2-tier and 3-tier volume (`Series/Vol 1/Ch 1.cbz`) layouts
+- [x] `Miharu.Core.Library`: Added pure `.NET 11` `LibraryCategoryHelper` (`ExtractCategoryFolder`, `ComputeVisibilityState`, `MatchesCategory`) normalizing root/series paths and computing `HasCategoryFolders`, `IsShowingFolderGrid`, `IsShowingSeriesGrid`, and `IsShowingBackToFolders`
+- [x] `Miharu.Desktop`: Wired `LibraryViewModel` and `LibraryView.axaml` to `LibraryCategoryHelper` with guaranteed `OnPropertyChanged` notifications across all 4 visibility booleans and a clear `← Back to Folders · [FolderName]` breadcrumb bar
+- [x] Added 12 xUnit v3 unit tests across `LibraryCategoryHelperTests` (path extraction, folder-first initial state, subfolder/All Series selection, Back to Folders reset, search override) and `LocalLibraryScannerTests` (nested category subfolder scanning)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (131/131 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Brief #7.1 Checklist
 

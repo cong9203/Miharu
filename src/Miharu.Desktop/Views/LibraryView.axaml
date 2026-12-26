@@ -118,8 +118,8 @@
       <!-- SubFolder Breadcrumb Bar -->
       <StackPanel Grid.Row="0"
                   Orientation="Horizontal"
-                  Spacing="{StaticResource Space.3}"
-                  IsVisible="{Binding ShowBackToFolders}"
+                  Spacing="{StaticResource Space.2}"
+                  IsVisible="{Binding IsShowingBackToFolders}"
                   Margin="0,0,0,14">
         <Button Command="{Binding BackToFoldersCommand}"
                 Padding="{StaticResource Padding.ButtonCompact}">
@@ -130,6 +130,11 @@
             <TextBlock Text="Back to Folders" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
+
+        <TextBlock Text="·"
+                   FontSize="{StaticResource Font.Size.Subtitle}"
+                   Foreground="{DynamicResource Brush.Text.Muted}"
+                   VerticalAlignment="Center" />
 
         <TextBlock Text="{Binding ActiveCategoryTitle}"
                    FontSize="{StaticResource Font.Size.Subtitle}"
@@ -249,7 +254,7 @@
       </Border>
 
       <!-- SubFolder Category Grid (Folder-First Library Browsing) -->
-      <ScrollViewer IsVisible="{Binding ShowCategoryGrid}"
+      <ScrollViewer IsVisible="{Binding IsShowingFolderGrid}"
                     HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding SubFolderCategories}"
                       Margin="4,4,12,16"
@@ -323,7 +328,7 @@
       </ScrollViewer>
 
       <!-- Responsive Manga Card Grid -->
-      <ScrollViewer IsVisible="{Binding ShowSeriesGrid}"
+      <ScrollViewer IsVisible="{Binding IsShowingSeriesGrid}"
                     HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding SeriesCards}"
                       Margin="4,4,12,16"

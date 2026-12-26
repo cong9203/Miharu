@@ -234,6 +234,47 @@ public sealed class LocalLibraryScannerTests : IAsyncLifetime
         Assert.DoesNotContain('\\', externalId);
     }
 
+    [Fact]
+    public async ValueTask ScanAsync_NestedCategorySubFolders_IndexesMultiSegmentSeriesExternalIds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        // Category subfolder with 2-tier series: Library/Action/One Piece/Ch 1.cbz
+        var actionOnePiece = Path.Combine(_libraryDir, "Action", "One Piece");
+        Directory.CreateDirectory(actionOnePiece);
+        CreateCbz(Path.Combine(actionOnePiece, "Ch 1.cbz"), ["01.jpg", "02.jpg"]);
+
+        // Category subfolder with 3-tier volume series: Library/Action/Naruto/Vol 1/Ch 1.cbz
+        var actionNarutoVol1 = Path.Combine(_libraryDir, "Action", "Naruto", "Vol 1");
+        Directory.CreateDirectory(actionNarutoVol1);
+        CreateCbz(Path.Combine(actionNarutoVol1, "Ch 1.cbz"), ["01.jpg"]);
+
+        // Direct series at root: Library/Standalone/Ch 1.cbz
+        var standalone = Path.Combine(_libraryDir, "Standalone");
+        Directory.CreateDirectory(standalone);
+        CreateCbz(Path.Combine(standalone, "Ch 1.cbz"), ["01.jpg"]);
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Main", _libraryDir, SourceType.Local, DateTimeOffset.UtcNow), ct);
+
+        var result = await _scanner.ScanAsync(root, ct);
+
+        Assert.Equal(3, result.SeriesAdded);
+        Assert.Equal(3, result.ChaptersAdded);
+
+        var seriesList = await _repository.GetSeriesByRootAsync(root.Id, ct);
+        Assert.Equal(3, seriesList.Count);
+        Assert.Contains(seriesList, static s => s.ExternalId == "Action/One Piece");
+        Assert.Contains(seriesList, static s => s.ExternalId == "Action/Naruto");
+        Assert.Contains(seriesList, static s => s.ExternalId == "Standalone");
+
+        var naruto = Assert.Single(seriesList, static s => s.ExternalId == "Action/Naruto");
+        var narutoChapters = await _repository.GetChaptersBySeriesAsync(naruto.Id, ct);
+        var narutoCh1 = Assert.Single(narutoChapters);
+        Assert.Equal("Vol 1/Ch 1.cbz", narutoCh1.ExternalId);
+        Assert.Equal("Vol 1", narutoCh1.VolumeName);
+    }
+
     private static void CreateCbz(string path, IEnumerable<string> pageNames, string? comicInfoXml = null)
     {
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);

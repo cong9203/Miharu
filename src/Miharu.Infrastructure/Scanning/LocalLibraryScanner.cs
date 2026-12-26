@@ -67,9 +67,7 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
 
         var seenSeriesExternalIds = new HashSet<string>(StringComparer.Ordinal);
 
-        var seriesDirectories = Directory.EnumerateDirectories(normalizedRootPath, "*", SearchOption.TopDirectoryOnly)
-            .OrderBy(Path.GetFileName, NaturalStringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var seriesDirectories = DiscoverSeriesDirectories(normalizedRootPath);
 
         foreach (var seriesDir in seriesDirectories)
         {
@@ -314,6 +312,99 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
             .Trim('/');
 
         return string.IsNullOrEmpty(relative) ? "." : relative;
+    }
+
+    /// <summary>
+    /// Discovers series directories under a library root, supporting both direct series folders
+    /// (<c>Root/SeriesName</c>, including 3-tier <c>Root/SeriesName/Vol 1/Ch 1.cbz</c>) and
+    /// nested category subfolders (<c>Root/CategoryFolder/SeriesName/...</c>).
+    /// </summary>
+    private static List<string> DiscoverSeriesDirectories(string normalizedRootPath)
+    {
+        var result = new List<string>();
+        var topLevelDirs = Directory.EnumerateDirectories(normalizedRootPath, "*", SearchOption.TopDirectoryOnly)
+            .OrderBy(Path.GetFileName, NaturalStringComparer.OrdinalIgnoreCase);
+
+        foreach (var topDir in topLevelDirs)
+        {
+            var topDirInfo = new DirectoryInfo(topDir);
+            if (IsCategorySubFolder(topDirInfo))
+            {
+                foreach (var nestedSeriesDir in Directory.EnumerateDirectories(topDir, "*", SearchOption.TopDirectoryOnly)
+                    .OrderBy(Path.GetFileName, NaturalStringComparer.OrdinalIgnoreCase))
+                {
+                    result.Add(nestedSeriesDir);
+                }
+            }
+            else
+            {
+                result.Add(topDir);
+            }
+        }
+
+        return result;
+    }
+
+    private static bool IsCategorySubFolder(DirectoryInfo dir)
+    {
+        // A folder with direct archives, direct loose images, or a series-level ComicInfo.xml is itself a series.
+        if (dir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
+            .Any(static f =>
+                LocalArchiveReader.IsSupportedArchive(f.FullName) ||
+                LocalArchiveReader.IsSupportedImage(f.FullName) ||
+                string.Equals(f.Name, "ComicInfo.xml", StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        var childDirs = dir.EnumerateDirectories("*", SearchOption.TopDirectoryOnly).ToList();
+        if (childDirs.Count == 0)
+        {
+            return false;
+        }
+
+        bool anyChildHasArchivesOrSubDirsWithContent = false;
+        bool anyChildLooksLikeVolume = false;
+
+        foreach (var child in childDirs)
+        {
+            if (TryParseVolumeNumber(child.Name).HasValue)
+            {
+                anyChildLooksLikeVolume = true;
+            }
+
+            bool childHasDirectArchives = child.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
+                .Any(static f => LocalArchiveReader.IsSupportedArchive(f.FullName));
+
+            bool childHasGrandchildContent = false;
+            foreach (var grandChild in child.EnumerateDirectories("*", SearchOption.TopDirectoryOnly))
+            {
+                if (grandChild.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
+                    .Any(static f =>
+                        LocalArchiveReader.IsSupportedArchive(f.FullName) ||
+                        LocalArchiveReader.IsSupportedImage(f.FullName)))
+                {
+                    childHasGrandchildContent = true;
+                    break;
+                }
+            }
+
+            if (childHasDirectArchives || childHasGrandchildContent)
+            {
+                anyChildHasArchivesOrSubDirsWithContent = true;
+            }
+        }
+
+        // If any child looks like a volume folder ("Vol 1", "Volume 2", etc.),
+        // this top-level folder is a 3-tier Series (Series/Vol 1/Ch 1), not a category subfolder.
+        if (anyChildLooksLikeVolume)
+        {
+            return false;
+        }
+
+        // Otherwise, if children contain archives or chapter/volume subdirectories,
+        // treat this top-level folder as a category subfolder containing nested series folders.
+        return anyChildHasArchivesOrSubDirsWithContent;
     }
 
     private static List<ChapterCandidate> DiscoverChapterCandidates(DirectoryInfo seriesDir)
