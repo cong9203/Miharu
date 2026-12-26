@@ -3,8 +3,17 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Fix Brief #6.5 — Lock Final Glass & Ambient Values, Fix Square-Corner Shadow & Remove Temporary Tuner
-- **Overall State:** Brief #1 through Fix Brief #6.5 complete and verified
+- **Active Brief:** Fix Brief #6.6 — Fix Rectangular Shadow Clipping on `GlassSurface`
+- **Overall State:** Brief #1 through Fix Brief #6.6 complete and verified
+
+## Fix Brief #6.6 Checklist
+
+- [x] Isolated `PART_ShadowHost` (`BoxShadow="{DynamicResource Shadow.GlassPanel}"`, `ClipToBounds="False"`) as a dedicated sibling behind `PART_GlassHost` inside an unclipped root `<Grid ClipToBounds="False">` in `GlassSurface.axaml`, preventing `BackdropEffect` and rounded `ClipToBounds` from hard-clipping the outer drop shadow
+- [x] Set `ClipToBounds="False"` across the entire Sidebar ancestor chain (`GlassSurface` theme, `MainWindow.axaml` `PART_RootShell`, body `Grid`, and Sidebar `GlassSurface`) and added `OnSizeChanged` rounded `RectangleGeometry` clip refresh in `GlassSurface.cs`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Fix Brief #6.5 Checklist
 

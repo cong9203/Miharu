@@ -87,6 +87,12 @@ public partial class GlassSurface : ContentControl
         Bounds.Width > 0 &&
         Bounds.Height > 0;
 
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        UpdateRoundedClip();
+    }
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);

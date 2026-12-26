@@ -21,7 +21,7 @@
             Background="{DynamicResource Brush.AmbientTint.Primary}"
             Opacity="{DynamicResource Opacity.AmbientTint}" />
 
-    <Grid x:Name="PART_RootShell" RowDefinitions="Auto,*">
+    <Grid x:Name="PART_RootShell" RowDefinitions="Auto,*" ClipToBounds="False">
       <!-- Borderless Custom Titlebar -->
       <Grid Grid.Row="0" Height="{StaticResource TitleBar.Height}">
         <!-- Native OS drag & double-click-maximize surface -->
@@ -95,10 +95,11 @@
       </Grid>
 
       <!-- Main Body: Floating Glass Sidebar + Section Content Host -->
-      <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ClipToBounds="False">
         <!-- Collapsible Floating Glass Sidebar -->
         <controls:GlassSurface Grid.Column="0"
                                Width="{Binding SidebarWidth}"
+                               ClipToBounds="False"
                                IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
                                Margin="{StaticResource Margin.Sidebar}"
                                Padding="8"
