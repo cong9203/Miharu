@@ -90,7 +90,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Raised when the user opens a series card (hook ready for Brief #7 Series Details).
+    /// Raised when the user opens a series card to view Series Details.
     /// </summary>
     public event EventHandler<Series>? SeriesOpenRequested;
 

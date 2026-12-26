@@ -54,7 +54,7 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
     }
 
     /// <summary>
-    /// Raised when the user opens a favorited series card (hook ready for Brief #7 Series Details).
+    /// Raised when the user opens a favorited series card to view Series Details.
     /// </summary>
     public event EventHandler<Series>? SeriesOpenRequested;
 

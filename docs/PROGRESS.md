@@ -2,9 +2,20 @@
 
 ## Current Status
 
-- **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Fix Brief #7.2 — Fix `SubFolderCategories` Path Extraction, Folder Grid Visibility & "Back to Folders" Button
-- **Overall State:** Brief #1 through Fix Brief #7.2 complete and verified
+- **Milestone:** v0.1.0 (Core Offline Manga Reader) — **Complete**
+- **Active Brief:** Release Audit — Finalize Miharu `v0.1.0`
+- **Overall State:** Brief #1 through Fix Brief #7.2 and v0.1.0 Release Audit complete and verified
+
+## v0.1.0 Release Audit Checklist
+
+- [x] **Codebase Hygiene Sweep:** Verified zero `TODO`/`FIXME`/`HACK` comments, zero temporary tuner or `ExperimentalAcrylic` remnants, and cleaned stale Brief #7 doc comments across ViewModels
+- [x] **Version & Assembly Metadata:** Set `<Version>0.1.0</Version>`, `<AssemblyVersion>0.1.0.0</AssemblyVersion>`, `<FileVersion>0.1.0.0</FileVersion>`, `<Product>Miharu</Product>`, `<Authors>Miharu Contributors</Authors>`, and `<Copyright>` in `Directory.Build.props`, plus `<AssemblyTitle>Miharu</AssemblyTitle>` and `<Description>` in `Miharu.Desktop.csproj`
+- [x] **Documentation Sync:** Updated `README.md` (v0.1.0 features, `Avalonia 12.2.2` / `SkiaSharp 3.119.4` / native `BackdropEffect` stack, complete layout including `Miharu.ReadingEngine.Tests`, build/test/publish commands), created `docs/CHANGELOG.md` for `v0.1.0`, and finalized `docs/PROGRESS.md`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (131/131 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 --self-contained false` succeeds (0 warnings, 0 errors)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, `FileVersion=0.1.0.0`, zero stdout/stderr errors)
 
 ## Fix Brief #7.2 Checklist
 
@@ -195,7 +206,7 @@
 
 ## Active Tasks
 
-- Core v0.1.0-alpha reading loop complete (Library → Series Details with Adaptive Cover Tint → Zero-Copy SkiaSharp Immersive Reader → SQLite Reading Progress). Ready for next polish or v0.1.0 release readiness brief.
+- **v0.1.0 (Core Offline Manga Reader) complete and verified** (131/131 xUnit v3 tests passing, 0 warnings, 0 errors, Release publish & smoke test verified). Ready for manual `v0.1.0` release tag and future v0.3.0 Online Sources planning.
 
 ## Risks & Watchlist
 

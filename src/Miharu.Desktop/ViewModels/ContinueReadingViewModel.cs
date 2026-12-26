@@ -8,7 +8,7 @@ namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
 /// Data-driven ViewModel for the Continue Reading shelf, displaying recently read chapters
-/// with page-level progress and a resume hook ready for the Reader (Brief #7).
+/// with page-level progress and direct resume into the Immersive Reader.
 /// </summary>
 public sealed partial class ContinueReadingViewModel : SectionViewModelBase, IDisposable
 {
@@ -38,7 +38,7 @@ public sealed partial class ContinueReadingViewModel : SectionViewModelBase, IDi
     }
 
     /// <summary>
-    /// Raised when the user clicks a Continue Reading card (hook ready for Brief #7 Reader).
+    /// Raised when the user clicks a Continue Reading card to resume in the Immersive Reader.
     /// </summary>
     public event EventHandler<ContinueReadingItem>? ResumeRequested;
 

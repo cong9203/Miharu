@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RootNamespace>Miharu.Desktop</RootNamespace>
+    <AssemblyTitle>Miharu</AssemblyTitle>
+    <Description>Offline-first Windows 10/11 desktop manga reader built with .NET 11, Avalonia UI 12, and SkiaSharp.</Description>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\miharu.ico</ApplicationIcon>
