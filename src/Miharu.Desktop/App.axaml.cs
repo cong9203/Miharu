@@ -22,7 +22,6 @@ public partial class App : Application
 
         Services = new AppServices();
         Services.ThemeService.Attach(this);
-        GlassTuningOptions.Shared.ApplyThemeDefaultsIfUnmodified(Services.ThemeService.IsDarkTheme);
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

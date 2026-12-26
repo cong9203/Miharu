@@ -3,8 +3,20 @@
 ## Current Status
 
 - **Milestone:** v0.1.0-alpha (Lean MVP)
-- **Active Brief:** Fix Brief #6.4 — Elevated 3D `GlassSurface` Depth & Live `BlurRadius`
-- **Overall State:** Brief #1 through Fix Brief #6.4 complete and verified
+- **Active Brief:** Fix Brief #6.5 — Lock Final Glass & Ambient Values, Fix Square-Corner Shadow & Remove Temporary Tuner
+- **Overall State:** Brief #1 through Fix Brief #6.5 complete and verified
+
+## Fix Brief #6.5 Checklist
+
+- [x] Locked finalized Light & Dark glass and ambient tint tokens in `Colors.axaml` and `ThemeService`:
+  - **Light:** `Blur.Glass.Radius` = `35.0`, `Brush.Glass.Fill` = `#80FAFBFD` (`#FAFBFD` @ `0.50`), `Opacity.Glass.SpecularBorder` = `1.0`, `Opacity.Glass.HairlineBorder` = `1.0`, `Opacity.AmbientTint` = `0.15`
+  - **Dark:** `Blur.Glass.Radius` = `30.0`, `Brush.Glass.Fill` = `#261A1E27` (`#1A1E27` @ `0.15`), `Opacity.Glass.SpecularBorder` = `0.0`, `Opacity.Glass.HairlineBorder` = `1.0`, `Opacity.AmbientTint` = `0.30`
+- [x] Fixed square-corner backdrop/shadow artifact in `GlassSurface.cs` / `GlassSurface.axaml`: kept outer `BoxShadow` border unclipped (`ClipToBounds="False"`) with matching `CornerRadius` and applied explicit rounded `RectangleGeometry` `Clip` on `PART_ClipHost` and `PART_BackdropLayer` so `BackdropEffect` (`BackdropEffectBoundsSource="Layout"`) never bleeds outside rounded corners
+- [x] Removed temporary Glass & Ambient Tuning Panel (`GlassTuningOptions.cs`, `GlassTunerViewModel.cs`, `GlassTunerPanel.axaml`, `GlassTunerPanel.axaml.cs`) and all dead references in `MainWindow`, `MainWindowViewModel`, `App.axaml.cs`, `GlassSurface.cs`, and `ThemeService.cs`, preserving the permanent Glass Transparency toggle in `SettingsView`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (118/118 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, zero stdout/stderr errors)
 
 ## Fix Brief #6.4 Checklist
 

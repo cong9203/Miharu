@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
@@ -9,31 +8,32 @@ namespace Miharu.Desktop.DesignSystem.Controls;
 
 /// <summary>
 /// Internal Floating Glass surface container backed by native Avalonia 12.2
-/// <see cref="Visual.BackdropEffect"/> (<see cref="BlurEffect"/>) so floating surfaces blur only
-/// the in-app Avalonia canvas underneath with zero OS desktop bleed-through and clean opaque fallback.
+/// <see cref="Visual.BackdropEffect"/> (<see cref="BlurEffect"/>) with explicit rounded-rect
+/// geometry clipping so floating surfaces blur only the in-app Avalonia canvas underneath with
+/// zero square-corner artifacts, zero OS desktop bleed-through, and clean opaque fallback.
 /// </summary>
 [PseudoClasses(":blur-active", ":blur-disabled")]
+[TemplatePart("PART_ClipHost", typeof(Panel))]
 [TemplatePart("PART_BackdropLayer", typeof(Border))]
 [TemplatePart("PART_TintLayer", typeof(Border))]
-[TemplatePart("PART_SpecularBorder", typeof(Border))]
-[TemplatePart("PART_HairlineBorder", typeof(Border))]
 public partial class GlassSurface : ContentControl
 {
     private static bool s_isStartupGlassDeferred;
     private static event EventHandler? StartupDeferralChanged;
 
+    private Panel? _clipHost;
     private Border? _backdropLayer;
     private Border? _tintLayer;
-    private Border? _specularBorder;
-    private Border? _hairlineBorder;
     private bool _isSubscribed;
 
     static GlassSurface()
     {
         IsBlurEnabledProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
+        BlurRadiusProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsGlobalTransparencyEnabledProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsVisibleProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
-        BoundsProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
+        BoundsProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.OnGeometryOrVisibilityChanged());
+        CornerRadiusProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateRoundedClip());
     }
 
     /// <summary>
@@ -63,6 +63,12 @@ public partial class GlassSurface : ContentControl
     public partial bool IsBlurEnabled { get; set; }
 
     /// <summary>
+    /// Gets or sets the native <see cref="Visual.BackdropEffect"/> Gaussian blur radius in DIPs.
+    /// </summary>
+    [GeneratedStyledProperty(DefaultValue = 35.0)]
+    public partial double BlurRadius { get; set; }
+
+    /// <summary>
     /// Gets or sets whether application-wide glass transparency is currently enabled.
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = true)]
@@ -84,24 +90,34 @@ public partial class GlassSurface : ContentControl
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
+        _clipHost = e.NameScope.Find<Panel>("PART_ClipHost");
         _backdropLayer = e.NameScope.Find<Border>("PART_BackdropLayer");
         _tintLayer = e.NameScope.Find<Border>("PART_TintLayer");
-        _specularBorder = e.NameScope.Find<Border>("PART_SpecularBorder");
-        _hairlineBorder = e.NameScope.Find<Border>("PART_HairlineBorder");
+        UpdateRoundedClip();
         UpdateGlassState();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        Subscribe();
+        if (!_isSubscribed)
+        {
+            _isSubscribed = true;
+            StartupDeferralChanged += OnStartupDeferralChanged;
+        }
+
+        UpdateRoundedClip();
         UpdateGlassState();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        Unsubscribe();
+        if (_isSubscribed)
+        {
+            _isSubscribed = false;
+            StartupDeferralChanged -= OnStartupDeferralChanged;
+        }
 
         if (_backdropLayer is not null)
         {
@@ -110,65 +126,41 @@ public partial class GlassSurface : ContentControl
         }
     }
 
-    private void Subscribe()
-    {
-        if (_isSubscribed)
-        {
-            return;
-        }
-
-        _isSubscribed = true;
-        StartupDeferralChanged += OnStartupDeferralChanged;
-        // TODO: Temporary glass & ambient tuner — remove subscription once values are finalized.
-        GlassTuningOptions.Shared.PropertyChanged += OnTuningPropertyChanged;
-    }
-
-    private void Unsubscribe()
-    {
-        if (!_isSubscribed)
-        {
-            return;
-        }
-
-        _isSubscribed = false;
-        StartupDeferralChanged -= OnStartupDeferralChanged;
-        // TODO: Temporary glass & ambient tuner — remove subscription once values are finalized.
-        GlassTuningOptions.Shared.PropertyChanged -= OnTuningPropertyChanged;
-    }
-
     private void OnStartupDeferralChanged(object? sender, EventArgs e) => UpdateGlassState();
 
-    private void OnTuningPropertyChanged(object? sender, PropertyChangedEventArgs e) => ApplyTuningParameters();
-
-    private void ApplyTuningParameters()
+    private void OnGeometryOrVisibilityChanged()
     {
-        GlassTuningOptions options = GlassTuningOptions.Shared;
+        UpdateRoundedClip();
+        UpdateGlassState();
+    }
 
-        if (_specularBorder is not null)
-        {
-            _specularBorder.Opacity = options.SpecularBorderOpacity;
-        }
-
-        if (_hairlineBorder is not null)
-        {
-            _hairlineBorder.Opacity = options.HairlineBorderOpacity;
-        }
-
-        if (_tintLayer is not null)
-        {
-            _tintLayer.Background = options.CreateTintBrush();
-        }
-
-        if (_backdropLayer is null || !IsEffectiveBlurActive)
+    private void UpdateRoundedClip()
+    {
+        if (_clipHost is null && _backdropLayer is null)
         {
             return;
         }
 
-        _backdropLayer.BackdropEffectCache = options.CreateBackdropEffectCache();
-        _backdropLayer.BackdropEffect = options.BlurRadius > 0.01
-            ? new BlurEffect { Radius = options.BlurRadius }
-            : null;
-        _backdropLayer.InvalidateVisual();
+        double width = Bounds.Width;
+        double height = Bounds.Height;
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        double maxRadius = Math.Min(width, height) / 2.0;
+        double corner = Math.Clamp(CornerRadius.TopLeft, 0.0, maxRadius);
+        var rect = new Rect(0, 0, width, height);
+
+        if (_clipHost is not null)
+        {
+            _clipHost.Clip = new RectangleGeometry(rect, corner, corner);
+        }
+
+        if (_backdropLayer is not null)
+        {
+            _backdropLayer.Clip = new RectangleGeometry(rect, corner, corner);
+        }
     }
 
     private void UpdateGlassState()
@@ -177,21 +169,8 @@ public partial class GlassSurface : ContentControl
         PseudoClasses.Set(":blur-active", active);
         PseudoClasses.Set(":blur-disabled", !active);
 
-        GlassTuningOptions options = GlassTuningOptions.Shared;
-
-        if (_specularBorder is not null)
-        {
-            _specularBorder.Opacity = options.SpecularBorderOpacity;
-        }
-
-        if (_hairlineBorder is not null)
-        {
-            _hairlineBorder.Opacity = options.HairlineBorderOpacity;
-        }
-
         if (_tintLayer is not null)
         {
-            _tintLayer.Background = options.CreateTintBrush();
             _tintLayer.IsVisible = active;
         }
 
@@ -207,9 +186,8 @@ public partial class GlassSurface : ContentControl
             return;
         }
 
-        _backdropLayer.BackdropEffectCache = options.CreateBackdropEffectCache();
-        _backdropLayer.BackdropEffect = options.BlurRadius > 0.01
-            ? new BlurEffect { Radius = options.BlurRadius }
+        _backdropLayer.BackdropEffect = BlurRadius > 0.01
+            ? new BlurEffect { Radius = BlurRadius }
             : null;
         _backdropLayer.IsVisible = true;
         _backdropLayer.InvalidateVisual();

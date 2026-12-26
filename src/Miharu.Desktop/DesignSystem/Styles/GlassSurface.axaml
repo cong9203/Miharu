@@ -4,73 +4,75 @@
   <ControlTheme x:Key="{x:Type controls:GlassSurface}" TargetType="controls:GlassSurface">
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Padding.GlassPanel}" />
+    <Setter Property="BlurRadius" Value="{DynamicResource Blur.Glass.Radius}" />
     <Setter Property="Background" Value="{DynamicResource Brush.Glass.FillOpaque}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Glass.SpecularBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <!-- Unclipped outer elevation host so 2-layer physical drop shadow is never clipped -->
+        <!-- Unclipped outer elevation host so 2-layer physical drop shadow follows CornerRadius without clipping -->
         <Border CornerRadius="{TemplateBinding CornerRadius}"
                 BoxShadow="{DynamicResource Shadow.GlassPanel}"
                 ClipToBounds="False">
-          <Border CornerRadius="{TemplateBinding CornerRadius}"
-                  ClipToBounds="True">
-            <Panel>
-              <!-- Native Avalonia 12.2 GPU BackdropEffect (blurs in-app canvas only, zero desktop bleed-through) -->
-              <Border x:Name="PART_BackdropLayer"
-                      IsHitTestVisible="False"
-                      Background="Transparent"
-                      CornerRadius="{TemplateBinding CornerRadius}"
-                      BackdropEffectBoundsSource="Layout" />
+          <!-- Explicitly rounded-rect clipped host so BackdropEffect never bleeds into square corners -->
+          <Panel x:Name="PART_ClipHost">
+            <!-- Native Avalonia 12.2 GPU BackdropEffect (blurs in-app canvas only, zero desktop bleed-through) -->
+            <Border x:Name="PART_BackdropLayer"
+                    IsHitTestVisible="False"
+                    Background="Transparent"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    ClipToBounds="True"
+                    BackdropEffectBoundsSource="Layout" />
 
-              <!-- Translucent glass tint over the blurred in-app backdrop -->
-              <Border x:Name="PART_TintLayer"
-                      IsHitTestVisible="False"
-                      Background="{DynamicResource Brush.Glass.Fill}"
-                      CornerRadius="{TemplateBinding CornerRadius}" />
+            <!-- Translucent glass tint over the blurred in-app backdrop -->
+            <Border x:Name="PART_TintLayer"
+                    IsHitTestVisible="False"
+                    Background="{DynamicResource Brush.Glass.Fill}"
+                    CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Subtle top-to-bottom vertical glass sheen -->
-              <Border x:Name="PART_SheenLayer"
-                      IsHitTestVisible="False"
-                      Background="{DynamicResource Brush.Glass.Sheen}"
-                      CornerRadius="{TemplateBinding CornerRadius}" />
+            <!-- Subtle top-to-bottom vertical glass sheen -->
+            <Border x:Name="PART_SheenLayer"
+                    IsHitTestVisible="False"
+                    Background="{DynamicResource Brush.Glass.Sheen}"
+                    CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Crisp 1px top inner highlight -->
-              <Border x:Name="PART_TopInnerHighlight"
-                      IsHitTestVisible="False"
-                      BorderBrush="{DynamicResource Brush.Glass.InnerHighlight}"
-                      BorderThickness="0,1,0,0"
-                      CornerRadius="{TemplateBinding CornerRadius}" />
+            <!-- Crisp 1px top inner highlight -->
+            <Border x:Name="PART_TopInnerHighlight"
+                    IsHitTestVisible="False"
+                    BorderBrush="{DynamicResource Brush.Glass.InnerHighlight}"
+                    BorderThickness="0,1,0,0"
+                    CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Clean opaque fallback when hidden, collapsed, startup-deferred, or glass transparency is turned off -->
-              <Border x:Name="PART_FallbackSurface"
-                      IsVisible="False"
-                      IsHitTestVisible="False"
-                      Background="{DynamicResource Brush.Glass.FillOpaque}"
-                      CornerRadius="{TemplateBinding CornerRadius}" />
+            <!-- Clean opaque fallback when hidden, collapsed, startup-deferred, or glass transparency is turned off -->
+            <Border x:Name="PART_FallbackSurface"
+                    IsVisible="False"
+                    IsHitTestVisible="False"
+                    Background="{DynamicResource Brush.Glass.FillOpaque}"
+                    CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Directional diagonal specular rim -->
-              <Border x:Name="PART_SpecularBorder"
-                      IsHitTestVisible="False"
-                      BorderBrush="{TemplateBinding BorderBrush}"
-                      BorderThickness="{TemplateBinding BorderThickness}"
-                      CornerRadius="{TemplateBinding CornerRadius}" />
+            <!-- Directional diagonal specular rim (1.0 in Light, 0.0 in Dark) -->
+            <Border x:Name="PART_SpecularBorder"
+                    IsHitTestVisible="False"
+                    Opacity="{DynamicResource Opacity.Glass.SpecularBorder}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Crisp outer hairline border -->
-              <Border x:Name="PART_HairlineBorder"
-                      IsHitTestVisible="False"
-                      BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"
-                      BorderThickness="{TemplateBinding BorderThickness}"
-                      CornerRadius="{TemplateBinding CornerRadius}" />
+            <!-- Crisp outer hairline border -->
+            <Border x:Name="PART_HairlineBorder"
+                    IsHitTestVisible="False"
+                    Opacity="{DynamicResource Opacity.Glass.HairlineBorder}"
+                    BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <ContentPresenter x:Name="PART_ContentPresenter"
-                                Margin="{TemplateBinding Padding}"
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-            </Panel>
-          </Border>
+            <ContentPresenter x:Name="PART_ContentPresenter"
+                              Margin="{TemplateBinding Padding}"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>
