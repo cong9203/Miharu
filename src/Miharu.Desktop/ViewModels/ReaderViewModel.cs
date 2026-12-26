@@ -27,12 +27,12 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     private const int MaxDecodedPageWidth = 4096;
     private const int MaxDecodedPageHeight = 16384;
     private const int ProgressDebounceMs = 600;
-    private const long CacheMemoryBudgetBytes = 256L * 1024L * 1024L;
 
     private readonly IMangaSource _mangaSource;
     private readonly SkiaPageDecoder _pageDecoder;
     private readonly LibraryOrchestrator _orchestrator;
     private readonly ThemeService _themeService;
+    private readonly AppSettingsService _settingsService;
     private readonly Func<Task> _onExitRequested;
     private readonly Action<bool> _onFullscreenRequested;
 
@@ -96,6 +96,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     private bool _isHudVisible = true;
 
     [ObservableProperty]
+    private bool _isHudAutoHideEnabled = true;
+
+    [ObservableProperty]
     private bool _isSettingsOpen;
 
     [ObservableProperty]
@@ -132,6 +135,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         SkiaPageDecoder pageDecoder,
         LibraryOrchestrator orchestrator,
         ThemeService themeService,
+        AppSettingsService settingsService,
         Func<Task> onExitRequested,
         Action<bool> onFullscreenRequested)
     {
@@ -142,6 +146,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(pageDecoder);
         ArgumentNullException.ThrowIfNull(orchestrator);
         ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(onExitRequested);
         ArgumentNullException.ThrowIfNull(onFullscreenRequested);
 
@@ -152,8 +157,11 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _pageDecoder = pageDecoder;
         _orchestrator = orchestrator;
         _themeService = themeService;
+        _settingsService = settingsService;
         _onExitRequested = onExitRequested;
         _onFullscreenRequested = onFullscreenRequested;
+
+        AppSettings settings = _settingsService.Current;
 
         int initialChapterIndex = 0;
         for (int i = 0; i < chapters.Count; i++)
@@ -167,27 +175,31 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
         ReadingMode initialMode = existingProgress?.ReadingMode
             ?? series.PreferredReadingMode
-            ?? ReadingMode.SinglePage;
+            ?? settings.DefaultReadingMode;
 
         ReadingDirection initialDirection = existingProgress?.ReadingDirection
             ?? series.PreferredReadingDirection
-            ?? ReadingDirection.RightToLeft;
+            ?? settings.DefaultReadingDirection;
 
         if (initialDirection == ReadingDirection.TopToBottom)
         {
             initialDirection = ReadingDirection.RightToLeft;
         }
 
+        FitMode initialFitMode = initialMode == ReadingMode.Webtoon
+            ? FitMode.FitWidth
+            : settings.DefaultFitMode;
+
         var sessionOptions = new ReadingSessionOptions
         {
             ReadingMode = initialMode,
             ReadingDirection = initialDirection,
-            OffsetFirstPage = true,
-            FitMode = initialMode == ReadingMode.Webtoon ? FitMode.FitWidth : FitMode.FitHeight,
+            OffsetFirstPage = settings.DefaultOffsetFirstPage,
+            FitMode = initialFitMode,
             ZoomFactor = 1.0,
             MinZoomFactor = 0.5,
             MaxZoomFactor = 4.0,
-            ChapterTransitionMode = ChapterTransitionMode.Interstitial
+            ChapterTransitionMode = settings.DefaultChapterTransition
         };
 
         _session = new ReadingSession(
@@ -197,12 +209,13 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             initialPageIndex,
             options: sessionOptions);
 
+        long cacheBudgetBytes = Math.Max(128, settings.ReaderRamCacheLimitMb) * 1024L * 1024L;
         _cacheCoordinator = new PageCacheCoordinator<DecodedPage>(
             LoadPageOffThreadAsync,
             new PageCacheOptions
             {
                 MaxCachedPages = 12,
-                MaxMemoryBytes = CacheMemoryBudgetBytes,
+                MaxMemoryBytes = cacheBudgetBytes,
                 MaxConcurrentLoads = 3,
                 PreloadRadius = 2
             });
@@ -212,11 +225,14 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _readingDirection = _session.ReadingDirection;
         _offsetFirstPage = _session.OffsetFirstPage;
         _fitMode = _session.FitMode;
+        _backgroundTone = settings.DefaultReaderBackground;
+        _isHudAutoHideEnabled = settings.IsHudAutoHideEnabled;
         _zoomFactor = _session.ZoomFactor;
         _isGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
 
         _session.ProgressChanged += OnSessionProgressChanged;
         _themeService.ThemeChanged += OnThemeChanged;
+        _settingsService.SettingsChanged += OnSettingsChanged;
 
         SyncSessionProperties();
         _ = LoadActiveChapterAsync(scrollWebtoonToCurrent: true);
@@ -742,6 +758,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _closed = true;
         _session.ProgressChanged -= OnSessionProgressChanged;
         _themeService.ThemeChanged -= OnThemeChanged;
+        _settingsService.SettingsChanged -= OnSettingsChanged;
 
         CancelActiveLoad();
         await FlushPendingProgressAsync().ConfigureAwait(false);
@@ -1158,6 +1175,19 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         {
             // Avoid crashing UI on transient shutdown/DB race.
         }
+    }
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_closed)
+            {
+                return;
+            }
+
+            IsHudAutoHideEnabled = settings.IsHudAutoHideEnabled;
+        });
     }
 
     private void OnThemeChanged(object? sender, EventArgs e)

@@ -1,0 +1,1003 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Models;
+using Miharu.Desktop.DesignSystem.Controls;
+using Miharu.Desktop.DesignSystem.Theme;
+using Miharu.Desktop.Reader;
+using Miharu.Desktop.Services;
+using Miharu.Infrastructure.Imaging;
+using Miharu.Infrastructure.Persistence;
+using Miharu.ReadingEngine.Layout;
+using Miharu.ReadingEngine.Session;
+
+namespace Miharu.Desktop.ViewModels;
+
+/// <summary>
+/// Categories displayed in the dedicated non-modal <c>SettingsWindow</c> sidebar.
+/// </summary>
+public enum SettingsCategory
+{
+    General,
+    LibraryAndReader,
+    StorageAndBackup,
+    KeyboardShortcuts,
+    About
+}
+
+/// <summary>
+/// Sidebar navigation item for <see cref="SettingsWindowViewModel"/>.
+/// </summary>
+public sealed partial class SettingsCategoryItemViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private bool _isSelected;
+
+    public SettingsCategoryItemViewModel(
+        SettingsCategory category,
+        string title,
+        MiharuIconKind icon,
+        IRelayCommand selectCommand)
+    {
+        Category = category;
+        Title = title;
+        Icon = icon;
+        SelectCommand = selectCommand;
+    }
+
+    public SettingsCategory Category { get; }
+    public string Title { get; }
+    public MiharuIconKind Icon { get; }
+    public IRelayCommand SelectCommand { get; }
+}
+
+/// <summary>
+/// Selectable global accent swatch displayed in General Settings.
+/// </summary>
+public sealed partial class AccentSwatchViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private bool _isSelected;
+
+    public AccentSwatchViewModel(AccentPreset preset, bool isSelected, IRelayCommand selectCommand)
+    {
+        Name = preset.Name;
+        Hex = preset.Hex;
+        SwatchBrush = new SolidColorBrush(Color.Parse(preset.Hex));
+        SelectCommand = selectCommand;
+        _isSelected = isSelected;
+    }
+
+    public string Name { get; }
+    public string Hex { get; }
+    public IBrush SwatchBrush { get; }
+    public IRelayCommand SelectCommand { get; }
+}
+
+/// <summary>
+/// Typed option item for Settings <c>ComboBox</c> dropdowns.
+/// </summary>
+public sealed record SettingsOptionItem<T>(T Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>
+/// Read-only shortcut entry displayed in the Keyboard Shortcuts category.
+/// </summary>
+public sealed record KeyboardShortcutEntry(string Keys, string Action);
+
+/// <summary>
+/// ViewModel for the dedicated non-modal <c>SettingsWindow</c> (2 floating glass cards),
+/// with instant-apply persistence across all 5 categories.
+/// </summary>
+public sealed partial class SettingsWindowViewModel : ObservableObject, IDisposable
+{
+    private readonly AppSettingsService _settingsService;
+    private readonly ThemeService _themeService;
+    private readonly DefaultDatabasePathProvider _databasePathProvider;
+    private readonly DefaultCachePathProvider _cachePathProvider;
+    private readonly LibraryOrchestrator _orchestrator;
+    private readonly AsyncCoverImageLoader _coverLoader;
+    private readonly IFolderPickerService _folderPicker;
+    private readonly AppUpdateService _updateService;
+
+    private bool _isSyncing;
+    private bool _disposed;
+    private Func<Task>? _pendingConfirmationAction;
+
+    [ObservableProperty]
+    private SettingsCategory _selectedCategory = SettingsCategory.General;
+
+    [ObservableProperty]
+    private bool _isMaximized;
+
+    [ObservableProperty]
+    private bool _isGlassTransparencyEnabled = true;
+
+    // General / Appearance
+    [ObservableProperty]
+    private SettingsOptionItem<ThemePreference> _selectedThemeMode;
+
+    [ObservableProperty]
+    private bool _isAdaptiveCoverTintEnabled = true;
+
+    [ObservableProperty]
+    private bool _isAmbientTintEnabled = true;
+
+    // Library
+    [ObservableProperty]
+    private bool _autoScanOnStartup = true;
+
+    [ObservableProperty]
+    private LibrarySortOptionItem _selectedDefaultSort;
+
+    [ObservableProperty]
+    private bool _hasLibraryRoots;
+
+    [ObservableProperty]
+    private bool _isScanning;
+
+    // Reader Preferences
+    [ObservableProperty]
+    private SettingsOptionItem<ReadingMode> _selectedDefaultReadingMode;
+
+    [ObservableProperty]
+    private SettingsOptionItem<ReadingDirection> _selectedDefaultReadingDirection;
+
+    [ObservableProperty]
+    private bool _defaultOffsetFirstPage = true;
+
+    [ObservableProperty]
+    private SettingsOptionItem<FitMode> _selectedDefaultFitMode;
+
+    [ObservableProperty]
+    private SettingsOptionItem<ReaderBackgroundTone> _selectedDefaultReaderBackground;
+
+    [ObservableProperty]
+    private SettingsOptionItem<ChapterTransitionMode> _selectedDefaultChapterTransition;
+
+    [ObservableProperty]
+    private bool _isHudAutoHideEnabled = true;
+
+    // Storage & Backup
+    [ObservableProperty]
+    private SettingsOptionItem<int> _selectedRamCacheLimit;
+
+    [ObservableProperty]
+    private string _coverCacheSizeLabel = "Calculating...";
+
+    [ObservableProperty]
+    private bool _isStorageBusy;
+
+    [ObservableProperty]
+    private string _storageStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string _databaseStatus = "Initializing SQLite database...";
+
+    // About & Updates
+    [ObservableProperty]
+    private bool _autoCheckUpdatesOnStartup = true;
+
+    [ObservableProperty]
+    private bool _isCheckingUpdates;
+
+    [ObservableProperty]
+    private bool _isInstallingUpdate;
+
+    [ObservableProperty]
+    private bool _hasPendingUpdate;
+
+    [ObservableProperty]
+    private string _updateStatusText = string.Empty;
+
+    // In-window Confirmation Overlay
+    [ObservableProperty]
+    private bool _isConfirmationOpen;
+
+    [ObservableProperty]
+    private string _confirmationTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _confirmationMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _confirmationConfirmLabel = "Confirm";
+
+    public SettingsWindowViewModel(
+        AppSettingsService settingsService,
+        ThemeService themeService,
+        DefaultDatabasePathProvider databasePathProvider,
+        DefaultCachePathProvider cachePathProvider,
+        LibraryOrchestrator orchestrator,
+        AsyncCoverImageLoader coverLoader,
+        IFolderPickerService folderPicker,
+        AppUpdateService updateService)
+    {
+        ArgumentNullException.ThrowIfNull(settingsService);
+        ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(databasePathProvider);
+        ArgumentNullException.ThrowIfNull(cachePathProvider);
+        ArgumentNullException.ThrowIfNull(orchestrator);
+        ArgumentNullException.ThrowIfNull(coverLoader);
+        ArgumentNullException.ThrowIfNull(folderPicker);
+        ArgumentNullException.ThrowIfNull(updateService);
+
+        _settingsService = settingsService;
+        _themeService = themeService;
+        _databasePathProvider = databasePathProvider;
+        _cachePathProvider = cachePathProvider;
+        _orchestrator = orchestrator;
+        _coverLoader = coverLoader;
+        _folderPicker = folderPicker;
+        _updateService = updateService;
+
+        AppVersionLabel = updateService.CurrentVersionLabel;
+        StorageModeLabel = databasePathProvider.Mode.ToString();
+        _updateStatusText = updateService.IsInstalled
+            ? "Check GitHub Releases for newer versions."
+            : "Unpacked/development build (auto-updates activate in installed releases).";
+
+        Categories =
+        [
+            new SettingsCategoryItemViewModel(SettingsCategory.General, "General", MiharuIconKind.SlidersHorizontal, new RelayCommand(() => SelectCategory(SettingsCategory.General))) { IsSelected = true },
+            new SettingsCategoryItemViewModel(SettingsCategory.LibraryAndReader, "Library & Reader", MiharuIconKind.BookOpenText, new RelayCommand(() => SelectCategory(SettingsCategory.LibraryAndReader))),
+            new SettingsCategoryItemViewModel(SettingsCategory.StorageAndBackup, "Storage & Backup", MiharuIconKind.Folder, new RelayCommand(() => SelectCategory(SettingsCategory.StorageAndBackup))),
+            new SettingsCategoryItemViewModel(SettingsCategory.KeyboardShortcuts, "Keyboard Shortcuts", MiharuIconKind.List, new RelayCommand(() => SelectCategory(SettingsCategory.KeyboardShortcuts))),
+            new SettingsCategoryItemViewModel(SettingsCategory.About, "About", MiharuIconKind.Sparkle, new RelayCommand(() => SelectCategory(SettingsCategory.About)))
+        ];
+
+        ThemeModeOptions =
+        [
+            new SettingsOptionItem<ThemePreference>(ThemePreference.System, "System"),
+            new SettingsOptionItem<ThemePreference>(ThemePreference.Light, "Light"),
+            new SettingsOptionItem<ThemePreference>(ThemePreference.Dark, "Dark")
+        ];
+
+        AccentSwatches = ThemeService.AccentPresets
+            .Select(preset => new AccentSwatchViewModel(
+                preset,
+                string.Equals(preset.Hex, _themeService.GlobalAccentHex, StringComparison.OrdinalIgnoreCase),
+                new RelayCommand(() => SelectAccent(preset.Hex))))
+            .ToArray();
+
+        DefaultSortOptions =
+        [
+            new LibrarySortOptionItem(LibrarySortOption.TitleAscending, "Title (A–Z)"),
+            new LibrarySortOptionItem(LibrarySortOption.RecentlyAdded, "Recently Added"),
+            new LibrarySortOptionItem(LibrarySortOption.RecentlyRead, "Recently Read")
+        ];
+
+        ReadingModeOptions =
+        [
+            new SettingsOptionItem<ReadingMode>(ReadingMode.SinglePage, "Single"),
+            new SettingsOptionItem<ReadingMode>(ReadingMode.DoublePage, "Double"),
+            new SettingsOptionItem<ReadingMode>(ReadingMode.Webtoon, "Webtoon")
+        ];
+
+        ReadingDirectionOptions =
+        [
+            new SettingsOptionItem<ReadingDirection>(ReadingDirection.RightToLeft, "Right to Left"),
+            new SettingsOptionItem<ReadingDirection>(ReadingDirection.LeftToRight, "Left to Right")
+        ];
+
+        FitModeOptions =
+        [
+            new SettingsOptionItem<FitMode>(FitMode.FitHeight, "Fit Height"),
+            new SettingsOptionItem<FitMode>(FitMode.FitWidth, "Fit Width"),
+            new SettingsOptionItem<FitMode>(FitMode.FitPage, "Fit Best")
+        ];
+
+        ReaderBackgroundOptions =
+        [
+            new SettingsOptionItem<ReaderBackgroundTone>(ReaderBackgroundTone.Theme, "Theme"),
+            new SettingsOptionItem<ReaderBackgroundTone>(ReaderBackgroundTone.Dark, "Dark"),
+            new SettingsOptionItem<ReaderBackgroundTone>(ReaderBackgroundTone.PureBlack, "Pure Black")
+        ];
+
+        ChapterTransitionOptions =
+        [
+            new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Interstitial, "Interstitial"),
+            new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Seamless, "Direct")
+        ];
+
+        RamCacheLimitOptions =
+        [
+            new SettingsOptionItem<int>(128, "128 MB"),
+            new SettingsOptionItem<int>(256, "256 MB"),
+            new SettingsOptionItem<int>(512, "512 MB")
+        ];
+
+        NavigationShortcuts =
+        [
+            new("← / →", "Previous / Next page (respects reading direction)"),
+            new("A / D", "Previous / Next page (respects reading direction)"),
+            new("↑ / ↓ or W / S", "Scroll vertically (Webtoon) or Previous / Next page"),
+            new("Space / PgDn", "Next page or scroll down"),
+            new("PgUp", "Previous page or scroll up"),
+            new("Home / End", "Jump to first / last page")
+        ];
+
+        ReaderShortcuts =
+        [
+            new("Ctrl + Wheel", "Zoom in or out anchored at cursor"),
+            new("Double-click", "Toggle zoom / reset zoom"),
+            new("+ / - / 0", "Zoom in, zoom out, reset zoom"),
+            new("F / F11", "Toggle fullscreen"),
+            new("H", "Show or hide floating HUD"),
+            new("Esc", "Close popover, exit fullscreen, or close reader")
+        ];
+
+        _selectedThemeMode = ThemeModeOptions[0];
+        _selectedDefaultSort = DefaultSortOptions[0];
+        _selectedDefaultReadingMode = ReadingModeOptions[0];
+        _selectedDefaultReadingDirection = ReadingDirectionOptions[0];
+        _selectedDefaultFitMode = FitModeOptions[0];
+        _selectedDefaultReaderBackground = ReaderBackgroundOptions[1];
+        _selectedDefaultChapterTransition = ChapterTransitionOptions[0];
+        _selectedRamCacheLimit = RamCacheLimitOptions[1];
+
+        SyncFromServices();
+        _themeService.ThemeChanged += OnThemeChanged;
+        _settingsService.SettingsChanged += OnSettingsChanged;
+        _orchestrator.ScanStateChanged += OnScanStateChanged;
+    }
+
+    public IReadOnlyList<SettingsCategoryItemViewModel> Categories { get; }
+    public IReadOnlyList<SettingsOptionItem<ThemePreference>> ThemeModeOptions { get; }
+    public IReadOnlyList<AccentSwatchViewModel> AccentSwatches { get; }
+    public IReadOnlyList<LibrarySortOptionItem> DefaultSortOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<ReadingMode>> ReadingModeOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<ReadingDirection>> ReadingDirectionOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<FitMode>> FitModeOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<ReaderBackgroundTone>> ReaderBackgroundOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<ChapterTransitionMode>> ChapterTransitionOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<int>> RamCacheLimitOptions { get; }
+    public IReadOnlyList<KeyboardShortcutEntry> NavigationShortcuts { get; }
+    public IReadOnlyList<KeyboardShortcutEntry> ReaderShortcuts { get; }
+
+    public ObservableCollection<LibraryRootItemViewModel> LibraryRoots { get; } = [];
+
+    public string AppVersionLabel { get; }
+    public string StorageModeLabel { get; }
+
+    public bool IsGeneralSelected => SelectedCategory == SettingsCategory.General;
+    public bool IsLibraryAndReaderSelected => SelectedCategory == SettingsCategory.LibraryAndReader;
+    public bool IsStorageAndBackupSelected => SelectedCategory == SettingsCategory.StorageAndBackup;
+    public bool IsKeyboardShortcutsSelected => SelectedCategory == SettingsCategory.KeyboardShortcuts;
+    public bool IsAboutSelected => SelectedCategory == SettingsCategory.About;
+
+    public string SelectedCategoryTitle => SelectedCategory switch
+    {
+        SettingsCategory.LibraryAndReader => "Library & Reader",
+        SettingsCategory.StorageAndBackup => "Storage & Backup",
+        SettingsCategory.KeyboardShortcuts => "Keyboard Shortcuts",
+        SettingsCategory.About => "About",
+        _ => "General"
+    };
+
+    public MiharuIconKind MaximizeRestoreIcon => IsMaximized ? MiharuIconKind.Copy : MiharuIconKind.Square;
+    public string MaximizeRestoreTooltip => IsMaximized ? "Restore" : "Maximize";
+    public bool HasNoLibraryRoots => !HasLibraryRoots;
+    public bool HasStorageStatus => !string.IsNullOrWhiteSpace(StorageStatusText);
+    public bool CanInstallUpdate => HasPendingUpdate && !IsInstallingUpdate;
+
+    partial void OnSelectedCategoryChanged(SettingsCategory value)
+    {
+        foreach (SettingsCategoryItemViewModel item in Categories)
+        {
+            item.IsSelected = item.Category == value;
+        }
+
+        OnPropertyChanged(nameof(IsGeneralSelected));
+        OnPropertyChanged(nameof(IsLibraryAndReaderSelected));
+        OnPropertyChanged(nameof(IsStorageAndBackupSelected));
+        OnPropertyChanged(nameof(IsKeyboardShortcutsSelected));
+        OnPropertyChanged(nameof(IsAboutSelected));
+        OnPropertyChanged(nameof(SelectedCategoryTitle));
+
+        if (value == SettingsCategory.StorageAndBackup)
+        {
+            _ = RefreshCoverCacheSizeAsync();
+        }
+    }
+
+    partial void OnIsMaximizedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(MaximizeRestoreIcon));
+        OnPropertyChanged(nameof(MaximizeRestoreTooltip));
+    }
+
+    partial void OnHasLibraryRootsChanged(bool value)
+    {
+        OnPropertyChanged(nameof(HasNoLibraryRoots));
+        RefreshLibraryCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsScanningChanged(bool value) => RefreshLibraryCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsStorageBusyChanged(bool value)
+    {
+        ClearCoverCacheCommand.NotifyCanExecuteChanged();
+        ExportBackupCommand.NotifyCanExecuteChanged();
+        RestoreBackupCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnStorageStatusTextChanged(string value) => OnPropertyChanged(nameof(HasStorageStatus));
+
+    partial void OnIsCheckingUpdatesChanged(bool value) => CheckForUpdatesCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsInstallingUpdateChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        CheckForUpdatesCommand.NotifyCanExecuteChanged();
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnHasPendingUpdateChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        InstallUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    // Instant-apply property change handlers
+    partial void OnSelectedThemeModeChanged(SettingsOptionItem<ThemePreference> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _themeService.SetThemePreference(value.Value);
+        _settingsService.Update(s => s with { ThemeMode = value.Value });
+    }
+
+    partial void OnIsAdaptiveCoverTintEnabledChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _themeService.SetAdaptiveCoverTintEnabled(value);
+        _settingsService.Update(s => s with { IsAdaptiveCoverTintEnabled = value });
+    }
+
+    partial void OnIsGlassTransparencyEnabledChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _themeService.SetGlassTransparencyEnabled(value);
+        _settingsService.Update(s => s with { IsGlassTransparencyEnabled = value });
+    }
+
+    partial void OnIsAmbientTintEnabledChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _themeService.SetAmbientTintEnabled(value);
+        _settingsService.Update(s => s with { IsAmbientTintEnabled = value });
+    }
+
+    partial void OnAutoScanOnStartupChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { AutoScanOnStartup = value });
+    }
+
+    partial void OnSelectedDefaultSortChanged(LibrarySortOptionItem value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DefaultSort = value.Value });
+    }
+
+    partial void OnSelectedDefaultReadingModeChanged(SettingsOptionItem<ReadingMode> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DefaultReadingMode = value.Value });
+    }
+
+    partial void OnSelectedDefaultReadingDirectionChanged(SettingsOptionItem<ReadingDirection> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DefaultReadingDirection = value.Value });
+    }
+
+    partial void OnDefaultOffsetFirstPageChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DefaultOffsetFirstPage = value });
+    }
+
+    partial void OnSelectedDefaultFitModeChanged(SettingsOptionItem<FitMode> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DefaultFitMode = value.Value });
+    }
+
+    partial void OnSelectedDefaultReaderBackgroundChanged(SettingsOptionItem<ReaderBackgroundTone> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DefaultReaderBackground = value.Value });
+    }
+
+    partial void OnSelectedDefaultChapterTransitionChanged(SettingsOptionItem<ChapterTransitionMode> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DefaultChapterTransition = value.Value });
+    }
+
+    partial void OnIsHudAutoHideEnabledChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { IsHudAutoHideEnabled = value });
+    }
+
+    partial void OnSelectedRamCacheLimitChanged(SettingsOptionItem<int> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { ReaderRamCacheLimitMb = value.Value });
+    }
+
+    partial void OnAutoCheckUpdatesOnStartupChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { AutoCheckUpdatesOnStartup = value });
+    }
+
+    public void OnWindowActivated()
+    {
+        if (SelectedCategory == SettingsCategory.StorageAndBackup)
+        {
+            _ = RefreshCoverCacheSizeAsync();
+        }
+    }
+
+    public void ApplySnapshot(LibrarySnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        LibraryRoots.Clear();
+        foreach (LibraryRoot root in snapshot.Roots)
+        {
+            Guid rootId = root.Id;
+            LibraryRoots.Add(new LibraryRootItemViewModel(
+                root,
+                new AsyncRelayCommand(() => RemoveFolderAsync(rootId))));
+        }
+
+        HasLibraryRoots = LibraryRoots.Count > 0;
+    }
+
+    public void UpdateDatabaseStatus(string status) => DatabaseStatus = status;
+
+    public void ApplyStartupUpdateCheckResult(UpdateCheckResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        HasPendingUpdate = result.IsUpdateAvailable;
+        UpdateStatusText = result.StatusMessage;
+    }
+
+    [RelayCommand]
+    private void SelectCategory(SettingsCategory category) => SelectedCategory = category;
+
+    [RelayCommand]
+    private void SelectAccent(string hex)
+    {
+        _themeService.SetGlobalAccent(hex);
+        _settingsService.Update(s => s with { AccentHex = _themeService.GlobalAccentHex });
+    }
+
+    [RelayCommand]
+    private async Task AddFolderAsync()
+    {
+        string? folderPath = await _folderPicker.PickFolderAsync("Select Manga Library Folder").ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(folderPath))
+        {
+            return;
+        }
+
+        await _orchestrator.AddRootAndScanAsync(folderPath).ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private Task RemoveFolderAsync(Guid rootId) => _orchestrator.RemoveRootAsync(rootId);
+
+    [RelayCommand(CanExecute = nameof(CanRefreshLibrary))]
+    private Task RefreshLibraryAsync() => _orchestrator.RescanAllAsync();
+
+    private bool CanRefreshLibrary() => HasLibraryRoots && !IsScanning;
+
+    [RelayCommand(CanExecute = nameof(CanRunStorageAction))]
+    private async Task ClearCoverCacheAsync()
+    {
+        IsStorageBusy = true;
+        StorageStatusText = "Clearing cover cache...";
+        try
+        {
+            await _orchestrator
+                .ClearCoverCacheAsync(_cachePathProvider.CoverCacheDirectory, _coverLoader)
+                .ConfigureAwait(true);
+            StorageStatusText = "Cover cache cleared. Covers regenerate automatically on next scan.";
+            await RefreshCoverCacheSizeAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsWindowViewModel.ClearCoverCacheAsync", ex);
+            StorageStatusText = $"Failed to clear cover cache: {ex.Message}";
+        }
+        finally
+        {
+            IsStorageBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenDataFolder()
+    {
+        OpenDirectoryInExplorer(_settingsService.DataDirectoryPath);
+    }
+
+    [RelayCommand]
+    private void OpenLogsFolder()
+    {
+        OpenDirectoryInExplorer(CrashLogger.LogsDirectoryPath);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRunStorageAction))]
+    private async Task ExportBackupAsync()
+    {
+        string suggestedName = $"miharu-backup-{DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.db";
+        string? destination = await _folderPicker.PickSaveFileAsync(
+            title: "Export Database Backup",
+            suggestedFileName: suggestedName,
+            defaultExtension: "db",
+            filterName: "SQLite Database",
+            patterns: ["*.db"]).ConfigureAwait(true);
+
+        if (string.IsNullOrWhiteSpace(destination))
+        {
+            return;
+        }
+
+        IsStorageBusy = true;
+        StorageStatusText = "Exporting database backup...";
+        try
+        {
+            await _orchestrator.ExportDatabaseBackupAsync(destination).ConfigureAwait(true);
+            StorageStatusText = $"Backup exported to {Path.GetFileName(destination)}.";
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsWindowViewModel.ExportBackupAsync", ex, $"Destination={destination}");
+            StorageStatusText = $"Backup export failed: {ex.Message}";
+        }
+        finally
+        {
+            IsStorageBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRunStorageAction))]
+    private async Task RestoreBackupAsync()
+    {
+        string? sourcePath = await _folderPicker.PickOpenFileAsync(
+            title: "Select Database Backup to Restore",
+            filterName: "SQLite Database",
+            patterns: ["*.db"]).ConfigureAwait(true);
+
+        if (string.IsNullOrWhiteSpace(sourcePath))
+        {
+            return;
+        }
+
+        OpenConfirmation(
+            title: "Restore Database Backup",
+            message: $"Replace your current library database with \"{Path.GetFileName(sourcePath)}\"? Existing library entries and reading progress will be overwritten.",
+            confirmLabel: "Restore Backup",
+            onConfirm: () => ExecuteRestoreBackupAsync(sourcePath));
+    }
+
+    private bool CanRunStorageAction() => !IsStorageBusy;
+
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
+    private async Task CheckForUpdatesAsync()
+    {
+        IsCheckingUpdates = true;
+        UpdateStatusText = "Checking for updates...";
+        try
+        {
+            UpdateCheckResult result = await _updateService.CheckForUpdatesAsync().ConfigureAwait(true);
+            HasPendingUpdate = result.IsUpdateAvailable;
+            UpdateStatusText = result.StatusMessage;
+        }
+        finally
+        {
+            IsCheckingUpdates = false;
+        }
+    }
+
+    private bool CanCheckForUpdates() => !IsCheckingUpdates && !IsInstallingUpdate;
+
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
+    private async Task InstallUpdateAsync()
+    {
+        IsInstallingUpdate = true;
+        UpdateStatusText = "Downloading update...";
+        try
+        {
+            await _updateService.DownloadAndApplyUpdateAsync(
+                percent => Dispatcher.UIThread.Post(() => UpdateStatusText = $"Downloading update... {percent}%"))
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsWindowViewModel.InstallUpdateAsync", ex);
+            UpdateStatusText = AppUpdateService.FormatUpdateError(ex);
+            IsInstallingUpdate = false;
+        }
+    }
+
+    [RelayCommand]
+    private void RequestResetSettings()
+    {
+        OpenConfirmation(
+            title: "Reset Settings",
+            message: "Reset appearance, library, and reader preferences to defaults? Your library folders and reading progress will not be affected.",
+            confirmLabel: "Reset Settings",
+            onConfirm: () =>
+            {
+                AppSettings defaults = _settingsService.ResetToDefaults();
+                _themeService.ApplyAppearance(
+                    defaults.ThemeMode,
+                    defaults.AccentHex,
+                    defaults.IsAdaptiveCoverTintEnabled,
+                    defaults.IsGlassTransparencyEnabled,
+                    defaults.IsAmbientTintEnabled);
+                return Task.CompletedTask;
+            });
+    }
+
+    [RelayCommand]
+    private async Task ConfirmDialogAsync()
+    {
+        Func<Task>? action = _pendingConfirmationAction;
+        CloseConfirmation();
+
+        if (action is not null)
+        {
+            await action().ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand]
+    private void CancelDialog() => CloseConfirmation();
+
+    public async Task RefreshCoverCacheSizeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            long bytes = await _orchestrator
+                .CalculateCoverCacheSizeBytesAsync(_cachePathProvider.CoverCacheDirectory)
+                .ConfigureAwait(true);
+            if (!_disposed)
+            {
+                CoverCacheSizeLabel = FormatByteSize(bytes);
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsWindowViewModel.RefreshCoverCacheSizeAsync", ex);
+            if (!_disposed)
+            {
+                CoverCacheSizeLabel = "Unavailable";
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _themeService.ThemeChanged -= OnThemeChanged;
+        _settingsService.SettingsChanged -= OnSettingsChanged;
+        _orchestrator.ScanStateChanged -= OnScanStateChanged;
+    }
+
+    private async Task ExecuteRestoreBackupAsync(string sourcePath)
+    {
+        IsStorageBusy = true;
+        StorageStatusText = "Restoring database backup...";
+        try
+        {
+            await _orchestrator.RestoreDatabaseBackupAsync(sourcePath).ConfigureAwait(true);
+            StorageStatusText = "Database restored and library refreshed.";
+            DatabaseStatus = "Ready (SQLite WAL mode active)";
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsWindowViewModel.ExecuteRestoreBackupAsync", ex, $"Source={sourcePath}");
+            StorageStatusText = $"Restore failed: {ex.Message}";
+        }
+        finally
+        {
+            IsStorageBusy = false;
+        }
+    }
+
+    private void OpenConfirmation(string title, string message, string confirmLabel, Func<Task> onConfirm)
+    {
+        ConfirmationTitle = title;
+        ConfirmationMessage = message;
+        ConfirmationConfirmLabel = confirmLabel;
+        _pendingConfirmationAction = onConfirm;
+        IsConfirmationOpen = true;
+    }
+
+    private void CloseConfirmation()
+    {
+        IsConfirmationOpen = false;
+        _pendingConfirmationAction = null;
+    }
+
+    private void OpenDirectoryInExplorer(string directoryPath)
+    {
+        try
+        {
+            Directory.CreateDirectory(directoryPath);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = directoryPath,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsWindowViewModel.OpenDirectoryInExplorer", ex, $"Path={directoryPath}");
+            StorageStatusText = $"Could not open folder: {ex.Message}";
+        }
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(SyncFromServices);
+
+    private void OnSettingsChanged(object? sender, AppSettings settings) =>
+        Dispatcher.UIThread.Post(SyncFromServices);
+
+    private void OnScanStateChanged(object? sender, LibraryScanStateChangedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => IsScanning = e.IsScanning);
+
+    private void SyncFromServices()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        AppSettings s = _settingsService.Current;
+        _isSyncing = true;
+        try
+        {
+            SelectedThemeMode = FindOption(ThemeModeOptions, _themeService.Preference);
+            IsAdaptiveCoverTintEnabled = _themeService.IsAdaptiveCoverTintEnabled;
+            IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
+            IsAmbientTintEnabled = _themeService.IsAmbientTintEnabled;
+
+            foreach (AccentSwatchViewModel swatch in AccentSwatches)
+            {
+                swatch.IsSelected = string.Equals(
+                    swatch.Hex,
+                    _themeService.GlobalAccentHex,
+                    StringComparison.OrdinalIgnoreCase);
+            }
+
+            AutoScanOnStartup = s.AutoScanOnStartup;
+            SelectedDefaultSort = DefaultSortOptions.FirstOrDefault(o => o.Value == s.DefaultSort) ?? DefaultSortOptions[0];
+
+            SelectedDefaultReadingMode = FindOption(ReadingModeOptions, s.DefaultReadingMode);
+            SelectedDefaultReadingDirection = FindOption(ReadingDirectionOptions, s.DefaultReadingDirection);
+            DefaultOffsetFirstPage = s.DefaultOffsetFirstPage;
+            SelectedDefaultFitMode = FindOption(FitModeOptions, s.DefaultFitMode);
+            SelectedDefaultReaderBackground = FindOption(ReaderBackgroundOptions, s.DefaultReaderBackground);
+            SelectedDefaultChapterTransition = FindOption(ChapterTransitionOptions, s.DefaultChapterTransition);
+            IsHudAutoHideEnabled = s.IsHudAutoHideEnabled;
+
+            SelectedRamCacheLimit = FindOption(RamCacheLimitOptions, s.ReaderRamCacheLimitMb);
+            AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
+        }
+        finally
+        {
+            _isSyncing = false;
+        }
+    }
+
+    private static SettingsOptionItem<T> FindOption<T>(IReadOnlyList<SettingsOptionItem<T>> options, T value) =>
+        options.FirstOrDefault(o => EqualityComparer<T>.Default.Equals(o.Value, value)) ?? options[0];
+
+    private static string FormatByteSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+
+        double kb = bytes / 1024.0;
+        if (kb < 1024.0)
+        {
+            return $"{kb:0.0} KB";
+        }
+
+        double mb = kb / 1024.0;
+        if (mb < 1024.0)
+        {
+            return $"{mb:0.1} MB";
+        }
+
+        double gb = mb / 1024.0;
+        return $"{gb:0.2} GB";
+    }
+}

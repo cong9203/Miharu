@@ -119,7 +119,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
         ValidationError = null;
         StatusMessage = null;
 
-        string trimmedTitle = Title.Trim();
+        string trimmedTitle = (Title ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(trimmedTitle))
         {
             ValidationError = "Series title is required.";
@@ -127,7 +127,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
         }
 
         int? parsedYear = null;
-        string trimmedYear = YearText.Trim();
+        string trimmedYear = (YearText ?? string.Empty).Trim();
         if (!string.IsNullOrEmpty(trimmedYear))
         {
             if (!int.TryParse(trimmedYear, NumberStyles.Integer, CultureInfo.InvariantCulture, out int yearValue) ||
@@ -145,12 +145,12 @@ public sealed partial class EditMetadataViewModel : ObservableObject
         {
             var update = new SeriesMetadataUpdate(
                 Title: trimmedTitle,
-                Writer: Writer,
-                Penciller: Penciller,
+                Writer: Writer ?? string.Empty,
+                Penciller: Penciller ?? string.Empty,
                 Year: parsedYear,
-                Tags: Tags,
-                Characters: Characters,
-                Summary: Summary,
+                Tags: Tags ?? string.Empty,
+                Characters: Characters ?? string.Empty,
+                Summary: Summary ?? string.Empty,
                 IsMetadataUserEdited: !_reloadedFromComicInfo);
 
             Series? updated = await _orchestrator

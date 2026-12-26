@@ -76,6 +76,10 @@ public partial class MainWindow : Window
         {
             await viewModel.CloseActiveReaderAsync().ConfigureAwait(true);
         }
+        catch (Exception ex)
+        {
+            Services.CrashLogger.LogException("MainWindow.FlushReaderAndCloseAsync", ex);
+        }
         finally
         {
             Close();

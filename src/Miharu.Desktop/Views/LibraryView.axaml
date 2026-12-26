@@ -125,12 +125,11 @@
         </Border>
       </Panel>
 
-      <!-- SubFolder Category Grid (Fills full card height with OpacityMask soft fade) -->
+      <!-- SubFolder Category Grid -->
       <ScrollViewer IsVisible="{Binding IsShowingFolderGrid}"
-                    HorizontalScrollBarVisibility="Disabled"
-                    OpacityMask="{StaticResource Brush.Scroll.OpacityMask}">
+                    HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding SubFolderCategories}"
-                      Margin="20,76,20,36"
+                      Margin="20,70,20,20"
                       ClipToBounds="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -197,12 +196,11 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- Responsive Manga Card Grid (Fills full card height with OpacityMask soft fade) -->
+      <!-- Responsive Manga Card Grid -->
       <ScrollViewer IsVisible="{Binding IsShowingSeriesGrid}"
-                    HorizontalScrollBarVisibility="Disabled"
-                    OpacityMask="{StaticResource Brush.Scroll.OpacityMask}">
+                    HorizontalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding SeriesCards}"
-                      Margin="20,76,20,36"
+                      Margin="20,70,20,20"
                       ClipToBounds="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -221,26 +219,17 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- Transparent Progressive Backdrop Blur Strips (Zero Opaque Color Fill) -->
-      <controls:ProgressiveBlurStrip Edge="Top"
-                                     Height="68"
-                                     VerticalAlignment="Top"
-                                     Margin="0,0,12,0"
-                                     IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
-
-      <controls:ProgressiveBlurStrip Edge="Bottom"
-                                     Height="36"
-                                     VerticalAlignment="Bottom"
-                                     Margin="0,0,12,0"
-                                     IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+      <!-- Single Uniform Top Header Backdrop Blur -->
+      <controls:HeaderBlurBackdrop Height="58"
+                                   VerticalAlignment="Top"
+                                   Margin="0,0,12,0"
+                                   IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
 
       <!-- Floating Top Header Row Inside Unified Glass Card -->
       <Border VerticalAlignment="Top"
               Height="58"
               Padding="18,0"
-              Background="Transparent"
-              BorderBrush="{DynamicResource Brush.Border.Subtle}"
-              BorderThickness="0,0,0,1">
+              Background="Transparent">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
           <!-- Left: Title or Back-to-Folders Pill Breadcrumb + Inline Count + Scan Pill -->
           <StackPanel Grid.Column="0"

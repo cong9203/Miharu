@@ -1,4 +1,5 @@
 using Avalonia;
+using Miharu.Desktop.Services;
 using Velopack;
 
 namespace Miharu.Desktop;
@@ -8,10 +9,30 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        VelopackApp.Build().Run();
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            CrashLogger.LogException(
+                "AppDomain.UnhandledException",
+                e.ExceptionObject as Exception,
+                $"IsTerminating={e.IsTerminating}; RawObject={e.ExceptionObject?.GetType().FullName}");
 
-        BuildAvaloniaApp()
-            .StartWithClassicDesktopLifetime(args);
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            CrashLogger.LogException("TaskScheduler.UnobservedTaskException", e.Exception);
+            e.SetObserved();
+        };
+
+        try
+        {
+            VelopackApp.Build().Run();
+
+            BuildAvaloniaApp()
+                .StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("Program.Main", ex, "Fatal unhandled exception in desktop lifetime.");
+            throw;
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

@@ -7,7 +7,6 @@ using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 using Miharu.Infrastructure.Imaging;
-using Miharu.Infrastructure.Persistence;
 
 namespace Miharu.Desktop.ViewModels;
 
@@ -20,17 +19,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public const double ExpandedSidebarWidth = 204.0;
     public const double CollapsedSidebarWidth = 64.0;
 
+    private readonly AppSettingsService _settingsService;
     private readonly ThemeService _themeService;
     private readonly LibraryOrchestrator _orchestrator;
     private readonly AsyncCoverImageLoader _coverLoader;
     private readonly IMangaSource _mangaSource;
     private readonly SkiaPageDecoder _pageDecoder;
+    private readonly AppUpdateService _updateService;
+    private readonly SettingsWindowViewModel _settingsWindowViewModel;
     private readonly IReadOnlyDictionary<NavSection, SectionViewModelBase> _sections;
 
     private CancellationTokenSource? _refreshCts;
     private SeriesDetailsViewModel? _activeSeriesDetails;
     private ReaderViewModel? _activeReader;
     private bool _readerReturnToSeriesDetails;
+    private bool _startupTasksTriggered;
     private bool _disposed;
 
     [ObservableProperty]
@@ -57,54 +60,52 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isFullscreen;
 
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    [ObservableProperty]
-    private bool _isGlassTunerOpen;
-
     public MainWindowViewModel(
+        AppSettingsService settingsService,
         ThemeService themeService,
-        DefaultDatabasePathProvider databasePathProvider,
         LibraryOrchestrator orchestrator,
         IFolderPickerService folderPicker,
         AsyncCoverImageLoader coverLoader,
         IMangaSource mangaSource,
         SkiaPageDecoder pageDecoder,
-        AppUpdateService updateService)
+        AppUpdateService updateService,
+        SettingsWindowViewModel settingsWindowViewModel)
     {
+        ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
-        ArgumentNullException.ThrowIfNull(databasePathProvider);
         ArgumentNullException.ThrowIfNull(orchestrator);
         ArgumentNullException.ThrowIfNull(folderPicker);
         ArgumentNullException.ThrowIfNull(coverLoader);
         ArgumentNullException.ThrowIfNull(mangaSource);
         ArgumentNullException.ThrowIfNull(pageDecoder);
         ArgumentNullException.ThrowIfNull(updateService);
+        ArgumentNullException.ThrowIfNull(settingsWindowViewModel);
 
+        _settingsService = settingsService;
         _themeService = themeService;
         _orchestrator = orchestrator;
         _coverLoader = coverLoader;
         _mangaSource = mangaSource;
         _pageDecoder = pageDecoder;
+        _updateService = updateService;
+        _settingsWindowViewModel = settingsWindowViewModel;
 
         LibraryNavItem = new NavItemViewModel(NavSection.Library, "Library", MiharuIconKind.Books, new RelayCommand(() => SelectSection(NavSection.Library))) { IsSelected = true };
         ContinueReadingNavItem = new NavItemViewModel(NavSection.ContinueReading, "Continue Reading", MiharuIconKind.ClockCounterClockwise, new RelayCommand(() => SelectSection(NavSection.ContinueReading)));
         FavoritesNavItem = new NavItemViewModel(NavSection.Favorites, "Favorites", MiharuIconKind.Heart, new RelayCommand(() => SelectSection(NavSection.Favorites)));
-        SettingsNavItem = new NavItemViewModel(NavSection.Settings, "Settings", MiharuIconKind.Gear, new RelayCommand(() => SelectSection(NavSection.Settings)));
+        SettingsNavItem = new NavItemViewModel(NavSection.Settings, "Settings", MiharuIconKind.Gear, new RelayCommand(OpenSettings));
 
         PrimaryNavItems = [LibraryNavItem, ContinueReadingNavItem, FavoritesNavItem];
 
-        LibrarySection = new LibraryViewModel(orchestrator, folderPicker, coverLoader, themeService);
+        LibrarySection = new LibraryViewModel(orchestrator, folderPicker, coverLoader, themeService, settingsService);
         ContinueReadingSection = new ContinueReadingViewModel(coverLoader, themeService, () => SelectSection(NavSection.Library));
         FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, themeService, () => SelectSection(NavSection.Library));
-        SettingsSection = new SettingsSectionViewModel(themeService, databasePathProvider, orchestrator, folderPicker, updateService);
-        GlassTuner = new GlassTunerViewModel(themeService, () => IsGlassTunerOpen = false);
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
             [NavSection.Library] = LibrarySection,
             [NavSection.ContinueReading] = ContinueReadingSection,
-            [NavSection.Favorites] = FavoritesSection,
-            [NavSection.Settings] = SettingsSection
+            [NavSection.Favorites] = FavoritesSection
         };
 
         _currentContent = _sections[NavSection.Library];
@@ -120,6 +121,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public event EventHandler<bool>? FullscreenRequested;
 
+    public event EventHandler? OpenSettingsRequested;
+
     public NavItemViewModel LibraryNavItem { get; }
     public NavItemViewModel ContinueReadingNavItem { get; }
     public NavItemViewModel FavoritesNavItem { get; }
@@ -130,10 +133,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public LibraryViewModel LibrarySection { get; }
     public ContinueReadingViewModel ContinueReadingSection { get; }
     public FavoritesViewModel FavoritesSection { get; }
-    public SettingsSectionViewModel SettingsSection { get; }
-
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    public GlassTunerViewModel GlassTuner { get; }
 
     public bool HasActiveReader => _activeReader is not null;
 
@@ -197,6 +196,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SelectSection(NavSection section)
     {
+        if (section == NavSection.Settings)
+        {
+            OpenSettings();
+            return;
+        }
+
         if (IsInReaderMode)
         {
             _ = ExitReaderToSectionAsync(section);
@@ -212,23 +217,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void OpenSettings() => OpenSettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
     private void ToggleSidebar() => IsSidebarCollapsed = !IsSidebarCollapsed;
 
     [RelayCommand]
-    private void ToggleTheme() => _themeService.ToggleLightDark();
-
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    [RelayCommand]
-    private void ToggleGlassTuner() => IsGlassTunerOpen = !IsGlassTunerOpen;
+    private void ToggleTheme()
+    {
+        _themeService.ToggleLightDark();
+        _settingsService.Update(s => s with { ThemeMode = _themeService.Preference });
+    }
 
     public void NotifyDatabaseReady()
     {
-        SettingsSection.UpdateDatabaseStatus("Ready (SQLite WAL mode active)");
-        _ = RefreshLibrarySnapshotAsync();
+        _settingsWindowViewModel.UpdateDatabaseStatus("Ready (SQLite WAL mode active)");
+        _ = RefreshLibrarySnapshotAndRunStartupTasksAsync();
     }
 
     public void NotifyDatabaseError(string message) =>
-        SettingsSection.UpdateDatabaseStatus($"Initialization error: {message}");
+        _settingsWindowViewModel.UpdateDatabaseStatus($"Initialization error: {message}");
 
     /// <summary>
     /// Reloads a unified <see cref="LibrarySnapshot"/> off the UI thread and pushes it to all sections.
@@ -240,11 +248,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        CancellationTokenSource? previous = Interlocked.Exchange(ref _refreshCts, new CancellationTokenSource());
+        var nextCts = new CancellationTokenSource();
+        CancellationToken ct = nextCts.Token;
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _refreshCts, nextCts);
         previous?.Cancel();
         previous?.Dispose();
 
-        CancellationToken ct = _refreshCts?.Token ?? CancellationToken.None;
         try
         {
             LibrarySnapshot snapshot = await _orchestrator.LoadSnapshotAsync(ct).ConfigureAwait(false);
@@ -263,7 +272,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 LibrarySection.ApplySnapshot(snapshot);
                 ContinueReadingSection.ApplySnapshot(snapshot);
                 FavoritesSection.ApplySnapshot(snapshot);
-                SettingsSection.ApplySnapshot(snapshot);
+                _settingsWindowViewModel.ApplySnapshot(snapshot);
             });
         }
         catch (OperationCanceledException)
@@ -272,8 +281,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            CrashLogger.LogException("MainWindowViewModel.RefreshLibrarySnapshotAsync", ex);
             Dispatcher.UIThread.Post(() =>
-                SettingsSection.UpdateDatabaseStatus($"Library load error: {ex.Message}"));
+                _settingsWindowViewModel.UpdateDatabaseStatus($"Library load error: {ex.Message}"));
         }
     }
 
@@ -297,8 +307,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (_activeReader is not null)
         {
-            _ = _activeReader.DisposeAsync();
+            ReaderViewModel reader = _activeReader;
             _activeReader = null;
+            _ = DisposeReaderSafelyAsync(reader);
         }
 
         DisposeActiveSeriesDetails();
@@ -307,8 +318,47 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.Dispose();
         ContinueReadingSection.Dispose();
         FavoritesSection.Dispose();
-        SettingsSection.Dispose();
-        GlassTuner.Dispose();
+    }
+
+    private async Task RefreshLibrarySnapshotAndRunStartupTasksAsync()
+    {
+        await RefreshLibrarySnapshotAsync().ConfigureAwait(false);
+
+        if (_disposed || _startupTasksTriggered)
+        {
+            return;
+        }
+
+        _startupTasksTriggered = true;
+        AppSettings settings = _settingsService.Current;
+
+        if (settings.AutoScanOnStartup)
+        {
+            try
+            {
+                await _orchestrator.RescanAllAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.LogException("MainWindowViewModel.StartupAutoScan", ex);
+            }
+        }
+
+        if (settings.AutoCheckUpdatesOnStartup && _updateService.IsInstalled)
+        {
+            try
+            {
+                UpdateCheckResult result = await _updateService.CheckForUpdatesAsync().ConfigureAwait(false);
+                if (!_disposed)
+                {
+                    Dispatcher.UIThread.Post(() => _settingsWindowViewModel.ApplyStartupUpdateCheckResult(result));
+                }
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.LogException("MainWindowViewModel.StartupUpdateCheck", ex);
+            }
+        }
     }
 
     private void OnLibrarySeriesOpenRequested(object? sender, Series series) =>
@@ -373,26 +423,33 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        SeriesDetailsSnapshot? snapshot = await _orchestrator.LoadSeriesDetailsAsync(item.Series.Id).ConfigureAwait(true);
-        if (snapshot is null || snapshot.Chapters.Count == 0 || _disposed)
+        try
         {
-            return;
+            SeriesDetailsSnapshot? snapshot = await _orchestrator.LoadSeriesDetailsAsync(item.Series.Id).ConfigureAwait(true);
+            if (snapshot is null || snapshot.Chapters.Count == 0 || _disposed)
+            {
+                return;
+            }
+
+            List<Chapter> orderedChapters = SeriesDetailsViewModel.SortChaptersNaturally(snapshot.Chapters);
+            Chapter targetChapter = orderedChapters.FirstOrDefault(c => c.Id == item.Chapter.Id) ?? orderedChapters[0];
+            int totalPages = Math.Max(targetChapter.PageCount, item.Progress.TotalPages);
+            int startPageIndex = totalPages > 0
+                ? Math.Clamp(item.Progress.CurrentPageIndex, 0, totalPages - 1)
+                : Math.Max(0, item.Progress.CurrentPageIndex);
+
+            await OpenReaderInternalAsync(
+                snapshot.Series,
+                orderedChapters,
+                targetChapter,
+                startPageIndex,
+                item.Progress,
+                returnToSeriesDetails: false).ConfigureAwait(true);
         }
-
-        List<Chapter> orderedChapters = SeriesDetailsViewModel.SortChaptersNaturally(snapshot.Chapters);
-        Chapter targetChapter = orderedChapters.FirstOrDefault(c => c.Id == item.Chapter.Id) ?? orderedChapters[0];
-        int totalPages = Math.Max(targetChapter.PageCount, item.Progress.TotalPages);
-        int startPageIndex = totalPages > 0
-            ? Math.Clamp(item.Progress.CurrentPageIndex, 0, totalPages - 1)
-            : Math.Max(0, item.Progress.CurrentPageIndex);
-
-        await OpenReaderInternalAsync(
-            snapshot.Series,
-            orderedChapters,
-            targetChapter,
-            startPageIndex,
-            item.Progress,
-            returnToSeriesDetails: false).ConfigureAwait(true);
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.OpenReaderFromContinueReadingAsync", ex, $"SeriesId={item.Series.Id}");
+        }
     }
 
     private async Task OpenReaderInternalAsync(
@@ -403,31 +460,39 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ReadingProgress? existingProgress,
         bool returnToSeriesDetails)
     {
-        await CloseActiveReaderAsync().ConfigureAwait(true);
-        if (_disposed)
+        try
         {
-            return;
+            await CloseActiveReaderAsync().ConfigureAwait(true);
+            if (_disposed)
+            {
+                return;
+            }
+
+            _readerReturnToSeriesDetails = returnToSeriesDetails;
+            _themeService.SetDynamicOverride(null);
+
+            _activeReader = new ReaderViewModel(
+                series,
+                orderedChapters,
+                targetChapter,
+                startPageIndex,
+                existingProgress,
+                _mangaSource,
+                _pageDecoder,
+                _orchestrator,
+                _themeService,
+                _settingsService,
+                ExitReaderAsync,
+                requested => FullscreenRequested?.Invoke(this, requested));
+
+            _activeReader.SyncFullscreenState(IsFullscreen);
+            IsInReaderMode = true;
+            CurrentContent = _activeReader;
         }
-
-        _readerReturnToSeriesDetails = returnToSeriesDetails;
-        _themeService.SetDynamicOverride(null);
-
-        _activeReader = new ReaderViewModel(
-            series,
-            orderedChapters,
-            targetChapter,
-            startPageIndex,
-            existingProgress,
-            _mangaSource,
-            _pageDecoder,
-            _orchestrator,
-            _themeService,
-            ExitReaderAsync,
-            requested => FullscreenRequested?.Invoke(this, requested));
-
-        _activeReader.SyncFullscreenState(IsFullscreen);
-        IsInReaderMode = true;
-        CurrentContent = _activeReader;
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.OpenReaderInternalAsync", ex, $"SeriesId={series.Id}");
+        }
     }
 
     private async Task ExitReaderAsync()
@@ -454,19 +519,38 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private async Task ExitReaderToSectionAsync(NavSection section)
     {
-        if (IsFullscreen)
+        try
         {
-            FullscreenRequested?.Invoke(this, false);
+            if (IsFullscreen)
+            {
+                FullscreenRequested?.Invoke(this, false);
+            }
+
+            await CloseActiveReaderAsync().ConfigureAwait(true);
+            IsInReaderMode = false;
+            DisposeActiveSeriesDetails();
+            _themeService.SetDynamicOverride(null);
+
+            SelectedSection = section;
+            UpdateNavSelection(section);
+            CurrentContent = _sections[section];
         }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.ExitReaderToSectionAsync", ex);
+        }
+    }
 
-        await CloseActiveReaderAsync().ConfigureAwait(true);
-        IsInReaderMode = false;
-        DisposeActiveSeriesDetails();
-        _themeService.SetDynamicOverride(null);
-
-        SelectedSection = section;
-        UpdateNavSelection(section);
-        CurrentContent = _sections[section];
+    private static async Task DisposeReaderSafelyAsync(ReaderViewModel reader)
+    {
+        try
+        {
+            await reader.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.DisposeReaderSafelyAsync", ex);
+        }
     }
 
     private void UpdateNavSelection(NavSection section)
@@ -476,7 +560,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             item.IsSelected = item.Section == section;
         }
 
-        SettingsNavItem.IsSelected = SettingsNavItem.Section == section;
+        SettingsNavItem.IsSelected = false;
     }
 
     private void DisposeActiveSeriesDetails()

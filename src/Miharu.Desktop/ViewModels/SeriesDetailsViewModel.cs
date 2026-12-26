@@ -188,11 +188,12 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
             return;
         }
 
-        CancellationTokenSource? previous = Interlocked.Exchange(ref _loadCts, new CancellationTokenSource());
+        var nextCts = new CancellationTokenSource();
+        CancellationToken ct = nextCts.Token;
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _loadCts, nextCts);
         previous?.Cancel();
         previous?.Dispose();
 
-        CancellationToken ct = _loadCts?.Token ?? CancellationToken.None;
         try
         {
             SeriesDetailsSnapshot? snapshot = await _orchestrator.LoadSeriesDetailsAsync(Series.Id, ct).ConfigureAwait(false);
@@ -232,6 +233,17 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         catch (OperationCanceledException)
         {
             // Superseded by a newer refresh or disposal.
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SeriesDetailsViewModel.RefreshAsync", ex, $"SeriesId={Series.Id}");
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_disposed)
+                {
+                    IsLoading = false;
+                }
+            });
         }
     }
 
@@ -437,24 +449,36 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
             return;
         }
 
-        CancellationTokenSource? previous = Interlocked.Exchange(ref _coverCts, new CancellationTokenSource());
+        var nextCts = new CancellationTokenSource();
+        CancellationToken ct = nextCts.Token;
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _coverCts, nextCts);
         previous?.Cancel();
         previous?.Dispose();
 
-        CancellationToken ct = _coverCts?.Token ?? CancellationToken.None;
-        Bitmap? bitmap = await _coverLoader.LoadAsync(coverPath, ct).ConfigureAwait(false);
-        if (bitmap is null || ct.IsCancellationRequested || _disposed)
+        try
         {
-            return;
-        }
-
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!ct.IsCancellationRequested && !_disposed)
+            Bitmap? bitmap = await _coverLoader.LoadAsync(coverPath, ct).ConfigureAwait(false);
+            if (bitmap is null || ct.IsCancellationRequested || _disposed)
             {
-                CoverBitmap = bitmap;
+                return;
             }
-        });
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!ct.IsCancellationRequested && !_disposed)
+                {
+                    CoverBitmap = bitmap;
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer load or disposal.
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SeriesDetailsViewModel.LoadCoverAsync", ex, $"CoverPath={coverPath}");
+        }
     }
 
     private void OnSeriesFavoriteChanged(object? sender, SeriesFavoriteChangedEventArgs e)

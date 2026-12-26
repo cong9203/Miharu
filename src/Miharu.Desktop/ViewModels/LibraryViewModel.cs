@@ -23,6 +23,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private readonly IFolderPickerService _folderPicker;
     private readonly AsyncCoverImageLoader _coverLoader;
     private readonly ThemeService _themeService;
+    private readonly AppSettingsService _settingsService;
     private readonly List<SeriesCardViewModel> _allCards = [];
     private CancellationTokenSource? _coverLoadCts;
 
@@ -60,7 +61,8 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         LibraryOrchestrator orchestrator,
         IFolderPickerService folderPicker,
         AsyncCoverImageLoader coverLoader,
-        ThemeService themeService)
+        ThemeService themeService,
+        AppSettingsService settingsService)
         : base(
             NavSection.Library,
             "Library",
@@ -70,11 +72,13 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         ArgumentNullException.ThrowIfNull(folderPicker);
         ArgumentNullException.ThrowIfNull(coverLoader);
         ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(settingsService);
 
         _orchestrator = orchestrator;
         _folderPicker = folderPicker;
         _coverLoader = coverLoader;
         _themeService = themeService;
+        _settingsService = settingsService;
 
         SortOptions =
         [
@@ -82,10 +86,11 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             new LibrarySortOptionItem(LibrarySortOption.RecentlyAdded, "Recently Added"),
             new LibrarySortOptionItem(LibrarySortOption.RecentlyRead, "Recently Read")
         ];
-        _selectedSortOption = SortOptions[0];
+        _selectedSortOption = FindSortOption(_settingsService.Current.DefaultSort);
 
         IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
         _themeService.ThemeChanged += OnThemeChanged;
+        _settingsService.SettingsChanged += OnSettingsChanged;
         _orchestrator.ScanStateChanged += OnScanStateChanged;
         _orchestrator.SeriesFavoriteChanged += OnSeriesFavoriteChanged;
     }
@@ -271,6 +276,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     public void Dispose()
     {
         _themeService.ThemeChanged -= OnThemeChanged;
+        _settingsService.SettingsChanged -= OnSettingsChanged;
         _orchestrator.ScanStateChanged -= OnScanStateChanged;
         _orchestrator.SeriesFavoriteChanged -= OnSeriesFavoriteChanged;
         CancelCoverLoads();
@@ -278,7 +284,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     private void ApplyFilterAndSort()
     {
-        string query = SearchQuery.Trim();
+        string query = (SearchQuery ?? string.Empty).Trim();
         IEnumerable<SeriesCardViewModel> filtered = _allCards.Where(card =>
             (!string.IsNullOrEmpty(query) && MatchesSearch(card, query)) ||
             (string.IsNullOrEmpty(query) &&
@@ -479,6 +485,21 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             foreach (SubFolderCategoryViewModel category in SubFolderCategories)
             {
                 category.IsGlassTransparencyEnabled = enabled;
+            }
+        });
+    }
+
+    private LibrarySortOptionItem FindSortOption(LibrarySortOption option) =>
+        SortOptions.FirstOrDefault(item => item.Value == option) ?? SortOptions[0];
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            LibrarySortOptionItem target = FindSortOption(settings.DefaultSort);
+            if (!Equals(SelectedSortOption, target))
+            {
+                SelectedSortOption = target;
             }
         });
     }

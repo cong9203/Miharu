@@ -76,6 +76,24 @@ public sealed class AsyncCoverImageLoader : IDisposable
     }
 
     /// <summary>
+    /// Drops all retained in-memory cover bitmap entries so subsequent loads re-read from disk.
+    /// Does not immediately dispose bitmaps because active <c>Image</c> controls may still reference them.
+    /// </summary>
+    public void ClearMemoryCache()
+    {
+        lock (_cacheLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _entries.Clear();
+            _lruOrder.Clear();
+        }
+    }
+
+    /// <summary>
     /// Clears the cache and disposes remaining retained bitmaps. Call only during application shutdown
     /// after views are detached from the visual tree.
     /// </summary>

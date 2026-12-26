@@ -23,18 +23,27 @@ public sealed class AppUpdateService
 {
     public const string RepositoryUrl = "https://github.com/cong9203/Miharu";
 
-    private readonly UpdateManager _updateManager;
+    private readonly UpdateManager? _updateManager;
     private UpdateInfo? _pendingUpdate;
 
     public AppUpdateService()
     {
-        _updateManager = new UpdateManager(new GithubSource(RepositoryUrl, accessToken: null, prerelease: false));
+        try
+        {
+            _updateManager = new UpdateManager(new GithubSource(RepositoryUrl, accessToken: null, prerelease: false));
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("AppUpdateService.Ctor", ex, "Failed to initialize Velopack UpdateManager.");
+            _updateManager = null;
+        }
+
         CurrentVersionLabel = ResolveCurrentVersionLabel();
     }
 
     public string CurrentVersionLabel { get; }
 
-    public bool IsInstalled => _updateManager.IsInstalled;
+    public bool IsInstalled => _updateManager?.IsInstalled == true;
 
     public bool HasPendingUpdate => _pendingUpdate is not null;
 
@@ -46,7 +55,7 @@ public sealed class AppUpdateService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (!_updateManager.IsInstalled)
+            if (_updateManager is null || !_updateManager.IsInstalled)
             {
                 _pendingUpdate = null;
                 return new UpdateCheckResult(
@@ -143,7 +152,7 @@ public sealed class AppUpdateService
     public Task DownloadAndApplyUpdateAsync(Action<int>? progress = null, CancellationToken cancellationToken = default)
     {
         UpdateInfo? pending = _pendingUpdate;
-        if (pending is null || !_updateManager.IsInstalled)
+        if (pending is null || _updateManager is null || !_updateManager.IsInstalled)
         {
             return Task.CompletedTask;
         }
@@ -157,7 +166,7 @@ public sealed class AppUpdateService
 
     private string ResolveCurrentVersionLabel()
     {
-        if (_updateManager.CurrentVersion is not null)
+        if (_updateManager?.CurrentVersion is not null)
         {
             return $"v{_updateManager.CurrentVersion}";
         }

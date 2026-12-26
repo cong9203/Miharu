@@ -1,6 +1,7 @@
 using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
 using Miharu.Infrastructure.Imaging;
+using Miharu.Infrastructure.Persistence;
 
 namespace Miharu.Desktop.Services;
 
@@ -64,6 +65,7 @@ public sealed class LibraryOrchestrator : IDisposable
     private readonly ILibraryRepository _repository;
     private readonly ILibraryScanner _scanner;
     private readonly CoverSyncService _coverSyncService;
+    private readonly SqliteDatabaseBackupService _backupService;
     private readonly SemaphoreSlim _scanGate = new(1, 1);
     private readonly CancellationTokenSource _shutdownCts = new();
     private int _fullRescanQueuedOrRunning;
@@ -72,15 +74,18 @@ public sealed class LibraryOrchestrator : IDisposable
     public LibraryOrchestrator(
         ILibraryRepository repository,
         ILibraryScanner scanner,
-        CoverSyncService coverSyncService)
+        CoverSyncService coverSyncService,
+        SqliteDatabaseBackupService backupService)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(scanner);
         ArgumentNullException.ThrowIfNull(coverSyncService);
+        ArgumentNullException.ThrowIfNull(backupService);
 
         _repository = repository;
         _scanner = scanner;
         _coverSyncService = coverSyncService;
+        _backupService = backupService;
     }
 
     public bool IsScanning { get; private set; }
@@ -101,7 +106,7 @@ public sealed class LibraryOrchestrator : IDisposable
     public Task<LibrarySnapshot> LoadSnapshotAsync(CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             IReadOnlyList<LibraryRoot> roots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
@@ -130,7 +135,7 @@ public sealed class LibraryOrchestrator : IDisposable
                 return null;
             }
 
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             IReadOnlyList<LibraryRoot> existingRoots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
@@ -176,7 +181,7 @@ public sealed class LibraryOrchestrator : IDisposable
     public Task RemoveRootAsync(Guid rootId, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             await _repository.DeleteLibraryRootAsync(rootId, ct).ConfigureAwait(false);
@@ -198,7 +203,7 @@ public sealed class LibraryOrchestrator : IDisposable
         {
             try
             {
-                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+                using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
                 CancellationToken ct = linkedCts.Token;
 
                 IReadOnlyList<LibraryRoot> roots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
@@ -223,7 +228,7 @@ public sealed class LibraryOrchestrator : IDisposable
     public Task SetFavoriteAsync(Guid seriesId, bool isFavorite, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             await _repository.SetSeriesFavoriteAsync(seriesId, isFavorite, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
@@ -243,7 +248,7 @@ public sealed class LibraryOrchestrator : IDisposable
 
         return Task.Run<Series?>(async () =>
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             Series? updated = await _repository
@@ -267,7 +272,7 @@ public sealed class LibraryOrchestrator : IDisposable
         CancellationToken cancellationToken = default) =>
         Task.Run<ComicInfoMetadata?>(async () =>
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             Series? series = await _repository.GetSeriesByIdAsync(seriesId, ct).ConfigureAwait(false);
@@ -293,7 +298,7 @@ public sealed class LibraryOrchestrator : IDisposable
     public Task<SeriesDetailsSnapshot?> LoadSeriesDetailsAsync(Guid seriesId, CancellationToken cancellationToken = default) =>
         Task.Run<SeriesDetailsSnapshot?>(async () =>
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             Series? series = await _repository.GetSeriesByIdAsync(seriesId, ct).ConfigureAwait(false);
@@ -319,7 +324,7 @@ public sealed class LibraryOrchestrator : IDisposable
 
         return Task.Run(async () =>
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             await _repository.UpsertReadingProgressAsync(progress, ct).ConfigureAwait(false);
@@ -341,7 +346,7 @@ public sealed class LibraryOrchestrator : IDisposable
 
         return Task.Run(async () =>
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
             if (isCompleted)
@@ -372,6 +377,123 @@ public sealed class LibraryOrchestrator : IDisposable
             RaiseLibraryDataChanged();
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// Computes total disk bytes used by cached cover thumbnails off the UI thread.
+    /// </summary>
+    public Task<long> CalculateCoverCacheSizeBytesAsync(
+        string coverCacheDirectory,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
+        {
+            if (string.IsNullOrWhiteSpace(coverCacheDirectory) || !Directory.Exists(coverCacheDirectory))
+            {
+                return 0L;
+            }
+
+            long totalBytes = 0;
+            foreach (string file in Directory.EnumerateFiles(coverCacheDirectory, "*", SearchOption.AllDirectories))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    totalBytes += new FileInfo(file).Length;
+                }
+                catch
+                {
+                    // Skip transient or unreadable files.
+                }
+            }
+
+            return totalBytes;
+        }, cancellationToken);
+
+    /// <summary>
+    /// Deletes cached cover thumbnails on disk and clears the in-memory cover bitmap cache off the UI thread.
+    /// </summary>
+    public Task ClearCoverCacheAsync(
+        string coverCacheDirectory,
+        AsyncCoverImageLoader coverLoader,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(coverLoader);
+
+        return Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            CancellationToken ct = linkedCts.Token;
+
+            await _scanGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                coverLoader.ClearMemoryCache();
+
+                if (!string.IsNullOrWhiteSpace(coverCacheDirectory) && Directory.Exists(coverCacheDirectory))
+                {
+                    foreach (string file in Directory.EnumerateFiles(coverCacheDirectory, "*", SearchOption.AllDirectories))
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        try
+                        {
+                            File.Delete(file);
+                        }
+                        catch
+                        {
+                            // Ignore locked files; best-effort cleanup.
+                        }
+                    }
+                }
+
+                RaiseLibraryDataChanged();
+            }
+            finally
+            {
+                _scanGate.Release();
+            }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Exports a WAL-safe standalone SQLite backup of the library database off the UI thread.
+    /// </summary>
+    public Task ExportDatabaseBackupAsync(string destinationPath, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            CancellationToken ct = linkedCts.Token;
+
+            await _scanGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await _backupService.ExportBackupAsync(destinationPath, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                _scanGate.Release();
+            }
+        }, cancellationToken);
+
+    /// <summary>
+    /// Validates and restores a SQLite backup into the active database off the UI thread,
+    /// then refreshes all library views.
+    /// </summary>
+    public Task RestoreDatabaseBackupAsync(string sourcePath, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            CancellationToken ct = linkedCts.Token;
+
+            await _scanGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await _backupService.RestoreBackupAsync(sourcePath, ct).ConfigureAwait(false);
+                RaiseLibraryDataChanged();
+            }
+            finally
+            {
+                _scanGate.Release();
+            }
+        }, cancellationToken);
 
     public void Dispose()
     {
@@ -450,6 +572,23 @@ public sealed class LibraryOrchestrator : IDisposable
         ScanStatusText = statusText;
         LastWarnings = warnings.ToArray();
         ScanStateChanged?.Invoke(this, new LibraryScanStateChangedEventArgs(isScanning, statusText, LastWarnings));
+    }
+
+    private CancellationTokenSource CreateLinkedShutdownTokenSource(CancellationToken cancellationToken)
+    {
+        if (_disposed)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        try
+        {
+            return CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+        }
+        catch (ObjectDisposedException)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
     }
 
     private void RaiseLibraryDataChanged() => LibraryDataChanged?.Invoke(this, EventArgs.Empty);

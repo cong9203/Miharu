@@ -23,9 +23,6 @@
     <DataTemplate DataType="vm:FavoritesViewModel">
       <views:FavoritesView />
     </DataTemplate>
-    <DataTemplate DataType="vm:SettingsSectionViewModel">
-      <views:SettingsView />
-    </DataTemplate>
     <DataTemplate DataType="vm:SeriesDetailsViewModel">
       <views:SeriesDetailsView />
     </DataTemplate>

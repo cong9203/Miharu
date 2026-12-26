@@ -7,41 +7,20 @@ namespace Miharu.Desktop.DesignSystem.Theme;
 
 /// <summary>
 /// Runtime coordinator for Light/Dark theme switching, Adaptive Dynamic Color (global accent + series dominant override),
-/// and global Internal Floating Glass transparency state.
+/// ambient canvas tint, and global Internal Floating Glass transparency state.
 /// </summary>
 public sealed class ThemeService
 {
-    private const double LightAmbientTintOpacity = 0.15;
-    private const double DarkAmbientTintOpacity = 0.30;
-
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    private static readonly GlassTuningState DefaultLightTuning = new(
-        BlurRadius: 35.0,
-        TintOpacity: 0.50,
-        SpecularBorderOpacity: 1.0,
-        HairlineBorderOpacity: 1.0,
-        IsAmbientTintEnabled: true,
-        AmbientTintOpacity: LightAmbientTintOpacity);
-
-    private static readonly GlassTuningState DefaultDarkTuning = new(
-        BlurRadius: 30.0,
-        TintOpacity: 0.15,
-        SpecularBorderOpacity: 0.0,
-        HairlineBorderOpacity: 1.0,
-        IsAmbientTintEnabled: true,
-        AmbientTintOpacity: DarkAmbientTintOpacity);
-
-    private static readonly Color LightGlassTintBase = Color.Parse("#FAFBFD");
-    private static readonly Color DarkGlassTintBase = Color.Parse("#1A1E27");
-
-    private GlassTuningState _lightTuning = DefaultLightTuning;
-    private GlassTuningState _darkTuning = DefaultDarkTuning;
+    private const double LightAmbientTintOpacity = 0.20;
+    private const double DarkAmbientTintOpacity = 0.40;
 
     private Application? _application;
     private ThemePreference _preference = ThemePreference.System;
     private string _globalAccentHex = AdaptiveColorCalculator.DefaultAccentHex;
     private string? _dynamicOverrideHex;
+    private bool _isAdaptiveCoverTintEnabled = true;
     private bool _isGlassTransparencyEnabled = true;
+    private bool _isAmbientTintEnabled = true;
 
     /// <summary>
     /// Curated set of global accent presets.
@@ -57,7 +36,7 @@ public sealed class ThemeService
     ];
 
     /// <summary>
-    /// Raised whenever the effective theme polarity, adaptive palette, or glass transparency setting changes.
+    /// Raised whenever the effective theme polarity, adaptive palette, ambient tint, or glass transparency setting changes.
     /// </summary>
     public event EventHandler? ThemeChanged;
 
@@ -98,79 +77,27 @@ public sealed class ThemeService
     public string? DynamicOverrideHex => _dynamicOverrideHex;
 
     /// <summary>
+    /// Gets whether Series Details cover-extracted dominant color tinting is enabled.
+    /// </summary>
+    public bool IsAdaptiveCoverTintEnabled => _isAdaptiveCoverTintEnabled;
+
+    /// <summary>
     /// Gets whether Internal Floating Glass live blur and translucency are globally enabled.
     /// </summary>
     public bool IsGlassTransparencyEnabled => _isGlassTransparencyEnabled;
 
     /// <summary>
-    /// Gets the active ambient canvas tint opacity for the current theme (<c>0.15</c> Light, <c>0.30</c> Dark).
+    /// Gets whether the ambient canvas wash behind floating glass surfaces is enabled.
     /// </summary>
-    public double AmbientTintOpacity => GetActiveGlassTuning().AmbientTintOpacity;
+    public bool IsAmbientTintEnabled => _isAmbientTintEnabled;
 
     /// <summary>
-    /// Returns the active Light or Dark glass and ambient tuning snapshot.
+    /// Gets the active ambient canvas tint opacity for the current theme (<c>0.20</c> Light, <c>0.40</c> Dark, or <c>0.0</c> when disabled).
     /// </summary>
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    public GlassTuningState GetActiveGlassTuning() => IsDarkTheme ? _darkTuning : _lightTuning;
-
-    /// <summary>
-    /// Applies live glass and ambient tint overrides for the currently active Light or Dark theme.
-    /// </summary>
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    public void ApplyGlassTuning(GlassTuningState state)
-    {
-        if (IsDarkTheme)
-        {
-            _darkTuning = state;
-        }
-        else
-        {
-            _lightTuning = state;
-        }
-
-        ApplyGlassTuningResources(IsDarkTheme);
-    }
-
-    /// <summary>
-    /// Restores the currently active Light or Dark theme's glass and ambient tint parameters to defaults.
-    /// </summary>
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    public void ResetGlassTuningDefaults()
-    {
-        if (IsDarkTheme)
-        {
-            _darkTuning = DefaultDarkTuning;
-        }
-        else
-        {
-            _lightTuning = DefaultLightTuning;
-        }
-
-        ApplyGlassTuningResources(IsDarkTheme);
-    }
-
-    /// <summary>
-    /// Formats the active theme's tuned glass and ambient values as a paste-ready XAML token snippet.
-    /// </summary>
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    public string BuildGlassTuningSnippet()
-    {
-        bool isDark = IsDarkTheme;
-        GlassTuningState s = isDark ? _darkTuning : _lightTuning;
-        Color baseColor = isDark ? DarkGlassTintBase : LightGlassTintBase;
-        byte alpha = (byte)Math.Round(Math.Clamp(s.TintOpacity, 0.0, 1.0) * 255.0);
-        string fillHex = $"#{alpha:X2}{baseColor.R:X2}{baseColor.G:X2}{baseColor.B:X2}";
-        double effectiveAmbient = s.IsAmbientTintEnabled ? s.AmbientTintOpacity : 0.0;
-
-        return $"""
-            <!-- {(isDark ? "Dark" : "Light")} Glass & Ambient Tokens -->
-            <x:Double x:Key="Blur.Glass.Radius">{s.BlurRadius:0.#}</x:Double>
-            <SolidColorBrush x:Key="Brush.Glass.Fill" Color="{fillHex}" />
-            <x:Double x:Key="Opacity.Glass.SpecularBorder">{s.SpecularBorderOpacity:0.00}</x:Double>
-            <x:Double x:Key="Opacity.Glass.HairlineBorder">{s.HairlineBorderOpacity:0.00}</x:Double>
-            <x:Double x:Key="Opacity.AmbientTint">{effectiveAmbient:0.00}</x:Double>
-            """;
-    }
+    public double AmbientTintOpacity =>
+        _isAmbientTintEnabled
+            ? (IsDarkTheme ? DarkAmbientTintOpacity : LightAmbientTintOpacity)
+            : 0.0;
 
     /// <summary>
     /// Gets the most recently computed adaptive accent palette.
@@ -192,6 +119,35 @@ public sealed class ThemeService
 
         _application = application;
         _application.ActualThemeVariantChanged += OnActualThemeVariantChanged;
+
+        ApplyThemeVariant();
+        ApplyAdaptiveResources();
+        ThemeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Applies a full set of appearance preferences in a single pass (used on startup and Reset Settings).
+    /// </summary>
+    public void ApplyAppearance(
+        ThemePreference preference,
+        string globalAccentHex,
+        bool isAdaptiveCoverTintEnabled,
+        bool isGlassTransparencyEnabled,
+        bool isAmbientTintEnabled)
+    {
+        _preference = preference;
+        if (AdaptiveColorCalculator.TryParseHex(globalAccentHex, out RgbColor parsed))
+        {
+            _globalAccentHex = parsed.ToHex();
+        }
+        else
+        {
+            _globalAccentHex = AdaptiveColorCalculator.DefaultAccentHex;
+        }
+
+        _isAdaptiveCoverTintEnabled = isAdaptiveCoverTintEnabled;
+        _isGlassTransparencyEnabled = isGlassTransparencyEnabled;
+        _isAmbientTintEnabled = isAmbientTintEnabled;
 
         ApplyThemeVariant();
         ApplyAdaptiveResources();
@@ -242,6 +198,21 @@ public sealed class ThemeService
     }
 
     /// <summary>
+    /// Enables or disables cover-extracted dominant color overrides on Series Details.
+    /// </summary>
+    public void SetAdaptiveCoverTintEnabled(bool enabled)
+    {
+        if (_isAdaptiveCoverTintEnabled == enabled)
+        {
+            return;
+        }
+
+        _isAdaptiveCoverTintEnabled = enabled;
+        ApplyAdaptiveResources();
+        ThemeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
     /// Applies or clears a contextual dynamic color override (e.g., cover-extracted dominant color in Series Details).
     /// </summary>
     public void SetDynamicOverride(string? hexColor)
@@ -274,6 +245,21 @@ public sealed class ThemeService
         ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Enables or disables the ambient canvas wash behind floating glass surfaces.
+    /// </summary>
+    public void SetAmbientTintEnabled(bool enabled)
+    {
+        if (_isAmbientTintEnabled == enabled)
+        {
+            return;
+        }
+
+        _isAmbientTintEnabled = enabled;
+        ApplyAdaptiveResources();
+        ThemeChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
         ApplyAdaptiveResources();
@@ -297,7 +283,7 @@ public sealed class ThemeService
 
     private void ApplyAdaptiveResources()
     {
-        string effectiveSource = _dynamicOverrideHex ?? _globalAccentHex;
+        string effectiveSource = (_isAdaptiveCoverTintEnabled ? _dynamicOverrideHex : null) ?? _globalAccentHex;
         bool isDark = IsDarkTheme;
         AdaptiveAccentPalette palette = AdaptiveColorCalculator.BuildPalette(effectiveSource, isDark);
         CurrentPalette = palette;
@@ -322,7 +308,7 @@ public sealed class ThemeService
         resources["Brush.Surface.Selected"] = new SolidColorBrush(accentSubtle);
         resources["Brush.Text.OnAccent"] = new SolidColorBrush(textOnAccent);
 
-        // Normalize gradient stops so Opacity.AmbientTint directly controls peak intensity (0.15 Light / 0.30 Dark).
+        // Normalize gradient stops so Opacity.AmbientTint directly controls peak intensity (0.20 Light / 0.40 Dark).
         var ambientBrush = new RadialGradientBrush
         {
             Center = new RelativePoint(0.18, 0.12, RelativeUnit.Relative),
@@ -338,38 +324,9 @@ public sealed class ThemeService
         };
 
         resources["Brush.AmbientTint.Primary"] = ambientBrush;
-        ApplyGlassTuningResources(isDark);
-    }
-
-    // TODO: Temporary glass & ambient tuner — remove once values are finalized.
-    private void ApplyGlassTuningResources(bool isDark)
-    {
-        if (_application is null)
-        {
-            return;
-        }
-
-        var resources = _application.Resources;
-        GlassTuningState s = isDark ? _darkTuning : _lightTuning;
-        Color baseColor = isDark ? DarkGlassTintBase : LightGlassTintBase;
-        byte alpha = (byte)Math.Round(Math.Clamp(s.TintOpacity, 0.0, 1.0) * 255.0);
-
-        resources["Blur.Glass.Radius"] = s.BlurRadius;
-        resources["Brush.Glass.Fill"] = new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B));
-        resources["Opacity.Glass.SpecularBorder"] = Math.Clamp(s.SpecularBorderOpacity, 0.0, 1.0);
-        resources["Opacity.Glass.HairlineBorder"] = Math.Clamp(s.HairlineBorderOpacity, 0.0, 1.0);
-        resources["Opacity.AmbientTint"] = s.IsAmbientTintEnabled ? Math.Clamp(s.AmbientTintOpacity, 0.0, 1.0) : 0.0;
+        resources["Opacity.AmbientTint"] = AmbientTintOpacity;
     }
 
     private static Color ToAvaloniaColor(RgbColor rgb, byte alpha = 255) =>
         Color.FromArgb(alpha, rgb.R, rgb.G, rgb.B);
 }
-
-// TODO: Temporary glass & ambient tuner — remove once values are finalized.
-public readonly record struct GlassTuningState(
-    double BlurRadius,
-    double TintOpacity,
-    double SpecularBorderOpacity,
-    double HairlineBorderOpacity,
-    bool IsAmbientTintEnabled,
-    double AmbientTintOpacity);

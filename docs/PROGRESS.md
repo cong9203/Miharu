@@ -2,9 +2,22 @@
 
 ## Current Status
 
-- **Milestone:** v0.1.2 (UI/UX Polish, Unified Glass Layout, Progressive Blur, Metadata Editor & `ComicInfo.xml`) — **Complete**
-- **Active Brief:** Fix Brief #8.2 (`v0.1.2`)
-- **Overall State:** Brief #1 through Fix Brief #8.2 (`v0.1.2`) complete and verified
+- **Milestone:** v0.1.2 (UI/UX Polish, Unified Glass Layout, Dedicated Non-Modal Settings Window, Metadata Editor & Crash Diagnostics) — **Complete**
+- **Active Brief:** Brief #9 (`v0.1.2`)
+- **Overall State:** Brief #1 through Brief #9 (`v0.1.2`) complete and verified
+
+## Brief #9 (v0.1.2) Checklist
+
+- [x] **Single-Layer Top Header Blur & Divider Removal:** Deleted `ProgressiveBlurStrip.cs` and `Brush.Scroll.OpacityMask`; replaced stepped multi-strip blur with a single uniform `HeaderBlurBackdrop` (`Visual.BackdropEffect` `BlurEffect`, strictly gated by `IsGlassTransparencyEnabled`, startup deferral, and visibility) behind the 58px pinned top toolbar in `LibraryView`, `FavoritesView`, and `ContinueReadingView`; removed bottom blur/fade and the toolbar hairline divider so scrollable grids extend cleanly to the bottom inner edge
+- [x] **Final Light & Dark Glass / Ambient Tokens & `GlassTunerPanel` Removal:** Locked Light (`Blur 35`, `#FAFBFD` @ `0.15` → `#26FAFBFD`, `Specular 0.70`, `Hairline 0.50`, `Ambient 0.20`) and Dark (`Blur 30`, `#1A1E27` @ `0.40` → `#661A1E27`, `Specular 0.50`, `Hairline 0.40`, `Ambient 0.40`) tokens in `Colors.axaml` and `ThemeService.cs`, and deleted `GlassTunerPanel.axaml`, `GlassTunerPanel.axaml.cs`, `GlassTunerViewModel.cs`, and all temporary tuner code
+- [x] **Global Crash Logging & v0.1.2 Exception Audit:** Added thread-safe non-throwing `CrashLogger` writing timestamped stack traces to `%LocalAppData%\Miharu\logs\miharu-YYYYMMDD.log`; wired `AppDomain.CurrentDomain.UnhandledException`, `TaskScheduler.UnobservedTaskException`, `Program.Main` catch, and `Dispatcher.UIThread.UnhandledException`; fixed `NullReferenceException` guards on cleared Avalonia `TextBox` bindings (`LibraryViewModel`, `EditMetadataViewModel`), `CancellationTokenSource` disposal races (`MainWindowViewModel`, `SeriesDetailsViewModel`, `LibraryOrchestrator`), finite bounds checks (`GlassSurface`), and `AppUpdateService` initialization
+- [x] **JSON `AppSettings` Persistence & SQLite Backup/Restore:** Added off-thread atomic `AppSettings` / `AppSettingsService` (`settings.json` alongside `miharu.db`) wired into `ThemeService`, `LibraryViewModel`, `ReaderViewModel`, `ReaderView`, and `MainWindowViewModel`; added `SqliteDatabaseBackupService` (WAL-safe online `SqliteConnection.BackupDatabase` export and validated restore with `PRAGMA quick_check`, required table verification, pool clearing, and migration re-run), plus disk cover cache sizing/clearing and `StorageProvider` save/open file pickers
+- [x] **Dedicated Non-Modal `SettingsWindow` (2 Floating Glass Cards):** Replaced embedded `SettingsView` / `SettingsSectionViewModel` with a non-modal `SettingsWindow` (`SettingsWindow.axaml`, `SettingsWindowViewModel`) featuring 2 floating `GlassSurface` cards (Left Category Sidebar + Right Content Card), custom slim Titlebar, instant-apply controls across all 5 categories (**General**, **Library & Reader**, **Storage & Backup**, **Keyboard Shortcuts**, **About**), and an in-window `GlassSurface` confirmation overlay for Restore Backup and Reset Settings
+- [x] Added xUnit v3 tests in `SqliteDatabaseBackupServiceTests` covering backup export/restore round-trips and corrupt-file rejection
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (136/136 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `Title='Miharu'`, `FileVersion=0.1.2.0`, zero stdout/stderr errors)
 
 ## Fix Brief #8.2 (v0.1.2) Checklist
 
@@ -242,7 +255,7 @@
 
 ## Active Tasks
 
-- **v0.1.2 (UI/UX Polish, Responsive Grid, Progressive Blur, Metadata Editor & `ComicInfo.xml`) complete and verified** (134/134 xUnit v3 tests passing, 0 warnings, 0 errors, Release smoke test verified). Ready for manual `v0.1.2` release tag after visual verification.
+- **v0.1.2 (Brief #8 through Brief #9) complete and verified** (136/136 xUnit v3 tests passing, 0 warnings, 0 errors, Release smoke test verified). Ready for manual `v0.1.2` release tag.
 
 ## Risks & Watchlist
 

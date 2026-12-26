@@ -104,9 +104,10 @@ public partial class ReaderView : UserControl
                 RestartHudTimer();
             }
         }
-        else if (e.PropertyName == nameof(ReaderViewModel.IsHudVisible))
+        else if (e.PropertyName == nameof(ReaderViewModel.IsHudVisible) ||
+                 e.PropertyName == nameof(ReaderViewModel.IsHudAutoHideEnabled))
         {
-            if (_viewModel.IsHudVisible)
+            if (_viewModel.IsHudVisible && _viewModel.IsHudAutoHideEnabled)
             {
                 RestartHudTimer();
             }
@@ -138,7 +139,7 @@ public partial class ReaderView : UserControl
     private void OnHudHideTimerTick(object? sender, EventArgs e)
     {
         _hudHideTimer.Stop();
-        if (_isPointerOverHud || _viewModel is null || _viewModel.IsSettingsOpen || _viewModel.IsShowingInterstitial)
+        if (_isPointerOverHud || _viewModel is null || !_viewModel.IsHudAutoHideEnabled || _viewModel.IsSettingsOpen || _viewModel.IsShowingInterstitial)
         {
             return;
         }
@@ -149,7 +150,7 @@ public partial class ReaderView : UserControl
     private void RestartHudTimer()
     {
         _hudHideTimer.Stop();
-        if (_viewModel is null || !_viewModel.IsHudVisible || _viewModel.IsSettingsOpen || _viewModel.IsShowingInterstitial || _isPointerOverHud)
+        if (_viewModel is null || !_viewModel.IsHudAutoHideEnabled || !_viewModel.IsHudVisible || _viewModel.IsSettingsOpen || _viewModel.IsShowingInterstitial || _isPointerOverHud)
         {
             return;
         }

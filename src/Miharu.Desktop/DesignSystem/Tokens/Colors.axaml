@@ -38,7 +38,7 @@
       <SolidColorBrush x:Key="Brush.Chrome.CloseForegroundHover" Color="#F8FAFC" />
 
       <!-- Ambient Canvas Tint -->
-      <x:Double x:Key="Opacity.AmbientTint">0.15</x:Double>
+      <x:Double x:Key="Opacity.AmbientTint">0.20</x:Double>
       <RadialGradientBrush x:Key="Brush.AmbientTint.Primary"
                            Center="18%,12%"
                            GradientOrigin="18%,12%"
@@ -49,13 +49,13 @@
         <GradientStop Offset="1.0" Color="#006366F1" />
       </RadialGradientBrush>
 
-      <!-- Internal Floating Glass (Light: Blur 35, Tint #FAFBFD @ 0.50, Specular 1.0, Hairline 1.0) -->
-      <SolidColorBrush x:Key="Brush.Glass.Fill" Color="#80FAFBFD" />
+      <!-- Internal Floating Glass (Light: Blur 35, Tint #FAFBFD @ 0.15, Specular 0.70, Hairline 0.50) -->
+      <SolidColorBrush x:Key="Brush.Glass.Fill" Color="#26FAFBFD" />
       <SolidColorBrush x:Key="Brush.Glass.FillOpaque" Color="#F4F6FA" />
       <SolidColorBrush x:Key="Brush.Glass.BackdropTint" Color="#66EEF2F9" />
       <x:Double x:Key="Blur.Glass.Radius">35</x:Double>
-      <x:Double x:Key="Opacity.Glass.SpecularBorder">1.0</x:Double>
-      <x:Double x:Key="Opacity.Glass.HairlineBorder">1.0</x:Double>
+      <x:Double x:Key="Opacity.Glass.SpecularBorder">0.70</x:Double>
+      <x:Double x:Key="Opacity.Glass.HairlineBorder">0.50</x:Double>
       <LinearGradientBrush x:Key="Brush.Glass.SpecularBorder" StartPoint="0%,0%" EndPoint="100%,100%">
         <GradientStop Offset="0.0" Color="#F0FFFFFF" />
         <GradientStop Offset="0.45" Color="#66FFFFFF" />
@@ -132,7 +132,7 @@
       <SolidColorBrush x:Key="Brush.Chrome.CloseForegroundHover" Color="#F8FAFC" />
 
       <!-- Ambient Canvas Tint -->
-      <x:Double x:Key="Opacity.AmbientTint">0.30</x:Double>
+      <x:Double x:Key="Opacity.AmbientTint">0.40</x:Double>
       <RadialGradientBrush x:Key="Brush.AmbientTint.Primary"
                            Center="18%,12%"
                            GradientOrigin="18%,12%"
@@ -143,13 +143,13 @@
         <GradientStop Offset="1.0" Color="#00818CF8" />
       </RadialGradientBrush>
 
-      <!-- Internal Floating Glass (Dark: Blur 30, Tint #1A1E27 @ 0.15, Specular 0.0, Hairline 1.0) -->
-      <SolidColorBrush x:Key="Brush.Glass.Fill" Color="#261A1E27" />
+      <!-- Internal Floating Glass (Dark: Blur 30, Tint #1A1E27 @ 0.40, Specular 0.50, Hairline 0.40) -->
+      <SolidColorBrush x:Key="Brush.Glass.Fill" Color="#661A1E27" />
       <SolidColorBrush x:Key="Brush.Glass.FillOpaque" Color="#1A1E27" />
       <SolidColorBrush x:Key="Brush.Glass.BackdropTint" Color="#55222836" />
       <x:Double x:Key="Blur.Glass.Radius">30</x:Double>
-      <x:Double x:Key="Opacity.Glass.SpecularBorder">0.0</x:Double>
-      <x:Double x:Key="Opacity.Glass.HairlineBorder">1.0</x:Double>
+      <x:Double x:Key="Opacity.Glass.SpecularBorder">0.50</x:Double>
+      <x:Double x:Key="Opacity.Glass.HairlineBorder">0.40</x:Double>
       <LinearGradientBrush x:Key="Brush.Glass.SpecularBorder" StartPoint="0%,0%" EndPoint="100%,100%">
         <GradientStop Offset="0.0" Color="#48FFFFFF" />
         <GradientStop Offset="0.45" Color="#18FFFFFF" />

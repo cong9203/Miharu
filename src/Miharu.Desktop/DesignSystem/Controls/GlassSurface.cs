@@ -84,6 +84,8 @@ public partial class GlassSurface : ContentControl
         IsBlurEnabled &&
         IsGlobalTransparencyEnabled &&
         IsVisible &&
+        double.IsFinite(Bounds.Width) &&
+        double.IsFinite(Bounds.Height) &&
         Bounds.Width > 0 &&
         Bounds.Height > 0;
 
@@ -149,7 +151,7 @@ public partial class GlassSurface : ContentControl
 
         double width = Bounds.Width;
         double height = Bounds.Height;
-        if (width <= 0 || height <= 0)
+        if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0)
         {
             return;
         }
@@ -192,7 +194,7 @@ public partial class GlassSurface : ContentControl
             return;
         }
 
-        _backdropLayer.BackdropEffect = BlurRadius > 0.01
+        _backdropLayer.BackdropEffect = double.IsFinite(BlurRadius) && BlurRadius > 0.01
             ? new BlurEffect { Radius = BlurRadius }
             : null;
         _backdropLayer.IsVisible = true;
