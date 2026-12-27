@@ -73,10 +73,23 @@ Enforce the 4-layer dependency graph without exception:
 - Update `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/TECHNICAL_DECISIONS.md`, and `docs/CHANGELOG.md` whenever changes touch those areas.
 - **Changelog Style (`docs/CHANGELOG.md`):**
   - `docs/CHANGELOG.md` is **strictly user-facing** (used directly as GitHub Release notes).
-  - **No arbitrary bullet cap:** List every genuine feature, noticeable UX change, and real bug fix in the release — do not drop real changes just to fit a fixed line count.
-  - **Group minor tweaks:** Do not create separate bullets for small visual/UI adjustments (e.g., font family, tabular numerals, icon weights/sizes, minor control restyling, spacing). Group them into a single plain bullet (e.g., minor UI polish).
-  - **No internal code jargon:** Never include C#/XAML class names, ViewModels, file paths, SQL migrations, or intermediate refactors within the same release.
-  - **No marketing buzzwords:** Write in plain, factual, direct language. Strictly ban hype/fluff words (e.g., *seamless, silky-smooth, elevated, delightful, stunning, refined, next-gen, cohesive, blazing-fast*). State plainly what was added, changed, or fixed.
+  - **No bold title prefixes (`**Title:** ...`) or `Label: description` format:** Write every bullet as a plain, direct sentence/clause with no leading label.
+  - **One short clause per bullet (target <= 12–15 words):** State *what* changed for the user, never *how* it looks or *how* it is implemented.
+  - **No UI-anatomy narration (strictly banned across all features):**
+    - Never describe control shapes, indicators, or icon names (e.g., no "three-way segmented pill", "Monitor/Sun/Moon icons", "double-ring indicator", "rounded card").
+    - Never enumerate individual preset names, color lists, font names, or typographic features (e.g., no listing all 7 colors, no "Inter font with tabular numerals", no "Bold and Fill weights").
+    - If a change is a minor visual/typography/icon tweak, either omit it completely or fold it into a single terse bullet like `Minor UI and typography polish.` with **no** sub-details explaining what was polished.
+  - **No internal code jargon:** Zero class names, ViewModels, file paths, migration IDs, or mid-version refactors.
+  - **No marketing buzzwords:** Zero hype/fluff adjectives (*seamless, silky-smooth, elevated, refined, delightful, stunning, cohesive, blazing-fast*).
+  - **Bad vs. Good examples:**
+    - *Bad:* `- **Floating Settings modal:** Redesigned Settings as a centered 2-card floating glass modal.`
+    - *Good:* `- Redesigned Settings as a centered floating modal.`
+    - *Bad:* `- **7-color adaptive accent palette:** Added seven accent presets (Sky default, Sage, Mint, Lavender, Blush, Peach, and Butter) with separate Light and Dark variants and a double-ring indicator on the active swatch.`
+    - *Good:* `- Added a 7-color adaptive accent palette.`
+    - *Bad:* `- **Icon-only theme switcher:** Replaced the theme dropdown in Settings with a three-way segmented pill (Auto, Light, and Dark) using Monitor, Sun, and Moon icons.`
+    - *Good:* `- Updated theme switcher in Settings.`
+    - *Bad:* `- **Minor UI polish:** Switched to the Inter font family with tabular numerals for numeric readouts, and updated icons to larger Bold and Fill weights.`
+    - *Good:* `- Minor UI and typography polish.`
   - Keep technical implementation details in `docs/PROGRESS.md` only.
 
 ## 7. Mandatory Documentation Lookup (MCP — Never Guess APIs)
