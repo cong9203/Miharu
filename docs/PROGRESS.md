@@ -3,8 +3,18 @@
 ## Current Status
 
 - **Milestone:** v0.2.0 (Part 1 UI/Metadata Overhaul + Part 2 Online Pixiv Browser + Part 3 UI Control Overhaul, 120Hz Animations & Startup Flash Fix) — **Complete** (ready for manual `v0.2.0` tag)
-- **Active Brief:** Implementation Brief #13 (`v0.2.0` UI Overhaul)
-- **Overall State:** Brief #1 through Brief #13 (`v0.2.0` complete) implemented and verified
+- **Active Brief:** Fix Brief #13.1 (`v0.2.0` UI Overhaul Hotfix)
+- **Overall State:** Brief #1 through Fix Brief #13.1 (`v0.2.0` complete) implemented and verified
+
+## Fix Brief #13.1 (`v0.2.0` UI Overhaul Hotfix: Flat Nav/Caption Buttons, Compositor Settings Modal & Sliding `SegmentPill`) Checklist
+
+- [x] **Remove Leaked Box-Shadow / Border from Flat Chrome & Nav Buttons (`Buttons.axaml`):** Moved `Shadow.Control` from a local attribute on `PART_Border` to a style setter on standalone `{x:Type Button}` only, and gave `GhostButtonTheme`, `IconButtonTheme` (plus all caption/toolbar icon descendants), and `NavItemButtonTheme` (plus `NavSubItemButtonTheme` and Settings category buttons) dedicated zero-shadow, zero-border flat templates with clean `:pointerover` / `:pressed` / `.active` fills
+- [x] **True 120Hz Compositor Settings Modal Animation (`MainWindow.axaml`, `MainWindow.axaml.cs`):** Removed `BitmapCache` toggling and `ScaleTransform` over the live Settings modal; drove `PART_SettingsScrim` (`Opacity`) and `PART_SettingsCard` (`Opacity` + subtle `Offset.Y` `+10px -> 0px` open in `160ms` `CubicEaseOut`, `0px -> +8px` close in `120ms` `CubicEaseIn`) directly via `ElementComposition.GetElementVisual` / `Compositor`
+- [x] **Working 120Hz Sliding `SegmentPill` Thumb (`SegmentPill.axaml`, `SegmentPill.cs`):** Hosted `PART_SlidingThumb` inside a `<Canvas>` layer under `PART_ItemsHost` driven by concrete `Canvas.Left` and `Width` `DoubleTransition`s (`200ms`, `CubicEaseOut`) and coalesced `.active` class changes via `DispatcherPriority.Render` so deselection never clears `_lastActiveSegment` before selection, ensuring smooth 120Hz thumb gliding across all segmented pills while snapping cleanly on initial layout
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.2.0.0`, `Title='Miharu'`, `DwmCloaked=0`, `OverlayLayer=True`, uncloaked via `RequestAnimationFrame`, zero runtime log errors)
 
 ## Brief #13 (`v0.2.0` UI Overhaul: Control Redesign, Settings/About Polish, 120Hz Animations & Startup Flash Fix) Checklist
 

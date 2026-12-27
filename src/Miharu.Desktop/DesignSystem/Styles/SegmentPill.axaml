@@ -19,16 +19,22 @@
                 Padding="{TemplateBinding Padding}"
                 ClipToBounds="False">
           <Panel ClipToBounds="False">
-            <Border x:Name="PART_SlidingThumb"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Stretch"
-                    CornerRadius="{StaticResource Radius.Capsule}"
-                    Background="{DynamicResource Brush.Segment.ThumbFill}"
-                    BorderBrush="{DynamicResource Brush.Segment.ThumbBorder}"
-                    BorderThickness="{StaticResource Border.Thin}"
-                    BoxShadow="{DynamicResource Shadow.SegmentThumb}"
-                    Opacity="0"
-                    IsHitTestVisible="False" />
+            <Canvas x:Name="PART_ThumbCanvas"
+                    IsHitTestVisible="False"
+                    ClipToBounds="False">
+              <Border x:Name="PART_SlidingThumb"
+                      Canvas.Left="0"
+                      Canvas.Top="0"
+                      Width="0"
+                      Height="28"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Background="{DynamicResource Brush.Segment.ThumbFill}"
+                      BorderBrush="{DynamicResource Brush.Segment.ThumbBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      BoxShadow="{DynamicResource Shadow.SegmentThumb}"
+                      Opacity="0"
+                      IsHitTestVisible="False" />
+            </Canvas>
 
             <StackPanel x:Name="PART_ItemsHost"
                         Orientation="Horizontal"

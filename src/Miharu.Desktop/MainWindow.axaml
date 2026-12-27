@@ -581,23 +581,14 @@
       <ContentControl IsVisible="{Binding IsInReaderMode}"
                       Content="{Binding ActiveReader}" />
 
-      <!-- Centered Floating Settings Modal Overlay (120Hz Fade + Scale Open/Close Animation) -->
+      <!-- Centered Floating Settings Modal Overlay (Pure 120Hz Compositor Opacity + Subtle Offset.Y) -->
       <Panel x:Name="PART_SettingsOverlay"
              IsVisible="False"
              IsHitTestVisible="False"
              ClipToBounds="False">
         <Border x:Name="PART_SettingsScrim"
                 Background="{DynamicResource Brush.Modal.Scrim}"
-                Opacity="0"
-                IsHitTestVisible="True">
-          <Border.Transitions>
-            <Transitions>
-              <DoubleTransition Property="Opacity"
-                                Duration="0:0:0.18"
-                                Easing="CubicEaseOut" />
-            </Transitions>
-          </Border.Transitions>
-        </Border>
+                IsHitTestVisible="True" />
 
         <Border x:Name="PART_SettingsCard"
                 Width="{Binding SettingsModalWidth}"
@@ -606,20 +597,7 @@
                 VerticalAlignment="Center"
                 CornerRadius="{StaticResource Radius.GlassPanel}"
                 BoxShadow="{DynamicResource Shadow.Popover}"
-                Opacity="0"
-                RenderTransformOrigin="50%,50%"
-                RenderTransform="scale(0.95)"
                 ClipToBounds="False">
-          <Border.Transitions>
-            <Transitions>
-              <DoubleTransition Property="Opacity"
-                                Duration="0:0:0.20"
-                                Easing="QuinticEaseOut" />
-              <TransformOperationsTransition Property="RenderTransform"
-                                             Duration="0:0:0.22"
-                                             Easing="QuinticEaseOut" />
-            </Transitions>
-          </Border.Transitions>
           <Border CornerRadius="{StaticResource Radius.GlassPanel}"
                   Background="{DynamicResource Brush.Canvas.Base}"
                   BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"

@@ -1,5 +1,4 @@
 using System.Collections.Specialized;
-using System.Globalization;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
@@ -7,21 +6,21 @@ using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
-using Avalonia.Media.Transformation;
 using Avalonia.Metadata;
 using Avalonia.Threading;
 
 namespace Miharu.Desktop.DesignSystem.Controls;
 
 /// <summary>
-/// Segmented capsule control with a monochrome 120Hz sliding glass thumb that smoothly glides
-/// behind the active child segment and snaps cleanly without initial slide-in on first display.
+/// Segmented capsule control with a monochrome 120Hz sliding glass thumb hosted in a
+/// <see cref="Canvas"/> layer driven by concrete <see cref="Canvas.LeftProperty"/> and
+/// <see cref="Layoutable.WidthProperty"/> <see cref="DoubleTransition"/>s.
 /// </summary>
 [TemplatePart("PART_SlidingThumb", typeof(Border))]
 [TemplatePart("PART_ItemsHost", typeof(StackPanel))]
 public sealed class SegmentPill : TemplatedControl
 {
-    private static readonly TimeSpan ThumbSlideDuration = TimeSpan.FromMilliseconds(220);
+    private static readonly TimeSpan ThumbSlideDuration = TimeSpan.FromMilliseconds(200);
 
     private readonly AvaloniaList<Control> _segments = [];
     private readonly List<Control> _subscribedSegments = [];
@@ -30,7 +29,8 @@ public sealed class SegmentPill : TemplatedControl
     private StackPanel? _itemsHost;
     private Control? _lastActiveSegment;
     private bool _hasSnappedInitialThumb;
-    private bool _pendingLayoutUpdate;
+    private bool _pendingUpdate;
+    private bool _pendingAllowAnimation;
     private Transitions? _thumbTransitions;
 
     public SegmentPill()
@@ -151,35 +151,54 @@ public sealed class SegmentPill : TemplatedControl
 
     private void OnSegmentClassesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        UpdateThumb(allowAnimation: true);
+        // Coalesce deselection + selection class updates from the same binding pass so
+        // _lastActiveSegment is preserved and the thumb glides smoothly from old -> new.
+        ScheduleThumbUpdate(allowAnimation: true);
     }
 
     private void OnSegmentPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == BoundsProperty || e.Property == IsVisibleProperty)
         {
-            UpdateThumb(allowAnimation: false);
+            ScheduleThumbUpdate(allowAnimation: false);
         }
     }
 
     private void OnItemsHostLayoutUpdated(object? sender, EventArgs e)
     {
-        UpdateThumb(allowAnimation: false);
+        if (!IsEffectivelyVisible)
+        {
+            _hasSnappedInitialThumb = false;
+            _lastActiveSegment = null;
+            return;
+        }
+
+        if (!_hasSnappedInitialThumb)
+        {
+            UpdateThumb(allowAnimation: false);
+        }
     }
 
     private void ScheduleThumbUpdate(bool allowAnimation)
     {
-        if (_pendingLayoutUpdate)
+        if (allowAnimation)
+        {
+            _pendingAllowAnimation = true;
+        }
+
+        if (_pendingUpdate)
         {
             return;
         }
 
-        _pendingLayoutUpdate = true;
+        _pendingUpdate = true;
         Dispatcher.UIThread.Post(
             () =>
             {
-                _pendingLayoutUpdate = false;
-                UpdateThumb(allowAnimation);
+                bool animate = _pendingAllowAnimation;
+                _pendingUpdate = false;
+                _pendingAllowAnimation = false;
+                UpdateThumb(animate);
             },
             DispatcherPriority.Render);
     }
@@ -218,7 +237,7 @@ public sealed class SegmentPill : TemplatedControl
                        _lastActiveSegment is not null &&
                        !ReferenceEquals(activeSegment, _lastActiveSegment);
 
-        ApplyThumbGeometry(bounds.X, bounds.Width, animate);
+        ApplyThumbGeometry(bounds.X, bounds.Y, bounds.Width, bounds.Height, animate);
 
         _lastActiveSegment = activeSegment;
         _hasSnappedInitialThumb = true;
@@ -237,7 +256,7 @@ public sealed class SegmentPill : TemplatedControl
         return null;
     }
 
-    private void ApplyThumbGeometry(double targetX, double targetWidth, bool animate)
+    private void ApplyThumbGeometry(double targetX, double targetY, double targetWidth, double targetHeight, bool animate)
     {
         if (_slidingThumb is null)
         {
@@ -250,15 +269,15 @@ public sealed class SegmentPill : TemplatedControl
             [
                 new DoubleTransition
                 {
+                    Property = Canvas.LeftProperty,
+                    Duration = ThumbSlideDuration,
+                    Easing = new CubicEaseOut()
+                },
+                new DoubleTransition
+                {
                     Property = WidthProperty,
                     Duration = ThumbSlideDuration,
-                    Easing = new QuinticEaseOut()
-                },
-                new TransformOperationsTransition
-                {
-                    Property = RenderTransformProperty,
-                    Duration = ThumbSlideDuration,
-                    Easing = new QuinticEaseOut()
+                    Easing = new CubicEaseOut()
                 }
             ];
 
@@ -272,9 +291,14 @@ public sealed class SegmentPill : TemplatedControl
             _slidingThumb.Transitions = null;
         }
 
+        Canvas.SetLeft(_slidingThumb, targetX);
+        Canvas.SetTop(_slidingThumb, targetY);
         _slidingThumb.Width = targetWidth;
-        _slidingThumb.RenderTransform = TransformOperations.Parse(
-            string.Create(CultureInfo.InvariantCulture, $"translateX({targetX:F2}px)"));
+        if (double.IsFinite(targetHeight) && targetHeight > 0.5)
+        {
+            _slidingThumb.Height = targetHeight;
+        }
+
         _slidingThumb.Opacity = 1.0;
     }
 }

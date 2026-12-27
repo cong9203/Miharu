@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Numerics;
 using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
@@ -6,7 +7,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Media.Transformation;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Miharu.Desktop.DesignSystem.Controls;
@@ -25,8 +25,9 @@ public partial class MainWindow : Window
     private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
     private static readonly TimeSpan StartupUncloakFallbackDuration = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan SettingsOpenCacheDuration = TimeSpan.FromMilliseconds(230);
-    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(190);
+    private static readonly TimeSpan SettingsOpenDuration = TimeSpan.FromMilliseconds(160);
+    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(130);
 
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
@@ -152,11 +153,6 @@ public partial class MainWindow : Window
         {
             _settingsAnimationTimer.Stop();
             _settingsAnimationTimer = null;
-        }
-
-        if (PART_SettingsCard is not null)
-        {
-            PART_SettingsCard.CacheMode = null;
         }
 
         EndShellTransition();
@@ -294,10 +290,19 @@ public partial class MainWindow : Window
         {
             PART_SettingsOverlay.IsVisible = true;
             PART_SettingsOverlay.IsHitTestVisible = true;
-            PART_SettingsCard.CacheMode = new BitmapCache();
 
-            // Commit starting state (Opacity=0, scale=0.95) on the frame the overlay becomes visible,
-            // then kick off the 120Hz open transition on the next render pass.
+            if (ElementComposition.GetElementVisual(PART_SettingsScrim) is { } preScrim)
+            {
+                preScrim.Opacity = 0f;
+            }
+
+            if (ElementComposition.GetElementVisual(PART_SettingsCard) is { } preCard)
+            {
+                preCard.Opacity = 0f;
+            }
+
+            // Start pure Compositor Opacity + subtle Offset.Y slide on the first render pass
+            // after layout arranges the centered modal (zero BitmapCache, zero Scale, 120Hz).
             Dispatcher.UIThread.Post(
                 () =>
                 {
@@ -306,38 +311,83 @@ public partial class MainWindow : Window
                         return;
                     }
 
-                    PART_SettingsScrim.Opacity = 1.0;
-                    PART_SettingsCard.Opacity = 1.0;
-                    PART_SettingsCard.RenderTransform = TransformOperations.Parse("scale(1)");
+                    CompositionVisual? scrimVisual = ElementComposition.GetElementVisual(PART_SettingsScrim);
+                    CompositionVisual? cardVisual = ElementComposition.GetElementVisual(PART_SettingsCard);
+                    if (scrimVisual is null || cardVisual is null)
+                    {
+                        return;
+                    }
+
+                    Compositor compositor = cardVisual.Compositor;
+                    var easeOut = new CubicEaseOut();
+
+                    var scrimOpacity = compositor.CreateScalarKeyFrameAnimation();
+                    scrimOpacity.Duration = SettingsOpenDuration;
+                    scrimOpacity.InsertKeyFrame(0f, 0f);
+                    scrimOpacity.InsertKeyFrame(1f, 1f, easeOut);
+                    scrimVisual.Opacity = 1f;
+                    scrimVisual.StartAnimation("Opacity", scrimOpacity);
+
+                    var cardOpacity = compositor.CreateScalarKeyFrameAnimation();
+                    cardOpacity.Duration = SettingsOpenDuration;
+                    cardOpacity.InsertKeyFrame(0f, 0f);
+                    cardOpacity.InsertKeyFrame(1f, 1f, easeOut);
+                    cardVisual.Opacity = 1f;
+                    cardVisual.StartAnimation("Opacity", cardOpacity);
+
+                    Vector3D restOffset = cardVisual.Offset;
+                    var restVec = new Vector3((float)restOffset.X, (float)restOffset.Y, (float)restOffset.Z);
+                    var startVec = new Vector3(restVec.X, restVec.Y + 10f, restVec.Z);
+                    var cardOffset = compositor.CreateVector3KeyFrameAnimation();
+                    cardOffset.Duration = SettingsOpenDuration;
+                    cardOffset.InsertKeyFrame(0f, startVec);
+                    cardOffset.InsertKeyFrame(1f, restVec, easeOut);
+                    cardVisual.StartAnimation("Offset", cardOffset);
                 },
                 DispatcherPriority.Render);
 
-            _settingsAnimationTimer = new DispatcherTimer
-            {
-                Interval = SettingsOpenCacheDuration
-            };
-            _settingsAnimationTimer.Tick += (_, _) =>
-            {
-                _settingsAnimationTimer?.Stop();
-                if (_settingsAnimationGeneration == generation && PART_SettingsCard is not null)
-                {
-                    // Clear BitmapCache immediately after open animation so text and live blur stay crisp.
-                    PART_SettingsCard.CacheMode = null;
-                }
-            };
-            _settingsAnimationTimer.Start();
             return;
         }
 
         PART_SettingsOverlay.IsHitTestVisible = false;
-        PART_SettingsCard.CacheMode = new BitmapCache();
-        PART_SettingsScrim.Opacity = 0.0;
-        PART_SettingsCard.Opacity = 0.0;
-        PART_SettingsCard.RenderTransform = TransformOperations.Parse("scale(0.96)");
+
+        CompositionVisual? closeScrimVisual = ElementComposition.GetElementVisual(PART_SettingsScrim);
+        CompositionVisual? closeCardVisual = ElementComposition.GetElementVisual(PART_SettingsCard);
+        Vector3D? restoreOffset = null;
+
+        if (closeScrimVisual is not null && closeCardVisual is not null)
+        {
+            Compositor compositor = closeCardVisual.Compositor;
+            var easeIn = new CubicEaseIn();
+
+            var scrimFadeOut = compositor.CreateScalarKeyFrameAnimation();
+            scrimFadeOut.Duration = SettingsCloseDuration;
+            scrimFadeOut.InsertKeyFrame(0f, closeScrimVisual.Opacity);
+            scrimFadeOut.InsertKeyFrame(1f, 0f, easeIn);
+            closeScrimVisual.Opacity = 0f;
+            closeScrimVisual.StartAnimation("Opacity", scrimFadeOut);
+
+            var cardFadeOut = compositor.CreateScalarKeyFrameAnimation();
+            cardFadeOut.Duration = SettingsCloseDuration;
+            cardFadeOut.InsertKeyFrame(0f, closeCardVisual.Opacity);
+            cardFadeOut.InsertKeyFrame(1f, 0f, easeIn);
+            closeCardVisual.Opacity = 0f;
+            closeCardVisual.StartAnimation("Opacity", cardFadeOut);
+
+            Vector3D currentOffset = closeCardVisual.Offset;
+            restoreOffset = currentOffset;
+            var currentVec = new Vector3((float)currentOffset.X, (float)currentOffset.Y, (float)currentOffset.Z);
+            var endVec = new Vector3(currentVec.X, currentVec.Y + 8f, currentVec.Z);
+            var cardSlideOut = compositor.CreateVector3KeyFrameAnimation();
+            cardSlideOut.Duration = SettingsCloseDuration;
+            cardSlideOut.InsertKeyFrame(0f, currentVec);
+            cardSlideOut.InsertKeyFrame(1f, endVec, easeIn);
+            closeCardVisual.StartAnimation("Offset", cardSlideOut);
+        }
 
         _settingsAnimationTimer = new DispatcherTimer
         {
-            Interval = SettingsCloseDuration
+            Interval = SettingsCloseHideDelay
         };
         _settingsAnimationTimer.Tick += (_, _) =>
         {
@@ -347,10 +397,9 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (PART_SettingsCard is not null)
+            if (restoreOffset is { } offset && PART_SettingsCard is not null && ElementComposition.GetElementVisual(PART_SettingsCard) is { } v)
             {
-                PART_SettingsCard.CacheMode = null;
-                PART_SettingsCard.RenderTransform = TransformOperations.Parse("scale(0.95)");
+                v.Offset = offset;
             }
 
             if (PART_SettingsOverlay is not null)
