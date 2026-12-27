@@ -2,13 +2,13 @@
 
 All notable changes to Miharu are documented in this file.
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-12-28
 
 ### Added
 - Added a Series metadata field for grouping related titles.
 - Added saved metadata suggestions when editing manga details.
 - Added clickable tags, authors, characters, and series to filter the library.
-- Added chapter count, reading status, and total size badges on series details.
+- Added chapter count, reading status, and total size on series details.
 - Added online Pixiv browsing for Saved, Following Artist, Favorite Tag, and Rankings.
 - Added Pixiv search and direct artwork, artist, and tag URL opening.
 - Added Pixiv artwork details, artist profiles, related artworks, and tag info.
@@ -22,18 +22,18 @@ All notable changes to Miharu are documented in this file.
 - Removed the windowed titlebar in Reader mode; drag beside the top bar.
 - Simplified the Settings layout by placing content directly on the modal canvas.
 - Unified writer and artist fields into Author and removed Summary.
-- Updated the metadata editor to an opaque surface.
+- Improved readability of the metadata editor.
 - Moved series details actions below the metadata section.
-- Redesigned dropdowns, text inputs, buttons, and segmented controls across Light and Dark modes.
+- Updated form controls and buttons across Light and Dark modes.
 - Added open and close animations for Settings and the Pixiv sidebar group.
-- Updated About layout and version badges in Settings and the sidebar.
+- Updated the About section and version display.
 
 ### Fixed
 - Added spacing between items in dropdown menus.
 - Fixed a stray highlight artifact and improved contrast on Reader HUD bars.
 - Restored smooth Windows minimize, maximize, and restore animations.
 - Fixed an empty window flash on Windows startup.
-- Fixed clipped labels on segmented controls.
+- Fixed clipped labels on toggle controls.
 - Removed the redundant search submit button on Pixiv tabs.
 
 ## [0.1.3] - 2026-12-27
