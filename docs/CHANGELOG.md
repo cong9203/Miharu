@@ -17,6 +17,7 @@ All notable changes to Miharu are documented in this file.
 - Added GitHub, release notes, and third-party license links in About.
 
 ### Changed
+- Switched Windows builds to Native AOT for faster startup.
 - Tightened spacing around the main layout panels.
 - Removed the windowed titlebar in Reader mode; drag beside the top bar.
 - Simplified the Settings layout by placing content directly on the modal canvas.

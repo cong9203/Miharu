@@ -4,10 +4,14 @@
     <RootNamespace>Miharu.Desktop</RootNamespace>
     <AssemblyTitle>Miharu</AssemblyTitle>
     <Description>Offline-first Windows 10/11 desktop manga reader built with .NET 11, Avalonia UI 12, and SkiaSharp.</Description>
-    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\miharu.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <StripSymbols>true</StripSymbols>
+    <OptimizationPreference>Speed</OptimizationPreference>
   </PropertyGroup>
 
   <ItemGroup>

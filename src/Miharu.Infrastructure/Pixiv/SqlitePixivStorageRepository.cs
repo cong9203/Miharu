@@ -1,13 +1,12 @@
 using System.Globalization;
-using Dapper;
 using Miharu.Core.Pixiv;
 using Miharu.Infrastructure.Persistence;
 
 namespace Miharu.Infrastructure.Pixiv;
 
 /// <summary>
-/// SQLite/Dapper repository for app-local Pixiv Saved Artworks, Saved Artists, and Favorite Tags.
-/// Strictly isolated from offline library tables.
+/// Direct <c>Microsoft.Data.Sqlite</c> repository for app-local Pixiv Saved Artworks, Saved Artists,
+/// and Favorite Tags. Strictly isolated from offline library tables.
 /// </summary>
 public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
 {
@@ -22,42 +21,55 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
     public async Task<IReadOnlyList<PixivSavedArtworkRecord>> GetSavedArtworksAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var rows = await connection.QueryAsync<SavedArtworkRow>(new CommandDefinition(
+        await using var command = connection.CreateCommand(
             """
             SELECT ArtworkId, Title, ArtistId, ArtistName, ThumbnailUrl, PageCount, XRestrict, SavedAtUtc
             FROM PixivSavedArtworks
             ORDER BY SavedAtUtc DESC, ArtworkId DESC;
-            """,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            """);
 
-        return rows.Select(static r => new PixivSavedArtworkRecord(
-            r.ArtworkId,
-            r.Title,
-            r.ArtistId,
-            r.ArtistName,
-            r.ThumbnailUrl,
-            Math.Max(1, r.PageCount),
-            r.XRestrict,
-            ParseUtc(r.SavedAtUtc))).ToList();
+        var results = new List<PixivSavedArtworkRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new PixivSavedArtworkRecord(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.GetInt64(2),
+                reader.GetString(3),
+                reader.GetString(4),
+                Math.Max(1, reader.GetInt32(5)),
+                reader.GetInt32(6),
+                ParseUtc(reader.GetNullableString(7))));
+        }
+
+        return results;
     }
 
     public async Task<IReadOnlySet<long>> GetSavedArtworkIdsAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var ids = await connection.QueryAsync<long>(new CommandDefinition(
-            "SELECT ArtworkId FROM PixivSavedArtworks;",
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-        return ids.ToHashSet();
+        await using var command = connection.CreateCommand("SELECT ArtworkId FROM PixivSavedArtworks;");
+
+        var ids = new HashSet<long>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            ids.Add(reader.GetInt64(0));
+        }
+
+        return ids;
     }
 
     public async Task<bool> IsArtworkSavedAsync(long artworkId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        int count = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-            "SELECT COUNT(1) FROM PixivSavedArtworks WHERE ArtworkId = @ArtworkId;",
-            new { ArtworkId = artworkId },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-        return count > 0;
+        await using var command = connection.CreateCommand(
+            "SELECT COUNT(1) FROM PixivSavedArtworks WHERE ArtworkId = @ArtworkId;");
+        command.AddParam("@ArtworkId", artworkId);
+
+        object? scalar = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt64(scalar, CultureInfo.InvariantCulture) > 0;
     }
 
     public async Task SaveArtworkAsync(PixivSavedArtworkRecord record, CancellationToken cancellationToken = default)
@@ -65,7 +77,7 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
         ArgumentNullException.ThrowIfNull(record);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
+        await using var command = connection.CreateCommand(
             """
             INSERT INTO PixivSavedArtworks (ArtworkId, Title, ArtistId, ArtistName, ThumbnailUrl, PageCount, XRestrict, SavedAtUtc)
             VALUES (@ArtworkId, @Title, @ArtistId, @ArtistName, @ThumbnailUrl, @PageCount, @XRestrict, @SavedAtUtc)
@@ -77,66 +89,78 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
                 PageCount = excluded.PageCount,
                 XRestrict = excluded.XRestrict,
                 SavedAtUtc = excluded.SavedAtUtc;
-            """,
-            new
-            {
-                record.ArtworkId,
-                record.Title,
-                record.ArtistId,
-                record.ArtistName,
-                record.ThumbnailUrl,
-                PageCount = Math.Max(1, record.PageCount),
-                record.XRestrict,
-                SavedAtUtc = record.SavedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            """);
+
+        command.AddParam("@ArtworkId", record.ArtworkId);
+        command.AddParam("@Title", record.Title);
+        command.AddParam("@ArtistId", record.ArtistId);
+        command.AddParam("@ArtistName", record.ArtistName);
+        command.AddParam("@ThumbnailUrl", record.ThumbnailUrl);
+        command.AddParam("@PageCount", Math.Max(1, record.PageCount));
+        command.AddParam("@XRestrict", record.XRestrict);
+        command.AddParam("@SavedAtUtc", record.SavedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RemoveSavedArtworkAsync(long artworkId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM PixivSavedArtworks WHERE ArtworkId = @ArtworkId;",
-            new { ArtworkId = artworkId },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            "DELETE FROM PixivSavedArtworks WHERE ArtworkId = @ArtworkId;");
+        command.AddParam("@ArtworkId", artworkId);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PixivSavedArtistRecord>> GetSavedArtistsAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var rows = await connection.QueryAsync<SavedArtistRow>(new CommandDefinition(
+        await using var command = connection.CreateCommand(
             """
             SELECT ArtistId, Name, Account, AvatarUrl, SavedAtUtc
             FROM PixivSavedArtists
             ORDER BY SavedAtUtc DESC, ArtistId DESC;
-            """,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            """);
 
-        return rows.Select(static r => new PixivSavedArtistRecord(
-            r.ArtistId,
-            r.Name,
-            r.Account,
-            r.AvatarUrl,
-            ParseUtc(r.SavedAtUtc))).ToList();
+        var results = new List<PixivSavedArtistRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new PixivSavedArtistRecord(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetNullableString(3),
+                ParseUtc(reader.GetNullableString(4))));
+        }
+
+        return results;
     }
 
     public async Task<IReadOnlySet<long>> GetSavedArtistIdsAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var ids = await connection.QueryAsync<long>(new CommandDefinition(
-            "SELECT ArtistId FROM PixivSavedArtists;",
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-        return ids.ToHashSet();
+        await using var command = connection.CreateCommand("SELECT ArtistId FROM PixivSavedArtists;");
+
+        var ids = new HashSet<long>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            ids.Add(reader.GetInt64(0));
+        }
+
+        return ids;
     }
 
     public async Task<bool> IsArtistSavedAsync(long artistId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        int count = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-            "SELECT COUNT(1) FROM PixivSavedArtists WHERE ArtistId = @ArtistId;",
-            new { ArtistId = artistId },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-        return count > 0;
+        await using var command = connection.CreateCommand(
+            "SELECT COUNT(1) FROM PixivSavedArtists WHERE ArtistId = @ArtistId;");
+        command.AddParam("@ArtistId", artistId);
+
+        object? scalar = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt64(scalar, CultureInfo.InvariantCulture) > 0;
     }
 
     public async Task SaveArtistAsync(PixivSavedArtistRecord record, CancellationToken cancellationToken = default)
@@ -144,7 +168,7 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
         ArgumentNullException.ThrowIfNull(record);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
+        await using var command = connection.CreateCommand(
             """
             INSERT INTO PixivSavedArtists (ArtistId, Name, Account, AvatarUrl, SavedAtUtc)
             VALUES (@ArtistId, @Name, @Account, @AvatarUrl, @SavedAtUtc)
@@ -153,51 +177,62 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
                 Account = excluded.Account,
                 AvatarUrl = excluded.AvatarUrl,
                 SavedAtUtc = excluded.SavedAtUtc;
-            """,
-            new
-            {
-                record.ArtistId,
-                record.Name,
-                record.Account,
-                record.AvatarUrl,
-                SavedAtUtc = record.SavedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            """);
+
+        command.AddParam("@ArtistId", record.ArtistId);
+        command.AddParam("@Name", record.Name);
+        command.AddParam("@Account", record.Account);
+        command.AddParam("@AvatarUrl", record.AvatarUrl);
+        command.AddParam("@SavedAtUtc", record.SavedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RemoveSavedArtistAsync(long artistId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM PixivSavedArtists WHERE ArtistId = @ArtistId;",
-            new { ArtistId = artistId },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            "DELETE FROM PixivSavedArtists WHERE ArtistId = @ArtistId;");
+        command.AddParam("@ArtistId", artistId);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<PixivFavoriteTagRecord>> GetFavoriteTagsAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var rows = await connection.QueryAsync<FavoriteTagRow>(new CommandDefinition(
+        await using var command = connection.CreateCommand(
             """
             SELECT TagName, TranslatedName, AddedAtUtc
             FROM PixivFavoriteTags
             ORDER BY AddedAtUtc DESC, TagName COLLATE NOCASE ASC;
-            """,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            """);
 
-        return rows.Select(static r => new PixivFavoriteTagRecord(
-            r.TagName,
-            r.TranslatedName,
-            ParseUtc(r.AddedAtUtc))).ToList();
+        var results = new List<PixivFavoriteTagRecord>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new PixivFavoriteTagRecord(
+                reader.GetString(0),
+                reader.GetNullableString(1),
+                ParseUtc(reader.GetNullableString(2))));
+        }
+
+        return results;
     }
 
     public async Task<IReadOnlySet<string>> GetFavoriteTagNamesAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var tags = await connection.QueryAsync<string>(new CommandDefinition(
-            "SELECT TagName FROM PixivFavoriteTags;",
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-        return new HashSet<string>(tags, StringComparer.OrdinalIgnoreCase);
+        await using var command = connection.CreateCommand("SELECT TagName FROM PixivFavoriteTags;");
+
+        var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            tags.Add(reader.GetString(0));
+        }
+
+        return tags;
     }
 
     public async Task<bool> IsTagFavoritedAsync(string tagName, CancellationToken cancellationToken = default)
@@ -208,11 +243,12 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
         }
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        int count = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-            "SELECT COUNT(1) FROM PixivFavoriteTags WHERE TagName = @TagName COLLATE NOCASE;",
-            new { TagName = tagName.Trim() },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-        return count > 0;
+        await using var command = connection.CreateCommand(
+            "SELECT COUNT(1) FROM PixivFavoriteTags WHERE TagName = @TagName COLLATE NOCASE;");
+        command.AddParam("@TagName", tagName.Trim());
+
+        object? scalar = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt64(scalar, CultureInfo.InvariantCulture) > 0;
     }
 
     public async Task AddFavoriteTagAsync(PixivFavoriteTagRecord record, CancellationToken cancellationToken = default)
@@ -226,21 +262,20 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
         }
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
+        await using var command = connection.CreateCommand(
             """
             INSERT INTO PixivFavoriteTags (TagName, TranslatedName, AddedAtUtc)
             VALUES (@TagName, @TranslatedName, @AddedAtUtc)
             ON CONFLICT(TagName) DO UPDATE SET
                 TranslatedName = COALESCE(excluded.TranslatedName, PixivFavoriteTags.TranslatedName),
                 AddedAtUtc = excluded.AddedAtUtc;
-            """,
-            new
-            {
-                TagName = normalized,
-                TranslatedName = string.IsNullOrWhiteSpace(record.TranslatedName) ? null : record.TranslatedName.Trim(),
-                AddedAtUtc = record.AddedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            """);
+
+        command.AddParam("@TagName", normalized);
+        command.AddParam("@TranslatedName", string.IsNullOrWhiteSpace(record.TranslatedName) ? null : record.TranslatedName.Trim());
+        command.AddParam("@AddedAtUtc", record.AddedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RemoveFavoriteTagAsync(string tagName, CancellationToken cancellationToken = default)
@@ -251,42 +286,14 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
         }
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM PixivFavoriteTags WHERE TagName = @TagName COLLATE NOCASE;",
-            new { TagName = tagName.Trim() },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            "DELETE FROM PixivFavoriteTags WHERE TagName = @TagName COLLATE NOCASE;");
+        command.AddParam("@TagName", tagName.Trim());
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static DateTimeOffset ParseUtc(string? text) =>
         DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset parsed)
             ? parsed
             : DateTimeOffset.UtcNow;
-
-    private sealed class SavedArtworkRow
-    {
-        public long ArtworkId { get; set; }
-        public string Title { get; set; } = string.Empty;
-        public long ArtistId { get; set; }
-        public string ArtistName { get; set; } = string.Empty;
-        public string ThumbnailUrl { get; set; } = string.Empty;
-        public int PageCount { get; set; }
-        public int XRestrict { get; set; }
-        public string SavedAtUtc { get; set; } = string.Empty;
-    }
-
-    private sealed class SavedArtistRow
-    {
-        public long ArtistId { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public string Account { get; set; } = string.Empty;
-        public string? AvatarUrl { get; set; }
-        public string SavedAtUtc { get; set; } = string.Empty;
-    }
-
-    private sealed class FavoriteTagRow
-    {
-        public string TagName { get; set; } = string.Empty;
-        public string? TranslatedName { get; set; }
-        public string AddedAtUtc { get; set; } = string.Empty;
-    }
 }

@@ -8,7 +8,7 @@ Miharu follows a strict **4-layer architecture** designed for fast offline perfo
 flowchart TD
     Desktop["Miharu.Desktop<br/>(Avalonia UI 12, MVVM, Design System)"]
     Engine["Miharu.ReadingEngine<br/>(UI-agnostic Reading Logic)"]
-    Infra["Miharu.Infrastructure<br/>(Scanner, CBZ/ZIP, SkiaSharp, SQLite/Dapper)"]
+    Infra["Miharu.Infrastructure<br/>(Scanner, CBZ/ZIP, SkiaSharp, SQLite)"]
     Core["Miharu.Core<br/>(Domain Models & Interfaces)"]
     CoreTests["Miharu.Core.Tests (xUnit v3)"]
     EngineTests["Miharu.ReadingEngine.Tests (xUnit v3)"]
@@ -45,13 +45,13 @@ flowchart TD
 - **Local Library Scanner:** Discovers series folders and supported archive files on disk.
 - **Archive & Metadata Pipeline:** Built-in `System.IO.Compression` (`CBZ`/`ZIP`) + `System.Xml.Linq` (`ComicInfo.xml`), strictly blocking path traversal (`../`) and enforcing decompression size limits against Zip Bombs.
 - **Image Pipeline:** Shared `SkiaSharp` (version-aligned with `Avalonia.Skia` 12.x) for off-thread decoding, thumbnailing, deterministic disposal, bounded LRU caching, and dominant cover color extraction.
-- **Persistence:** SQLite (`Microsoft.Data.Sqlite`) + `Dapper` micro-ORM for library indexing, metadata caching, and reading history, plus dedicated isolated Pixiv tables (`v004_PixivOnlineStorage`: `PixivSavedArtworks`, `PixivSavedArtists`, `PixivFavoriteTags`) managed by `SqlitePixivStorageRepository`.
+- **Persistence:** Direct `Microsoft.Data.Sqlite` (`SqliteCommand` + `SqliteDataReader`, WAL mode, zero reflection for Native AOT) for library indexing, metadata caching, and reading history, plus dedicated isolated Pixiv tables (`v004_PixivOnlineStorage`: `PixivSavedArtworks`, `PixivSavedArtists`, `PixivFavoriteTags`) managed by `SqlitePixivStorageRepository`.
 - **Online Pixiv Subsystem (`Miharu.Infrastructure/Pixiv/`):** Strictly decoupled from local scanning and offline library tables. Provides `PixivAuthService` (OAuth Refresh Token exchange with single-flight automatic access-token renewal), `PixivApiClient` (App API v1/v2 + public Web AJAX tag info endpoints), `PixivImageClient` (`i.pximg.net` Referer streaming), and `PixivOnlinePageProvider` / `PixivOnlineMangaSource` (`SourceType.Online`) feeding Miharu's GPU `ReaderCanvas` with zero local library writes.
 
 ### 4. `Miharu.Desktop`
-- Avalonia UI 12 desktop executable (`WinExe`) targeting Windows 10/11 (`win-x64`).
+- Avalonia UI 12 desktop executable (`WinExe`) compiled with **Native AOT** (`PublishAot=true`, `StripSymbols=true`, `OptimizationPreference=Speed`) targeting Windows 10/11 (`win-x64`).
 - **Zero-Theme Base:** No `Avalonia.Themes.Fluent`, `Fluent2`, `Simple`, `FluentAvalonia`, or `Material.Icons.Avalonia`. All control templates and tokens live under `src/Miharu.Desktop/DesignSystem/`.
-- MVVM presentation layer using `CommunityToolkit.Mvvm` with compiled bindings enabled (`AvaloniaUseCompiledBindingsByDefault=true`).
+- MVVM presentation layer using `CommunityToolkit.Mvvm` with compiled bindings enabled (`AvaloniaUseCompiledBindingsByDefault=true`), `System.Text.Json` source generation (`AppSettingsJsonContext`), and explicit compile-time `DataTemplate` mappings (zero reflection fallback).
 - Houses the Design System resource dictionaries (Light/Dark tokens, Internal Floating Glass styles, adaptive dynamic color services).
 - Renders manga pages using **zero-copy SkiaSharp leasing** via `ISkiaSharpApiLeaseFeature` inside a custom reader control.
 - Composition root wiring `Core`, `ReadingEngine`, and `Infrastructure`.
@@ -62,7 +62,7 @@ flowchart TD
 | :--- | :--- | :--- |
 | `tests/Miharu.Core.Tests` | xUnit v3 (`OutputType=Exe`) | Domain models, value invariants, core contracts. |
 | `tests/Miharu.ReadingEngine.Tests` | xUnit v3 (`OutputType=Exe`) | Spread pairing (RTL/LTR, cover offset, wide spreads), webtoon tiling/windowing, viewport fit math, ref-counted LRU cache & preload cancellation, reading session transitions. |
-| `tests/Miharu.Infrastructure.Tests` | xUnit v3 (`OutputType=Exe`) | Scanner, CBZ/ZIP extraction, `ComicInfo.xml` parsing, SkiaSharp pipeline, SQLite/Dapper repositories. |
+| `tests/Miharu.Infrastructure.Tests` | xUnit v3 (`OutputType=Exe`) | Scanner, CBZ/ZIP extraction, `ComicInfo.xml` parsing, SkiaSharp pipeline, direct `Microsoft.Data.Sqlite` repositories. |
 
 ## Extensibility Boundaries (v0.1.0 → v0.3.0 → v1.0.0)
 

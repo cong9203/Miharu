@@ -20,7 +20,8 @@ It is designed around a clean 4-layer architecture starting with a fast, local-f
 | MVVM | `CommunityToolkit.Mvvm` |
 | Imaging | `SkiaSharp` `3.119.4` (aligned with `Avalonia.Skia` `12.2.2`) |
 | Archives & Metadata | `System.IO.Compression`, `System.Xml.Linq` |
-| Database | SQLite (`Microsoft.Data.Sqlite` + `Dapper`, WAL mode) |
+| Database | SQLite (`Microsoft.Data.Sqlite`, direct typed commands, WAL mode) |
+| Packaging | .NET 11 Native AOT (`win-x64`) + `Velopack` |
 | Testing | xUnit v3 (`xunit.v3`) on Microsoft.Testing.Platform |
 
 ## Repository Layout
@@ -33,7 +34,7 @@ Miharu/
 ├── src/
 │   ├── Miharu.Core/                  # Domain models, theming & category helpers (zero UI/OS deps)
 │   ├── Miharu.ReadingEngine/         # UI-agnostic reading session, layout & LRU cache (refs Core only)
-│   ├── Miharu.Infrastructure/        # Scanner, CBZ/ZIP, ComicInfo, SkiaSharp, SQLite/Dapper
+│   ├── Miharu.Infrastructure/        # Scanner, CBZ/ZIP, ComicInfo, SkiaSharp, direct SQLite
 │   └── Miharu.Desktop/               # Avalonia UI 12 desktop application, DesignSystem & ReaderCanvas
 └── tests/
     ├── Miharu.Core.Tests/            # xUnit v3 tests for Miharu.Core
@@ -63,8 +64,8 @@ dotnet test --solution Miharu.slnx -c Release
 # Launch the desktop application
 dotnet run --project src/Miharu.Desktop -c Release
 
-# Publish Release build for win-x64
-dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 --self-contained false
+# Publish Native AOT Release build for win-x64
+dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64
 ```
 
 ## Documentation

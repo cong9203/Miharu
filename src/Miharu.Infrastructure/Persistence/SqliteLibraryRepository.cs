@@ -1,5 +1,4 @@
 using System.Globalization;
-using Dapper;
 using Microsoft.Data.Sqlite;
 using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
@@ -7,11 +6,26 @@ using Miharu.Core.Models;
 namespace Miharu.Infrastructure.Persistence;
 
 /// <summary>
-/// Dapper-backed SQLite implementation of <see cref="ILibraryRepository"/> using parameterized queries
-/// and explicit internal row DTOs to keep <c>Miharu.Core</c> records immutable and free of global type handlers.
+/// Direct <c>Microsoft.Data.Sqlite</c> implementation of <see cref="ILibraryRepository"/> using
+/// parameterized commands and explicit typed <see cref="SqliteDataReader"/> mappers with zero
+/// reflection or runtime code generation for Native AOT compatibility.
 /// </summary>
 public sealed class SqliteLibraryRepository : ILibraryRepository
 {
+    private const string SeriesColumns = """
+        Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
+        Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
+        CoverPath, DominantColorHex,
+        IsFavorite, PreferredReadingMode, PreferredReadingDirection,
+        CreatedAtUtc, UpdatedAtUtc
+        """;
+
+    private const string ChapterColumns = """
+        Id, SeriesId, SourceType, ExternalId, Title, VolumeName, VolumeNumber,
+        ChapterNumber, SortKey, StorageType, SourcePath, PageCount, FileSizeBytes,
+        FileModifiedAtUtc, Summary, Writer, Penciller, Tags, CreatedAtUtc, UpdatedAtUtc
+        """;
+
     private readonly SqliteConnectionFactory _connectionFactory;
 
     public SqliteLibraryRepository(SqliteConnectionFactory connectionFactory)
@@ -25,7 +39,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         ArgumentNullException.ThrowIfNull(root);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            """
             INSERT INTO LibraryRoots (Id, Name, Path, SourceType, CreatedAtUtc, LastScannedAtUtc)
             VALUES (@Id, @Name, @Path, @SourceType, @CreatedAtUtc, @LastScannedAtUtc)
             ON CONFLICT(Path) DO UPDATE SET
@@ -36,77 +51,77 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             SELECT Id, Name, Path, SourceType, CreatedAtUtc, LastScannedAtUtc
             FROM LibraryRoots
             WHERE Path = @Path;
-            """;
+            """);
 
-        var row = await connection.QuerySingleAsync<LibraryRootRow>(new CommandDefinition(
-            sql,
-            new
-            {
-                Id = FormatGuid(root.Id),
-                root.Name,
-                root.Path,
-                SourceType = (int)root.SourceType,
-                CreatedAtUtc = FormatTimestamp(root.CreatedAtUtc),
-                LastScannedAtUtc = FormatNullableTimestamp(root.LastScannedAtUtc)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        command.AddParam("@Id", FormatGuid(root.Id));
+        command.AddParam("@Name", root.Name);
+        command.AddParam("@Path", root.Path);
+        command.AddParam("@SourceType", (int)root.SourceType);
+        command.AddParam("@CreatedAtUtc", FormatTimestamp(root.CreatedAtUtc));
+        command.AddParam("@LastScannedAtUtc", FormatNullableTimestamp(root.LastScannedAtUtc));
 
-        return row.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException($"Failed to read back upserted library root '{root.Path}'.");
+        }
+
+        return ReadLibraryRoot(reader);
     }
 
     public async Task<LibraryRoot?> GetLibraryRootByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            """
             SELECT Id, Name, Path, SourceType, CreatedAtUtc, LastScannedAtUtc
             FROM LibraryRoots
             WHERE Id = @Id;
-            """;
+            """);
+        command.AddParam("@Id", FormatGuid(id));
 
-        var row = await connection.QuerySingleOrDefaultAsync<LibraryRootRow>(new CommandDefinition(
-            sql,
-            new { Id = FormatGuid(id) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-
-        return row?.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadLibraryRoot(reader)
+            : null;
     }
 
     public async Task<IReadOnlyList<LibraryRoot>> GetLibraryRootsAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            """
             SELECT Id, Name, Path, SourceType, CreatedAtUtc, LastScannedAtUtc
             FROM LibraryRoots
             ORDER BY Name COLLATE NOCASE ASC;
-            """;
+            """);
 
-        var rows = await connection.QueryAsync<LibraryRootRow>(new CommandDefinition(
-            sql,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        var results = new List<LibraryRoot>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadLibraryRoot(reader));
+        }
 
-        return rows.Select(static r => r.ToDomain()).ToList();
+        return results;
     }
 
     public async Task DeleteLibraryRootAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM LibraryRoots WHERE Id = @Id;",
-            new { Id = FormatGuid(id) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        await using var command = connection.CreateCommand("DELETE FROM LibraryRoots WHERE Id = @Id;");
+        command.AddParam("@Id", FormatGuid(id));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task UpdateLibraryRootLastScannedAsync(Guid id, DateTimeOffset scannedAtUtc, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "UPDATE LibraryRoots SET LastScannedAtUtc = @LastScannedAtUtc WHERE Id = @Id;",
-            new
-            {
-                Id = FormatGuid(id),
-                LastScannedAtUtc = FormatTimestamp(scannedAtUtc)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            "UPDATE LibraryRoots SET LastScannedAtUtc = @LastScannedAtUtc WHERE Id = @Id;");
+        command.AddParam("@Id", FormatGuid(id));
+        command.AddParam("@LastScannedAtUtc", FormatTimestamp(scannedAtUtc));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<Series> UpsertSeriesAsync(Series series, CancellationToken cancellationToken = default)
@@ -114,13 +129,10 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         ArgumentNullException.ThrowIfNull(series);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             INSERT INTO Series (
-                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
-                CoverPath, DominantColorHex,
-                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
-                CreatedAtUtc, UpdatedAtUtc
+                {SeriesColumns}
             )
             VALUES (
                 @Id, @LibraryRootId, @SourceType, @ExternalId, @Title, @SortTitle,
@@ -145,64 +157,56 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 UpdatedAtUtc = excluded.UpdatedAtUtc;
 
             SELECT
-                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
-                CoverPath, DominantColorHex,
-                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
-                CreatedAtUtc, UpdatedAtUtc
+                {SeriesColumns}
             FROM Series
             WHERE LibraryRootId = @LibraryRootId AND ExternalId = @ExternalId;
-            """;
+            """);
 
-        var row = await connection.QuerySingleAsync<SeriesRow>(new CommandDefinition(
-            sql,
-            new
-            {
-                Id = FormatGuid(series.Id),
-                LibraryRootId = FormatGuid(series.LibraryRootId),
-                SourceType = (int)series.SourceType,
-                series.ExternalId,
-                series.Title,
-                series.SortTitle,
-                series.Author,
-                series.SeriesName,
-                series.Tags,
-                series.Year,
-                series.Characters,
-                IsMetadataUserEdited = series.IsMetadataUserEdited ? 1 : 0,
-                series.CoverPath,
-                series.DominantColorHex,
-                IsFavorite = series.IsFavorite ? 1 : 0,
-                PreferredReadingMode = (int?)series.PreferredReadingMode,
-                PreferredReadingDirection = (int?)series.PreferredReadingDirection,
-                CreatedAtUtc = FormatTimestamp(series.CreatedAtUtc),
-                UpdatedAtUtc = FormatTimestamp(series.UpdatedAtUtc)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        command.AddParam("@Id", FormatGuid(series.Id));
+        command.AddParam("@LibraryRootId", FormatGuid(series.LibraryRootId));
+        command.AddParam("@SourceType", (int)series.SourceType);
+        command.AddParam("@ExternalId", series.ExternalId);
+        command.AddParam("@Title", series.Title);
+        command.AddParam("@SortTitle", series.SortTitle);
+        command.AddParam("@Author", series.Author);
+        command.AddParam("@SeriesName", series.SeriesName);
+        command.AddParam("@Tags", series.Tags);
+        command.AddParam("@Year", series.Year);
+        command.AddParam("@Characters", series.Characters);
+        command.AddParam("@IsMetadataUserEdited", series.IsMetadataUserEdited ? 1 : 0);
+        command.AddParam("@CoverPath", series.CoverPath);
+        command.AddParam("@DominantColorHex", series.DominantColorHex);
+        command.AddParam("@IsFavorite", series.IsFavorite ? 1 : 0);
+        command.AddParam("@PreferredReadingMode", series.PreferredReadingMode is null ? null : (int)series.PreferredReadingMode.Value);
+        command.AddParam("@PreferredReadingDirection", series.PreferredReadingDirection is null ? null : (int)series.PreferredReadingDirection.Value);
+        command.AddParam("@CreatedAtUtc", FormatTimestamp(series.CreatedAtUtc));
+        command.AddParam("@UpdatedAtUtc", FormatTimestamp(series.UpdatedAtUtc));
 
-        return row.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException($"Failed to read back upserted series '{series.ExternalId}'.");
+        }
+
+        return ReadSeries(reader);
     }
 
     public async Task<Series?> GetSeriesByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             SELECT
-                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
-                CoverPath, DominantColorHex,
-                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
-                CreatedAtUtc, UpdatedAtUtc
+                {SeriesColumns}
             FROM Series
             WHERE Id = @Id;
-            """;
+            """);
+        command.AddParam("@Id", FormatGuid(id));
 
-        var row = await connection.QuerySingleOrDefaultAsync<SeriesRow>(new CommandDefinition(
-            sql,
-            new { Id = FormatGuid(id) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-
-        return row?.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadSeries(reader)
+            : null;
     }
 
     public async Task<Series?> GetSeriesByExternalIdAsync(Guid libraryRootId, string externalId, CancellationToken cancellationToken = default)
@@ -210,133 +214,120 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         ArgumentException.ThrowIfNullOrWhiteSpace(externalId);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             SELECT
-                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
-                CoverPath, DominantColorHex,
-                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
-                CreatedAtUtc, UpdatedAtUtc
+                {SeriesColumns}
             FROM Series
             WHERE LibraryRootId = @LibraryRootId AND ExternalId = @ExternalId;
-            """;
+            """);
+        command.AddParam("@LibraryRootId", FormatGuid(libraryRootId));
+        command.AddParam("@ExternalId", externalId);
 
-        var row = await connection.QuerySingleOrDefaultAsync<SeriesRow>(new CommandDefinition(
-            sql,
-            new
-            {
-                LibraryRootId = FormatGuid(libraryRootId),
-                ExternalId = externalId
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-
-        return row?.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadSeries(reader)
+            : null;
     }
 
     public async Task<IReadOnlyList<Series>> GetAllSeriesAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             SELECT
-                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
-                CoverPath, DominantColorHex,
-                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
-                CreatedAtUtc, UpdatedAtUtc
+                {SeriesColumns}
             FROM Series
             ORDER BY SortTitle COLLATE NOCASE ASC, Title COLLATE NOCASE ASC;
-            """;
+            """);
 
-        var rows = await connection.QueryAsync<SeriesRow>(new CommandDefinition(
-            sql,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        var results = new List<Series>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadSeries(reader));
+        }
 
-        return rows.Select(static r => r.ToDomain()).ToList();
+        return results;
     }
 
     public async Task<IReadOnlyList<Series>> GetSeriesByRootAsync(Guid libraryRootId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             SELECT
-                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
-                CoverPath, DominantColorHex,
-                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
-                CreatedAtUtc, UpdatedAtUtc
+                {SeriesColumns}
             FROM Series
             WHERE LibraryRootId = @LibraryRootId
             ORDER BY SortTitle COLLATE NOCASE ASC, Title COLLATE NOCASE ASC;
-            """;
+            """);
+        command.AddParam("@LibraryRootId", FormatGuid(libraryRootId));
 
-        var rows = await connection.QueryAsync<SeriesRow>(new CommandDefinition(
-            sql,
-            new { LibraryRootId = FormatGuid(libraryRootId) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        var results = new List<Series>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadSeries(reader));
+        }
 
-        return rows.Select(static r => r.ToDomain()).ToList();
+        return results;
     }
 
     public async Task<IReadOnlyList<Series>> GetFavoriteSeriesAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             SELECT
-                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
-                CoverPath, DominantColorHex,
-                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
-                CreatedAtUtc, UpdatedAtUtc
+                {SeriesColumns}
             FROM Series
             WHERE IsFavorite = 1
             ORDER BY SortTitle COLLATE NOCASE ASC, Title COLLATE NOCASE ASC;
-            """;
+            """);
 
-        var rows = await connection.QueryAsync<SeriesRow>(new CommandDefinition(
-            sql,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        var results = new List<Series>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadSeries(reader));
+        }
 
-        return rows.Select(static r => r.ToDomain()).ToList();
+        return results;
     }
 
     public async Task SetSeriesFavoriteAsync(Guid seriesId, bool isFavorite, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
+        await using var command = connection.CreateCommand(
             """
             UPDATE Series
             SET IsFavorite = @IsFavorite,
                 UpdatedAtUtc = @UpdatedAtUtc
             WHERE Id = @Id;
-            """,
-            new
-            {
-                Id = FormatGuid(seriesId),
-                IsFavorite = isFavorite ? 1 : 0,
-                UpdatedAtUtc = FormatTimestamp(updatedAtUtc)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            """);
+        command.AddParam("@Id", FormatGuid(seriesId));
+        command.AddParam("@IsFavorite", isFavorite ? 1 : 0);
+        command.AddParam("@UpdatedAtUtc", FormatTimestamp(updatedAtUtc));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task UpdateSeriesCoverAsync(Guid seriesId, string? coverPath, string? dominantColorHex, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
+        await using var command = connection.CreateCommand(
             """
             UPDATE Series
             SET CoverPath = @CoverPath,
                 DominantColorHex = @DominantColorHex,
                 UpdatedAtUtc = @UpdatedAtUtc
             WHERE Id = @Id;
-            """,
-            new
-            {
-                Id = FormatGuid(seriesId),
-                CoverPath = coverPath,
-                DominantColorHex = dominantColorHex,
-                UpdatedAtUtc = FormatTimestamp(updatedAtUtc)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+            """);
+        command.AddParam("@Id", FormatGuid(seriesId));
+        command.AddParam("@CoverPath", coverPath);
+        command.AddParam("@DominantColorHex", dominantColorHex);
+        command.AddParam("@UpdatedAtUtc", FormatTimestamp(updatedAtUtc));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<Series?> UpdateSeriesMetadataAsync(
@@ -350,7 +341,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
 
         string normalizedTitle = metadata.Title.Trim();
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             UPDATE Series
             SET Title = @Title,
                 SortTitle = @SortTitle,
@@ -364,42 +356,34 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             WHERE Id = @Id;
 
             SELECT
-                Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
-                CoverPath, DominantColorHex,
-                IsFavorite, PreferredReadingMode, PreferredReadingDirection,
-                CreatedAtUtc, UpdatedAtUtc
+                {SeriesColumns}
             FROM Series
             WHERE Id = @Id;
-            """;
+            """);
 
-        var row = await connection.QuerySingleOrDefaultAsync<SeriesRow>(new CommandDefinition(
-            sql,
-            new
-            {
-                Id = FormatGuid(seriesId),
-                Title = normalizedTitle,
-                SortTitle = normalizedTitle,
-                Author = NormalizeOptional(metadata.Author),
-                SeriesName = NormalizeOptional(metadata.SeriesName),
-                metadata.Year,
-                Tags = NormalizeOptional(metadata.Tags),
-                Characters = NormalizeOptional(metadata.Characters),
-                IsMetadataUserEdited = metadata.IsMetadataUserEdited ? 1 : 0,
-                UpdatedAtUtc = FormatTimestamp(updatedAtUtc)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        command.AddParam("@Id", FormatGuid(seriesId));
+        command.AddParam("@Title", normalizedTitle);
+        command.AddParam("@SortTitle", normalizedTitle);
+        command.AddParam("@Author", NormalizeOptional(metadata.Author));
+        command.AddParam("@SeriesName", NormalizeOptional(metadata.SeriesName));
+        command.AddParam("@Year", metadata.Year);
+        command.AddParam("@Tags", NormalizeOptional(metadata.Tags));
+        command.AddParam("@Characters", NormalizeOptional(metadata.Characters));
+        command.AddParam("@IsMetadataUserEdited", metadata.IsMetadataUserEdited ? 1 : 0);
+        command.AddParam("@UpdatedAtUtc", FormatTimestamp(updatedAtUtc));
 
-        return row?.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadSeries(reader)
+            : null;
     }
 
     public async Task DeleteSeriesAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM Series WHERE Id = @Id;",
-            new { Id = FormatGuid(id) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        await using var command = connection.CreateCommand("DELETE FROM Series WHERE Id = @Id;");
+        command.AddParam("@Id", FormatGuid(id));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<Chapter> UpsertChapterAsync(Chapter chapter, CancellationToken cancellationToken = default)
@@ -407,11 +391,10 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         ArgumentNullException.ThrowIfNull(chapter);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             INSERT INTO Chapters (
-                Id, SeriesId, SourceType, ExternalId, Title, VolumeName, VolumeNumber,
-                ChapterNumber, SortKey, StorageType, SourcePath, PageCount, FileSizeBytes,
-                FileModifiedAtUtc, Summary, Writer, Penciller, Tags, CreatedAtUtc, UpdatedAtUtc
+                {ChapterColumns}
             )
             VALUES (
                 @Id, @SeriesId, @SourceType, @ExternalId, @Title, @VolumeName, @VolumeNumber,
@@ -437,61 +420,57 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 UpdatedAtUtc = excluded.UpdatedAtUtc;
 
             SELECT
-                Id, SeriesId, SourceType, ExternalId, Title, VolumeName, VolumeNumber,
-                ChapterNumber, SortKey, StorageType, SourcePath, PageCount, FileSizeBytes,
-                FileModifiedAtUtc, Summary, Writer, Penciller, Tags, CreatedAtUtc, UpdatedAtUtc
+                {ChapterColumns}
             FROM Chapters
             WHERE SeriesId = @SeriesId AND ExternalId = @ExternalId;
-            """;
+            """);
 
-        var row = await connection.QuerySingleAsync<ChapterRow>(new CommandDefinition(
-            sql,
-            new
-            {
-                Id = FormatGuid(chapter.Id),
-                SeriesId = FormatGuid(chapter.SeriesId),
-                SourceType = (int)chapter.SourceType,
-                chapter.ExternalId,
-                chapter.Title,
-                chapter.VolumeName,
-                chapter.VolumeNumber,
-                chapter.ChapterNumber,
-                chapter.SortKey,
-                StorageType = (int)chapter.StorageType,
-                chapter.SourcePath,
-                chapter.PageCount,
-                chapter.FileSizeBytes,
-                FileModifiedAtUtc = FormatTimestamp(chapter.FileModifiedAtUtc),
-                chapter.Summary,
-                chapter.Writer,
-                chapter.Penciller,
-                chapter.Tags,
-                CreatedAtUtc = FormatTimestamp(chapter.CreatedAtUtc),
-                UpdatedAtUtc = FormatTimestamp(chapter.UpdatedAtUtc)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        command.AddParam("@Id", FormatGuid(chapter.Id));
+        command.AddParam("@SeriesId", FormatGuid(chapter.SeriesId));
+        command.AddParam("@SourceType", (int)chapter.SourceType);
+        command.AddParam("@ExternalId", chapter.ExternalId);
+        command.AddParam("@Title", chapter.Title);
+        command.AddParam("@VolumeName", chapter.VolumeName);
+        command.AddParam("@VolumeNumber", chapter.VolumeNumber);
+        command.AddParam("@ChapterNumber", chapter.ChapterNumber);
+        command.AddParam("@SortKey", chapter.SortKey);
+        command.AddParam("@StorageType", (int)chapter.StorageType);
+        command.AddParam("@SourcePath", chapter.SourcePath);
+        command.AddParam("@PageCount", chapter.PageCount);
+        command.AddParam("@FileSizeBytes", chapter.FileSizeBytes);
+        command.AddParam("@FileModifiedAtUtc", FormatTimestamp(chapter.FileModifiedAtUtc));
+        command.AddParam("@Summary", chapter.Summary);
+        command.AddParam("@Writer", chapter.Writer);
+        command.AddParam("@Penciller", chapter.Penciller);
+        command.AddParam("@Tags", chapter.Tags);
+        command.AddParam("@CreatedAtUtc", FormatTimestamp(chapter.CreatedAtUtc));
+        command.AddParam("@UpdatedAtUtc", FormatTimestamp(chapter.UpdatedAtUtc));
 
-        return row.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException($"Failed to read back upserted chapter '{chapter.ExternalId}'.");
+        }
+
+        return ReadChapter(reader);
     }
 
     public async Task<Chapter?> GetChapterByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             SELECT
-                Id, SeriesId, SourceType, ExternalId, Title, VolumeName, VolumeNumber,
-                ChapterNumber, SortKey, StorageType, SourcePath, PageCount, FileSizeBytes,
-                FileModifiedAtUtc, Summary, Writer, Penciller, Tags, CreatedAtUtc, UpdatedAtUtc
+                {ChapterColumns}
             FROM Chapters
             WHERE Id = @Id;
-            """;
+            """);
+        command.AddParam("@Id", FormatGuid(id));
 
-        var row = await connection.QuerySingleOrDefaultAsync<ChapterRow>(new CommandDefinition(
-            sql,
-            new { Id = FormatGuid(id) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-
-        return row?.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadChapter(reader)
+            : null;
     }
 
     public async Task<Chapter?> GetChapterByExternalIdAsync(Guid seriesId, string externalId, CancellationToken cancellationToken = default)
@@ -499,35 +478,29 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         ArgumentException.ThrowIfNullOrWhiteSpace(externalId);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             SELECT
-                Id, SeriesId, SourceType, ExternalId, Title, VolumeName, VolumeNumber,
-                ChapterNumber, SortKey, StorageType, SourcePath, PageCount, FileSizeBytes,
-                FileModifiedAtUtc, Summary, Writer, Penciller, Tags, CreatedAtUtc, UpdatedAtUtc
+                {ChapterColumns}
             FROM Chapters
             WHERE SeriesId = @SeriesId AND ExternalId = @ExternalId;
-            """;
+            """);
+        command.AddParam("@SeriesId", FormatGuid(seriesId));
+        command.AddParam("@ExternalId", externalId);
 
-        var row = await connection.QuerySingleOrDefaultAsync<ChapterRow>(new CommandDefinition(
-            sql,
-            new
-            {
-                SeriesId = FormatGuid(seriesId),
-                ExternalId = externalId
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-
-        return row?.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadChapter(reader)
+            : null;
     }
 
     public async Task<IReadOnlyList<Chapter>> GetChaptersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            $"""
             SELECT
-                Id, SeriesId, SourceType, ExternalId, Title, VolumeName, VolumeNumber,
-                ChapterNumber, SortKey, StorageType, SourcePath, PageCount, FileSizeBytes,
-                FileModifiedAtUtc, Summary, Writer, Penciller, Tags, CreatedAtUtc, UpdatedAtUtc
+                {ChapterColumns}
             FROM Chapters
             WHERE SeriesId = @SeriesId
             ORDER BY
@@ -536,23 +509,25 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 CASE WHEN ChapterNumber IS NULL THEN 1 ELSE 0 END ASC,
                 ChapterNumber ASC,
                 SortKey COLLATE NOCASE ASC;
-            """;
+            """);
+        command.AddParam("@SeriesId", FormatGuid(seriesId));
 
-        var rows = await connection.QueryAsync<ChapterRow>(new CommandDefinition(
-            sql,
-            new { SeriesId = FormatGuid(seriesId) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        var results = new List<Chapter>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadChapter(reader));
+        }
 
-        return rows.Select(static r => r.ToDomain()).ToList();
+        return results;
     }
 
     public async Task DeleteChapterAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM Chapters WHERE Id = @Id;",
-            new { Id = FormatGuid(id) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        await using var command = connection.CreateCommand("DELETE FROM Chapters WHERE Id = @Id;");
+        command.AddParam("@Id", FormatGuid(id));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task UpsertReadingProgressAsync(ReadingProgress progress, CancellationToken cancellationToken = default)
@@ -560,7 +535,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         ArgumentNullException.ThrowIfNull(progress);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            """
             INSERT INTO ReadingProgress (
                 ChapterId, SeriesId, CurrentPageIndex, TotalPages,
                 IsCompleted, ReadingMode, ReadingDirection, LastReadAtUtc
@@ -577,70 +553,69 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 ReadingMode = excluded.ReadingMode,
                 ReadingDirection = excluded.ReadingDirection,
                 LastReadAtUtc = excluded.LastReadAtUtc;
-            """;
+            """);
 
-        await connection.ExecuteAsync(new CommandDefinition(
-            sql,
-            new
-            {
-                ChapterId = FormatGuid(progress.ChapterId),
-                SeriesId = FormatGuid(progress.SeriesId),
-                progress.CurrentPageIndex,
-                progress.TotalPages,
-                IsCompleted = progress.IsCompleted ? 1 : 0,
-                ReadingMode = (int)progress.ReadingMode,
-                ReadingDirection = (int)progress.ReadingDirection,
-                LastReadAtUtc = FormatTimestamp(progress.LastReadAtUtc)
-            },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        command.AddParam("@ChapterId", FormatGuid(progress.ChapterId));
+        command.AddParam("@SeriesId", FormatGuid(progress.SeriesId));
+        command.AddParam("@CurrentPageIndex", progress.CurrentPageIndex);
+        command.AddParam("@TotalPages", progress.TotalPages);
+        command.AddParam("@IsCompleted", progress.IsCompleted ? 1 : 0);
+        command.AddParam("@ReadingMode", (int)progress.ReadingMode);
+        command.AddParam("@ReadingDirection", (int)progress.ReadingDirection);
+        command.AddParam("@LastReadAtUtc", FormatTimestamp(progress.LastReadAtUtc));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ReadingProgress?> GetReadingProgressAsync(Guid chapterId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            """
             SELECT
                 ChapterId, SeriesId, CurrentPageIndex, TotalPages,
                 IsCompleted, ReadingMode, ReadingDirection, LastReadAtUtc
             FROM ReadingProgress
             WHERE ChapterId = @ChapterId;
-            """;
+            """);
+        command.AddParam("@ChapterId", FormatGuid(chapterId));
 
-        var row = await connection.QuerySingleOrDefaultAsync<ReadingProgressRow>(new CommandDefinition(
-            sql,
-            new { ChapterId = FormatGuid(chapterId) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
-
-        return row?.ToDomain();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? ReadReadingProgress(reader)
+            : null;
     }
 
     public async Task<IReadOnlyList<ReadingProgress>> GetReadingProgressBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            """
             SELECT
                 ChapterId, SeriesId, CurrentPageIndex, TotalPages,
                 IsCompleted, ReadingMode, ReadingDirection, LastReadAtUtc
             FROM ReadingProgress
             WHERE SeriesId = @SeriesId
             ORDER BY LastReadAtUtc DESC;
-            """;
+            """);
+        command.AddParam("@SeriesId", FormatGuid(seriesId));
 
-        var rows = await connection.QueryAsync<ReadingProgressRow>(new CommandDefinition(
-            sql,
-            new { SeriesId = FormatGuid(seriesId) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        var results = new List<ReadingProgress>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadReadingProgress(reader));
+        }
 
-        return rows.Select(static r => r.ToDomain()).ToList();
+        return results;
     }
 
     public async Task DeleteReadingProgressAsync(Guid chapterId, CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await connection.ExecuteAsync(new CommandDefinition(
-            "DELETE FROM ReadingProgress WHERE ChapterId = @ChapterId;",
-            new { ChapterId = FormatGuid(chapterId) },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        await using var command = connection.CreateCommand("DELETE FROM ReadingProgress WHERE ChapterId = @ChapterId;");
+        command.AddParam("@ChapterId", FormatGuid(chapterId));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<ContinueReadingItem>> GetContinueReadingAsync(int limit = 20, CancellationToken cancellationToken = default)
@@ -651,7 +626,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         }
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            """
             WITH RankedProgress AS (
                 SELECT
                     ChapterId,
@@ -669,75 +645,82 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 FROM ReadingProgress
             )
             SELECT
-                s.Id AS S_Id,
-                s.LibraryRootId AS S_LibraryRootId,
-                s.SourceType AS S_SourceType,
-                s.ExternalId AS S_ExternalId,
-                s.Title AS S_Title,
-                s.SortTitle AS S_SortTitle,
-                s.Author AS S_Author,
-                s.SeriesName AS S_SeriesName,
-                s.Tags AS S_Tags,
-                s.Year AS S_Year,
-                s.Characters AS S_Characters,
-                s.IsMetadataUserEdited AS S_IsMetadataUserEdited,
-                s.CoverPath AS S_CoverPath,
-                s.DominantColorHex AS S_DominantColorHex,
-                s.IsFavorite AS S_IsFavorite,
-                s.PreferredReadingMode AS S_PreferredReadingMode,
-                s.PreferredReadingDirection AS S_PreferredReadingDirection,
-                s.CreatedAtUtc AS S_CreatedAtUtc,
-                s.UpdatedAtUtc AS S_UpdatedAtUtc,
+                s.Id,
+                s.LibraryRootId,
+                s.SourceType,
+                s.ExternalId,
+                s.Title,
+                s.SortTitle,
+                s.Author,
+                s.SeriesName,
+                s.Tags,
+                s.Year,
+                s.Characters,
+                s.IsMetadataUserEdited,
+                s.CoverPath,
+                s.DominantColorHex,
+                s.IsFavorite,
+                s.PreferredReadingMode,
+                s.PreferredReadingDirection,
+                s.CreatedAtUtc,
+                s.UpdatedAtUtc,
 
-                c.Id AS C_Id,
-                c.SeriesId AS C_SeriesId,
-                c.SourceType AS C_SourceType,
-                c.ExternalId AS C_ExternalId,
-                c.Title AS C_Title,
-                c.VolumeName AS C_VolumeName,
-                c.VolumeNumber AS C_VolumeNumber,
-                c.ChapterNumber AS C_ChapterNumber,
-                c.SortKey AS C_SortKey,
-                c.StorageType AS C_StorageType,
-                c.SourcePath AS C_SourcePath,
-                c.PageCount AS C_PageCount,
-                c.FileSizeBytes AS C_FileSizeBytes,
-                c.FileModifiedAtUtc AS C_FileModifiedAtUtc,
-                c.Summary AS C_Summary,
-                c.Writer AS C_Writer,
-                c.Penciller AS C_Penciller,
-                c.Tags AS C_Tags,
-                c.CreatedAtUtc AS C_CreatedAtUtc,
-                c.UpdatedAtUtc AS C_UpdatedAtUtc,
+                c.Id,
+                c.SeriesId,
+                c.SourceType,
+                c.ExternalId,
+                c.Title,
+                c.VolumeName,
+                c.VolumeNumber,
+                c.ChapterNumber,
+                c.SortKey,
+                c.StorageType,
+                c.SourcePath,
+                c.PageCount,
+                c.FileSizeBytes,
+                c.FileModifiedAtUtc,
+                c.Summary,
+                c.Writer,
+                c.Penciller,
+                c.Tags,
+                c.CreatedAtUtc,
+                c.UpdatedAtUtc,
 
-                rp.ChapterId AS P_ChapterId,
-                rp.SeriesId AS P_SeriesId,
-                rp.CurrentPageIndex AS P_CurrentPageIndex,
-                rp.TotalPages AS P_TotalPages,
-                rp.IsCompleted AS P_IsCompleted,
-                rp.ReadingMode AS P_ReadingMode,
-                rp.ReadingDirection AS P_ReadingDirection,
-                rp.LastReadAtUtc AS P_LastReadAtUtc
+                rp.ChapterId,
+                rp.SeriesId,
+                rp.CurrentPageIndex,
+                rp.TotalPages,
+                rp.IsCompleted,
+                rp.ReadingMode,
+                rp.ReadingDirection,
+                rp.LastReadAtUtc
             FROM RankedProgress rp
             INNER JOIN Series s ON s.Id = rp.SeriesId
             INNER JOIN Chapters c ON c.Id = rp.ChapterId
             WHERE rp.RowNum = 1
             ORDER BY rp.LastReadAtUtc DESC
             LIMIT @Limit;
-            """;
+            """);
+        command.AddParam("@Limit", limit);
 
-        var rows = await connection.QueryAsync<ContinueReadingRow>(new CommandDefinition(
-            sql,
-            new { Limit = limit },
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        var results = new List<ContinueReadingItem>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new ContinueReadingItem(
+                ReadSeries(reader, offset: 0),
+                ReadChapter(reader, offset: 19),
+                ReadReadingProgress(reader, offset: 39)));
+        }
 
-        return rows.Select(static r => r.ToDomain()).ToList();
+        return results;
     }
 
     public async Task<IReadOnlyList<SeriesProgressSummary>> GetSeriesProgressSummariesAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        const string sql = """
+        await using var command = connection.CreateCommand(
+            """
             SELECT
                 s.Id AS SeriesId,
                 COUNT(c.Id) AS TotalChapters,
@@ -747,14 +730,89 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             LEFT JOIN Chapters c ON c.SeriesId = s.Id
             LEFT JOIN ReadingProgress rp ON rp.ChapterId = c.Id
             GROUP BY s.Id;
-            """;
+            """);
 
-        var rows = await connection.QueryAsync<SeriesProgressSummaryRow>(new CommandDefinition(
-            sql,
-            cancellationToken: cancellationToken)).ConfigureAwait(false);
+        var results = new List<SeriesProgressSummary>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(new SeriesProgressSummary(
+                ParseGuid(reader.GetString(0)),
+                (int)reader.GetInt64(1),
+                (int)reader.GetInt64(2),
+                ParseNullableTimestamp(reader.GetNullableString(3))));
+        }
 
-        return rows.Select(static r => r.ToDomain()).ToList();
+        return results;
     }
+
+    private static LibraryRoot ReadLibraryRoot(SqliteDataReader reader) => new(
+        ParseGuid(reader.GetString(0)),
+        reader.GetString(1),
+        reader.GetString(2),
+        (SourceType)reader.GetInt64(3),
+        ParseTimestamp(reader.GetString(4)),
+        ParseNullableTimestamp(reader.GetNullableString(5)));
+
+    private static Series ReadSeries(SqliteDataReader reader, int offset = 0)
+    {
+        long? year = reader.GetNullableInt64(offset + 9);
+        long? preferredReadingMode = reader.GetNullableInt64(offset + 15);
+        long? preferredReadingDirection = reader.GetNullableInt64(offset + 16);
+
+        return new Series(
+            ParseGuid(reader.GetString(offset + 0)),
+            ParseGuid(reader.GetString(offset + 1)),
+            (SourceType)reader.GetInt64(offset + 2),
+            reader.GetString(offset + 3),
+            reader.GetString(offset + 4),
+            reader.GetString(offset + 5),
+            reader.GetNullableString(offset + 6),
+            reader.GetNullableString(offset + 8),
+            reader.GetNullableString(offset + 12),
+            reader.GetNullableString(offset + 13),
+            reader.GetInt64(offset + 14) != 0,
+            preferredReadingMode is null ? null : (ReadingMode)preferredReadingMode.Value,
+            preferredReadingDirection is null ? null : (ReadingDirection)preferredReadingDirection.Value,
+            ParseTimestamp(reader.GetString(offset + 17)),
+            ParseTimestamp(reader.GetString(offset + 18)),
+            year is null ? null : (int)year.Value,
+            reader.GetNullableString(offset + 10),
+            reader.GetInt64(offset + 11) != 0,
+            reader.GetNullableString(offset + 7));
+    }
+
+    private static Chapter ReadChapter(SqliteDataReader reader, int offset = 0) => new(
+        ParseGuid(reader.GetString(offset + 0)),
+        ParseGuid(reader.GetString(offset + 1)),
+        (SourceType)reader.GetInt64(offset + 2),
+        reader.GetString(offset + 3),
+        reader.GetString(offset + 4),
+        reader.GetNullableString(offset + 5),
+        reader.GetNullableDouble(offset + 6),
+        reader.GetNullableDouble(offset + 7),
+        reader.GetString(offset + 8),
+        (ChapterStorageType)reader.GetInt64(offset + 9),
+        reader.GetString(offset + 10),
+        (int)reader.GetInt64(offset + 11),
+        reader.GetInt64(offset + 12),
+        ParseTimestamp(reader.GetString(offset + 13)),
+        reader.GetNullableString(offset + 14),
+        reader.GetNullableString(offset + 15),
+        reader.GetNullableString(offset + 16),
+        reader.GetNullableString(offset + 17),
+        ParseTimestamp(reader.GetString(offset + 18)),
+        ParseTimestamp(reader.GetString(offset + 19)));
+
+    private static ReadingProgress ReadReadingProgress(SqliteDataReader reader, int offset = 0) => new(
+        ParseGuid(reader.GetString(offset + 0)),
+        ParseGuid(reader.GetString(offset + 1)),
+        (int)reader.GetInt64(offset + 2),
+        (int)reader.GetInt64(offset + 3),
+        reader.GetInt64(offset + 4) != 0,
+        (ReadingMode)reader.GetInt64(offset + 5),
+        (ReadingDirection)reader.GetInt64(offset + 6),
+        ParseTimestamp(reader.GetString(offset + 7)));
 
     private static string FormatGuid(Guid value) => value.ToString("D");
 
@@ -774,253 +832,4 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private sealed class LibraryRootRow
-    {
-        public string Id { get; set; } = string.Empty;
-        public string Name { get; set; } = string.Empty;
-        public string Path { get; set; } = string.Empty;
-        public long SourceType { get; set; }
-        public string CreatedAtUtc { get; set; } = string.Empty;
-        public string? LastScannedAtUtc { get; set; }
-
-        public LibraryRoot ToDomain() => new(
-            ParseGuid(Id),
-            Name,
-            Path,
-            (SourceType)SourceType,
-            ParseTimestamp(CreatedAtUtc),
-            ParseNullableTimestamp(LastScannedAtUtc));
-    }
-
-    private sealed class SeriesRow
-    {
-        public string Id { get; set; } = string.Empty;
-        public string LibraryRootId { get; set; } = string.Empty;
-        public long SourceType { get; set; }
-        public string ExternalId { get; set; } = string.Empty;
-        public string Title { get; set; } = string.Empty;
-        public string SortTitle { get; set; } = string.Empty;
-        public string? Author { get; set; }
-        public string? SeriesName { get; set; }
-        public string? Tags { get; set; }
-        public long? Year { get; set; }
-        public string? Characters { get; set; }
-        public long IsMetadataUserEdited { get; set; }
-        public string? CoverPath { get; set; }
-        public string? DominantColorHex { get; set; }
-        public long IsFavorite { get; set; }
-        public long? PreferredReadingMode { get; set; }
-        public long? PreferredReadingDirection { get; set; }
-        public string CreatedAtUtc { get; set; } = string.Empty;
-        public string UpdatedAtUtc { get; set; } = string.Empty;
-
-        public Series ToDomain() => new(
-            ParseGuid(Id),
-            ParseGuid(LibraryRootId),
-            (SourceType)SourceType,
-            ExternalId,
-            Title,
-            SortTitle,
-            Author,
-            Tags,
-            CoverPath,
-            DominantColorHex,
-            IsFavorite != 0,
-            PreferredReadingMode is null ? null : (ReadingMode)PreferredReadingMode.Value,
-            PreferredReadingDirection is null ? null : (ReadingDirection)PreferredReadingDirection.Value,
-            ParseTimestamp(CreatedAtUtc),
-            ParseTimestamp(UpdatedAtUtc),
-            Year is null ? null : (int)Year.Value,
-            Characters,
-            IsMetadataUserEdited != 0,
-            SeriesName);
-    }
-
-    private sealed class ChapterRow
-    {
-        public string Id { get; set; } = string.Empty;
-        public string SeriesId { get; set; } = string.Empty;
-        public long SourceType { get; set; }
-        public string ExternalId { get; set; } = string.Empty;
-        public string Title { get; set; } = string.Empty;
-        public string? VolumeName { get; set; }
-        public double? VolumeNumber { get; set; }
-        public double? ChapterNumber { get; set; }
-        public string SortKey { get; set; } = string.Empty;
-        public long StorageType { get; set; }
-        public string SourcePath { get; set; } = string.Empty;
-        public long PageCount { get; set; }
-        public long FileSizeBytes { get; set; }
-        public string FileModifiedAtUtc { get; set; } = string.Empty;
-        public string? Summary { get; set; }
-        public string? Writer { get; set; }
-        public string? Penciller { get; set; }
-        public string? Tags { get; set; }
-        public string CreatedAtUtc { get; set; } = string.Empty;
-        public string UpdatedAtUtc { get; set; } = string.Empty;
-
-        public Chapter ToDomain() => new(
-            ParseGuid(Id),
-            ParseGuid(SeriesId),
-            (SourceType)SourceType,
-            ExternalId,
-            Title,
-            VolumeName,
-            VolumeNumber,
-            ChapterNumber,
-            SortKey,
-            (ChapterStorageType)StorageType,
-            SourcePath,
-            (int)PageCount,
-            FileSizeBytes,
-            ParseTimestamp(FileModifiedAtUtc),
-            Summary,
-            Writer,
-            Penciller,
-            Tags,
-            ParseTimestamp(CreatedAtUtc),
-            ParseTimestamp(UpdatedAtUtc));
-    }
-
-    private sealed class ReadingProgressRow
-    {
-        public string ChapterId { get; set; } = string.Empty;
-        public string SeriesId { get; set; } = string.Empty;
-        public long CurrentPageIndex { get; set; }
-        public long TotalPages { get; set; }
-        public long IsCompleted { get; set; }
-        public long ReadingMode { get; set; }
-        public long ReadingDirection { get; set; }
-        public string LastReadAtUtc { get; set; } = string.Empty;
-
-        public ReadingProgress ToDomain() => new(
-            ParseGuid(ChapterId),
-            ParseGuid(SeriesId),
-            (int)CurrentPageIndex,
-            (int)TotalPages,
-            IsCompleted != 0,
-            (ReadingMode)ReadingMode,
-            (ReadingDirection)ReadingDirection,
-            ParseTimestamp(LastReadAtUtc));
-    }
-
-    private sealed class ContinueReadingRow
-    {
-        public string S_Id { get; set; } = string.Empty;
-        public string S_LibraryRootId { get; set; } = string.Empty;
-        public long S_SourceType { get; set; }
-        public string S_ExternalId { get; set; } = string.Empty;
-        public string S_Title { get; set; } = string.Empty;
-        public string S_SortTitle { get; set; } = string.Empty;
-        public string? S_Author { get; set; }
-        public string? S_SeriesName { get; set; }
-        public string? S_Tags { get; set; }
-        public long? S_Year { get; set; }
-        public string? S_Characters { get; set; }
-        public long S_IsMetadataUserEdited { get; set; }
-        public string? S_CoverPath { get; set; }
-        public string? S_DominantColorHex { get; set; }
-        public long S_IsFavorite { get; set; }
-        public long? S_PreferredReadingMode { get; set; }
-        public long? S_PreferredReadingDirection { get; set; }
-        public string S_CreatedAtUtc { get; set; } = string.Empty;
-        public string S_UpdatedAtUtc { get; set; } = string.Empty;
-
-        public string C_Id { get; set; } = string.Empty;
-        public string C_SeriesId { get; set; } = string.Empty;
-        public long C_SourceType { get; set; }
-        public string C_ExternalId { get; set; } = string.Empty;
-        public string C_Title { get; set; } = string.Empty;
-        public string? C_VolumeName { get; set; }
-        public double? C_VolumeNumber { get; set; }
-        public double? C_ChapterNumber { get; set; }
-        public string C_SortKey { get; set; } = string.Empty;
-        public long C_StorageType { get; set; }
-        public string C_SourcePath { get; set; } = string.Empty;
-        public long C_PageCount { get; set; }
-        public long C_FileSizeBytes { get; set; }
-        public string C_FileModifiedAtUtc { get; set; } = string.Empty;
-        public string? C_Summary { get; set; }
-        public string? C_Writer { get; set; }
-        public string? C_Penciller { get; set; }
-        public string? C_Tags { get; set; }
-        public string C_CreatedAtUtc { get; set; } = string.Empty;
-        public string C_UpdatedAtUtc { get; set; } = string.Empty;
-
-        public string P_ChapterId { get; set; } = string.Empty;
-        public string P_SeriesId { get; set; } = string.Empty;
-        public long P_CurrentPageIndex { get; set; }
-        public long P_TotalPages { get; set; }
-        public long P_IsCompleted { get; set; }
-        public long P_ReadingMode { get; set; }
-        public long P_ReadingDirection { get; set; }
-        public string P_LastReadAtUtc { get; set; } = string.Empty;
-
-        public ContinueReadingItem ToDomain() => new(
-            new Series(
-                ParseGuid(S_Id),
-                ParseGuid(S_LibraryRootId),
-                (SourceType)S_SourceType,
-                S_ExternalId,
-                S_Title,
-                S_SortTitle,
-                S_Author,
-                S_Tags,
-                S_CoverPath,
-                S_DominantColorHex,
-                S_IsFavorite != 0,
-                S_PreferredReadingMode is null ? null : (ReadingMode)S_PreferredReadingMode.Value,
-                S_PreferredReadingDirection is null ? null : (ReadingDirection)S_PreferredReadingDirection.Value,
-                ParseTimestamp(S_CreatedAtUtc),
-                ParseTimestamp(S_UpdatedAtUtc),
-                S_Year is null ? null : (int)S_Year.Value,
-                S_Characters,
-                S_IsMetadataUserEdited != 0,
-                S_SeriesName),
-            new Chapter(
-                ParseGuid(C_Id),
-                ParseGuid(C_SeriesId),
-                (SourceType)C_SourceType,
-                C_ExternalId,
-                C_Title,
-                C_VolumeName,
-                C_VolumeNumber,
-                C_ChapterNumber,
-                C_SortKey,
-                (ChapterStorageType)C_StorageType,
-                C_SourcePath,
-                (int)C_PageCount,
-                C_FileSizeBytes,
-                ParseTimestamp(C_FileModifiedAtUtc),
-                C_Summary,
-                C_Writer,
-                C_Penciller,
-                C_Tags,
-                ParseTimestamp(C_CreatedAtUtc),
-                ParseTimestamp(C_UpdatedAtUtc)),
-            new ReadingProgress(
-                ParseGuid(P_ChapterId),
-                ParseGuid(P_SeriesId),
-                (int)P_CurrentPageIndex,
-                (int)P_TotalPages,
-                P_IsCompleted != 0,
-                (ReadingMode)P_ReadingMode,
-                (ReadingDirection)P_ReadingDirection,
-                ParseTimestamp(P_LastReadAtUtc)));
-    }
-
-    private sealed class SeriesProgressSummaryRow
-    {
-        public string SeriesId { get; set; } = string.Empty;
-        public long TotalChapters { get; set; }
-        public long CompletedChapters { get; set; }
-        public string? LastReadAtUtc { get; set; }
-
-        public SeriesProgressSummary ToDomain() => new(
-            ParseGuid(SeriesId),
-            (int)TotalChapters,
-            (int)CompletedChapters,
-            ParseNullableTimestamp(LastReadAtUtc));
-    }
 }

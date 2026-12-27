@@ -1,4 +1,3 @@
-using Dapper;
 using Microsoft.Data.Sqlite;
 using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
@@ -232,9 +231,19 @@ public sealed class PixivJsonAndStorageTests : IAsyncLifetime
         await _initializer.InitializeAsync(ct);
 
         await using var conn = await _connectionFactory.OpenConnectionAsync(ct);
-        long pixivTables = await conn.ExecuteScalarAsync<long>(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('PixivSavedArtworks', 'PixivSavedArtists', 'PixivFavoriteTags');");
-        long localSeriesCount = await conn.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM Series;");
+        long pixivTables;
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('PixivSavedArtworks', 'PixivSavedArtists', 'PixivFavoriteTags');";
+            pixivTables = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        long localSeriesCount;
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT COUNT(*) FROM Series;";
+            localSeriesCount = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+        }
 
         Assert.Equal(3, pixivTables);
         Assert.Equal(0, localSeriesCount);

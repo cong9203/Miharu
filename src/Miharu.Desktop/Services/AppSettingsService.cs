@@ -12,13 +12,6 @@ public sealed class AppSettingsService : IDisposable
 {
     public const string SettingsFileName = "settings.json";
 
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
-
     private readonly Lock _stateLock = new();
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private AppSettings _current;
@@ -166,7 +159,7 @@ public sealed class AppSettingsService : IDisposable
             {
                 Directory.CreateDirectory(DataDirectoryPath);
                 string tempPath = $"{SettingsFilePath}.{Guid.NewGuid():N}.tmp";
-                string json = JsonSerializer.Serialize(snapshot, SerializerOptions);
+                string json = JsonSerializer.Serialize(snapshot, AppSettingsJsonContext.Default.AppSettings);
                 await File.WriteAllTextAsync(tempPath, json).ConfigureAwait(false);
                 File.Move(tempPath, SettingsFilePath, overwrite: true);
             }
@@ -200,7 +193,7 @@ public sealed class AppSettingsService : IDisposable
                 return AppSettings.CreateDefault();
             }
 
-            AppSettings? loaded = JsonSerializer.Deserialize<AppSettings>(json, SerializerOptions);
+            AppSettings? loaded = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
             return (loaded ?? AppSettings.CreateDefault()).Sanitize();
         }
         catch (Exception ex)
@@ -210,3 +203,10 @@ public sealed class AppSettingsService : IDisposable
         }
     }
 }
+
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNameCaseInsensitive = true,
+    UseStringEnumConverter = true)]
+[JsonSerializable(typeof(AppSettings))]
+internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;

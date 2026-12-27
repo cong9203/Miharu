@@ -397,7 +397,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         [
             new("Avalonia UI", "MIT", "Cross-platform .NET UI framework powering Miharu's Zero-Theme desktop interface."),
             new("SkiaSharp", "MIT", "2D graphics engine used for zero-copy manga page rendering and cover processing."),
-            new("Microsoft.Data.Sqlite & Dapper", "MIT / Apache-2.0", "Embedded SQLite persistence and lightweight micro-ORM mapping."),
+            new("Microsoft.Data.Sqlite", "MIT", "Embedded SQLite persistence for local library and Pixiv storage."),
             new("CommunityToolkit.Mvvm", "MIT", "Source-generated MVVM observables and relay commands."),
             new("Velopack", "MIT", "Desktop packaging and GitHub Releases auto-update framework."),
             new("Phosphor Icons", "MIT", "Official Bold and Fill SVG icon geometry rendered via MiharuIcon.")

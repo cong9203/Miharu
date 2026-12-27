@@ -1,4 +1,3 @@
-using Dapper;
 using Microsoft.Data.Sqlite;
 using Miharu.Core.Models;
 using Miharu.Infrastructure.Persistence;
@@ -47,9 +46,10 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         await _initializer.InitializeAsync(TestContext.Current.CancellationToken);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(TestContext.Current.CancellationToken);
-        var journalMode = await connection.ExecuteScalarAsync<string>("PRAGMA journal_mode;");
-        var foreignKeys = await connection.ExecuteScalarAsync<long>("PRAGMA foreign_keys;");
-        var migrationCount = await connection.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM SchemaMigrations;");
+        var ct = TestContext.Current.CancellationToken;
+        var journalMode = await QueryScalarAsync<string>(connection, "PRAGMA journal_mode;", ct);
+        var foreignKeys = await QueryScalarAsync<long>(connection, "PRAGMA foreign_keys;", ct);
+        var migrationCount = await QueryScalarAsync<long>(connection, "SELECT COUNT(*) FROM SchemaMigrations;", ct);
 
         Assert.Equal("wal", journalMode, ignoreCase: true);
         Assert.Equal(1, foreignKeys);
@@ -65,12 +65,22 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         await SqliteDatabaseInitializer.InitializeConnectionAsync(connection, isInMemory: true, ct);
 
-        var foreignKeys = await connection.ExecuteScalarAsync<long>("PRAGMA foreign_keys;");
-        var tableCount = await connection.ExecuteScalarAsync<long>(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('LibraryRoots', 'Series', 'Chapters', 'ReadingProgress', 'SchemaMigrations');");
+        var foreignKeys = await QueryScalarAsync<long>(connection, "PRAGMA foreign_keys;", ct);
+        var tableCount = await QueryScalarAsync<long>(
+            connection,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('LibraryRoots', 'Series', 'Chapters', 'ReadingProgress', 'SchemaMigrations');",
+            ct);
 
         Assert.Equal(1, foreignKeys);
         Assert.Equal(5, tableCount);
+    }
+
+    private static async Task<T> QueryScalarAsync<T>(SqliteConnection connection, string sql, CancellationToken ct)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        object? result = await command.ExecuteScalarAsync(ct);
+        return (T)Convert.ChangeType(result!, typeof(T), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     [Fact]
@@ -330,35 +340,48 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         await connection.OpenAsync(ct);
 
         // Simulate a v002 database before v003_MetadataOverhaul runs
-        await Dapper.SqlMapper.ExecuteAsync(connection, """
-            CREATE TABLE SchemaMigrations (Version INTEGER PRIMARY KEY, Name TEXT NOT NULL, AppliedAtUtc TEXT NOT NULL);
-            INSERT INTO SchemaMigrations VALUES (1, 'v001_InitialSchema', '2026-01-01T00:00:00Z');
-            INSERT INTO SchemaMigrations VALUES (2, 'v002_SeriesMetadataFields', '2026-01-01T00:00:00Z');
+        await using (var setupCmd = connection.CreateCommand())
+        {
+            setupCmd.CommandText = """
+                CREATE TABLE SchemaMigrations (Version INTEGER PRIMARY KEY, Name TEXT NOT NULL, AppliedAtUtc TEXT NOT NULL);
+                INSERT INTO SchemaMigrations VALUES (1, 'v001_InitialSchema', '2026-01-01T00:00:00Z');
+                INSERT INTO SchemaMigrations VALUES (2, 'v002_SeriesMetadataFields', '2026-01-01T00:00:00Z');
 
-            CREATE TABLE LibraryRoots (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, Path TEXT NOT NULL UNIQUE, SourceType INTEGER NOT NULL, CreatedAtUtc TEXT NOT NULL, LastScannedAtUtc TEXT NULL);
-            CREATE TABLE Series (
-                Id TEXT PRIMARY KEY, LibraryRootId TEXT NOT NULL, SourceType INTEGER NOT NULL, ExternalId TEXT NOT NULL,
-                Title TEXT NOT NULL, SortTitle TEXT NOT NULL, Summary TEXT NULL, Writer TEXT NULL, Penciller TEXT NULL,
-                Tags TEXT NULL, Year INTEGER NULL, Characters TEXT NULL, IsMetadataUserEdited INTEGER NOT NULL DEFAULT 0,
-                CoverPath TEXT NULL, DominantColorHex TEXT NULL, IsFavorite INTEGER NOT NULL DEFAULT 0,
-                PreferredReadingMode INTEGER NULL, PreferredReadingDirection INTEGER NULL,
-                CreatedAtUtc TEXT NOT NULL, UpdatedAtUtc TEXT NOT NULL
-            );
+                CREATE TABLE LibraryRoots (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, Path TEXT NOT NULL UNIQUE, SourceType INTEGER NOT NULL, CreatedAtUtc TEXT NOT NULL, LastScannedAtUtc TEXT NULL);
+                CREATE TABLE Series (
+                    Id TEXT PRIMARY KEY, LibraryRootId TEXT NOT NULL, SourceType INTEGER NOT NULL, ExternalId TEXT NOT NULL,
+                    Title TEXT NOT NULL, SortTitle TEXT NOT NULL, Summary TEXT NULL, Writer TEXT NULL, Penciller TEXT NULL,
+                    Tags TEXT NULL, Year INTEGER NULL, Characters TEXT NULL, IsMetadataUserEdited INTEGER NOT NULL DEFAULT 0,
+                    CoverPath TEXT NULL, DominantColorHex TEXT NULL, IsFavorite INTEGER NOT NULL DEFAULT 0,
+                    PreferredReadingMode INTEGER NULL, PreferredReadingDirection INTEGER NULL,
+                    CreatedAtUtc TEXT NOT NULL, UpdatedAtUtc TEXT NOT NULL
+                );
 
-            INSERT INTO LibraryRoots VALUES ('11111111-1111-1111-1111-111111111111', 'Root', 'D:\Manga', 0, '2026-01-01T00:00:00Z', NULL);
-            INSERT INTO Series (Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle, Writer, Penciller, CreatedAtUtc, UpdatedAtUtc)
-            VALUES
-                ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', 0, 'S1', 'WithWriter', 'WithWriter', 'Writer Name', 'Artist Name', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
-                ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 0, 'S2', 'OnlyPenciller', 'OnlyPenciller', '', 'Fallback Artist', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-            """);
+                INSERT INTO LibraryRoots VALUES ('11111111-1111-1111-1111-111111111111', 'Root', 'D:\Manga', 0, '2026-01-01T00:00:00Z', NULL);
+                INSERT INTO Series (Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle, Writer, Penciller, CreatedAtUtc, UpdatedAtUtc)
+                VALUES
+                    ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', 0, 'S1', 'WithWriter', 'WithWriter', 'Writer Name', 'Artist Name', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                    ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 0, 'S2', 'OnlyPenciller', 'OnlyPenciller', '', 'Fallback Artist', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+                """;
+            await setupCmd.ExecuteNonQueryAsync(ct);
+        }
 
         await SqliteDatabaseInitializer.InitializeConnectionAsync(connection, isInMemory: true, ct);
         await SqliteDatabaseInitializer.InitializeConnectionAsync(connection, isInMemory: true, ct);
 
-        var author1 = await Dapper.SqlMapper.QuerySingleAsync<string?>(
-            connection, "SELECT Author FROM Series WHERE ExternalId = 'S1';");
-        var author2 = await Dapper.SqlMapper.QuerySingleAsync<string?>(
-            connection, "SELECT Author FROM Series WHERE ExternalId = 'S2';");
+        string? author1;
+        await using (var query1 = connection.CreateCommand())
+        {
+            query1.CommandText = "SELECT Author FROM Series WHERE ExternalId = 'S1';";
+            author1 = await query1.ExecuteScalarAsync(ct) as string;
+        }
+
+        string? author2;
+        await using (var query2 = connection.CreateCommand())
+        {
+            query2.CommandText = "SELECT Author FROM Series WHERE ExternalId = 'S2';";
+            author2 = await query2.ExecuteScalarAsync(ct) as string;
+        }
 
         Assert.Equal("Writer Name", author1);
         Assert.Equal("Fallback Artist", author2);

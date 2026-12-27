@@ -52,7 +52,7 @@ Enforce the 4-layer dependency graph without exception:
 
 - `src/Miharu.Core`: Pure `.NET 11` domain models and interfaces. **Zero** references to `Avalonia.*`, `SkiaSharp`, `Microsoft.Data.Sqlite`, or Windows-specific packages.
 - `src/Miharu.ReadingEngine`: Pure `.NET 11` UI-agnostic reading state, pagination, layout, and preloading logic. **References `Miharu.Core` only.** Zero `Avalonia.*` or Windows-specific references.
-- `src/Miharu.Infrastructure`: References `Miharu.Core` only. Implements local scanning, `CBZ`/`ZIP` reading, `ComicInfo.xml` parsing, `SkiaSharp` decoding/processing, and SQLite/Dapper persistence.
+- `src/Miharu.Infrastructure`: References `Miharu.Core` only. Implements local scanning, `CBZ`/`ZIP` reading, `ComicInfo.xml` parsing, `SkiaSharp` decoding/processing, and direct `Microsoft.Data.Sqlite` persistence (no reflection-based ORMs).
 - `src/Miharu.Desktop`: Composition Root and Avalonia UI 12 layer (MVVM ViewModels, custom controls, `DesignSystem/`, views). References `Core`, `ReadingEngine`, and `Infrastructure`.
 
 ## 5. Testing & Build Hygiene
@@ -63,6 +63,7 @@ Enforce the 4-layer dependency graph without exception:
   1. `dotnet format Miharu.slnx --verify-no-changes`
   2. `dotnet build Miharu.slnx -c Release`
   3. `dotnet test --solution Miharu.slnx -c Release`
+  4. `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64` (Native AOT: **0 `IL2xxx`/`IL3xxx` warnings and 0 errors**; keep all projects `<IsAotCompatible>true</IsAotCompatible>` and avoid reflection-based JSON/ORM APIs)
 - Manage all NuGet package versions centrally in `Directory.Packages.props`. Never add inline `Version="..."` attributes inside `.csproj` files.
 - Do not add third-party NuGet packages unless explicitly approved in the active implementation brief.
 
@@ -94,7 +95,7 @@ Enforce the 4-layer dependency graph without exception:
 
 ## 7. Mandatory Documentation Lookup (MCP — Never Guess APIs)
 
-- Use **Context7 MCP** to look up up-to-date documentation for third-party libraries and frameworks (**Avalonia 12.2.2**, **SkiaSharp**, **xUnit v3**, **Dapper**, etc.) before writing or modifying code — never guess APIs from memory.
+- Use **Context7 MCP** to look up up-to-date documentation for third-party libraries and frameworks (**Avalonia 12.2.2**, **SkiaSharp**, **xUnit v3**, **Velopack**, etc.) before writing or modifying code — never guess APIs from memory.
 - Use **Microsoft Learn MCP** to look up official documentation for **.NET 11 / C# 15**, BCL, `Microsoft.Data.Sqlite`, `System.IO.Compression`, `Microsoft.Extensions.DependencyInjection`, and `Microsoft.Testing.Platform`.
 
 ## 8. Git Workflow

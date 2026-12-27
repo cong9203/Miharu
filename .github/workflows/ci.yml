@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-test-aot:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Verify formatting
+        shell: pwsh
+        run: dotnet format Miharu.slnx --verify-no-changes
+
+      - name: Build solution (Release)
+        shell: pwsh
+        run: dotnet build Miharu.slnx -c Release
+
+      - name: Run unit tests (Release)
+        shell: pwsh
+        run: dotnet test --solution Miharu.slnx -c Release
+
+      - name: Publish Native AOT (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj `
+            -c Release `
+            -r win-x64 `
+            -o artifacts/publish/win-x64

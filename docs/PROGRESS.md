@@ -2,9 +2,21 @@
 
 ## Current Status
 
-- **Milestone:** v0.2.0 (Part 1 UI/Metadata Overhaul + Part 2 Online Pixiv Browser + Part 3 UI Control Overhaul, 120Hz Animations & Startup Flash Fix) — **Complete** (ready for manual `v0.2.0` tag)
-- **Active Brief:** Fix Brief #13.1 (`v0.2.0` UI Overhaul Hotfix)
-- **Overall State:** Brief #1 through Fix Brief #13.1 (`v0.2.0` complete) implemented and verified
+- **Milestone:** v0.2.0 (Part 1 UI/Metadata Overhaul + Part 2 Online Pixiv Browser + Part 3 UI Control Overhaul, 120Hz Animations, Startup Flash Fix & Full Native AOT Packaging) — **Complete** (ready for manual `v0.2.0` tag)
+- **Active Brief:** Brief #14 (`v0.2.0` Full Native AOT Migration & CI/Release Workflow Update)
+- **Overall State:** Brief #1 through Brief #14 (`v0.2.0` complete) implemented and verified
+
+## Brief #14 (`v0.2.0` Full Native AOT Migration & CI/Release Workflow Update) Checklist
+
+- [x] **Enable Native AOT Across the Solution (`Directory.Packages.props`, `Miharu.Core.csproj`, `Miharu.ReadingEngine.csproj`, `Miharu.Infrastructure.csproj`, `Miharu.Desktop.csproj`):** Added `<IsAotCompatible>true</IsAotCompatible>` to all 4 source projects, enabled `<PublishAot>true</PublishAot>`, `<StripSymbols>true</StripSymbols>`, `<OptimizationPreference>Speed</OptimizationPreference>`, and `<BuiltInComInteropSupport>false</BuiltInComInteropSupport>` on `Miharu.Desktop`, and removed `Dapper` centrally
+- [x] **Eliminate Reflection & AOT Blockers (`SqliteCommandHelpers.cs`, `SqliteDatabaseInitializer.cs`, `SqliteLibraryRepository.cs`, `SqlitePixivStorageRepository.cs`, `AppSettingsService.cs`, `SettingsViewModel.cs`):** Replaced reflection-based `Dapper` with direct parameterized `Microsoft.Data.Sqlite` commands and typed `SqliteDataReader` mappers preserving exact ISO-8601 `DateTimeOffset` round-trip parsing, nullable column handling, and SQLite integer boolean mapping; migrated `AppSettingsService` to `[JsonSerializable]` `AppSettingsJsonContext` (`UseStringEnumConverter = true`, `WriteIndented = true`, `PropertyNameCaseInsensitive = true`); removed `Dapper` from About Third-Party Licenses; verified all XAML bindings/DataTemplates use compiled bindings with explicit `x:DataType` and Pixiv uses pure `JsonDocument` parsing
+- [x] **CI & Release Workflows (`.github/workflows/ci.yml`, `.github/workflows/release.yml`):** Added `.github/workflows/ci.yml` running format, build, test, and real `win-x64` Native AOT publish checks on `windows-latest`; updated `.github/workflows/release.yml` to publish Native AOT `win-x64`, strip `*.pdb` symbols before packing, and run `vpk pack --noPortable` for standalone `.exe` installer + Velopack update feed assets
+- [x] **Documentation Sync (`AGENTS.md`, `docs/ARCHITECTURE.md`, `README.md`, `docs/PROGRESS.md`, `docs/CHANGELOG.md`):** Updated architecture, Native AOT publish verification expectations, and user-facing `v0.2.0` changelog
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; 5-file 49.89 MB PDB-stripped payload)
+- [x] Published Native AOT `Miharu.Desktop.exe` smoke test passed (`Ready=True`, `Responding=True`, `FileVersion=0.2.0.0`, `Title='Miharu'`, first-frame uncloak `7ms`, `e_sqlite3.DLL` / `libSkiaSharp.DLL` / `av_libGLESv2.dll` / `libHarfBuzzSharp.DLL` loaded, `miharu.db` + `settings.json` verified, zero runtime log errors)
 
 ## Fix Brief #13.1 (`v0.2.0` UI Overhaul Hotfix: Flat Nav/Caption Buttons, Compositor Settings Modal & Sliding `SegmentPill`) Checklist
 
