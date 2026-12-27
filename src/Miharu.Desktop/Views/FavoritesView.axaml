@@ -42,8 +42,10 @@
       </Border>
 
       <!-- Responsive Favorites Grid -->
-      <ScrollViewer IsVisible="{Binding HasFavorites}"
-                    HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="PART_ScrollViewer"
+                    IsVisible="{Binding HasFavorites}"
+                    HorizontalScrollBarVisibility="Disabled"
+                    ScrollChanged="OnGridScrollChanged">
         <ItemsControl ItemsSource="{Binding FavoriteCards}"
                       Margin="20,70,20,20"
                       ClipToBounds="False">
@@ -64,8 +66,10 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- Smooth Progressive Top Header Backdrop Blur -->
-      <controls:HeaderBlurBackdrop Height="60"
+      <!-- Scroll-Triggered 20px Top Header Backdrop Blur -->
+      <controls:HeaderBlurBackdrop x:Name="PART_HeaderBlur"
+                                   Height="58"
+                                   BlurRadius="20"
                                    VerticalAlignment="Top"
                                    Margin="0,0,12,0"
                                    TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"

@@ -156,11 +156,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsTopCardVisible => !IsInReaderMode && !IsViewingSeriesDetails;
 
-    public double TopCardHeight => IsTopCardVisible ? 56.0 : 0.0;
-
-    public Thickness TopCardMargin => IsTopCardVisible ? new Thickness(0, 0, 0, 12) : new Thickness(0);
-
-    public double TopCardOpacity => IsTopCardVisible ? 1.0 : 0.0;
+    public Thickness TopCardOuterMargin => IsSidebarCollapsed
+        ? new Thickness(88, 12, 12, 0)
+        : new Thickness(248, 12, 12, 0);
 
     public bool IsShowingLibraryTopControls => !IsInReaderMode && ReferenceEquals(CurrentContent, LibrarySection);
 
@@ -179,9 +177,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
         OnPropertyChanged(nameof(IsViewingSeriesDetails));
         OnPropertyChanged(nameof(IsTopCardVisible));
-        OnPropertyChanged(nameof(TopCardHeight));
-        OnPropertyChanged(nameof(TopCardMargin));
-        OnPropertyChanged(nameof(TopCardOpacity));
     }
 
     partial void OnIsInReaderModeChanged(bool value)
@@ -189,19 +184,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
         OnPropertyChanged(nameof(IsViewingSeriesDetails));
         OnPropertyChanged(nameof(IsTopCardVisible));
-        OnPropertyChanged(nameof(TopCardHeight));
-        OnPropertyChanged(nameof(TopCardMargin));
-        OnPropertyChanged(nameof(TopCardOpacity));
     }
 
     partial void OnIsSettingsOpenChanged(bool value)
     {
         SettingsNavItem.IsSelected = value;
+        SettingsSection.IsModalOpen = value;
     }
 
     partial void OnIsSidebarCollapsedChanged(bool value)
     {
         OnPropertyChanged(nameof(SidebarWidth));
+        OnPropertyChanged(nameof(TopCardOuterMargin));
 
         bool expanded = !value;
         foreach (NavItemViewModel item in PrimaryNavItems)

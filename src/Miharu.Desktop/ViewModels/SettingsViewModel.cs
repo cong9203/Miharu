@@ -126,6 +126,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private bool _isGlassTransparencyEnabled = true;
 
+    [ObservableProperty]
+    private bool _isModalOpen;
+
     // General / Appearance
     [ObservableProperty]
     private ThemePreference _selectedThemePreference = ThemePreference.System;

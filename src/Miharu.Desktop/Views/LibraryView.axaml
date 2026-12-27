@@ -120,8 +120,10 @@
       </Panel>
 
       <!-- SubFolder Category Grid (Compact Horizontal Icon Cards) -->
-      <ScrollViewer IsVisible="{Binding IsShowingFolderGrid}"
-                    HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="PART_FolderScrollViewer"
+                    IsVisible="{Binding IsShowingFolderGrid}"
+                    HorizontalScrollBarVisibility="Disabled"
+                    ScrollChanged="OnGridScrollChanged">
         <ItemsControl ItemsSource="{Binding SubFolderCategories}"
                       Margin="20,70,20,24"
                       ClipToBounds="False">
@@ -184,8 +186,10 @@
       </ScrollViewer>
 
       <!-- Responsive Manga Card Grid -->
-      <ScrollViewer IsVisible="{Binding IsShowingSeriesGrid}"
-                    HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="PART_SeriesScrollViewer"
+                    IsVisible="{Binding IsShowingSeriesGrid}"
+                    HorizontalScrollBarVisibility="Disabled"
+                    ScrollChanged="OnGridScrollChanged">
         <ItemsControl ItemsSource="{Binding SeriesCards}"
                       Margin="20,70,20,20"
                       ClipToBounds="False">
@@ -206,8 +210,10 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- Smooth Progressive Top Header Backdrop Blur -->
-      <controls:HeaderBlurBackdrop Height="60"
+      <!-- Scroll-Triggered 20px Top Header Backdrop Blur -->
+      <controls:HeaderBlurBackdrop x:Name="PART_HeaderBlur"
+                                   Height="58"
+                                   BlurRadius="20"
                                    VerticalAlignment="Top"
                                    Margin="0,0,12,0"
                                    TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"

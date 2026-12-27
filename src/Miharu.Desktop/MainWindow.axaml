@@ -16,6 +16,16 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"
         Background="{DynamicResource Brush.Canvas.Base}">
+  <Window.Styles>
+    <Style Selector="controls|GlassSurface#PART_TopCard">
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="controls|GlassSurface#PART_TopCard.top-card-hidden">
+      <Setter Property="RenderTransform" Value="translateY(-20px)" />
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+  </Window.Styles>
   <Panel>
     <!-- Adaptive Dynamic Color ambient wash over the neutral canvas (hidden in Reader mode) -->
     <Border IsHitTestVisible="False"
@@ -24,12 +34,14 @@
             Opacity="{DynamicResource Opacity.AmbientTint}" />
 
     <Panel x:Name="PART_RootShell" ClipToBounds="False">
-      <!-- Normal Shell Mode: Full-Height Floating Glass Sidebar + 2-Card Right Pane -->
-      <Grid ColumnDefinitions="Auto,*"
-            IsVisible="{Binding !IsInReaderMode}"
-            ClipToBounds="False">
+      <!-- Normal Shell Mode: Decoupled Full-Height Sidebar + Compositor-Animated Right Cards -->
+      <Panel IsVisible="{Binding !IsInReaderMode}"
+             ClipToBounds="False">
         <!-- Left Full-Height Collapsible Floating Glass Sidebar -->
-        <controls:GlassSurface Grid.Column="0"
+        <controls:GlassSurface x:Name="PART_Sidebar"
+                               ZIndex="2"
+                               HorizontalAlignment="Left"
+                               VerticalAlignment="Stretch"
                                Width="{Binding SidebarWidth}"
                                IsVisible="{Binding !IsInReaderMode}"
                                IsBlurEnabled="{Binding !IsInReaderMode}"
@@ -263,119 +275,117 @@
           </Grid>
         </controls:GlassSurface>
 
-        <!-- Right Pane: 2 Floating Glass Cards (Auto-Hiding Top Bar Card + Persistent Bottom Content Card) -->
-        <Grid Grid.Column="1"
-              RowDefinitions="Auto,*"
-              Margin="12"
-              ClipToBounds="False">
-          <!-- Top Floating Glass Card: Smoothly Auto-Hides on Series Details -->
-          <controls:GlassSurface Grid.Row="0"
-                                 Height="{Binding TopCardHeight}"
-                                 Margin="{Binding TopCardMargin}"
-                                 Opacity="{Binding TopCardOpacity}"
-                                 IsHitTestVisible="{Binding IsTopCardVisible}"
-                                 Padding="0"
-                                 CornerRadius="{StaticResource Radius.GlassPanel}"
-                                 ClipToBounds="False"
-                                 IsBlurEnabled="{Binding !IsInReaderMode}"
-                                 IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-            <controls:GlassSurface.Transitions>
-              <Transitions>
-                <DoubleTransition Property="Height"
-                                  Duration="{StaticResource Duration.Normal}"
-                                  Easing="CubicEaseOut" />
-                <ThicknessTransition Property="Margin"
-                                     Duration="{StaticResource Duration.Normal}"
-                                     Easing="CubicEaseOut" />
-                <DoubleTransition Property="Opacity"
-                                  Duration="{StaticResource Duration.Fast}"
-                                  Easing="CubicEaseOut" />
-              </Transitions>
-            </controls:GlassSurface.Transitions>
-            <Panel ClipToBounds="True">
-              <!-- Native OS drag & double-click-maximize surface across empty Top Card space -->
-              <Border Background="Transparent"
-                      WindowDecorationProperties.ElementRole="TitleBar" />
+        <!-- Top Floating Glass Card: Compositor-Driven Auto-Hide on Series Details -->
+        <controls:GlassSurface x:Name="PART_TopCard"
+                               ZIndex="2"
+                               VerticalAlignment="Top"
+                               Height="56"
+                               Margin="{Binding TopCardOuterMargin}"
+                               Classes.top-card-hidden="{Binding !IsTopCardVisible}"
+                               IsHitTestVisible="{Binding IsTopCardVisible}"
+                               Padding="0"
+                               CornerRadius="{StaticResource Radius.GlassPanel}"
+                               ClipToBounds="False"
+                               IsBlurEnabled="{Binding !IsInReaderMode}"
+                               IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
+          <controls:GlassSurface.Transitions>
+            <Transitions>
+              <ThicknessTransition Property="Margin"
+                                   Duration="{StaticResource Duration.Normal}"
+                                   Easing="CubicEaseOut" />
+              <TransformOperationsTransition Property="RenderTransform"
+                                             Duration="{StaticResource Duration.Normal}"
+                                             Easing="CubicEaseOut" />
+              <DoubleTransition Property="Opacity"
+                                Duration="{StaticResource Duration.Fast}"
+                                Easing="CubicEaseOut" />
+            </Transitions>
+          </controls:GlassSurface.Transitions>
+          <Panel ClipToBounds="True">
+            <!-- Native OS drag & double-click-maximize surface across empty Top Card space -->
+            <Border Background="Transparent"
+                    WindowDecorationProperties.ElementRole="TitleBar" />
 
-              <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,0,10,0">
-                <!-- Left: Library Search & Sort Controls (visible on Library tab) -->
-                <StackPanel Grid.Column="0"
-                            IsVisible="{Binding IsShowingLibraryTopControls}"
-                            Orientation="Horizontal"
-                            Spacing="{StaticResource Space.2}"
-                            VerticalAlignment="Center">
-                  <Grid Width="248" VerticalAlignment="Center">
-                    <TextBox Text="{Binding LibrarySection.SearchQuery, Mode=TwoWay}"
-                             PlaceholderText="Search title, tag, character..."
-                             MinHeight="36"
-                             Padding="32,6,30,6" />
-                    <controls:MiharuIcon Kind="MagnifyingGlass"
-                                         IconSize="{StaticResource Icon.Size.Sm}"
-                                         Foreground="{DynamicResource Brush.Text.Muted}"
-                                         HorizontalAlignment="Left"
-                                         VerticalAlignment="Center"
-                                         Margin="10,0,0,0"
-                                         IsHitTestVisible="False" />
-                    <Button Theme="{StaticResource IconButtonTheme}"
-                            Command="{Binding LibrarySection.ClearSearchCommand}"
-                            IsVisible="{Binding LibrarySection.HasSearchQuery}"
-                            ToolTip.Tip="Clear search"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            MinWidth="26"
-                            MinHeight="26"
-                            Padding="4"
-                            Margin="0,0,3,0">
-                      <controls:MiharuIcon Kind="X" IconSize="14" />
-                    </Button>
-                  </Grid>
-
-                  <ComboBox ItemsSource="{Binding LibrarySection.SortOptions}"
-                            SelectedItem="{Binding LibrarySection.SelectedSortOption, Mode=TwoWay}"
-                            MinWidth="142"
-                            MinHeight="36"
-                            Padding="12,6"
-                            VerticalAlignment="Center" />
-                </StackPanel>
-
-                <!-- Far Right: Window Caption Buttons -->
-                <StackPanel Grid.Column="2"
-                            Orientation="Horizontal"
-                            Spacing="2"
-                            VerticalAlignment="Center">
-                  <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
-                          Click="OnMinimizeClick"
-                          ToolTip.Tip="Minimize">
-                    <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,0,10,0">
+              <!-- Left: Library Search & Sort Controls (visible on Library tab) -->
+              <StackPanel Grid.Column="0"
+                          IsVisible="{Binding IsShowingLibraryTopControls}"
+                          Orientation="Horizontal"
+                          Spacing="{StaticResource Space.2}"
+                          VerticalAlignment="Center">
+                <Grid Width="248" VerticalAlignment="Center">
+                  <TextBox Text="{Binding LibrarySection.SearchQuery, Mode=TwoWay}"
+                           PlaceholderText="Search title, tag, character..."
+                           MinHeight="36"
+                           Padding="32,6,30,6" />
+                  <controls:MiharuIcon Kind="MagnifyingGlass"
+                                       IconSize="{StaticResource Icon.Size.Sm}"
+                                       Foreground="{DynamicResource Brush.Text.Muted}"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,0,0"
+                                       IsHitTestVisible="False" />
+                  <Button Theme="{StaticResource IconButtonTheme}"
+                          Command="{Binding LibrarySection.ClearSearchCommand}"
+                          IsVisible="{Binding LibrarySection.HasSearchQuery}"
+                          ToolTip.Tip="Clear search"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          MinWidth="26"
+                          MinHeight="26"
+                          Padding="4"
+                          Margin="0,0,3,0">
+                    <controls:MiharuIcon Kind="X" IconSize="14" />
                   </Button>
+                </Grid>
 
-                  <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
-                          Click="OnMaximizeRestoreClick"
-                          ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
-                    <controls:MiharuIcon Kind="{Binding MaximizeRestoreIcon}" IconSize="{StaticResource Icon.Size.Sm}" />
-                  </Button>
+                <ComboBox ItemsSource="{Binding LibrarySection.SortOptions}"
+                          SelectedItem="{Binding LibrarySection.SelectedSortOption, Mode=TwoWay}"
+                          MinWidth="142"
+                          MinHeight="36"
+                          Padding="12,6"
+                          VerticalAlignment="Center" />
+              </StackPanel>
 
-                  <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
-                          Click="OnCloseClick"
-                          ToolTip.Tip="Close">
-                    <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
-                  </Button>
-                </StackPanel>
-              </Grid>
-            </Panel>
-          </controls:GlassSurface>
+              <!-- Far Right: Window Caption Buttons -->
+              <StackPanel Grid.Column="2"
+                          Orientation="Horizontal"
+                          Spacing="2"
+                          VerticalAlignment="Center">
+                <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+                        Click="OnMinimizeClick"
+                        ToolTip.Tip="Minimize">
+                  <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
+                </Button>
 
-          <!-- Bottom Floating Glass Card: Persistent Main Section Content Host -->
-          <controls:GlassSurface Grid.Row="1"
-                                 Padding="0"
-                                 CornerRadius="{StaticResource Radius.GlassPanel}"
-                                 ClipToBounds="False"
-                                 IsBlurEnabled="{Binding !IsInReaderMode}"
-                                 IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-            <ContentControl Content="{Binding CurrentContent}" />
-          </controls:GlassSurface>
-        </Grid>
-      </Grid>
+                <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+                        Click="OnMaximizeRestoreClick"
+                        ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
+                  <controls:MiharuIcon Kind="{Binding MaximizeRestoreIcon}" IconSize="{StaticResource Icon.Size.Sm}" />
+                </Button>
+
+                <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
+                        Click="OnCloseClick"
+                        ToolTip.Tip="Close">
+                  <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Panel>
+        </controls:GlassSurface>
+
+        <!-- Bottom Floating Glass Card: Persistent Main Section Content Host (FLIP Compositor Slide) -->
+        <controls:GlassSurface x:Name="PART_BottomCard"
+                               ZIndex="1"
+                               Margin="248,80,12,12"
+                               Padding="0"
+                               CornerRadius="{StaticResource Radius.GlassPanel}"
+                               ClipToBounds="False"
+                               IsBlurEnabled="{Binding !IsInReaderMode}"
+                               IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
+          <ContentControl Content="{Binding CurrentContent}" />
+        </controls:GlassSurface>
+      </Panel>
 
       <!-- Reader Mode Host: Slim Windowed Titlebar (hidden in Fullscreen) + Full-Bleed ReaderView -->
       <Grid RowDefinitions="Auto,*"
@@ -414,23 +424,32 @@
                         Content="{Binding ActiveReader}" />
       </Grid>
 
-      <!-- Centered Floating Settings Modal Overlay (~70% Window Size; Closes Only via X or Esc) -->
+      <!-- Centered Floating Settings Modal Overlay (~70% Window Size; 2 Floating Glass Cards over Ambient Tint) -->
       <Panel IsVisible="{Binding IsSettingsOpen}"
              ClipToBounds="False">
         <Border Background="{DynamicResource Brush.Modal.Scrim}"
                 IsHitTestVisible="True" />
 
-        <controls:GlassSurface Width="{Binding SettingsModalWidth}"
-                               Height="{Binding SettingsModalHeight}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               Padding="0"
-                               CornerRadius="{StaticResource Radius.GlassPanel}"
-                               ClipToBounds="False"
-                               IsBlurEnabled="{Binding IsSettingsOpen}"
-                               IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-          <views:SettingsView DataContext="{Binding SettingsSection}" />
-        </controls:GlassSurface>
+        <Border Width="{Binding SettingsModalWidth}"
+                Height="{Binding SettingsModalHeight}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                CornerRadius="{StaticResource Radius.GlassPanel}"
+                BoxShadow="{DynamicResource Shadow.Popover}"
+                ClipToBounds="False">
+          <Border CornerRadius="{StaticResource Radius.GlassPanel}"
+                  Background="{DynamicResource Brush.Canvas.Base}"
+                  BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  ClipToBounds="True">
+            <Panel>
+              <Border IsHitTestVisible="False"
+                      Background="{DynamicResource Brush.AmbientTint.Primary}"
+                      Opacity="{DynamicResource Opacity.AmbientTint}" />
+              <views:SettingsView DataContext="{Binding SettingsSection}" />
+            </Panel>
+          </Border>
+        </Border>
       </Panel>
     </Panel>
   </Panel>

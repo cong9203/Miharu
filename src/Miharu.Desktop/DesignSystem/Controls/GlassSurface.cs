@@ -41,6 +41,7 @@ public partial class GlassSurface : ContentControl
         BlurRadiusProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsGlobalTransparencyEnabledProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsVisibleProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
+        OpacityProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         BoundsProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.OnBoundsChanged());
         CornerRadiusProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateRoundedClip());
     }
@@ -114,6 +115,7 @@ public partial class GlassSurface : ContentControl
         IsBlurEnabled &&
         IsGlobalTransparencyEnabled &&
         IsVisible &&
+        Opacity > 0.01 &&
         double.IsFinite(Bounds.Width) &&
         double.IsFinite(Bounds.Height) &&
         Bounds.Width > 0 &&

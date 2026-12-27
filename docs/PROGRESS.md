@@ -3,8 +3,18 @@
 ## Current Status
 
 - **Milestone:** v0.1.3 (UI Polish, Floating Settings Modal, Adaptive 7-Color Palette, Inter Typography & Smooth Animations) — **Complete**
-- **Active Brief:** Fix Brief #10.1 (`v0.1.3`)
-- **Overall State:** Brief #1 through Fix Brief #10.1 (`v0.1.3`) complete and verified
+- **Active Brief:** Fix Brief #10.2 (`v0.1.3`)
+- **Overall State:** Brief #1 through Fix Brief #10.2 (`v0.1.3`) complete and verified
+
+## Fix Brief #10.2 (v0.1.3) Checklist
+
+- [x] **Compositor-Driven 60fps Shell Animations (`MainWindow.axaml` / `.cs` & `GlassSurface.cs`):** Decoupled the Sidebar, Top Card, and Bottom Content Card into a root `<Panel>` so the Bottom Card (hosting 50+ manga covers) uses GPU compositor FLIP `TranslateTransform` animations (`Avalonia.Animation.Animation.RunAsync`) with zero per-frame layout reflow during both Sidebar collapse/expand and Series Details Top Card hide/show; switched Top Card hide/show to pure compositor `RenderTransform` (`translateY(-20px)`) + `Opacity` via `Classes.top-card-hidden`, added `Opacity > 0.01` gating in `GlassSurface.IsEffectiveBlurActive`, and coordinated `GlassSurface.SetTransitionBlurPaused` across every transition
+- [x] **Scroll-Triggered Single-Layer 20px `HeaderBlurBackdrop`:** Replaced the multi-band progressive blur with a clean single-layer `Border` `BackdropEffect` (`BlurRadius="20"`, `Height="58"`) + light translucent `Brush.HeaderBlur.Tint` (`#9EFAFBFD` Light / `#A61A1E27` Dark); wired `ScrollViewer.ScrollChanged` across `LibraryView` (both Folder and Series grids), `FavoritesView`, and `ContinueReadingView` so `HeaderBlurBackdrop` remains completely transparent with `BackdropEffect = null` at `VerticalOffset <= 0` and fades in smoothly (`140ms`) only when cards scroll underneath
+- [x] **2-Card Floating Glass Settings Modal over Ambient Tint:** Redesigned the centered ~70% Settings modal in `MainWindow.axaml` + `SettingsView.axaml` with a rounded Ambient Tint outer frame hosting 2 separate floating `GlassSurface` cards (`12px` margins/gap) — Left Category Sidebar card and Right Content card (with top-right **`X`** close button and scrollable body) — gated by `SettingsViewModel.IsModalOpen` so blur stays off when closed
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (150/150 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.1.3.0`, `OverlayLayer` active, zero stdout/stderr or runtime log errors)
 
 ## Fix Brief #10.1 (v0.1.3) Checklist
 
