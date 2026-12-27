@@ -73,8 +73,10 @@ Enforce the 4-layer dependency graph without exception:
 - Update `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/TECHNICAL_DECISIONS.md`, and `docs/CHANGELOG.md` whenever changes touch those areas.
 - **Changelog Style (`docs/CHANGELOG.md`):**
   - `docs/CHANGELOG.md` is **strictly user-facing** (used directly as GitHub Release notes).
-  - Never include C#/XAML class names, ViewModel names, XAML part names, file paths, migration IDs, method names, or intermediate refactors within the same unreleased version.
-  - Keep each bullet to one concise sentence focused on user-visible features, improvements, and fixes.
+  - **No arbitrary bullet cap:** List every genuine feature, noticeable UX change, and real bug fix in the release — do not drop real changes just to fit a fixed line count.
+  - **Group minor tweaks:** Do not create separate bullets for small visual/UI adjustments (e.g., font family, tabular numerals, icon weights/sizes, minor control restyling, spacing). Group them into a single plain bullet (e.g., minor UI polish).
+  - **No internal code jargon:** Never include C#/XAML class names, ViewModels, file paths, SQL migrations, or intermediate refactors within the same release.
+  - **No marketing buzzwords:** Write in plain, factual, direct language. Strictly ban hype/fluff words (e.g., *seamless, silky-smooth, elevated, delightful, stunning, refined, next-gen, cohesive, blazing-fast*). State plainly what was added, changed, or fixed.
   - Keep technical implementation details in `docs/PROGRESS.md` only.
 
 ## 7. Mandatory Documentation Lookup (MCP — Never Guess APIs)
