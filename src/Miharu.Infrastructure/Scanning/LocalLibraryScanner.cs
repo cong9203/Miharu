@@ -206,9 +206,8 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
                         ? seriesLevelMetadata.Title!
                         : existingSeries?.Title ?? seriesDirInfo.Name;
 
-                var summary = effectiveSeriesMetadata?.Summary ?? existingSeries?.Summary;
-                var writer = effectiveSeriesMetadata?.Writer ?? existingSeries?.Writer;
-                var penciller = effectiveSeriesMetadata?.Penciller ?? existingSeries?.Penciller;
+                var author = effectiveSeriesMetadata?.GetResolvedAuthor() ?? existingSeries?.Author;
+                var seriesName = effectiveSeriesMetadata?.Series ?? existingSeries?.SeriesName;
                 var tags = effectiveSeriesMetadata?.GetCombinedTags() ?? existingSeries?.Tags;
                 var year = effectiveSeriesMetadata?.Year ?? existingSeries?.Year;
                 var characters = effectiveSeriesMetadata?.Characters ?? existingSeries?.Characters;
@@ -222,9 +221,7 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
                         ExternalId: seriesExternalId,
                         Title: seriesTitle,
                         SortTitle: seriesTitle,
-                        Summary: summary,
-                        Writer: writer,
-                        Penciller: penciller,
+                        Author: author,
                         Tags: tags,
                         CoverPath: null,
                         DominantColorHex: null,
@@ -235,20 +232,20 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
                         UpdatedAtUtc: now,
                         Year: year,
                         Characters: characters,
-                        IsMetadataUserEdited: false);
+                        IsMetadataUserEdited: false,
+                        SeriesName: seriesName);
 
                     persistedSeries = await _repository.UpsertSeriesAsync(newSeries, cancellationToken).ConfigureAwait(false);
                     seriesAdded++;
                 }
-                else if (HasSeriesMetadataChanged(existingSeries, seriesTitle, summary, writer, penciller, tags, year, characters))
+                else if (HasSeriesMetadataChanged(existingSeries, seriesTitle, author, seriesName, tags, year, characters))
                 {
                     var updatedSeries = existingSeries with
                     {
                         Title = seriesTitle,
                         SortTitle = seriesTitle,
-                        Summary = summary,
-                        Writer = writer,
-                        Penciller = penciller,
+                        Author = author,
+                        SeriesName = seriesName,
                         Tags = tags,
                         Year = year,
                         Characters = characters,
@@ -683,17 +680,15 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
     private static bool HasSeriesMetadataChanged(
         Series existing,
         string title,
-        string? summary,
-        string? writer,
-        string? penciller,
+        string? author,
+        string? seriesName,
         string? tags,
         int? year,
         string? characters) =>
         !string.Equals(existing.Title, title, StringComparison.Ordinal) ||
         !string.Equals(existing.SortTitle, title, StringComparison.Ordinal) ||
-        !string.Equals(existing.Summary, summary, StringComparison.Ordinal) ||
-        !string.Equals(existing.Writer, writer, StringComparison.Ordinal) ||
-        !string.Equals(existing.Penciller, penciller, StringComparison.Ordinal) ||
+        !string.Equals(existing.Author, author, StringComparison.Ordinal) ||
+        !string.Equals(existing.SeriesName, seriesName, StringComparison.Ordinal) ||
         !string.Equals(existing.Tags, tags, StringComparison.Ordinal) ||
         existing.Year != year ||
         !string.Equals(existing.Characters, characters, StringComparison.Ordinal);

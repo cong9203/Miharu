@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Formatting;
 
 namespace Miharu.Desktop.ViewModels;
 
@@ -119,7 +120,7 @@ public sealed partial class SubFolderCategoryViewModel : ObservableObject
                 return;
             }
 
-            string formatted = FormatByteSize(totalBytes);
+            string formatted = ByteSizeFormatter.Format(totalBytes);
             Dispatcher.UIThread.Post(() =>
             {
                 if (!cancellationToken.IsCancellationRequested)
@@ -136,21 +137,4 @@ public sealed partial class SubFolderCategoryViewModel : ObservableObject
 
     [RelayCommand]
     private void Open() => _openCategory(this);
-
-    private static string FormatByteSize(long bytes)
-    {
-        if (bytes < 1024L * 1024L)
-        {
-            return $"{bytes / 1024.0:0.0} KB";
-        }
-
-        double mb = bytes / (1024.0 * 1024.0);
-        if (mb < 1024.0)
-        {
-            return $"{mb:0.1} MB";
-        }
-
-        double gb = mb / 1024.0;
-        return $"{gb:0.1} GB";
-    }
 }

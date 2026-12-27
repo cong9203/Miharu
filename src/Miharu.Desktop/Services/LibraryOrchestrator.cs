@@ -1,5 +1,6 @@
 using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
+using Miharu.Core.Sorting;
 using Miharu.Infrastructure.Imaging;
 using Miharu.Infrastructure.Persistence;
 
@@ -313,6 +314,73 @@ public sealed class LibraryOrchestrator : IDisposable
 
             return new SeriesDetailsSnapshot(series, chapters, progressMap);
         }, cancellationToken);
+
+    /// <summary>
+    /// Aggregates distinct previously used Tags, Release Years, Authors, Characters, and Series names
+    /// across the local library off the UI thread for quick-select chips in Edit Metadata.
+    /// </summary>
+    public Task<SavedMetadataSuggestions> LoadSavedMetadataSuggestionsAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            CancellationToken ct = linkedCts.Token;
+
+            IReadOnlyList<Series> allSeries = await _repository.GetAllSeriesAsync(ct).ConfigureAwait(false);
+            var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var years = new HashSet<int>();
+            var authors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var characters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seriesNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (Series series in allSeries)
+            {
+                AddTokens(series.Tags, tags);
+                AddTokens(series.Characters, characters);
+                AddSingleOrDelimited(series.Author, authors);
+                if (!string.IsNullOrWhiteSpace(series.SeriesName))
+                {
+                    seriesNames.Add(series.SeriesName.Trim());
+                }
+
+                if (series.Year.HasValue)
+                {
+                    years.Add(series.Year.Value);
+                }
+            }
+
+            return new SavedMetadataSuggestions(
+                Tags: tags.OrderBy(static t => t, NaturalStringComparer.OrdinalIgnoreCase).ToArray(),
+                Years: years.OrderByDescending(static y => y).ToArray(),
+                Authors: authors.OrderBy(static a => a, NaturalStringComparer.OrdinalIgnoreCase).ToArray(),
+                Characters: characters.OrderBy(static c => c, NaturalStringComparer.OrdinalIgnoreCase).ToArray(),
+                SeriesNames: seriesNames.OrderBy(static s => s, NaturalStringComparer.OrdinalIgnoreCase).ToArray());
+        }, cancellationToken);
+
+    private static void AddTokens(string? raw, HashSet<string> target)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        foreach (string token in raw.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            target.Add(token);
+        }
+    }
+
+    private static void AddSingleOrDelimited(string? raw, HashSet<string> target)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        foreach (string token in raw.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            target.Add(token);
+        }
+    }
 
     /// <summary>
     /// Persists reading progress off the UI thread and broadcasts a library data change

@@ -30,6 +30,7 @@
       <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="#1F5B9BD5" />
       <SolidColorBrush x:Key="Brush.Status.Danger" Color="#DC2626" />
       <SolidColorBrush x:Key="Brush.Status.Success" Color="#16A34A" />
+      <SolidColorBrush x:Key="Brush.Status.SuccessSubtle" Color="#1A16A34A" />
       <SolidColorBrush x:Key="Brush.Status.Warning" Color="#D97706" />
 
       <!-- Window Chrome Caption Buttons -->
@@ -71,6 +72,9 @@
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#0F0F172A" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.Tint" Color="#9EFAFBFD" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.OpaqueFallback" Color="#F2F4F6FA" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.Fill" Color="#D9FAFBFD" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.Border" Color="#260F172A" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.TextSecondary" Color="#374151" />
 
       <!-- iOS/macOS 26 Oval ToggleSwitch (On-state uses Brush.Accent.Primary) -->
       <SolidColorBrush x:Key="Brush.Toggle.TrackOff" Color="#D8DCE4" />
@@ -130,6 +134,7 @@
       <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="#2E94C2EE" />
       <SolidColorBrush x:Key="Brush.Status.Danger" Color="#F87171" />
       <SolidColorBrush x:Key="Brush.Status.Success" Color="#4ADE80" />
+      <SolidColorBrush x:Key="Brush.Status.SuccessSubtle" Color="#264ADE80" />
       <SolidColorBrush x:Key="Brush.Status.Warning" Color="#FBBF24" />
 
       <!-- Window Chrome Caption Buttons -->
@@ -171,6 +176,9 @@
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#40000000" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.Tint" Color="#A61A1E27" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.OpaqueFallback" Color="#F21A1E27" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.Fill" Color="#D1161922" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.Border" Color="#2BF8FAFC" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.TextSecondary" Color="#CBD5E1" />
 
       <!-- iOS/macOS 26 Oval ToggleSwitch (On-state uses Brush.Accent.Primary) -->
       <SolidColorBrush x:Key="Brush.Toggle.TrackOff" Color="#333A48" />

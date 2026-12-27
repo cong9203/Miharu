@@ -52,9 +52,7 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
             ExternalId: "Action/TestSeries",
             Title: "Test Series",
             SortTitle: "Test Series",
-            Summary: "Synopsis",
-            Writer: "Author A",
-            Penciller: null,
+            Author: "Author A",
             Tags: "Action",
             CoverPath: null,
             DominantColorHex: "#6366F1",
@@ -65,7 +63,8 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
             UpdatedAtUtc: DateTimeOffset.UtcNow,
             Year: 2024,
             Characters: "Hero",
-            IsMetadataUserEdited: true);
+            IsMetadataUserEdited: true,
+            SeriesName: "Test Franchise");
         await repository.UpsertSeriesAsync(series, TestContext.Current.CancellationToken);
 
         // Export backup

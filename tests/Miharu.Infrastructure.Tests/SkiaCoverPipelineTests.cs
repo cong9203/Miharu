@@ -153,7 +153,7 @@ public sealed class SkiaCoverPipelineTests : IDisposable
 
     private static Series CreateSeries(Guid id, string externalId, string? dominantColorHex, DateTimeOffset now) => new(
         id, Guid.NewGuid(), SourceType.Local, externalId, externalId, externalId,
-        null, null, null, null, null, dominantColorHex, false, null, null, now, now);
+        null, null, null, dominantColorHex, false, null, null, now, now);
 
     private static MemoryStream CreateEncodedImageStream(int width, int height, SKColor color, SKEncodedImageFormat format)
     {

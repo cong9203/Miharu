@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Miharu.Desktop.Services;
 
 namespace Miharu.Desktop.Views;
 
@@ -14,7 +15,7 @@ public partial class SeriesDetailsView : UserControl
     {
         if (TopLevel.GetTopLevel(this) is Window window)
         {
-            window.WindowState = WindowState.Minimized;
+            Win32WindowAnimationHelper.Minimize(window);
         }
     }
 
@@ -22,9 +23,7 @@ public partial class SeriesDetailsView : UserControl
     {
         if (TopLevel.GetTopLevel(this) is Window window)
         {
-            window.WindowState = window.WindowState == WindowState.Maximized
-                ? WindowState.Normal
-                : WindowState.Maximized;
+            Win32WindowAnimationHelper.ToggleMaximizeRestore(window);
         }
     }
 

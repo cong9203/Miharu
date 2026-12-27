@@ -102,8 +102,8 @@ public sealed class LocalLibraryScannerTests : IAsyncLifetime
 
         var alpha = Assert.Single(seriesList, static s => s.ExternalId == "Alpha");
         Assert.Equal("Alpha Chronicle", alpha.Title);
-        Assert.Equal("Opening arc.", alpha.Summary);
-        Assert.Equal("Jane Doe", alpha.Writer);
+        Assert.Equal("Alpha Chronicle", alpha.SeriesName);
+        Assert.Equal("Jane Doe", alpha.Author);
         Assert.Equal("Fantasy", alpha.Tags);
 
         var alphaChapters = await _repository.GetChaptersBySeriesAsync(alpha.Id, ct);
@@ -324,8 +324,8 @@ public sealed class LocalLibraryScannerTests : IAsyncLifetime
         var folderSeries = await _repository.GetSeriesByExternalIdAsync(root.Id, "FolderMeta", ct);
         Assert.NotNull(folderSeries);
         Assert.Equal("Frieren: Beyond Journey's End", folderSeries.Title);
-        Assert.Equal("Kanehito Yamada", folderSeries.Writer);
-        Assert.Equal("Tsukasa Abe", folderSeries.Penciller);
+        Assert.Equal("Frieren: Beyond Journey's End", folderSeries.SeriesName);
+        Assert.Equal("Kanehito Yamada", folderSeries.Author);
         Assert.Equal(2020, folderSeries.Year);
         Assert.Equal("Frieren, Fern, Stark", folderSeries.Characters);
         Assert.False(folderSeries.IsMetadataUserEdited);
@@ -333,7 +333,8 @@ public sealed class LocalLibraryScannerTests : IAsyncLifetime
         var archiveSeries = await _repository.GetSeriesByExternalIdAsync(root.Id, "ArchiveMeta", ct);
         Assert.NotNull(archiveSeries);
         Assert.Equal("Dungeon Meshi", archiveSeries.Title);
-        Assert.Equal("Ryoko Kui", archiveSeries.Writer);
+        Assert.Equal("Dungeon Meshi", archiveSeries.SeriesName);
+        Assert.Equal("Ryoko Kui", archiveSeries.Author);
         Assert.Equal(2014, archiveSeries.Year);
         Assert.Equal("Laios, Marcille, Chilchuck, Senshi", archiveSeries.Characters);
 
@@ -342,12 +343,11 @@ public sealed class LocalLibraryScannerTests : IAsyncLifetime
             folderSeries.Id,
             new SeriesMetadataUpdate(
                 Title: "Frieren (Custom Title)",
-                Writer: "Custom Writer",
-                Penciller: "Custom Artist",
+                SeriesName: "Frieren Series",
+                Author: "Custom Author",
                 Year: 2021,
                 Tags: "Favorite, Fantasy",
                 Characters: "Frieren, Himmel",
-                Summary: "User edited summary.",
                 IsMetadataUserEdited: true),
             DateTimeOffset.UtcNow,
             ct);
@@ -360,12 +360,11 @@ public sealed class LocalLibraryScannerTests : IAsyncLifetime
         var reloaded = await _repository.GetSeriesByIdAsync(folderSeries.Id, ct);
         Assert.NotNull(reloaded);
         Assert.Equal("Frieren (Custom Title)", reloaded.Title);
-        Assert.Equal("Custom Writer", reloaded.Writer);
-        Assert.Equal("Custom Artist", reloaded.Penciller);
+        Assert.Equal("Frieren Series", reloaded.SeriesName);
+        Assert.Equal("Custom Author", reloaded.Author);
         Assert.Equal(2021, reloaded.Year);
         Assert.Equal("Favorite, Fantasy", reloaded.Tags);
         Assert.Equal("Frieren, Himmel", reloaded.Characters);
-        Assert.Equal("User edited summary.", reloaded.Summary);
         Assert.True(reloaded.IsMetadataUserEdited);
 
         // ReadSeriesComicInfo helper reads both folder and first-archive metadata directly

@@ -2,9 +2,26 @@
 
 ## Current Status
 
-- **Milestone:** v0.1.3 (UI Polish, Floating Settings Modal, Adaptive 7-Color Palette, Inter Typography & Smooth Animations) — **Complete**
-- **Active Brief:** Fix Brief #10.3 (`v0.1.3`)
-- **Overall State:** Brief #1 through Fix Brief #10.3 (`v0.1.3`) complete and verified
+- **Milestone:** v0.2.0 (Part 1: UI Fixes, Shell Spacing, Window Animations, Reader HUD, Settings Canvas & Metadata Overhaul) — **Complete** (Part 2 Pixiv Online pending before `v0.2.0` tag)
+- **Active Brief:** Implementation Brief #11 (`v0.2.0` Part 1)
+- **Overall State:** Brief #1 through Implementation Brief #11 (`v0.2.0` Part 1) complete and verified
+
+## Brief #11 (`v0.2.0` Part 1) Checklist
+
+- [x] **Version Bump (`0.2.0`):** Bumped `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` to `0.2.0` / `0.2.0.0` in `Directory.Build.props` (tag deferred until Part 2)
+- [x] **Dropdown Menu Item Spacing (`Inputs.axaml`):** Added `StackPanel Spacing="{StaticResource Space.1}"` (`4px`) `ItemsPanel` and `Padding="5"` on all `ComboBox` dropdown popups while preserving flush left alignment (`HorizontalOffset="-18"`, inner `MinWidth` bound to trigger width)
+- [x] **Reader HUD Pill Artifact & Legibility Fix (`GlassSurface.axaml`, `Colors.axaml`, `ReaderView.axaml`):** Replaced `PART_TopInnerHighlight`'s non-uniform `0,1,0,0` border with a flat `1px` top strip clipped inside `PART_ClipHost` (eliminating the stray white curved stroke across capsule pills), and added Light/Dark `Brush.ReaderHud.Fill`, `Brush.ReaderHud.Border`, and `Brush.ReaderHud.TextSecondary` tokens via `.reader-hud` for crisp legibility over both white and dark manga pages
+- [x] **Tighter 6px Shell Spacing (`Spacing.axaml`, `MainWindow.axaml` / `.cs`, `MainWindowViewModel.cs`):** Tightened all outer window margins and inter-card gaps across Sidebar, Top Card, and Bottom Card to `6px` (`Margin.Sidebar = 6,6,0,6`, `ExpandedLeftMargin = 216`, `CollapsedLeftMargin = 76`, `TopCardVisibleMargin = 68`, `TopCardHiddenMargin = 6`)
+- [x] **Smooth Native Windows Minimize / Maximize / Restore Animations (`Win32WindowAnimationHelper.cs`, `MainWindow.axaml.cs`, `SeriesDetailsView.axaml.cs`):** Restored `WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX` + `DWMWA_TRANSITIONS_FORCEDISABLED = 0` on `MainWindow.OnOpened` and routed caption buttons through `WM_SYSCOMMAND` (`SC_MINIMIZE`, `SC_MAXIMIZE`, `SC_RESTORE`) with verified `0px` non-client top delta across Normal, Maximized, and Restored states
+- [x] **Titlebar-Less Reader Mode (`MainWindow.axaml`, `ReaderView.axaml`):** Removed the windowed Reader titlebar strip and window caption buttons completely; placed Back, Title, Fullscreen, and Reader Settings on the top HUD pill with transparent draggable `WindowDecorationProperties.ElementRole="TitleBar"` spaces to the left and right of the top pill in windowed mode
+- [x] **Settings Modal Ambient Tint Canvas (`SettingsView.axaml`):** Removed the outer `GlassSurface` wrapper around the right panel so the category header, `X` close button, and grouped setting cards sit directly on the modal's Ambient Tint canvas beside the floating glass category sidebar
+- [x] **Metadata Overhaul & Reusable Saved Chips (`Miharu.Core`, `Miharu.Infrastructure`, `LibraryOrchestrator.cs`, `EditMetadataViewModel.cs`, `SeriesDetailsView.axaml`):** Unified `Writer`/`Penciller` into `Author`, removed `Summary`, added `SeriesName` (UI label "Series") with idempotent SQLite migration `v003_MetadataOverhaul` (backfilling `Author` from `Writer`/`Penciller` while preserving legacy columns), switched Edit Metadata to a solid opaque surface, and added off-thread library-wide selectable saved chips for Series, Authors, Release Years, Tags, and Characters
+- [x] **Clickable Metadata Filtering & Series Details Header Re-Layout (`MetadataFilter.cs`, `ByteSizeFormatter.cs`, `SeriesDetailsViewModel.cs`, `SeriesDetailsView.axaml`, `LibraryViewModel.cs`, `LibraryView.axaml`, `MainWindowViewModel.cs`):** Made every Tag, Author, Character, and Series on Series Details clickable to open a filtered Library view with an active-filter header and one-click Back navigation; placed compact Chapter Count, Reading Status (`Unread` / `Reading` / `Completed`), and Total Size badges directly beneath the title and positioned the 3 action buttons below the metadata/chips block
+- [x] Added xUnit v3 tests covering `v003_MetadataOverhaul` backfill migration, `ComicInfoMetadata.GetResolvedAuthor()`, `MetadataFilter.Matches`, and `ByteSizeFormatter.Format`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (158/158 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.2.0.0`, `NormalTopDelta=0`, `MaxTopDelta=0`, `RestoreTopDelta=0`, `OverlayLayer` active, zero runtime log errors)
 
 ## Fix Brief #10.3 (v0.1.3) Checklist
 

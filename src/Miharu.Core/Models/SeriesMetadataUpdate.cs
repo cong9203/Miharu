@@ -6,10 +6,9 @@ namespace Miharu.Core.Models;
 /// </summary>
 public sealed record SeriesMetadataUpdate(
     string Title,
-    string? Writer,
-    string? Penciller,
+    string? SeriesName,
+    string? Author,
     int? Year,
     string? Tags,
     string? Characters,
-    string? Summary,
     bool IsMetadataUserEdited);

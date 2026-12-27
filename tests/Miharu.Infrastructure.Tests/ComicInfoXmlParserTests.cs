@@ -39,6 +39,7 @@ public sealed class ComicInfoXmlParserTests
         Assert.Equal("A fateful turning point.", metadata.Summary);
         Assert.Equal("Kentaro Miura", metadata.Writer);
         Assert.Equal("Kentaro Miura", metadata.Penciller);
+        Assert.Equal("Kentaro Miura", metadata.GetResolvedAuthor());
         Assert.Equal("Dark Fantasy, Action", metadata.Genre);
         Assert.Equal("Action, Seinen, Classic", metadata.Tags);
         Assert.Equal(24, metadata.PageCount);
@@ -117,5 +118,24 @@ public sealed class ComicInfoXmlParserTests
         Assert.Equal("Vinland Saga", metadata.Series);
         Assert.Null(metadata.Year);
         Assert.Equal("Thorfinn, Askeladd", metadata.Characters);
+    }
+
+    [Fact]
+    public void Parse_PencillerOnly_ResolvesAuthorFromPenciller()
+    {
+        const string xml = """
+            <ComicInfo>
+              <Series>Art Book</Series>
+              <Penciller>Yusuke Murata</Penciller>
+            </ComicInfo>
+            """;
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+        var metadata = _parser.Parse(stream);
+
+        Assert.NotNull(metadata);
+        Assert.Null(metadata.Writer);
+        Assert.Equal("Yusuke Murata", metadata.Penciller);
+        Assert.Equal("Yusuke Murata", metadata.GetResolvedAuthor());
     }
 }

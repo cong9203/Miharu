@@ -10,9 +10,7 @@ public sealed record Series(
     string ExternalId,
     string Title,
     string SortTitle,
-    string? Summary,
-    string? Writer,
-    string? Penciller,
+    string? Author,
     string? Tags,
     string? CoverPath,
     string? DominantColorHex,
@@ -23,4 +21,5 @@ public sealed record Series(
     DateTimeOffset UpdatedAtUtc,
     int? Year = null,
     string? Characters = null,
-    bool IsMetadataUserEdited = false);
+    bool IsMetadataUserEdited = false,
+    string? SeriesName = null);

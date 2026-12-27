@@ -379,7 +379,7 @@
         <!-- Bottom Floating Glass Card: Persistent Main Section Content Host (120Hz Compositor Offset Animation) -->
         <controls:GlassSurface x:Name="PART_BottomCard"
                                ZIndex="1"
-                               Margin="248,80,12,12"
+                               Margin="216,68,6,6"
                                Padding="0"
                                CornerRadius="{StaticResource Radius.GlassPanel}"
                                ClipToBounds="False"
@@ -400,42 +400,9 @@
         </controls:GlassSurface>
       </Panel>
 
-      <!-- Reader Mode Host: Slim Windowed Titlebar (hidden in Fullscreen) + Full-Bleed ReaderView -->
-      <Grid RowDefinitions="Auto,*"
-            IsVisible="{Binding IsInReaderMode}">
-        <Grid Grid.Row="0"
-              Height="{StaticResource TitleBar.Height}"
-              IsVisible="{Binding !IsFullscreen}">
-          <!-- Native OS drag & double-click-maximize surface in windowed Reader mode -->
-          <Border Background="Transparent"
-                  WindowDecorationProperties.ElementRole="TitleBar" />
-
-          <StackPanel Orientation="Horizontal"
-                      HorizontalAlignment="Right"
-                      VerticalAlignment="Stretch">
-            <Button Theme="{StaticResource CaptionButtonTheme}"
-                    Click="OnMinimizeClick"
-                    ToolTip.Tip="Minimize">
-              <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-
-            <Button Theme="{StaticResource CaptionButtonTheme}"
-                    Click="OnMaximizeRestoreClick"
-                    ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
-              <controls:MiharuIcon Kind="{Binding MaximizeRestoreIcon}" IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-
-            <Button Theme="{StaticResource CloseCaptionButtonTheme}"
-                    Click="OnCloseClick"
-                    ToolTip.Tip="Close">
-              <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-          </StackPanel>
-        </Grid>
-
-        <ContentControl Grid.Row="1"
-                        Content="{Binding ActiveReader}" />
-      </Grid>
+      <!-- Reader Mode Host: Full-Bleed ReaderView (No Titlebar Strip; Drag via Top HUD Left/Right Spaces) -->
+      <ContentControl IsVisible="{Binding IsInReaderMode}"
+                      Content="{Binding ActiveReader}" />
 
       <!-- Centered Floating Settings Modal Overlay (~70% Window Size; 2 Floating Glass Cards over Ambient Tint) -->
       <Panel IsVisible="{Binding IsSettingsOpen}"

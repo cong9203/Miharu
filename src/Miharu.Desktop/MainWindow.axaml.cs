@@ -16,10 +16,10 @@ namespace Miharu.Desktop;
 
 public partial class MainWindow : Window
 {
-    private const double ExpandedLeftMargin = 248.0;
-    private const double CollapsedLeftMargin = 88.0;
-    private const double TopCardVisibleMargin = 80.0;
-    private const double TopCardHiddenMargin = 12.0;
+    private const double ExpandedLeftMargin = 216.0;
+    private const double CollapsedLeftMargin = 76.0;
+    private const double TopCardVisibleMargin = 68.0;
+    private const double TopCardHiddenMargin = 6.0;
 
     private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
@@ -66,6 +66,7 @@ public partial class MainWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        Win32WindowAnimationHelper.EnableNativeAnimations(this);
         bool hasWindowOverlay = OverlayLayer.GetOverlayLayer(this) is not null;
         bool hasContentOverlay = PART_RootShell is not null && OverlayLayer.GetOverlayLayer(PART_RootShell) is not null;
         CrashLogger.LogMessage(
@@ -200,7 +201,7 @@ public partial class MainWindow : Window
 
         double left = _boundViewModel.IsSidebarCollapsed ? CollapsedLeftMargin : ExpandedLeftMargin;
         double top = _boundViewModel.IsTopCardVisible ? TopCardVisibleMargin : TopCardHiddenMargin;
-        PART_BottomCard.Margin = new Thickness(left, top, 12, 12);
+        PART_BottomCard.Margin = new Thickness(left, top, 6, 6);
     }
 
     private void BeginShellTransition(bool cacheTopCard)
@@ -293,14 +294,12 @@ public partial class MainWindow : Window
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)
     {
-        WindowState = WindowState.Minimized;
+        Win32WindowAnimationHelper.Minimize(this);
     }
 
     private void OnMaximizeRestoreClick(object? sender, RoutedEventArgs e)
     {
-        WindowState = WindowState == WindowState.Maximized
-            ? WindowState.Normal
-            : WindowState.Maximized;
+        Win32WindowAnimationHelper.ToggleMaximizeRestore(this);
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)

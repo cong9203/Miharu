@@ -117,14 +117,14 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             INSERT INTO Series (
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
                 CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
             )
             VALUES (
                 @Id, @LibraryRootId, @SourceType, @ExternalId, @Title, @SortTitle,
-                @Summary, @Writer, @Penciller, @Tags, @Year, @Characters, @IsMetadataUserEdited,
+                @Author, @SeriesName, @Tags, @Year, @Characters, @IsMetadataUserEdited,
                 @CoverPath, @DominantColorHex,
                 @IsFavorite, @PreferredReadingMode, @PreferredReadingDirection,
                 @CreatedAtUtc, @UpdatedAtUtc
@@ -133,9 +133,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 SourceType = excluded.SourceType,
                 Title = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Title ELSE excluded.Title END,
                 SortTitle = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.SortTitle ELSE excluded.SortTitle END,
-                Summary = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Summary ELSE excluded.Summary END,
-                Writer = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Writer ELSE excluded.Writer END,
-                Penciller = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Penciller ELSE excluded.Penciller END,
+                Author = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Author ELSE excluded.Author END,
+                SeriesName = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.SeriesName ELSE excluded.SeriesName END,
                 Tags = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Tags ELSE excluded.Tags END,
                 Year = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Year ELSE excluded.Year END,
                 Characters = CASE WHEN Series.IsMetadataUserEdited = 1 THEN Series.Characters ELSE excluded.Characters END,
@@ -147,7 +146,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
 
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
                 CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
@@ -165,9 +164,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 series.ExternalId,
                 series.Title,
                 series.SortTitle,
-                series.Summary,
-                series.Writer,
-                series.Penciller,
+                series.Author,
+                series.SeriesName,
                 series.Tags,
                 series.Year,
                 series.Characters,
@@ -191,7 +189,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
                 CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
@@ -215,7 +213,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
                 CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
@@ -241,7 +239,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
                 CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
@@ -262,7 +260,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
                 CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
@@ -285,7 +283,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         const string sql = """
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
                 CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
@@ -356,19 +354,18 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             UPDATE Series
             SET Title = @Title,
                 SortTitle = @SortTitle,
-                Writer = @Writer,
-                Penciller = @Penciller,
+                Author = @Author,
+                SeriesName = @SeriesName,
                 Year = @Year,
                 Tags = @Tags,
                 Characters = @Characters,
-                Summary = @Summary,
                 IsMetadataUserEdited = @IsMetadataUserEdited,
                 UpdatedAtUtc = @UpdatedAtUtc
             WHERE Id = @Id;
 
             SELECT
                 Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle,
-                Summary, Writer, Penciller, Tags, Year, Characters, IsMetadataUserEdited,
+                Author, SeriesName, Tags, Year, Characters, IsMetadataUserEdited,
                 CoverPath, DominantColorHex,
                 IsFavorite, PreferredReadingMode, PreferredReadingDirection,
                 CreatedAtUtc, UpdatedAtUtc
@@ -383,12 +380,11 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 Id = FormatGuid(seriesId),
                 Title = normalizedTitle,
                 SortTitle = normalizedTitle,
-                Writer = NormalizeOptional(metadata.Writer),
-                Penciller = NormalizeOptional(metadata.Penciller),
+                Author = NormalizeOptional(metadata.Author),
+                SeriesName = NormalizeOptional(metadata.SeriesName),
                 metadata.Year,
                 Tags = NormalizeOptional(metadata.Tags),
                 Characters = NormalizeOptional(metadata.Characters),
-                Summary = NormalizeOptional(metadata.Summary),
                 IsMetadataUserEdited = metadata.IsMetadataUserEdited ? 1 : 0,
                 UpdatedAtUtc = FormatTimestamp(updatedAtUtc)
             },
@@ -679,9 +675,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 s.ExternalId AS S_ExternalId,
                 s.Title AS S_Title,
                 s.SortTitle AS S_SortTitle,
-                s.Summary AS S_Summary,
-                s.Writer AS S_Writer,
-                s.Penciller AS S_Penciller,
+                s.Author AS S_Author,
+                s.SeriesName AS S_SeriesName,
                 s.Tags AS S_Tags,
                 s.Year AS S_Year,
                 s.Characters AS S_Characters,
@@ -806,9 +801,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         public string ExternalId { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
         public string SortTitle { get; set; } = string.Empty;
-        public string? Summary { get; set; }
-        public string? Writer { get; set; }
-        public string? Penciller { get; set; }
+        public string? Author { get; set; }
+        public string? SeriesName { get; set; }
         public string? Tags { get; set; }
         public long? Year { get; set; }
         public string? Characters { get; set; }
@@ -828,9 +822,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             ExternalId,
             Title,
             SortTitle,
-            Summary,
-            Writer,
-            Penciller,
+            Author,
             Tags,
             CoverPath,
             DominantColorHex,
@@ -841,7 +833,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             ParseTimestamp(UpdatedAtUtc),
             Year is null ? null : (int)Year.Value,
             Characters,
-            IsMetadataUserEdited != 0);
+            IsMetadataUserEdited != 0,
+            SeriesName);
     }
 
     private sealed class ChapterRow
@@ -920,9 +913,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         public string S_ExternalId { get; set; } = string.Empty;
         public string S_Title { get; set; } = string.Empty;
         public string S_SortTitle { get; set; } = string.Empty;
-        public string? S_Summary { get; set; }
-        public string? S_Writer { get; set; }
-        public string? S_Penciller { get; set; }
+        public string? S_Author { get; set; }
+        public string? S_SeriesName { get; set; }
         public string? S_Tags { get; set; }
         public long? S_Year { get; set; }
         public string? S_Characters { get; set; }
@@ -973,9 +965,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 S_ExternalId,
                 S_Title,
                 S_SortTitle,
-                S_Summary,
-                S_Writer,
-                S_Penciller,
+                S_Author,
                 S_Tags,
                 S_CoverPath,
                 S_DominantColorHex,
@@ -986,7 +976,8 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 ParseTimestamp(S_UpdatedAtUtc),
                 S_Year is null ? null : (int)S_Year.Value,
                 S_Characters,
-                S_IsMetadataUserEdited != 0),
+                S_IsMetadataUserEdited != 0,
+                S_SeriesName),
             new Chapter(
                 ParseGuid(C_Id),
                 ParseGuid(C_SeriesId),

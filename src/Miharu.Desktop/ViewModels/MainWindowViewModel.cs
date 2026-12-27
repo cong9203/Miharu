@@ -32,6 +32,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private CancellationTokenSource? _refreshCts;
     private SeriesDetailsViewModel? _activeSeriesDetails;
+    private Series? _metadataFilterReturnSeries;
+    private NavSection _metadataFilterReturnSection = NavSection.Library;
     private bool _readerReturnToSeriesDetails;
     private bool _startupTasksTriggered;
     private bool _disposed;
@@ -165,8 +167,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsTopCardVisible => !IsInReaderMode && !IsViewingSeriesDetails;
 
     public Thickness TopCardOuterMargin => IsSidebarCollapsed
-        ? new Thickness(88, 12, 12, 0)
-        : new Thickness(248, 12, 12, 0);
+        ? new Thickness(76, 6, 6, 0)
+        : new Thickness(216, 6, 6, 0);
 
     public bool IsShowingLibraryTopControls => !IsInReaderMode && ReferenceEquals(CurrentContent, LibrarySection);
 
@@ -324,6 +326,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         IsSettingsOpen = false;
+        _metadataFilterReturnSeries = null;
+        LibrarySection.ClearMetadataFilterSilent();
         DisposeActiveSeriesDetails();
         _themeService.SetDynamicOverride(null);
 
@@ -495,12 +499,42 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _coverLoader,
             _themeService,
             CloseSeriesDetails,
-            OpenReaderFromSeriesDetails);
+            OpenReaderFromSeriesDetails,
+            OpenMetadataFilterFromSeriesDetails);
 
         SelectedSection = returnSection;
         UpdateNavSelection(returnSection);
         _themeService.SetDynamicOverride(series.DominantColorHex);
         CurrentContent = _activeSeriesDetails;
+    }
+
+    private void OpenMetadataFilterFromSeriesDetails(MetadataFilter filter)
+    {
+        Series? originSeries = _activeSeriesDetails?.Series;
+        NavSection originSection = _activeSeriesDetails?.ReturnSection ?? NavSection.Library;
+
+        _metadataFilterReturnSeries = originSeries;
+        _metadataFilterReturnSection = originSection;
+
+        DisposeActiveSeriesDetails();
+        _themeService.SetDynamicOverride(null);
+
+        LibrarySection.ApplyMetadataFilter(filter, ReturnFromMetadataFilter);
+        SelectedSection = NavSection.Library;
+        UpdateNavSelection(NavSection.Library);
+        CurrentContent = LibrarySection;
+    }
+
+    private void ReturnFromMetadataFilter()
+    {
+        Series? originSeries = _metadataFilterReturnSeries;
+        NavSection originSection = _metadataFilterReturnSection;
+        _metadataFilterReturnSeries = null;
+
+        if (originSeries is not null)
+        {
+            OpenSeriesDetails(originSeries, originSection);
+        }
     }
 
     private void CloseSeriesDetails()

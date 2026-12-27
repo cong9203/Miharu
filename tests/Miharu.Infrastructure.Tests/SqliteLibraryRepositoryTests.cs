@@ -53,7 +53,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         Assert.Equal("wal", journalMode, ignoreCase: true);
         Assert.Equal(1, foreignKeys);
-        Assert.Equal(2, migrationCount);
+        Assert.Equal(3, migrationCount);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         var original = await _repository.UpsertSeriesAsync(new Series(
             Guid.NewGuid(), root.Id, SourceType.Local, "Berserk", "Berserk", "Berserk",
-            "Old summary", "Miura", null, "Seinen", "covers/berserk.webp", "#3A1F2D",
+            "Miura", "Seinen", "covers/berserk.webp", "#3A1F2D",
             IsFavorite: false, PreferredReadingMode: ReadingMode.SinglePage,
             PreferredReadingDirection: ReadingDirection.RightToLeft, now, now), ct);
 
@@ -111,14 +111,16 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         // Simulate scanner upsert where CoverPath, DominantColorHex, and IsFavorite are unset/default.
         var updated = await _repository.UpsertSeriesAsync(new Series(
             Guid.NewGuid(), root.Id, SourceType.Local, "Berserk", "Berserk Deluxe", "Berserk Deluxe",
-            "Updated summary", "Kentaro Miura", "Kentaro Miura", "Dark Fantasy",
+            "Kentaro Miura", "Dark Fantasy",
             CoverPath: null, DominantColorHex: null, IsFavorite: false,
             PreferredReadingMode: null, PreferredReadingDirection: null,
-            now.AddMinutes(2), now.AddMinutes(2)), ct);
+            now.AddMinutes(2), now.AddMinutes(2),
+            SeriesName: "Berserk Saga"), ct);
 
         Assert.Equal(original.Id, updated.Id);
         Assert.Equal("Berserk Deluxe", updated.Title);
-        Assert.Equal("Updated summary", updated.Summary);
+        Assert.Equal("Kentaro Miura", updated.Author);
+        Assert.Equal("Berserk Saga", updated.SeriesName);
         Assert.True(updated.IsFavorite);
         Assert.Equal("covers/berserk.webp", updated.CoverPath);
         Assert.Equal("#3A1F2D", updated.DominantColorHex);
@@ -141,11 +143,11 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         var seriesA = await _repository.UpsertSeriesAsync(new Series(
             Guid.NewGuid(), root.Id, SourceType.Local, "SeriesA", "Series A", "Series A",
-            null, null, null, null, null, null, false, null, null, baseTime, baseTime), ct);
+            null, null, null, null, false, null, null, baseTime, baseTime), ct);
 
         var seriesB = await _repository.UpsertSeriesAsync(new Series(
             Guid.NewGuid(), root.Id, SourceType.Local, "SeriesB", "Series B", "Series B",
-            null, null, null, null, null, null, false, null, null, baseTime, baseTime), ct);
+            null, null, null, null, false, null, null, baseTime, baseTime), ct);
 
         var chA1 = await _repository.UpsertChapterAsync(new Chapter(
             Guid.NewGuid(), seriesA.Id, SourceType.Local, "Ch 1.cbz", "Ch 1",
@@ -190,7 +192,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
             new LibraryRoot(Guid.NewGuid(), "Temp", @"D:\Temp", SourceType.Local, now), ct);
         var series = await _repository.UpsertSeriesAsync(new Series(
             Guid.NewGuid(), root.Id, SourceType.Local, "S1", "S1", "S1",
-            null, null, null, null, null, null, false, null, null, now, now), ct);
+            null, null, null, null, false, null, null, now, now), ct);
         var chapter = await _repository.UpsertChapterAsync(new Chapter(
             Guid.NewGuid(), series.Id, SourceType.Local, "C1.cbz", "C1",
             null, null, 1, "C1", ChapterStorageType.Archive, @"D:\Temp\S1\C1.cbz",
@@ -216,10 +218,10 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         var seriesA = await _repository.UpsertSeriesAsync(new Series(
             Guid.NewGuid(), root.Id, SourceType.Local, "SeriesA", "Series A", "Series A",
-            null, null, null, null, null, null, false, null, null, baseTime, baseTime), ct);
+            null, null, null, null, false, null, null, baseTime, baseTime), ct);
         var seriesB = await _repository.UpsertSeriesAsync(new Series(
             Guid.NewGuid(), root.Id, SourceType.Local, "SeriesB", "Series B", "Series B",
-            null, null, null, null, null, null, false, null, null, baseTime, baseTime), ct);
+            null, null, null, null, false, null, null, baseTime, baseTime), ct);
 
         var chA1 = await _repository.UpsertChapterAsync(new Chapter(
             Guid.NewGuid(), seriesA.Id, SourceType.Local, "Ch 1.cbz", "Ch 1",
@@ -262,24 +264,24 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         var inserted = await _repository.UpsertSeriesAsync(new Series(
             Guid.NewGuid(), root.Id, SourceType.Local, "Berserk", "Berserk", "Berserk",
-            "Original summary", "Kentaro Miura", "Kentaro Miura", "Action",
+            "Kentaro Miura", "Action",
             null, null, false, null, null, now, now,
-            Year: 1989, Characters: "Guts", IsMetadataUserEdited: false), ct);
+            Year: 1989, Characters: "Guts", IsMetadataUserEdited: false, SeriesName: "Berserk"), ct);
 
         Assert.Equal(1989, inserted.Year);
         Assert.Equal("Guts", inserted.Characters);
+        Assert.Equal("Berserk", inserted.SeriesName);
         Assert.False(inserted.IsMetadataUserEdited);
 
         var updated = await _repository.UpdateSeriesMetadataAsync(
             inserted.Id,
             new SeriesMetadataUpdate(
                 Title: "Berserk Deluxe",
-                Writer: "Kentaro Miura",
-                Penciller: "Studio Gaga",
+                SeriesName: "Berserk Franchise",
+                Author: "Kentaro Miura / Studio Gaga",
                 Year: 1990,
                 Tags: "Dark Fantasy, Seinen",
                 Characters: "Guts, Casca, Griffith",
-                Summary: "Edited summary",
                 IsMetadataUserEdited: true),
             now.AddMinutes(5),
             ct);
@@ -287,11 +289,11 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         Assert.NotNull(updated);
         Assert.Equal("Berserk Deluxe", updated.Title);
         Assert.Equal("Berserk Deluxe", updated.SortTitle);
-        Assert.Equal("Studio Gaga", updated.Penciller);
+        Assert.Equal("Berserk Franchise", updated.SeriesName);
+        Assert.Equal("Kentaro Miura / Studio Gaga", updated.Author);
         Assert.Equal(1990, updated.Year);
         Assert.Equal("Dark Fantasy, Seinen", updated.Tags);
         Assert.Equal("Guts, Casca, Griffith", updated.Characters);
-        Assert.Equal("Edited summary", updated.Summary);
         Assert.True(updated.IsMetadataUserEdited);
 
         // Subsequent scanner UpsertSeriesAsync must NOT overwrite user-edited fields
@@ -299,13 +301,16 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         {
             Title = "Scanner Title",
             SortTitle = "Scanner Title",
-            Summary = "Scanner Summary",
+            Author = "Scanner Author",
+            SeriesName = "Scanner Series",
             Year = 1988,
             Characters = "Scanner Char",
             UpdatedAtUtc = now.AddMinutes(10)
         }, ct);
 
         Assert.Equal("Berserk Deluxe", afterRescanUpsert.Title);
+        Assert.Equal("Berserk Franchise", afterRescanUpsert.SeriesName);
+        Assert.Equal("Kentaro Miura / Studio Gaga", afterRescanUpsert.Author);
         Assert.Equal(1990, afterRescanUpsert.Year);
         Assert.Equal("Guts, Casca, Griffith", afterRescanUpsert.Characters);
         Assert.True(afterRescanUpsert.IsMetadataUserEdited);
@@ -315,5 +320,47 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         var fetched = await _repository.GetSeriesByIdAsync(inserted.Id, ct);
         Assert.NotNull(fetched);
         Assert.Equal("Berserk Deluxe", fetched.Title);
+    }
+
+    [Fact]
+    public async ValueTask InitializeConnectionAsync_V003Migration_BackfillsAuthorFromWriterOrPencillerIdempotently()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(ct);
+
+        // Simulate a v002 database before v003_MetadataOverhaul runs
+        await Dapper.SqlMapper.ExecuteAsync(connection, """
+            CREATE TABLE SchemaMigrations (Version INTEGER PRIMARY KEY, Name TEXT NOT NULL, AppliedAtUtc TEXT NOT NULL);
+            INSERT INTO SchemaMigrations VALUES (1, 'v001_InitialSchema', '2026-01-01T00:00:00Z');
+            INSERT INTO SchemaMigrations VALUES (2, 'v002_SeriesMetadataFields', '2026-01-01T00:00:00Z');
+
+            CREATE TABLE LibraryRoots (Id TEXT PRIMARY KEY, Name TEXT NOT NULL, Path TEXT NOT NULL UNIQUE, SourceType INTEGER NOT NULL, CreatedAtUtc TEXT NOT NULL, LastScannedAtUtc TEXT NULL);
+            CREATE TABLE Series (
+                Id TEXT PRIMARY KEY, LibraryRootId TEXT NOT NULL, SourceType INTEGER NOT NULL, ExternalId TEXT NOT NULL,
+                Title TEXT NOT NULL, SortTitle TEXT NOT NULL, Summary TEXT NULL, Writer TEXT NULL, Penciller TEXT NULL,
+                Tags TEXT NULL, Year INTEGER NULL, Characters TEXT NULL, IsMetadataUserEdited INTEGER NOT NULL DEFAULT 0,
+                CoverPath TEXT NULL, DominantColorHex TEXT NULL, IsFavorite INTEGER NOT NULL DEFAULT 0,
+                PreferredReadingMode INTEGER NULL, PreferredReadingDirection INTEGER NULL,
+                CreatedAtUtc TEXT NOT NULL, UpdatedAtUtc TEXT NOT NULL
+            );
+
+            INSERT INTO LibraryRoots VALUES ('11111111-1111-1111-1111-111111111111', 'Root', 'D:\Manga', 0, '2026-01-01T00:00:00Z', NULL);
+            INSERT INTO Series (Id, LibraryRootId, SourceType, ExternalId, Title, SortTitle, Writer, Penciller, CreatedAtUtc, UpdatedAtUtc)
+            VALUES
+                ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', 0, 'S1', 'WithWriter', 'WithWriter', 'Writer Name', 'Artist Name', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 0, 'S2', 'OnlyPenciller', 'OnlyPenciller', '', 'Fallback Artist', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+            """);
+
+        await SqliteDatabaseInitializer.InitializeConnectionAsync(connection, isInMemory: true, ct);
+        await SqliteDatabaseInitializer.InitializeConnectionAsync(connection, isInMemory: true, ct);
+
+        var author1 = await Dapper.SqlMapper.QuerySingleAsync<string?>(
+            connection, "SELECT Author FROM Series WHERE ExternalId = 'S1';");
+        var author2 = await Dapper.SqlMapper.QuerySingleAsync<string?>(
+            connection, "SELECT Author FROM Series WHERE ExternalId = 'S2';");
+
+        Assert.Equal("Writer Name", author1);
+        Assert.Equal("Fallback Artist", author2);
     }
 }

@@ -51,40 +51,33 @@
         </StackPanel>
       </controls:GlassSurface>
 
-      <!-- Right Floating Glass Card: Category Header (with Close Button) + Scrollable Content -->
-      <controls:GlassSurface Grid.Column="1"
-                             CornerRadius="{StaticResource Radius.GlassPanel}"
-                             Padding="0"
-                             ClipToBounds="False"
-                             IsBlurEnabled="{Binding IsModalOpen}"
-                             UseLiveBackdrop="False"
-                             IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-        <Grid RowDefinitions="Auto,*">
-          <!-- Category Header + Modal Close Button -->
-          <Border Grid.Row="0" Padding="24,16,16,10">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Grid.Column="0"
-                         Text="{Binding SelectedCategoryTitle}"
-                         FontSize="{StaticResource Font.Size.Title}"
-                         FontWeight="{StaticResource Font.Weight.SemiBold}"
-                         Foreground="{DynamicResource Brush.Text.Primary}"
-                         VerticalAlignment="Center" />
-              <Button Grid.Column="1"
-                      Theme="{StaticResource IconButtonTheme}"
-                      Command="{Binding CloseCommand}"
-                      ToolTip.Tip="Close Settings (Esc)"
-                      MinWidth="34"
-                      MinHeight="34"
-                      VerticalAlignment="Center">
-                <controls:MiharuIcon Kind="X"
-                                     IconSize="{StaticResource Icon.Size.Sm}" />
-              </Button>
-            </Grid>
-          </Border>
+      <!-- Right Content Directly on Ambient Tint Canvas (Category Header + Close Button + Grouped Cards) -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,*">
+        <!-- Category Header + Modal Close Button -->
+        <Border Grid.Row="0" Padding="14,12,8,10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0"
+                       Text="{Binding SelectedCategoryTitle}"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding CloseCommand}"
+                    ToolTip.Tip="Close Settings (Esc)"
+                    MinWidth="34"
+                    MinHeight="34"
+                    VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="X"
+                                   IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+          </Grid>
+        </Border>
 
-          <!-- Category Scrollable Body -->
-          <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-          <Panel Margin="24,4,24,24">
+        <!-- Category Scrollable Body -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+          <Panel Margin="14,4,14,16">
             <!-- 1. GENERAL -->
             <StackPanel IsVisible="{Binding IsGeneralSelected}" Spacing="{StaticResource Space.4}">
               <TextBlock Text="Appearance"
@@ -856,9 +849,8 @@
               </Border>
             </StackPanel>
           </Panel>
-          </ScrollViewer>
-        </Grid>
-      </controls:GlassSurface>
+        </ScrollViewer>
+      </Grid>
     </Grid>
 
     <!-- In-View GlassSurface Confirmation Overlay (Restore Backup / Reset Settings) -->

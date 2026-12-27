@@ -95,7 +95,12 @@ public sealed class SqliteDatabaseInitializer
             Version: 2,
             Name: "v002_SeriesMetadataFields",
             Sql: string.Empty,
-            CustomApplyAsync: ApplySeriesMetadataFieldsMigrationAsync)
+            CustomApplyAsync: ApplySeriesMetadataFieldsMigrationAsync),
+        new(
+            Version: 3,
+            Name: "v003_MetadataOverhaul",
+            Sql: string.Empty,
+            CustomApplyAsync: ApplyMetadataOverhaulMigrationAsync)
     ];
 
     public SqliteDatabaseInitializer(SqliteConnectionFactory connectionFactory)
@@ -216,6 +221,82 @@ public sealed class SqliteDatabaseInitializer
                 transaction: transaction,
                 cancellationToken: cancellationToken)).ConfigureAwait(false);
         }
+    }
+
+    private static async Task ApplyMetadataOverhaulMigrationAsync(
+        SqliteConnection connection,
+        System.Data.Common.DbTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var existingColumns = (await connection.QueryAsync<TableColumnInfo>(new CommandDefinition(
+            "PRAGMA table_info(Series);",
+            transaction: transaction,
+            cancellationToken: cancellationToken)).ConfigureAwait(false))
+            .Select(static c => c.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!existingColumns.Contains("Author"))
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "ALTER TABLE Series ADD COLUMN Author TEXT NULL;",
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+
+        if (!existingColumns.Contains("SeriesName"))
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                "ALTER TABLE Series ADD COLUMN SeriesName TEXT NULL;",
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+
+        bool hasWriter = existingColumns.Contains("Writer");
+        bool hasPenciller = existingColumns.Contains("Penciller");
+        if (hasWriter && hasPenciller)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                UPDATE Series
+                SET Author = COALESCE(
+                    NULLIF(TRIM(Writer), ''),
+                    NULLIF(TRIM(Penciller), '')
+                )
+                WHERE TRIM(COALESCE(Author, '')) = ''
+                  AND (TRIM(COALESCE(Writer, '')) <> '' OR TRIM(COALESCE(Penciller, '')) <> '');
+                """,
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+        else if (hasWriter)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                UPDATE Series
+                SET Author = NULLIF(TRIM(Writer), '')
+                WHERE TRIM(COALESCE(Author, '')) = ''
+                  AND TRIM(COALESCE(Writer, '')) <> '';
+                """,
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+        else if (hasPenciller)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                UPDATE Series
+                SET Author = NULLIF(TRIM(Penciller), '')
+                WHERE TRIM(COALESCE(Author, '')) = ''
+                  AND TRIM(COALESCE(Penciller, '')) <> '';
+                """,
+                transaction: transaction,
+                cancellationToken: cancellationToken)).ConfigureAwait(false);
+        }
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            "CREATE INDEX IF NOT EXISTS IX_Series_SeriesName ON Series(SeriesName);",
+            transaction: transaction,
+            cancellationToken: cancellationToken)).ConfigureAwait(false);
     }
 
     private sealed class TableColumnInfo

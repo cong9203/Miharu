@@ -169,6 +169,11 @@
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="{StaticResource Space.1}" />
+      </ItemsPanelTemplate>
+    </Setter>
     <Setter Property="Template">
       <ControlTemplate>
         <Panel>
@@ -209,7 +214,7 @@
                       BorderThickness="{StaticResource Border.Thin}"
                       CornerRadius="{StaticResource Radius.Md}"
                       BoxShadow="{DynamicResource Shadow.Popover}"
-                      Padding="4">
+                      Padding="5">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                   <ItemsPresenter x:Name="PART_ItemsPresenter"
                                   ItemsPanel="{TemplateBinding ItemsPanel}" />

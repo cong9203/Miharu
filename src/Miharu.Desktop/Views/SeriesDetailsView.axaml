@@ -92,46 +92,142 @@
         <StackPanel Grid.Column="1"
                     Spacing="{StaticResource Space.3}"
                     VerticalAlignment="Top">
-          <StackPanel Spacing="{StaticResource Space.1}">
+          <!-- Title + Compact Status Badges Row -->
+          <StackPanel Spacing="{StaticResource Space.2}">
             <TextBlock Text="{Binding Title}"
                        FontSize="{StaticResource Font.Size.Display}"
                        FontWeight="{StaticResource Font.Weight.Bold}"
                        Foreground="{DynamicResource Brush.Text.Primary}"
                        TextWrapping="Wrap" />
 
-            <StackPanel Orientation="Horizontal"
-                        Spacing="{StaticResource Space.2}"
-                        VerticalAlignment="Center">
-              <TextBlock Text="{Binding AuthorsText}"
-                         IsVisible="{Binding HasAuthors}"
-                         FontSize="{StaticResource Font.Size.Subtitle}"
-                         FontWeight="{StaticResource Font.Weight.Medium}"
-                         Foreground="{DynamicResource Brush.Text.Secondary}"
-                         TextWrapping="Wrap"
-                         VerticalAlignment="Center" />
+            <!-- Compact Badges: Chapter Count · Reading Status · Total Size -->
+            <WrapPanel Orientation="Horizontal">
+              <!-- Chapter Count Badge -->
+              <Border Background="{DynamicResource Brush.Chip.Background}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,3"
+                      Margin="0,0,6,6">
+                <TextBlock Text="{Binding ChapterCountBadgeText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Border>
 
-              <Border IsVisible="{Binding HasYear}"
+              <!-- Reading Status Badge (Unread / Reading / Completed) -->
+              <Border IsVisible="{Binding IsStatusUnread}"
                       Background="{DynamicResource Brush.Chip.Background}"
                       BorderBrush="{DynamicResource Brush.Border.Subtle}"
                       BorderThickness="{StaticResource Border.Thin}"
                       CornerRadius="{StaticResource Radius.Capsule}"
-                      Padding="8,2"
-                      VerticalAlignment="Center">
-                <TextBlock Text="{Binding YearText}"
+                      Padding="10,3"
+                      Margin="0,0,6,6">
+                <TextBlock Text="{Binding ReadingStatusText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+              </Border>
+
+              <Border IsVisible="{Binding IsStatusReading}"
+                      Background="{DynamicResource Brush.Accent.Subtle}"
+                      BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,3"
+                      Margin="0,0,6,6">
+                <TextBlock Text="{Binding ReadingStatusText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Accent.Primary}" />
+              </Border>
+
+              <Border IsVisible="{Binding IsStatusCompleted}"
+                      Background="{DynamicResource Brush.Status.SuccessSubtle}"
+                      BorderBrush="{DynamicResource Brush.Status.Success}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,3"
+                      Margin="0,0,6,6">
+                <TextBlock Text="{Binding ReadingStatusText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Status.Success}" />
+              </Border>
+
+              <!-- Total Size Badge -->
+              <Border IsVisible="{Binding HasTotalSize}"
+                      Background="{DynamicResource Brush.Chip.Background}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,3"
+                      Margin="0,0,6,6">
+                <TextBlock Text="{Binding TotalSizeBadgeText}"
                            FontSize="{StaticResource Font.Size.Caption}"
                            FontWeight="{StaticResource Font.Weight.SemiBold}"
                            FontFeatures="+tnum"
                            Foreground="{DynamicResource Brush.Text.Secondary}" />
               </Border>
-            </StackPanel>
-
-            <TextBlock Text="{Binding StatsText}"
-                       FontSize="{StaticResource Font.Size.Caption}"
-                       FontFeatures="+tnum"
-                       Foreground="{DynamicResource Brush.Text.Muted}" />
+            </WrapPanel>
           </StackPanel>
 
-          <!-- Tags Chips -->
+          <!-- Series, Author & Release Year Row (Clickable Metadata Chips) -->
+          <WrapPanel Orientation="Horizontal">
+            <Button IsVisible="{Binding HasSeriesName}"
+                    Theme="{StaticResource ClickableChipButtonTheme}"
+                    Command="{Binding FilterBySeriesCommand}"
+                    ToolTip.Tip="Filter library by this Series"
+                    Margin="0,0,6,6">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Text="Series"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Muted}"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding SeriesName}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Button IsVisible="{Binding HasAuthor}"
+                    Theme="{StaticResource ClickableChipButtonTheme}"
+                    Command="{Binding FilterByAuthorCommand}"
+                    ToolTip.Tip="Filter library by this Author"
+                    Margin="0,0,6,6">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Text="Author"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Muted}"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Author}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Border IsVisible="{Binding HasYear}"
+                    Background="{DynamicResource Brush.Chip.Background}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="10,4"
+                    Margin="0,0,6,6"
+                    VerticalAlignment="Center">
+              <TextBlock Text="{Binding YearText}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+            </Border>
+          </WrapPanel>
+
+          <!-- Clickable Tags Chips -->
           <ItemsControl ItemsSource="{Binding Tags}"
                         IsVisible="{Binding HasTags}">
             <ItemsControl.ItemsPanel>
@@ -141,21 +237,18 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <Border Background="{DynamicResource Brush.Chip.Background}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                        BorderThickness="{StaticResource Border.Thin}"
-                        CornerRadius="{StaticResource Radius.Capsule}"
-                        Padding="10,4"
+                <Button Theme="{StaticResource ClickableChipButtonTheme}"
+                        Command="{Binding $parent[UserControl].((vm:SeriesDetailsViewModel)DataContext).FilterByTagCommand}"
+                        CommandParameter="{Binding}"
+                        ToolTip.Tip="Filter library by this Tag"
                         Margin="0,0,6,6">
-                  <TextBlock Text="{Binding}"
-                             FontSize="{StaticResource Font.Size.Caption}"
-                             Foreground="{DynamicResource Brush.Text.Secondary}" />
-                </Border>
+                  <TextBlock Text="{Binding}" />
+                </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
-          <!-- Characters Chips -->
+          <!-- Clickable Characters Chips -->
           <StackPanel Spacing="{StaticResource Space.1}"
                       IsVisible="{Binding HasCharacters}">
             <TextBlock Text="Characters"
@@ -170,35 +263,24 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <Border Background="{DynamicResource Brush.Surface.Secondary}"
-                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                          BorderThickness="{StaticResource Border.Thin}"
+                  <Button Theme="{StaticResource ClickableChipButtonTheme}"
                           CornerRadius="{StaticResource Radius.Sm}"
-                          Padding="8,3"
+                          Padding="9,3"
+                          Command="{Binding $parent[UserControl].((vm:SeriesDetailsViewModel)DataContext).FilterByCharacterCommand}"
+                          CommandParameter="{Binding}"
+                          ToolTip.Tip="Filter library by this Character"
                           Margin="0,0,6,6">
-                    <TextBlock Text="{Binding}"
-                               FontSize="{StaticResource Font.Size.Caption}"
-                               Foreground="{DynamicResource Brush.Text.Secondary}" />
-                  </Border>
+                    <TextBlock Text="{Binding}" />
+                  </Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
 
-          <!-- Summary -->
-          <TextBlock Text="{Binding Summary}"
-                     IsVisible="{Binding HasSummary}"
-                     FontSize="{StaticResource Font.Size.Body}"
-                     Foreground="{DynamicResource Brush.Text.Secondary}"
-                     TextWrapping="Wrap"
-                     LineHeight="21"
-                     MaxLines="5"
-                     TextTrimming="CharacterEllipsis" />
-
-          <!-- Action Row -->
+          <!-- Action Row (Below Metadata & Chips Block) -->
           <StackPanel Orientation="Horizontal"
                       Spacing="{StaticResource Space.3}"
-                      Margin="0,4,0,0">
+                      Margin="0,6,0,0">
             <Button Theme="{StaticResource PrimaryButtonTheme}"
                     Command="{Binding PrimaryActionCommand}"
                     Padding="18,10">
@@ -366,20 +448,23 @@
       </ScrollViewer>
     </Grid>
 
-    <!-- In-View GlassSurface Modal Overlay: Edit Metadata -->
+    <!-- Solid Opaque Modal Overlay: Edit Metadata -->
     <Border IsVisible="{Binding IsEditMetadataOpen}"
             Background="{DynamicResource Brush.Modal.Scrim}"
             Padding="24">
-      <controls:GlassSurface DataContext="{Binding EditMetadata}"
-                             x:DataType="vm:EditMetadataViewModel"
-                             IsBlurEnabled="{Binding $parent[UserControl].((vm:SeriesDetailsViewModel)DataContext).IsEditMetadataOpen}"
-                             IsGlobalTransparencyEnabled="{Binding $parent[UserControl].((vm:SeriesDetailsViewModel)DataContext).IsGlassTransparencyEnabled}"
-                             CornerRadius="{StaticResource Radius.Lg}"
-                             Padding="24"
-                             MaxWidth="580"
-                             MaxHeight="660"
-                             HorizontalAlignment="Center"
-                             VerticalAlignment="Center">
+      <Border DataContext="{Binding EditMetadata}"
+              x:DataType="vm:EditMetadataViewModel"
+              Background="{DynamicResource Brush.Surface.Primary}"
+              BorderBrush="{DynamicResource Brush.Border.Strong}"
+              BorderThickness="{StaticResource Border.Thin}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              BoxShadow="{DynamicResource Shadow.Popover}"
+              Padding="24"
+              Width="580"
+              MaxWidth="620"
+              MaxHeight="700"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
           <!-- Modal Header -->
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
@@ -402,45 +487,62 @@
             </Button>
           </Grid>
 
-          <!-- Form Fields -->
+          <!-- Form Fields + Reusable Saved Chips -->
           <ScrollViewer Grid.Row="1"
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource Space.3}" Margin="0,0,8,0">
-              <!-- Series Title -->
+              <!-- Title -->
               <StackPanel Spacing="{StaticResource Space.1}">
-                <TextBlock Text="Series Title"
+                <TextBlock Text="Title"
                            FontSize="{StaticResource Font.Size.Caption}"
                            FontWeight="{StaticResource Font.Weight.Medium}"
                            Foreground="{DynamicResource Brush.Text.Secondary}" />
                 <TextBox Text="{Binding Title, Mode=TwoWay}"
-                         PlaceholderText="Enter series title" />
+                         PlaceholderText="Enter manga title" />
               </StackPanel>
 
-              <!-- Author (Writer & Penciller) -->
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.3}">
+              <!-- Series (Franchise / Grouping) -->
+              <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Text="Series"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBox Text="{Binding SeriesName, Mode=TwoWay}"
+                         PlaceholderText="Group related volumes or titles under a series" />
+                <ItemsControl ItemsSource="{Binding SavedSeriesChips}"
+                              IsVisible="{Binding HasSavedSeriesChips}"
+                              Margin="0,4,0,0">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                      <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                              Classes.selected="{Binding IsSelected}"
+                              Command="{Binding ToggleCommand}"
+                              Margin="0,0,6,6">
+                        <TextBlock Text="{Binding Value}" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- Author & Release Year -->
+              <Grid ColumnDefinitions="*,140" ColumnSpacing="{StaticResource Space.3}">
                 <StackPanel Grid.Column="0" Spacing="{StaticResource Space.1}">
-                  <TextBlock Text="Writer / Author"
+                  <TextBlock Text="Author"
                              FontSize="{StaticResource Font.Size.Caption}"
                              FontWeight="{StaticResource Font.Weight.Medium}"
                              Foreground="{DynamicResource Brush.Text.Secondary}" />
-                  <TextBox Text="{Binding Writer, Mode=TwoWay}"
+                  <TextBox Text="{Binding Author, Mode=TwoWay}"
                            PlaceholderText="Author name" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
-                  <TextBlock Text="Penciller / Artist"
-                             FontSize="{StaticResource Font.Size.Caption}"
-                             FontWeight="{StaticResource Font.Weight.Medium}"
-                             Foreground="{DynamicResource Brush.Text.Secondary}" />
-                  <TextBox Text="{Binding Penciller, Mode=TwoWay}"
-                           PlaceholderText="Artist name" />
-                </StackPanel>
-              </Grid>
-
-              <!-- Release Year & Tags -->
-              <Grid ColumnDefinitions="132,*" ColumnSpacing="{StaticResource Space.3}">
-                <StackPanel Grid.Column="0" Spacing="{StaticResource Space.1}">
                   <TextBlock Text="Release Year"
                              FontSize="{StaticResource Font.Size.Caption}"
                              FontWeight="{StaticResource Font.Weight.Medium}"
@@ -448,16 +550,88 @@
                   <TextBox Text="{Binding YearText, Mode=TwoWay}"
                            PlaceholderText="e.g. 2024" />
                 </StackPanel>
-
-                <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
-                  <TextBlock Text="Tags (comma-separated)"
-                             FontSize="{StaticResource Font.Size.Caption}"
-                             FontWeight="{StaticResource Font.Weight.Medium}"
-                             Foreground="{DynamicResource Brush.Text.Secondary}" />
-                  <TextBox Text="{Binding Tags, Mode=TwoWay}"
-                           PlaceholderText="Action, Fantasy, Slice of Life" />
-                </StackPanel>
               </Grid>
+
+              <!-- Saved Authors Chips -->
+              <StackPanel Spacing="{StaticResource Space.1}"
+                          IsVisible="{Binding HasSavedAuthorChips}">
+                <TextBlock Text="Saved Authors"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Muted}" />
+                <ItemsControl ItemsSource="{Binding SavedAuthorChips}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                      <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                              Classes.selected="{Binding IsSelected}"
+                              Command="{Binding ToggleCommand}"
+                              Margin="0,0,6,6">
+                        <TextBlock Text="{Binding Value}" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- Saved Release Years Chips -->
+              <StackPanel Spacing="{StaticResource Space.1}"
+                          IsVisible="{Binding HasSavedYearChips}">
+                <TextBlock Text="Saved Release Years"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Muted}" />
+                <ItemsControl ItemsSource="{Binding SavedYearChips}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                      <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                              Classes.selected="{Binding IsSelected}"
+                              Command="{Binding ToggleCommand}"
+                              Margin="0,0,6,6">
+                        <TextBlock Text="{Binding Value}" FontFeatures="+tnum" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- Tags -->
+              <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Text="Tags (comma-separated)"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                <TextBox Text="{Binding Tags, Mode=TwoWay}"
+                         PlaceholderText="Action, Fantasy, Slice of Life" />
+                <ItemsControl ItemsSource="{Binding SavedTagChips}"
+                              IsVisible="{Binding HasSavedTagChips}"
+                              Margin="0,4,0,0">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                      <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                              Classes.selected="{Binding IsSelected}"
+                              Command="{Binding ToggleCommand}"
+                              Margin="0,0,6,6">
+                        <TextBlock Text="{Binding Value}" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
 
               <!-- Characters -->
               <StackPanel Spacing="{StaticResource Space.1}">
@@ -467,21 +641,25 @@
                            Foreground="{DynamicResource Brush.Text.Secondary}" />
                 <TextBox Text="{Binding Characters, Mode=TwoWay}"
                          PlaceholderText="Main characters..." />
-              </StackPanel>
-
-              <!-- Summary -->
-              <StackPanel Spacing="{StaticResource Space.1}">
-                <TextBlock Text="Summary"
-                           FontSize="{StaticResource Font.Size.Caption}"
-                           FontWeight="{StaticResource Font.Weight.Medium}"
-                           Foreground="{DynamicResource Brush.Text.Secondary}" />
-                <TextBox Text="{Binding Summary, Mode=TwoWay}"
-                         PlaceholderText="Series synopsis..."
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         MinHeight="96"
-                         MaxHeight="160"
-                         VerticalContentAlignment="Top" />
+                <ItemsControl ItemsSource="{Binding SavedCharacterChips}"
+                              IsVisible="{Binding HasSavedCharacterChips}"
+                              Margin="0,4,0,0">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                      <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                              Classes.selected="{Binding IsSelected}"
+                              Command="{Binding ToggleCommand}"
+                              Margin="0,0,6,6">
+                        <TextBlock Text="{Binding Value}" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
               </StackPanel>
 
               <!-- Validation Error / Status Message -->
@@ -527,7 +705,7 @@
             </StackPanel>
           </Grid>
         </Grid>
-      </controls:GlassSurface>
+      </Border>
     </Border>
   </Panel>
 </UserControl>

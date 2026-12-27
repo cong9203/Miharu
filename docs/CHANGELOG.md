@@ -2,6 +2,27 @@
 
 All notable changes to Miharu are documented in this file.
 
+## [0.2.0] - Unreleased
+
+### Added
+- Added a Series metadata field for grouping related titles.
+- Added saved metadata suggestions when editing manga details.
+- Added clickable tags, authors, characters, and series to filter the library.
+- Added chapter count, reading status, and total size badges on series details.
+
+### Changed
+- Tightened spacing around the main layout panels.
+- Removed the windowed titlebar in Reader mode; drag beside the top bar.
+- Simplified the Settings layout by placing content directly on the modal canvas.
+- Unified writer and artist fields into Author and removed Summary.
+- Updated the metadata editor to an opaque surface.
+- Moved series details actions below the metadata section.
+
+### Fixed
+- Added spacing between items in dropdown menus.
+- Fixed a stray highlight artifact and improved contrast on Reader HUD bars.
+- Restored smooth Windows minimize, maximize, and restore animations.
+
 ## [0.1.3] - 2026-12-27
 
 ### Added

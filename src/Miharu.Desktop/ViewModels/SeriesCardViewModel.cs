@@ -46,8 +46,8 @@ public sealed partial class SeriesCardViewModel : ObservableObject
         _isGlassTransparencyEnabled = isGlassTransparencyEnabled;
         Title = series.Title;
         SortTitle = series.SortTitle;
-        Writer = series.Writer;
-        Penciller = series.Penciller;
+        Author = series.Author;
+        SeriesName = series.SeriesName;
         Tags = series.Tags;
         Year = series.Year;
         Characters = series.Characters;
@@ -78,9 +78,9 @@ public sealed partial class SeriesCardViewModel : ObservableObject
 
     public string SortTitle { get; }
 
-    public string? Writer { get; }
+    public string? Author { get; }
 
-    public string? Penciller { get; }
+    public string? SeriesName { get; }
 
     public string? Tags { get; }
 

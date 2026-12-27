@@ -18,6 +18,24 @@ public sealed record ComicInfoMetadata(
     string? Characters = null)
 {
     /// <summary>
+    /// Returns the unified author value, preferring <see cref="Writer"/> and falling back to <see cref="Penciller"/>.
+    /// </summary>
+    public string? GetResolvedAuthor()
+    {
+        if (!string.IsNullOrWhiteSpace(Writer))
+        {
+            return Writer.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(Penciller))
+        {
+            return Penciller.Trim();
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Combines <see cref="Genre"/> and <see cref="Tags"/> into a single normalized comma-separated string, or <see langword="null"/> if empty.
     /// </summary>
     public string? GetCombinedTags()

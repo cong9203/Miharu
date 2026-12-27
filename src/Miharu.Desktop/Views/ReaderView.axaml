@@ -71,85 +71,107 @@
       </StackPanel>
     </controls:GlassSurface>
 
-    <!-- Layer 3: Top Floating Glass Capsule Bar (Blur strictly disabled when hidden) -->
-    <controls:GlassSurface x:Name="PART_TopHud"
-                           IsVisible="{Binding IsHudVisible}"
-                           IsBlurEnabled="{Binding IsHudVisible}"
-                           IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
-                           VerticalAlignment="Top"
-                           HorizontalAlignment="Stretch"
-                           Margin="20,16,20,0"
-                           Padding="10,8"
-                           CornerRadius="{StaticResource Radius.Capsule}"
-                           MaxWidth="960">
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
-        <!-- Back Button -->
-        <Button Grid.Column="0"
-                Theme="{StaticResource IconButtonTheme}"
-                Command="{Binding ExitReaderCommand}"
-                ToolTip.Tip="Back (Esc)"
-                CornerRadius="{StaticResource Radius.Capsule}">
-          <controls:MiharuIcon Kind="ArrowLeft" IconSize="{StaticResource Icon.Size.Md}" />
-        </Button>
+    <!-- Layer 3: Top Row (Draggable Left/Right Window Spaces in Windowed Mode + Floating Glass Capsule HUD) -->
+    <Grid VerticalAlignment="Top"
+          HorizontalAlignment="Stretch"
+          Height="72"
+          ColumnDefinitions="*,Auto,*">
+      <!-- Left Draggable Window Move & Double-Click Maximize/Restore Space (Windowed Mode) -->
+      <Border Grid.Column="0"
+              Background="Transparent"
+              IsVisible="{Binding !IsFullscreen}"
+              WindowDecorationProperties.ElementRole="TitleBar" />
 
-        <!-- Series + Chapter Title -->
-        <StackPanel Grid.Column="1"
-                    Orientation="Horizontal"
-                    Spacing="{StaticResource Space.2}"
-                    VerticalAlignment="Center">
-          <TextBlock Text="{Binding SeriesTitle}"
-                     FontSize="{StaticResource Font.Size.CardTitle}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}"
-                     TextTrimming="CharacterEllipsis"
-                     MaxWidth="320"
-                     VerticalAlignment="Center" />
-          <TextBlock Text="·"
-                     FontSize="{StaticResource Font.Size.Body}"
-                     Foreground="{DynamicResource Brush.Text.Muted}"
-                     VerticalAlignment="Center" />
-          <TextBlock Text="{Binding ChapterTitle}"
-                     FontSize="{StaticResource Font.Size.Body}"
-                     Foreground="{DynamicResource Brush.Text.Secondary}"
-                     TextTrimming="CharacterEllipsis"
-                     VerticalAlignment="Center" />
-        </StackPanel>
+      <!-- Top Floating Glass Capsule Bar (Blur strictly disabled when hidden) -->
+      <controls:GlassSurface Grid.Column="1"
+                             x:Name="PART_TopHud"
+                             Classes="reader-hud"
+                             IsVisible="{Binding IsHudVisible}"
+                             IsBlurEnabled="{Binding IsHudVisible}"
+                             IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
+                             VerticalAlignment="Top"
+                             HorizontalAlignment="Center"
+                             Margin="16,14,16,0"
+                             Padding="10,8"
+                             CornerRadius="{StaticResource Radius.Capsule}"
+                             MinWidth="420"
+                             MaxWidth="760">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+          <!-- Back Button -->
+          <Button Grid.Column="0"
+                  Theme="{StaticResource IconButtonTheme}"
+                  Command="{Binding ExitReaderCommand}"
+                  ToolTip.Tip="Back (Esc)"
+                  CornerRadius="{StaticResource Radius.Capsule}">
+            <controls:MiharuIcon Kind="ArrowLeft" IconSize="{StaticResource Icon.Size.Md}" />
+          </Button>
 
-        <!-- Right Quick Controls -->
-        <StackPanel Grid.Column="2"
-                    Orientation="Horizontal"
-                    Spacing="{StaticResource Space.1}"
-                    VerticalAlignment="Center">
-          <Button IsVisible="{Binding IsZoomed}"
-                  Command="{Binding ResetZoomCommand}"
-                  Padding="10,4"
-                  CornerRadius="{StaticResource Radius.Capsule}"
-                  ToolTip.Tip="Reset zoom (0 / Double-click)">
-            <TextBlock Text="{Binding ZoomPercentText}"
-                       FontSize="{StaticResource Font.Size.Caption}"
+          <!-- Series + Chapter Title -->
+          <StackPanel Grid.Column="1"
+                      Orientation="Horizontal"
+                      Spacing="{StaticResource Space.2}"
+                      VerticalAlignment="Center">
+            <TextBlock Text="{Binding SeriesTitle}"
+                       FontSize="{StaticResource Font.Size.CardTitle}"
                        FontWeight="{StaticResource Font.Weight.SemiBold}"
-                       FontFeatures="+tnum" />
-          </Button>
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       TextTrimming="CharacterEllipsis"
+                       MaxWidth="280"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="·"
+                       FontSize="{StaticResource Font.Size.Body}"
+                       Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ChapterTitle}"
+                       FontSize="{StaticResource Font.Size.Body}"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+          </StackPanel>
 
-          <Button Theme="{StaticResource IconButtonTheme}"
-                  Command="{Binding ToggleFullscreenCommand}"
-                  ToolTip.Tip="{Binding FullscreenTooltip}"
-                  CornerRadius="{StaticResource Radius.Capsule}">
-            <controls:MiharuIcon Kind="{Binding FullscreenIcon}"
-                                 IconSize="{StaticResource Icon.Size.Md}" />
-          </Button>
+          <!-- Right Quick Controls -->
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      Spacing="{StaticResource Space.1}"
+                      VerticalAlignment="Center">
+            <Button IsVisible="{Binding IsZoomed}"
+                    Command="{Binding ResetZoomCommand}"
+                    Padding="10,4"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    ToolTip.Tip="Reset zoom (0 / Double-click)">
+              <TextBlock Text="{Binding ZoomPercentText}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         FontFeatures="+tnum" />
+            </Button>
 
-          <Button Theme="{StaticResource IconButtonTheme}"
-                  Command="{Binding ToggleSettingsCommand}"
-                  ToolTip.Tip="Reader Settings"
-                  CornerRadius="{StaticResource Radius.Capsule}">
-            <controls:MiharuIcon Kind="SlidersHorizontal"
-                                 IsFilled="{Binding IsSettingsOpen}"
-                                 IconSize="{StaticResource Icon.Size.Md}" />
-          </Button>
-        </StackPanel>
-      </Grid>
-    </controls:GlassSurface>
+            <Button Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding ToggleFullscreenCommand}"
+                    ToolTip.Tip="{Binding FullscreenTooltip}"
+                    CornerRadius="{StaticResource Radius.Capsule}">
+              <controls:MiharuIcon Kind="{Binding FullscreenIcon}"
+                                   IconSize="{StaticResource Icon.Size.Md}" />
+            </Button>
+
+            <Button Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding ToggleSettingsCommand}"
+                    ToolTip.Tip="Reader Settings"
+                    CornerRadius="{StaticResource Radius.Capsule}">
+              <controls:MiharuIcon Kind="SlidersHorizontal"
+                                   IsFilled="{Binding IsSettingsOpen}"
+                                   IconSize="{StaticResource Icon.Size.Md}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </controls:GlassSurface>
+
+      <!-- Right Draggable Window Move & Double-Click Maximize/Restore Space (Windowed Mode) -->
+      <Border Grid.Column="2"
+              Background="Transparent"
+              IsVisible="{Binding !IsFullscreen}"
+              WindowDecorationProperties.ElementRole="TitleBar" />
+    </Grid>
 
     <!-- Layer 4: Reader Settings Floating Glass Popover (Top-Right) -->
     <controls:GlassSurface x:Name="PART_SettingsPopover"
@@ -330,6 +352,7 @@
 
     <!-- Layer 5: Bottom Floating Glass Capsule Bar (Blur strictly disabled when hidden) -->
     <controls:GlassSurface x:Name="PART_BottomHud"
+                           Classes="reader-hud"
                            IsVisible="{Binding IsHudVisible}"
                            IsBlurEnabled="{Binding IsHudVisible}"
                            IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"

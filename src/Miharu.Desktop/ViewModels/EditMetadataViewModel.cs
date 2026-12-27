@@ -1,4 +1,6 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Models;
@@ -7,9 +9,33 @@ using Miharu.Desktop.Services;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
-/// ViewModel for the in-view <see cref="GlassSurface"/> Metadata Editor modal on Series Details.
-/// Supports editing Title, Author (Writer / Penciller), Release Year, Tags, Characters, and Summary,
-/// plus reloading values from <c>ComicInfo.xml</c> on disk or inside the first archive.
+/// Selectable saved metadata chip shown inside the Edit Metadata modal for quick reuse.
+/// </summary>
+public sealed partial class MetadataChipOptionViewModel : ObservableObject
+{
+    private readonly Action<string> _toggle;
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    public MetadataChipOptionViewModel(string value, bool isSelected, Action<string> toggle)
+    {
+        Value = value;
+        _isSelected = isSelected;
+        _toggle = toggle;
+    }
+
+    public string Value { get; }
+
+    [RelayCommand]
+    private void Toggle() => _toggle(Value);
+}
+
+/// <summary>
+/// ViewModel for the solid opaque Metadata Editor modal on Series Details.
+/// Supports editing Title, Series, Author, Release Year, Tags, and Characters,
+/// selecting reusable saved metadata chips from across the library,
+/// and reloading values from <c>ComicInfo.xml</c>.
 /// </summary>
 public sealed partial class EditMetadataViewModel : ObservableObject
 {
@@ -25,10 +51,10 @@ public sealed partial class EditMetadataViewModel : ObservableObject
     private string _title;
 
     [ObservableProperty]
-    private string _writer;
+    private string _seriesName;
 
     [ObservableProperty]
-    private string _penciller;
+    private string _author;
 
     [ObservableProperty]
     private string _yearText;
@@ -38,9 +64,6 @@ public sealed partial class EditMetadataViewModel : ObservableObject
 
     [ObservableProperty]
     private string _characters;
-
-    [ObservableProperty]
-    private string _summary;
 
     [ObservableProperty]
     private string? _validationError;
@@ -71,13 +94,26 @@ public sealed partial class EditMetadataViewModel : ObservableObject
         _onCancelled = onCancelled;
 
         _title = series.Title;
-        _writer = series.Writer ?? string.Empty;
-        _penciller = series.Penciller ?? string.Empty;
+        _seriesName = series.SeriesName ?? string.Empty;
+        _author = series.Author ?? string.Empty;
         _yearText = series.Year.HasValue ? series.Year.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
         _tags = series.Tags ?? string.Empty;
         _characters = series.Characters ?? string.Empty;
-        _summary = series.Summary ?? string.Empty;
+
+        _ = LoadSavedSuggestionsAsync();
     }
+
+    public ObservableCollection<MetadataChipOptionViewModel> SavedSeriesChips { get; } = [];
+    public ObservableCollection<MetadataChipOptionViewModel> SavedAuthorChips { get; } = [];
+    public ObservableCollection<MetadataChipOptionViewModel> SavedYearChips { get; } = [];
+    public ObservableCollection<MetadataChipOptionViewModel> SavedTagChips { get; } = [];
+    public ObservableCollection<MetadataChipOptionViewModel> SavedCharacterChips { get; } = [];
+
+    public bool HasSavedSeriesChips => SavedSeriesChips.Count > 0;
+    public bool HasSavedAuthorChips => SavedAuthorChips.Count > 0;
+    public bool HasSavedYearChips => SavedYearChips.Count > 0;
+    public bool HasSavedTagChips => SavedTagChips.Count > 0;
+    public bool HasSavedCharacterChips => SavedCharacterChips.Count > 0;
 
     public bool HasValidationError => !string.IsNullOrWhiteSpace(ValidationError);
 
@@ -86,12 +122,36 @@ public sealed partial class EditMetadataViewModel : ObservableObject
     public bool CanInteract => !IsSaving && !IsReloading;
 
     partial void OnTitleChanged(string value) => MarkUserModified();
-    partial void OnWriterChanged(string value) => MarkUserModified();
-    partial void OnPencillerChanged(string value) => MarkUserModified();
-    partial void OnYearTextChanged(string value) => MarkUserModified();
-    partial void OnTagsChanged(string value) => MarkUserModified();
-    partial void OnCharactersChanged(string value) => MarkUserModified();
-    partial void OnSummaryChanged(string value) => MarkUserModified();
+
+    partial void OnSeriesNameChanged(string value)
+    {
+        MarkUserModified();
+        SyncSingleValueChips(SavedSeriesChips, value);
+    }
+
+    partial void OnAuthorChanged(string value)
+    {
+        MarkUserModified();
+        SyncSingleValueChips(SavedAuthorChips, value);
+    }
+
+    partial void OnYearTextChanged(string value)
+    {
+        MarkUserModified();
+        SyncSingleValueChips(SavedYearChips, value);
+    }
+
+    partial void OnTagsChanged(string value)
+    {
+        MarkUserModified();
+        SyncMultiValueChips(SavedTagChips, value);
+    }
+
+    partial void OnCharactersChanged(string value)
+    {
+        MarkUserModified();
+        SyncMultiValueChips(SavedCharacterChips, value);
+    }
 
     partial void OnValidationErrorChanged(string? value) => OnPropertyChanged(nameof(HasValidationError));
 
@@ -145,12 +205,11 @@ public sealed partial class EditMetadataViewModel : ObservableObject
         {
             var update = new SeriesMetadataUpdate(
                 Title: trimmedTitle,
-                Writer: Writer ?? string.Empty,
-                Penciller: Penciller ?? string.Empty,
+                SeriesName: SeriesName ?? string.Empty,
+                Author: Author ?? string.Empty,
                 Year: parsedYear,
                 Tags: Tags ?? string.Empty,
                 Characters: Characters ?? string.Empty,
-                Summary: Summary ?? string.Empty,
                 IsMetadataUserEdited: !_reloadedFromComicInfo);
 
             Series? updated = await _orchestrator
@@ -206,12 +265,11 @@ public sealed partial class EditMetadataViewModel : ObservableObject
                     Title = resolvedTitle;
                 }
 
-                Writer = metadata.Writer ?? string.Empty;
-                Penciller = metadata.Penciller ?? string.Empty;
+                SeriesName = metadata.Series ?? string.Empty;
+                Author = metadata.GetResolvedAuthor() ?? string.Empty;
                 YearText = metadata.Year.HasValue ? metadata.Year.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
                 Tags = metadata.GetCombinedTags() ?? string.Empty;
                 Characters = metadata.Characters ?? string.Empty;
-                Summary = metadata.Summary ?? string.Empty;
             }
             finally
             {
@@ -233,6 +291,134 @@ public sealed partial class EditMetadataViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanInteract))]
     private void Cancel() => _onCancelled();
+
+    private async Task LoadSavedSuggestionsAsync()
+    {
+        try
+        {
+            SavedMetadataSuggestions suggestions = await _orchestrator
+                .LoadSavedMetadataSuggestionsAsync()
+                .ConfigureAwait(false);
+
+            Dispatcher.UIThread.Post(() => ApplySuggestions(suggestions));
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("EditMetadataViewModel.LoadSavedSuggestionsAsync", ex);
+        }
+    }
+
+    private void ApplySuggestions(SavedMetadataSuggestions suggestions)
+    {
+        PopulateChips(SavedSeriesChips, suggestions.SeriesNames, ToggleSeriesChip);
+        PopulateChips(SavedAuthorChips, suggestions.Authors, ToggleAuthorChip);
+        PopulateChips(
+            SavedYearChips,
+            suggestions.Years.Select(static y => y.ToString(CultureInfo.InvariantCulture)),
+            ToggleYearChip);
+        PopulateChips(SavedTagChips, suggestions.Tags, ToggleTagChip);
+        PopulateChips(SavedCharacterChips, suggestions.Characters, ToggleCharacterChip);
+
+        SyncSingleValueChips(SavedSeriesChips, SeriesName);
+        SyncSingleValueChips(SavedAuthorChips, Author);
+        SyncSingleValueChips(SavedYearChips, YearText);
+        SyncMultiValueChips(SavedTagChips, Tags);
+        SyncMultiValueChips(SavedCharacterChips, Characters);
+
+        OnPropertyChanged(nameof(HasSavedSeriesChips));
+        OnPropertyChanged(nameof(HasSavedAuthorChips));
+        OnPropertyChanged(nameof(HasSavedYearChips));
+        OnPropertyChanged(nameof(HasSavedTagChips));
+        OnPropertyChanged(nameof(HasSavedCharacterChips));
+    }
+
+    private static void PopulateChips(
+        ObservableCollection<MetadataChipOptionViewModel> target,
+        IEnumerable<string> values,
+        Action<string> toggle)
+    {
+        target.Clear();
+        foreach (string value in values)
+        {
+            target.Add(new MetadataChipOptionViewModel(value, isSelected: false, toggle));
+        }
+    }
+
+    private void ToggleSeriesChip(string value) =>
+        SeriesName = string.Equals((SeriesName ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : value;
+
+    private void ToggleAuthorChip(string value) =>
+        Author = string.Equals((Author ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : value;
+
+    private void ToggleYearChip(string value) =>
+        YearText = string.Equals((YearText ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : value;
+
+    private void ToggleTagChip(string value) =>
+        Tags = ToggleDelimitedToken(Tags, value);
+
+    private void ToggleCharacterChip(string value) =>
+        Characters = ToggleDelimitedToken(Characters, value);
+
+    private static string ToggleDelimitedToken(string? current, string value)
+    {
+        List<string> tokens = ParseTokens(current);
+        int existingIndex = tokens.FindIndex(t => string.Equals(t, value, StringComparison.OrdinalIgnoreCase));
+        if (existingIndex >= 0)
+        {
+            tokens.RemoveAt(existingIndex);
+        }
+        else
+        {
+            tokens.Add(value);
+        }
+
+        return string.Join(", ", tokens);
+    }
+
+    private static void SyncSingleValueChips(ObservableCollection<MetadataChipOptionViewModel> chips, string? raw)
+    {
+        string trimmed = (raw ?? string.Empty).Trim();
+        foreach (MetadataChipOptionViewModel chip in chips)
+        {
+            chip.IsSelected = !string.IsNullOrEmpty(trimmed) &&
+                              string.Equals(chip.Value, trimmed, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private static void SyncMultiValueChips(ObservableCollection<MetadataChipOptionViewModel> chips, string? raw)
+    {
+        var active = new HashSet<string>(ParseTokens(raw), StringComparer.OrdinalIgnoreCase);
+        foreach (MetadataChipOptionViewModel chip in chips)
+        {
+            chip.IsSelected = active.Contains(chip.Value);
+        }
+    }
+
+    private static List<string> ParseTokens(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return [];
+        }
+
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string part in raw.Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (seen.Add(part))
+            {
+                result.Add(part);
+            }
+        }
+
+        return result;
+    }
 
     private void MarkUserModified()
     {

@@ -107,14 +107,23 @@
                        FontWeight="{StaticResource Font.Weight.SemiBold}"
                        Foreground="{DynamicResource Brush.Text.Primary}"
                        HorizontalAlignment="Center" />
-            <TextBlock Text="Try searching by another title, author, tag, character, or year."
+            <TextBlock Text="Try searching by another title, series, author, tag, character, or year."
                        FontSize="{StaticResource Font.Size.Body}"
                        Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap"
                        TextAlignment="Center" />
-            <Button Command="{Binding ClearSearchCommand}" HorizontalAlignment="Center">
-              <TextBlock Text="Clear Search" />
-            </Button>
+            <StackPanel Orientation="Horizontal"
+                        Spacing="{StaticResource Space.2}"
+                        HorizontalAlignment="Center">
+              <Button IsVisible="{Binding HasSearchQuery}"
+                      Command="{Binding ClearSearchCommand}">
+                <TextBlock Text="Clear Search" />
+              </Button>
+              <Button IsVisible="{Binding HasActiveMetadataFilter}"
+                      Command="{Binding ClearMetadataFilterCommand}">
+                <TextBlock Text="Clear Filter" />
+              </Button>
+            </StackPanel>
           </StackPanel>
         </Border>
       </Panel>
@@ -232,11 +241,59 @@
                       Spacing="{StaticResource Space.2}"
                       VerticalAlignment="Center">
             <TextBlock Text="{Binding Title}"
-                       IsVisible="{Binding !IsShowingBackToFolders}"
+                       IsVisible="{Binding IsShowingDefaultHeaderTitle}"
                        FontSize="{StaticResource Font.Size.Title}"
                        FontWeight="{StaticResource Font.Weight.SemiBold}"
                        Foreground="{DynamicResource Brush.Text.Primary}"
                        VerticalAlignment="Center" />
+
+            <!-- Active Metadata Filter Header (from Series Details Tag/Author/Character/Series click) -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="{StaticResource Space.2}"
+                        IsVisible="{Binding HasActiveMetadataFilter}"
+                        VerticalAlignment="Center">
+              <Button Command="{Binding NavigateBackFromMetadataFilterCommand}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,5"
+                      VerticalAlignment="Center"
+                      ToolTip.Tip="Return to previous view">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <controls:MiharuIcon Kind="ArrowLeft"
+                                       IconSize="{StaticResource Icon.Size.Sm}"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Text="Back"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.Medium}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <Border Background="{DynamicResource Brush.Accent.Subtle}"
+                      BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,4"
+                      VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="{Binding ActiveMetadataFilterLabel}"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Accent.Primary}"
+                             VerticalAlignment="Center" />
+                  <Button Theme="{StaticResource IconButtonTheme}"
+                          Command="{Binding ClearMetadataFilterCommand}"
+                          ToolTip.Tip="Clear metadata filter"
+                          MinWidth="18"
+                          MinHeight="18"
+                          Padding="2"
+                          VerticalAlignment="Center">
+                    <controls:MiharuIcon Kind="X"
+                                         IconSize="12"
+                                         Foreground="{DynamicResource Brush.Accent.Primary}" />
+                  </Button>
+                </StackPanel>
+              </Border>
+            </StackPanel>
 
             <StackPanel Orientation="Horizontal"
                         Spacing="{StaticResource Space.2}"

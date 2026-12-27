@@ -4,6 +4,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Formatting;
 using Miharu.Core.Models;
 using Miharu.Core.Sorting;
 using Miharu.Desktop.DesignSystem.Theme;
@@ -22,6 +23,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     private readonly ThemeService _themeService;
     private readonly Action _navigateBack;
     private readonly Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> _openReader;
+    private readonly Action<MetadataFilter> _openMetadataFilter;
     private readonly List<Chapter> _orderedChapters = [];
     private readonly Dictionary<Guid, ReadingProgress> _progressByChapter = [];
 
@@ -51,7 +53,19 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     private bool _canStartReading;
 
     [ObservableProperty]
-    private string _statsText = "Loading chapters...";
+    private string _chapterCountBadgeText = "0 chapters";
+
+    [ObservableProperty]
+    private string _readingStatusText = "Unread";
+
+    [ObservableProperty]
+    private bool _isStatusCompleted;
+
+    [ObservableProperty]
+    private bool _isStatusReading;
+
+    [ObservableProperty]
+    private string? _totalSizeBadgeText;
 
     [ObservableProperty]
     private bool _hasChapters;
@@ -60,10 +74,10 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     private string _title = string.Empty;
 
     [ObservableProperty]
-    private string? _summary;
+    private string? _seriesName;
 
     [ObservableProperty]
-    private string? _authorsText;
+    private string? _author;
 
     [ObservableProperty]
     private string? _yearText;
@@ -90,7 +104,8 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         AsyncCoverImageLoader coverLoader,
         ThemeService themeService,
         Action navigateBack,
-        Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> openReader)
+        Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> openReader,
+        Action<MetadataFilter> openMetadataFilter)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(orchestrator);
@@ -98,6 +113,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(navigateBack);
         ArgumentNullException.ThrowIfNull(openReader);
+        ArgumentNullException.ThrowIfNull(openMetadataFilter);
 
         Series = series;
         ReturnSection = returnSection;
@@ -106,6 +122,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         _themeService = themeService;
         _navigateBack = navigateBack;
         _openReader = openReader;
+        _openMetadataFilter = openMetadataFilter;
 
         BackLabel = returnSection == NavSection.Favorites ? "Back to Favorites" : "Back to Library";
         _isFavorite = series.IsFavorite;
@@ -127,15 +144,19 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
 
     public string BackLabel { get; }
 
-    public bool HasSummary => !string.IsNullOrWhiteSpace(Summary);
+    public bool HasSeriesName => !string.IsNullOrWhiteSpace(SeriesName);
 
-    public bool HasAuthors => !string.IsNullOrWhiteSpace(AuthorsText);
+    public bool HasAuthor => !string.IsNullOrWhiteSpace(Author);
 
     public bool HasYear => !string.IsNullOrWhiteSpace(YearText);
 
     public bool HasTags => Tags.Count > 0;
 
     public bool HasCharacters => Characters.Count > 0;
+
+    public bool HasTotalSize => !string.IsNullOrWhiteSpace(TotalSizeBadgeText);
+
+    public bool IsStatusUnread => !IsStatusCompleted && !IsStatusReading;
 
     public ObservableCollection<ChapterItemViewModel> Chapters { get; } = [];
 
@@ -161,15 +182,21 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
 
     partial void OnCanStartReadingChanged(bool value) => PrimaryActionCommand.NotifyCanExecuteChanged();
 
-    partial void OnSummaryChanged(string? value) => OnPropertyChanged(nameof(HasSummary));
+    partial void OnSeriesNameChanged(string? value) => OnPropertyChanged(nameof(HasSeriesName));
 
-    partial void OnAuthorsTextChanged(string? value) => OnPropertyChanged(nameof(HasAuthors));
+    partial void OnAuthorChanged(string? value) => OnPropertyChanged(nameof(HasAuthor));
 
     partial void OnYearTextChanged(string? value) => OnPropertyChanged(nameof(HasYear));
 
     partial void OnTagsChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasTags));
 
     partial void OnCharactersChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(HasCharacters));
+
+    partial void OnTotalSizeBadgeTextChanged(string? value) => OnPropertyChanged(nameof(HasTotalSize));
+
+    partial void OnIsStatusCompletedChanged(bool value) => OnPropertyChanged(nameof(IsStatusUnread));
+
+    partial void OnIsStatusReadingChanged(bool value) => OnPropertyChanged(nameof(IsStatusUnread));
 
     partial void OnIsDescendingOrderChanged(bool value)
     {
@@ -299,6 +326,42 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         EditMetadata = null;
     }
 
+    [RelayCommand]
+    private void FilterBySeries()
+    {
+        if (!string.IsNullOrWhiteSpace(SeriesName))
+        {
+            _openMetadataFilter(new MetadataFilter(MetadataFilterKind.Series, SeriesName.Trim()));
+        }
+    }
+
+    [RelayCommand]
+    private void FilterByAuthor()
+    {
+        if (!string.IsNullOrWhiteSpace(Author))
+        {
+            _openMetadataFilter(new MetadataFilter(MetadataFilterKind.Author, Author.Trim()));
+        }
+    }
+
+    [RelayCommand]
+    private void FilterByTag(string? tag)
+    {
+        if (!string.IsNullOrWhiteSpace(tag))
+        {
+            _openMetadataFilter(new MetadataFilter(MetadataFilterKind.Tag, tag.Trim()));
+        }
+    }
+
+    [RelayCommand]
+    private void FilterByCharacter(string? character)
+    {
+        if (!string.IsNullOrWhiteSpace(character))
+        {
+            _openMetadataFilter(new MetadataFilter(MetadataFilterKind.Character, character.Trim()));
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -337,6 +400,18 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     private void UpdatePrimaryActionAndStats()
     {
         int total = _orderedChapters.Count;
+        long totalBytes = 0;
+        for (int i = 0; i < _orderedChapters.Count; i++)
+        {
+            if (_orderedChapters[i].FileSizeBytes > 0)
+            {
+                totalBytes += _orderedChapters[i].FileSizeBytes;
+            }
+        }
+
+        ChapterCountBadgeText = $"{total} {(total == 1 ? "chapter" : "chapters")}";
+        TotalSizeBadgeText = totalBytes > 0 ? ByteSizeFormatter.Format(totalBytes) : null;
+
         if (total == 0)
         {
             CanStartReading = false;
@@ -344,11 +419,14 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
             _primaryTargetPageIndex = 0;
             _primaryTargetProgress = null;
             PrimaryActionText = "No Chapters";
-            StatsText = "0 chapters";
+            ReadingStatusText = "Unread";
+            IsStatusCompleted = false;
+            IsStatusReading = false;
             return;
         }
 
         int completedCount = 0;
+        bool hasAnyProgress = false;
         Chapter? mostRecentInProgress = null;
         ReadingProgress? mostRecentInProgressData = null;
         Chapter? firstUnreadAfterCompleted = null;
@@ -359,6 +437,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
             Chapter chapter = _orderedChapters[i];
             if (_progressByChapter.TryGetValue(chapter.Id, out ReadingProgress? progress))
             {
+                hasAnyProgress = true;
                 if (progress.IsCompleted)
                 {
                     completedCount++;
@@ -377,9 +456,24 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
             firstUnreadAfterCompleted = _orderedChapters[highestCompletedIndex + 1];
         }
 
-        StatsText = completedCount > 0
-            ? $"{total} {(total == 1 ? "chapter" : "chapters")} · {completedCount} read"
-            : $"{total} {(total == 1 ? "chapter" : "chapters")}";
+        if (completedCount == total)
+        {
+            ReadingStatusText = "Completed";
+            IsStatusCompleted = true;
+            IsStatusReading = false;
+        }
+        else if (completedCount > 0 || hasAnyProgress)
+        {
+            ReadingStatusText = "Reading";
+            IsStatusCompleted = false;
+            IsStatusReading = true;
+        }
+        else
+        {
+            ReadingStatusText = "Unread";
+            IsStatusCompleted = false;
+            IsStatusReading = false;
+        }
 
         CanStartReading = true;
 
@@ -527,31 +621,6 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
             : chapter.Title;
     }
 
-    private static string? FormatAuthors(string? writer, string? penciller)
-    {
-        bool hasWriter = !string.IsNullOrWhiteSpace(writer);
-        bool hasPenciller = !string.IsNullOrWhiteSpace(penciller);
-
-        if (hasWriter && hasPenciller)
-        {
-            return string.Equals(writer!.Trim(), penciller!.Trim(), StringComparison.OrdinalIgnoreCase)
-                ? writer.Trim()
-                : $"{writer.Trim()} · Art: {penciller.Trim()}";
-        }
-
-        if (hasWriter)
-        {
-            return writer!.Trim();
-        }
-
-        if (hasPenciller)
-        {
-            return penciller!.Trim();
-        }
-
-        return null;
-    }
-
     private void OnMetadataSaved(Series updatedSeries)
     {
         Series = updatedSeries;
@@ -562,8 +631,8 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     private void ApplySeriesMetadata(Series series)
     {
         Title = series.Title;
-        Summary = string.IsNullOrWhiteSpace(series.Summary) ? null : series.Summary.Trim();
-        AuthorsText = FormatAuthors(series.Writer, series.Penciller);
+        SeriesName = string.IsNullOrWhiteSpace(series.SeriesName) ? null : series.SeriesName.Trim();
+        Author = string.IsNullOrWhiteSpace(series.Author) ? null : series.Author.Trim();
         YearText = series.Year.HasValue ? series.Year.Value.ToString(CultureInfo.InvariantCulture) : null;
         Tags = ParseDelimitedList(series.Tags, maxItems: 12);
         Characters = ParseDelimitedList(series.Characters, maxItems: 16);

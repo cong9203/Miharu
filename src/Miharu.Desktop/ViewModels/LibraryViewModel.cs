@@ -26,9 +26,13 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private readonly AppSettingsService _settingsService;
     private readonly List<SeriesCardViewModel> _allCards = [];
     private CancellationTokenSource? _coverLoadCts;
+    private Action? _metadataFilterReturnAction;
 
     [ObservableProperty]
     private string _searchQuery = string.Empty;
+
+    [ObservableProperty]
+    private MetadataFilter? _activeMetadataFilter;
 
     [ObservableProperty]
     private string? _selectedCategoryFolder;
@@ -112,17 +116,25 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SearchQuery);
 
+    public bool HasActiveMetadataFilter => ActiveMetadataFilter is not null;
+
+    public string ActiveMetadataFilterLabel => ActiveMetadataFilter?.DisplayLabel ?? string.Empty;
+
     public bool HasCategoryFolders => SubFolderCategories.Count > 1;
 
     public bool ShowEmptyLibraryState => !HasRoots && !IsScanning;
 
     public bool ShowEmptyRootsState => HasRoots && !HasAnySeries && !IsScanning;
 
-    public bool IsShowingFolderGrid => ComputeVisibilityState().IsShowingFolderGrid;
+    public bool IsShowingFolderGrid => !HasActiveMetadataFilter && ComputeVisibilityState().IsShowingFolderGrid;
 
-    public bool IsShowingSeriesGrid => ComputeVisibilityState().IsShowingSeriesGrid;
+    public bool IsShowingSeriesGrid => HasActiveMetadataFilter
+        ? HasAnySeries && SeriesCards.Count > 0
+        : ComputeVisibilityState().IsShowingSeriesGrid;
 
-    public bool IsShowingBackToFolders => ComputeVisibilityState().IsShowingBackToFolders;
+    public bool IsShowingBackToFolders => !HasActiveMetadataFilter && ComputeVisibilityState().IsShowingBackToFolders;
+
+    public bool IsShowingDefaultHeaderTitle => !HasActiveMetadataFilter && !IsShowingBackToFolders;
 
     public string ActiveCategoryTitle =>
         SelectedCategoryFolder == AllSeriesCategoryKey
@@ -132,6 +144,13 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     partial void OnSearchQueryChanged(string value)
     {
         OnPropertyChanged(nameof(HasSearchQuery));
+        ApplyFilterAndSort();
+    }
+
+    partial void OnActiveMetadataFilterChanged(MetadataFilter? value)
+    {
+        OnPropertyChanged(nameof(HasActiveMetadataFilter));
+        OnPropertyChanged(nameof(ActiveMetadataFilterLabel));
         ApplyFilterAndSort();
     }
 
@@ -262,6 +281,45 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     [RelayCommand]
     private void BackToFolders() => SelectedCategoryFolder = null;
 
+    /// <summary>
+    /// Applies an active metadata filter clicked from Series Details and displays all matching local titles.
+    /// </summary>
+    public void ApplyMetadataFilter(MetadataFilter filter, Action? returnAction)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        _metadataFilterReturnAction = returnAction;
+        SearchQuery = string.Empty;
+        ActiveMetadataFilter = filter;
+    }
+
+    /// <summary>
+    /// Clears any active metadata filter without invoking the return callback (e.g., when switching tabs).
+    /// </summary>
+    public void ClearMetadataFilterSilent()
+    {
+        _metadataFilterReturnAction = null;
+        if (ActiveMetadataFilter is not null)
+        {
+            ActiveMetadataFilter = null;
+        }
+    }
+
+    [RelayCommand]
+    private void NavigateBackFromMetadataFilter()
+    {
+        Action? returnAction = _metadataFilterReturnAction;
+        _metadataFilterReturnAction = null;
+        ActiveMetadataFilter = null;
+        returnAction?.Invoke();
+    }
+
+    [RelayCommand]
+    private void ClearMetadataFilter()
+    {
+        _metadataFilterReturnAction = null;
+        ActiveMetadataFilter = null;
+    }
+
     [RelayCommand]
     private void OpenSeries(SeriesCardViewModel? card)
     {
@@ -285,10 +343,22 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private void ApplyFilterAndSort()
     {
         string query = (SearchQuery ?? string.Empty).Trim();
-        IEnumerable<SeriesCardViewModel> filtered = _allCards.Where(card =>
-            (!string.IsNullOrEmpty(query) && MatchesSearch(card, query)) ||
-            (string.IsNullOrEmpty(query) &&
-             (!HasCategoryFolders || LibraryCategoryHelper.MatchesCategory(card.CategoryFolder, SelectedCategoryFolder, query))));
+        MetadataFilter? activeFilter = ActiveMetadataFilter;
+
+        IEnumerable<SeriesCardViewModel> filtered;
+        if (activeFilter is not null)
+        {
+            filtered = _allCards.Where(card =>
+                activeFilter.Matches(card.Series) &&
+                (string.IsNullOrEmpty(query) || MatchesSearch(card, query)));
+        }
+        else
+        {
+            filtered = _allCards.Where(card =>
+                (!string.IsNullOrEmpty(query) && MatchesSearch(card, query)) ||
+                (string.IsNullOrEmpty(query) &&
+                 (!HasCategoryFolders || LibraryCategoryHelper.MatchesCategory(card.CategoryFolder, SelectedCategoryFolder, query))));
+        }
 
         LibrarySortOption sortMode = SelectedSortOption?.Value ?? LibrarySortOption.TitleAscending;
         IEnumerable<SeriesCardViewModel> ordered = sortMode switch
@@ -311,7 +381,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             SeriesCards.Add(card);
         }
 
-        IsEmptySearch = HasAnySeries && !string.IsNullOrEmpty(query) && SeriesCards.Count == 0;
+        IsEmptySearch = HasAnySeries && (!string.IsNullOrEmpty(query) || activeFilter is not null) && SeriesCards.Count == 0;
         NotifyVisibilityPropertiesChanged();
         UpdateSeriesCountLabel(query);
     }
@@ -395,6 +465,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsShowingFolderGrid));
         OnPropertyChanged(nameof(IsShowingSeriesGrid));
         OnPropertyChanged(nameof(IsShowingBackToFolders));
+        OnPropertyChanged(nameof(IsShowingDefaultHeaderTitle));
     }
 
     private static string? ExtractCategoryFolder(Series series, IReadOnlyDictionary<Guid, LibraryRoot> rootsById)
@@ -414,6 +485,12 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         if (_allCards.Count == 0)
         {
             SeriesCountLabel = "0 series";
+            return;
+        }
+
+        if (HasActiveMetadataFilter)
+        {
+            SeriesCountLabel = $"{SeriesCards.Count} series";
             return;
         }
 
@@ -442,8 +519,8 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     private static bool MatchesSearch(SeriesCardViewModel card, string query) =>
         ContainsIgnoreCase(card.Title, query) ||
-        ContainsIgnoreCase(card.Writer, query) ||
-        ContainsIgnoreCase(card.Penciller, query) ||
+        ContainsIgnoreCase(card.SeriesName, query) ||
+        ContainsIgnoreCase(card.Author, query) ||
         ContainsIgnoreCase(card.Tags, query) ||
         ContainsIgnoreCase(card.Characters, query) ||
         (card.Year.HasValue && card.Year.Value.ToString(CultureInfo.InvariantCulture).Contains(query, StringComparison.OrdinalIgnoreCase));

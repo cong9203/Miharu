@@ -46,12 +46,12 @@
                       Background="{DynamicResource Brush.Glass.Sheen}"
                       CornerRadius="{TemplateBinding CornerRadius}" />
 
-              <!-- Crisp 1px top inner highlight -->
+              <!-- Crisp 1px top inner highlight (flat strip clipped by PART_GlassHost to avoid capsule corner-radius arc artifacts) -->
               <Border x:Name="PART_TopInnerHighlight"
                       IsHitTestVisible="False"
-                      BorderBrush="{DynamicResource Brush.Glass.InnerHighlight}"
-                      BorderThickness="0,1,0,0"
-                      CornerRadius="{TemplateBinding CornerRadius}" />
+                      Height="1"
+                      VerticalAlignment="Top"
+                      Background="{DynamicResource Brush.Glass.InnerHighlight}" />
 
               <!-- Clean opaque fallback when hidden, collapsed, startup-deferred, or glass transparency is turned off -->
               <Border x:Name="PART_FallbackSurface"
@@ -98,6 +98,18 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="^:blur-disabled /template/ Border#PART_SpecularBorder">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <!-- High-legibility floating Reader HUD pills over bright and dark manga pages -->
+    <Style Selector="^.reader-hud /template/ Border#PART_TintLayer">
+      <Setter Property="Background" Value="{DynamicResource Brush.ReaderHud.Fill}" />
+    </Style>
+    <Style Selector="^.reader-hud /template/ Border#PART_HairlineBorder">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.ReaderHud.Border}" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="^.reader-hud /template/ Border#PART_TopInnerHighlight">
       <Setter Property="IsVisible" Value="False" />
     </Style>
   </ControlTheme>
