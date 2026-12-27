@@ -88,6 +88,10 @@ public partial class MainWindow : Window
         {
             UpdateWindowStateVisuals();
         }
+        else if (change.Property == ActualThemeVariantProperty)
+        {
+            Win32WindowAnimationHelper.RefreshDwmAttributes(this);
+        }
         else if (change.Property == BoundsProperty)
         {
             _boundViewModel?.UpdateSettingsModalBounds(Bounds.Width, Bounds.Height);

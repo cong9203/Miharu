@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
+using Avalonia.Styling;
 
 namespace Miharu.Desktop.Services;
 
@@ -26,9 +27,12 @@ internal static class Win32WindowAnimationHelper
     private const uint SwpFrameChanged = 0x0020;
 
     private const int DwmwaTransitionsForceDisabled = 3;
+    private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwaBorderColor = 34;
     private const int DwmwcpDoNotRound = 1;
     private const int DwmwcpRound = 2;
+    private const uint DwmwaColorNone = 0xFFFF_FFFE;
 
     private const uint WmSysCommand = 0x0112;
     private const nint ScMinimize = 0xF020;
@@ -135,8 +139,9 @@ internal static class Win32WindowAnimationHelper
     }
 
     /// <summary>
-    /// Applies Windows 11 rounded corners (<c>DWMWCP_ROUND</c> in normal state; flush edges in fullscreen/maximized)
-    /// and ensures DWM transition animations remain enabled.
+    /// Applies Windows 11 rounded corners (<c>DWMWCP_ROUND</c> in normal state; flush edges in fullscreen),
+    /// suppresses the visible 1px DWM outer window border (<c>DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE</c>),
+    /// syncs immersive dark mode, and ensures DWM transition animations remain enabled.
     /// </summary>
     public static void RefreshDwmAttributes(Window window)
     {
@@ -162,6 +167,13 @@ internal static class Win32WindowAnimationHelper
                 ref transitionsDisabled,
                 sizeof(int));
 
+            int useDarkMode = window.ActualThemeVariant == ThemeVariant.Dark ? 1 : 0;
+            _ = DwmSetWindowAttribute(
+                hwnd,
+                DwmwaUseImmersiveDarkMode,
+                ref useDarkMode,
+                sizeof(int));
+
             int cornerPreference = window.WindowState == WindowState.FullScreen
                 ? DwmwcpDoNotRound
                 : DwmwcpRound;
@@ -169,6 +181,13 @@ internal static class Win32WindowAnimationHelper
                 hwnd,
                 DwmwaWindowCornerPreference,
                 ref cornerPreference,
+                sizeof(int));
+
+            int borderColor = unchecked((int)DwmwaColorNone);
+            _ = DwmSetWindowAttribute(
+                hwnd,
+                DwmwaBorderColor,
+                ref borderColor,
                 sizeof(int));
         }
         catch (Exception ex)

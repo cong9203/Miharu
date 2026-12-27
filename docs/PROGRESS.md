@@ -3,8 +3,16 @@
 ## Current Status
 
 - **Milestone:** v0.2.0 (Part 1: UI Fixes, Shell Spacing, Window Animations, Reader HUD, Settings Canvas & Metadata Overhaul) — **Complete** (Part 2 Pixiv Online pending before `v0.2.0` tag)
-- **Active Brief:** Fix Brief #11.1 (`v0.2.0` Part 1)
-- **Overall State:** Brief #1 through Fix Brief #11.1 (`v0.2.0` Part 1) complete and verified
+- **Active Brief:** Fix Brief #11.2 (`v0.2.0` Part 1)
+- **Overall State:** Brief #1 through Fix Brief #11.2 (`v0.2.0` Part 1) complete and verified
+
+## Fix Brief #11.2 (`v0.2.0` Part 1) Checklist
+
+- [x] **Hide Exposed Win32/DWM Outer Window Border (`Win32WindowAnimationHelper.cs`, `MainWindow.axaml.cs`):** Applied `DWMWA_BORDER_COLOR (34) = DWMWA_COLOR_NONE (0xFFFFFFFE)` and synced `DWMWA_USE_IMMERSIVE_DARK_MODE (20)` on open, state changes, and theme changes so Windows 11 suppresses the visible 1px outer border line while preserving `DWMWCP_ROUND` rounded corners, native drop shadow, 8px shell spacing, and smooth Minimize/Restore/Maximize DWM animations
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (158/158 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.2.0.0`, `CornerPref=2`, `Style=0x16CF0000`/`0x17CF0000`, `TopDelta=0` in Normal/Restored)
 
 ## Fix Brief #11.1 (`v0.2.0` Part 1) Checklist
 
