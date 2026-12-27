@@ -9,9 +9,14 @@ namespace Miharu.Core.Theming;
 public static class AdaptiveColorCalculator
 {
     /// <summary>
-    /// Default fallback accent color (Indigo).
+    /// Default fallback accent color (Sky Light).
     /// </summary>
-    public const string DefaultAccentHex = "#6366F1";
+    public const string DefaultAccentHex = "#5B9BD5";
+
+    /// <summary>
+    /// Legacy v0.1.2 default accent color (Indigo), migrated automatically to <see cref="DefaultAccentHex"/>.
+    /// </summary>
+    public const string LegacyDefaultAccentHex = "#6366F1";
 
     /// <summary>
     /// Minimum WCAG AA contrast ratio for interactive accents and text on accent surfaces.
@@ -106,7 +111,7 @@ public static class AdaptiveColorCalculator
         {
             if (!TryParseHex(fallbackHex, out source))
             {
-                source = new RgbColor(0x63, 0x66, 0xF1);
+                source = new RgbColor(0x5B, 0x9B, 0xD5);
             }
         }
 
@@ -148,6 +153,59 @@ public static class AdaptiveColorCalculator
 
         return new AdaptiveAccentPalette(
             Source: source,
+            IsDarkTheme: isDarkTheme,
+            AccentPrimary: accentPrimary,
+            AccentHover: accentHover,
+            AccentPressed: accentPressed,
+            AccentSubtle: accentSubtle,
+            AccentSubtleAlpha: accentSubtleAlpha,
+            TextOnAccent: textOnAccent,
+            AmbientTint: ambientTint,
+            AmbientTintAlpha: ambientTintAlpha);
+    }
+
+    /// <summary>
+    /// Builds an adaptive accent and ambient tint palette that preserves the exact curated
+    /// Light or Dark preset hex as <see cref="AdaptiveAccentPalette.AccentPrimary"/> while deriving
+    /// balanced hover, pressed, subtle surface, text-on-accent, and ambient wash tokens.
+    /// </summary>
+    public static AdaptiveAccentPalette BuildCuratedPalette(
+        string? exactPrimaryHex,
+        bool isDarkTheme,
+        string fallbackHex = DefaultAccentHex)
+    {
+        if (!TryParseHex(exactPrimaryHex, out RgbColor accentPrimary))
+        {
+            if (!TryParseHex(fallbackHex, out accentPrimary))
+            {
+                accentPrimary = new RgbColor(0x5B, 0x9B, 0xD5);
+            }
+        }
+
+        (double hue, double saturation, double lightness) = RgbToHsl(accentPrimary);
+
+        RgbColor textOnAccent = PickBestTextColor(accentPrimary);
+
+        RgbColor accentHover = HslToRgb(
+            hue,
+            saturation,
+            Math.Clamp(lightness + (isDarkTheme ? 0.06 : -0.06), 0.12, 0.94));
+
+        RgbColor accentPressed = HslToRgb(
+            hue,
+            saturation,
+            Math.Clamp(lightness + (isDarkTheme ? -0.07 : -0.11), 0.08, 0.90));
+
+        RgbColor accentSubtle = accentPrimary;
+        byte accentSubtleAlpha = isDarkTheme ? (byte)0x2E : (byte)0x1F;
+
+        double ambientSat = saturation < 0.08 ? saturation : Math.Clamp(saturation * 0.85, 0.25, 0.72);
+        double ambientLightness = isDarkTheme ? 0.62 : 0.56;
+        RgbColor ambientTint = HslToRgb(hue, ambientSat, ambientLightness);
+        byte ambientTintAlpha = isDarkTheme ? (byte)0x24 : (byte)0x1A;
+
+        return new AdaptiveAccentPalette(
+            Source: accentPrimary,
             IsDarkTheme: isDarkTheme,
             AccentPrimary: accentPrimary,
             AccentHover: accentHover,

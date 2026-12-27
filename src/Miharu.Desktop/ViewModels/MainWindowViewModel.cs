@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -62,6 +63,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isFullscreen;
 
+    [ObservableProperty]
+    private bool _isSettingsOpen;
+
+    [ObservableProperty]
+    private double _settingsModalWidth = 826.0;
+
+    [ObservableProperty]
+    private double _settingsModalHeight = 518.0;
+
     public MainWindowViewModel(
         AppSettingsService settingsService,
         ThemeService themeService,
@@ -95,7 +105,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibraryNavItem = new NavItemViewModel(NavSection.Library, "Library", MiharuIconKind.Books, new RelayCommand(() => SelectSection(NavSection.Library))) { IsSelected = true };
         ContinueReadingNavItem = new NavItemViewModel(NavSection.ContinueReading, "Continue Reading", MiharuIconKind.ClockCounterClockwise, new RelayCommand(() => SelectSection(NavSection.ContinueReading)));
         FavoritesNavItem = new NavItemViewModel(NavSection.Favorites, "Favorites", MiharuIconKind.Heart, new RelayCommand(() => SelectSection(NavSection.Favorites)));
-        SettingsNavItem = new NavItemViewModel(NavSection.Settings, "Settings", MiharuIconKind.Gear, new RelayCommand(() => SelectSection(NavSection.Settings)));
+        SettingsNavItem = new NavItemViewModel(NavSection.Settings, "Settings", MiharuIconKind.Gear, new RelayCommand(OpenSettings));
 
         PrimaryNavItems = [LibraryNavItem, ContinueReadingNavItem, FavoritesNavItem];
 
@@ -117,6 +127,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SeriesOpenRequested += OnLibrarySeriesOpenRequested;
         FavoritesSection.SeriesOpenRequested += OnFavoritesSeriesOpenRequested;
         ContinueReadingSection.ResumeRequested += OnContinueReadingResumeRequested;
+        _settingsViewModel.CloseRequested += OnSettingsCloseRequested;
 
         SyncThemeProperties();
         _themeService.ThemeChanged += OnThemeChanged;
@@ -141,6 +152,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool HasActiveReader => ActiveReader is not null;
 
+    public bool IsViewingSeriesDetails => !IsInReaderMode && CurrentContent is SeriesDetailsViewModel;
+
+    public bool IsTopCardVisible => !IsInReaderMode && !IsViewingSeriesDetails;
+
+    public double TopCardHeight => IsTopCardVisible ? 56.0 : 0.0;
+
+    public Thickness TopCardMargin => IsTopCardVisible ? new Thickness(0, 0, 0, 12) : new Thickness(0);
+
+    public double TopCardOpacity => IsTopCardVisible ? 1.0 : 0.0;
+
     public bool IsShowingLibraryTopControls => !IsInReaderMode && ReferenceEquals(CurrentContent, LibrarySection);
 
     public double SidebarWidth => IsSidebarCollapsed ? CollapsedSidebarWidth : ExpandedSidebarWidth;
@@ -153,11 +174,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public string MaximizeRestoreTooltip => IsMaximized ? "Restore" : "Maximize";
 
-    partial void OnCurrentContentChanged(ObservableObject value) =>
+    partial void OnCurrentContentChanged(ObservableObject value)
+    {
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
+        OnPropertyChanged(nameof(IsViewingSeriesDetails));
+        OnPropertyChanged(nameof(IsTopCardVisible));
+        OnPropertyChanged(nameof(TopCardHeight));
+        OnPropertyChanged(nameof(TopCardMargin));
+        OnPropertyChanged(nameof(TopCardOpacity));
+    }
 
-    partial void OnIsInReaderModeChanged(bool value) =>
+    partial void OnIsInReaderModeChanged(bool value)
+    {
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
+        OnPropertyChanged(nameof(IsViewingSeriesDetails));
+        OnPropertyChanged(nameof(IsTopCardVisible));
+        OnPropertyChanged(nameof(TopCardHeight));
+        OnPropertyChanged(nameof(TopCardMargin));
+        OnPropertyChanged(nameof(TopCardOpacity));
+    }
+
+    partial void OnIsSettingsOpenChanged(bool value)
+    {
+        SettingsNavItem.IsSelected = value;
+    }
 
     partial void OnIsSidebarCollapsedChanged(bool value)
     {
@@ -206,26 +246,80 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         await reader.DisposeAsync().ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Updates the centered floating Settings modal dimensions to ~70% of the host window bounds,
+    /// clamped within comfortable min/max limits (<c>660×460</c>–<c>1120×820</c>).
+    /// </summary>
+    public void UpdateSettingsModalBounds(double windowWidth, double windowHeight)
+    {
+        if (!double.IsFinite(windowWidth) || !double.IsFinite(windowHeight) || windowWidth <= 0 || windowHeight <= 0)
+        {
+            return;
+        }
+
+        double maxAvailableWidth = Math.Max(320.0, windowWidth - 48.0);
+        double maxAvailableHeight = Math.Max(280.0, windowHeight - 48.0);
+
+        double targetWidth = Math.Clamp(windowWidth * 0.70, 660.0, 1120.0);
+        double targetHeight = Math.Clamp(windowHeight * 0.70, 460.0, 820.0);
+
+        SettingsModalWidth = Math.Min(targetWidth, maxAvailableWidth);
+        SettingsModalHeight = Math.Min(targetHeight, maxAvailableHeight);
+    }
+
+    [RelayCommand]
+    private void OpenSettings()
+    {
+        if (IsInReaderMode)
+        {
+            return;
+        }
+
+        IsSettingsOpen = true;
+        SettingsSection.OnActivated();
+    }
+
+    [RelayCommand]
+    private void CloseSettings()
+    {
+        if (!IsSettingsOpen)
+        {
+            return;
+        }
+
+        if (SettingsSection.IsConfirmationOpen)
+        {
+            SettingsSection.CancelDialogCommand.Execute(null);
+            return;
+        }
+
+        IsSettingsOpen = false;
+    }
+
+    private void OnSettingsCloseRequested(object? sender, EventArgs e) => CloseSettings();
+
     [RelayCommand]
     private void SelectSection(NavSection section)
     {
+        if (section == NavSection.Settings)
+        {
+            OpenSettings();
+            return;
+        }
+
         if (IsInReaderMode)
         {
             _ = ExitReaderToSectionAsync(section);
             return;
         }
 
+        IsSettingsOpen = false;
         DisposeActiveSeriesDetails();
         _themeService.SetDynamicOverride(null);
 
         SelectedSection = section;
         CurrentContent = _sections[section];
         UpdateNavSelection(section);
-
-        if (section == NavSection.Settings)
-        {
-            SettingsSection.OnActivated();
-        }
     }
 
     [RelayCommand]
@@ -309,6 +403,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SeriesOpenRequested -= OnLibrarySeriesOpenRequested;
         FavoritesSection.SeriesOpenRequested -= OnFavoritesSeriesOpenRequested;
         ContinueReadingSection.ResumeRequested -= OnContinueReadingResumeRequested;
+        _settingsViewModel.CloseRequested -= OnSettingsCloseRequested;
 
         CancellationTokenSource? cts = Interlocked.Exchange(ref _refreshCts, null);
         cts?.Cancel();

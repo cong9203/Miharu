@@ -21,10 +21,8 @@ public partial class GlassSurface : ContentControl
     private static bool s_isStartupGlassDeferred;
     internal static event EventHandler? StartupDeferralChanged;
 
-    private Panel? _clipHost;
     private Border? _backdropLayer;
     private Border? _tintLayer;
-    private RectangleGeometry? _clipHostGeometry;
     private RectangleGeometry? _backdropClipGeometry;
     private double _lastClipWidth = double.NaN;
     private double _lastClipHeight = double.NaN;
@@ -100,10 +98,8 @@ public partial class GlassSurface : ContentControl
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        _clipHost = e.NameScope.Find<Panel>("PART_ClipHost");
         _backdropLayer = e.NameScope.Find<Border>("PART_BackdropLayer");
         _tintLayer = e.NameScope.Find<Border>("PART_TintLayer");
-        _clipHostGeometry = null;
         _backdropClipGeometry = null;
         _lastClipWidth = double.NaN;
         _lastClipHeight = double.NaN;
@@ -167,7 +163,7 @@ public partial class GlassSurface : ContentControl
 
     private void UpdateRoundedClip()
     {
-        if (_clipHost is null && _backdropLayer is null)
+        if (_backdropLayer is null)
         {
             return;
         }
@@ -195,34 +191,16 @@ public partial class GlassSurface : ContentControl
 
         var rect = new Rect(0, 0, width, height);
 
-        if (_clipHost is not null)
+        if (_backdropClipGeometry is null)
         {
-            if (_clipHostGeometry is null)
-            {
-                _clipHostGeometry = new RectangleGeometry(rect, corner, corner);
-                _clipHost.Clip = _clipHostGeometry;
-            }
-            else
-            {
-                _clipHostGeometry.Rect = rect;
-                _clipHostGeometry.RadiusX = corner;
-                _clipHostGeometry.RadiusY = corner;
-            }
+            _backdropClipGeometry = new RectangleGeometry(rect, corner, corner);
+            _backdropLayer.Clip = _backdropClipGeometry;
         }
-
-        if (_backdropLayer is not null)
+        else
         {
-            if (_backdropClipGeometry is null)
-            {
-                _backdropClipGeometry = new RectangleGeometry(rect, corner, corner);
-                _backdropLayer.Clip = _backdropClipGeometry;
-            }
-            else
-            {
-                _backdropClipGeometry.Rect = rect;
-                _backdropClipGeometry.RadiusX = corner;
-                _backdropClipGeometry.RadiusY = corner;
-            }
+            _backdropClipGeometry.Rect = rect;
+            _backdropClipGeometry.RadiusX = corner;
+            _backdropClipGeometry.RadiusY = corner;
         }
     }
 

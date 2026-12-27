@@ -89,4 +89,30 @@ public sealed class AdaptiveColorCalculatorTests
 
         Assert.Equal(fallback, invalid);
     }
+
+    [Theory]
+    [InlineData("#5B9BD5", false)]
+    [InlineData("#94C2EE", true)]
+    [InlineData("#74A882", false)]
+    [InlineData("#ABD0B3", true)]
+    [InlineData("#55B0A3", false)]
+    [InlineData("#9EDDD3", true)]
+    [InlineData("#9A86D1", false)]
+    [InlineData("#C3B6E8", true)]
+    [InlineData("#D9829A", false)]
+    [InlineData("#EFB6C6", true)]
+    [InlineData("#E8936F", false)]
+    [InlineData("#F6C3AD", true)]
+    [InlineData("#D4AC4E", false)]
+    [InlineData("#F0D79C", true)]
+    public void BuildCuratedPalette_PreservesExactPrimaryHexAndDerivesStates(string hex, bool isDarkTheme)
+    {
+        AdaptiveAccentPalette palette = AdaptiveColorCalculator.BuildCuratedPalette(hex, isDarkTheme);
+
+        Assert.Equal(hex, palette.AccentPrimary.ToHex());
+        Assert.NotEqual(palette.AccentPrimary, palette.AccentHover);
+        Assert.NotEqual(palette.AccentPrimary, palette.AccentPressed);
+        Assert.True(palette.AmbientTintAlpha > 0);
+        Assert.True(AdaptiveColorCalculator.GetContrastRatio(palette.AccentPrimary, palette.TextOnAccent) >= 2.5);
+    }
 }

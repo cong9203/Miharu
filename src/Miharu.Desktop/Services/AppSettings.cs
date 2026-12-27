@@ -52,9 +52,7 @@ public sealed record AppSettings
     /// </summary>
     public AppSettings Sanitize()
     {
-        string normalizedAccent = AdaptiveColorCalculator.TryParseHex(AccentHex, out RgbColor parsed)
-            ? parsed.ToHex()
-            : AdaptiveColorCalculator.DefaultAccentHex;
+        string normalizedAccent = ThemeService.NormalizeGlobalAccentHex(AccentHex);
 
         ReadingDirection direction = DefaultReadingDirection == ReadingDirection.TopToBottom
             ? ReadingDirection.RightToLeft

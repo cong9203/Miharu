@@ -127,7 +127,8 @@
                   ToolTip.Tip="Reset zoom (0 / Double-click)">
             <TextBlock Text="{Binding ZoomPercentText}"
                        FontSize="{StaticResource Font.Size.Caption}"
-                       FontWeight="{StaticResource Font.Weight.SemiBold}" />
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       FontFeatures="+tnum" />
           </Button>
 
           <Button Theme="{StaticResource IconButtonTheme}"
@@ -191,7 +192,7 @@
                           Command="{Binding SetReadingModeCommand}"
                           CommandParameter="{x:Static core:ReadingMode.SinglePage}">
               <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
-                <controls:MiharuIcon Kind="BookOpenText" IconSize="14" VerticalAlignment="Center" />
+                <controls:MiharuIcon Kind="BookOpenText" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
                 <TextBlock Text="Single" VerticalAlignment="Center" />
               </StackPanel>
             </ToggleButton>
@@ -202,7 +203,7 @@
                           Command="{Binding SetReadingModeCommand}"
                           CommandParameter="{x:Static core:ReadingMode.DoublePage}">
               <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
-                <controls:MiharuIcon Kind="Columns" IconSize="14" VerticalAlignment="Center" />
+                <controls:MiharuIcon Kind="Columns" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
                 <TextBlock Text="Double" VerticalAlignment="Center" />
               </StackPanel>
             </ToggleButton>
@@ -213,7 +214,7 @@
                           Command="{Binding SetReadingModeCommand}"
                           CommandParameter="{x:Static core:ReadingMode.Webtoon}">
               <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
-                <controls:MiharuIcon Kind="Rows" IconSize="14" VerticalAlignment="Center" />
+                <controls:MiharuIcon Kind="Rows" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
                 <TextBlock Text="Webtoon" VerticalAlignment="Center" />
               </StackPanel>
             </ToggleButton>
@@ -363,6 +364,7 @@
                    Text="{Binding PageReadout}"
                    FontSize="{StaticResource Font.Size.Caption}"
                    FontWeight="{StaticResource Font.Weight.SemiBold}"
+                   FontFeatures="+tnum"
                    Foreground="{DynamicResource Brush.Text.Primary}"
                    MinWidth="56"
                    TextAlignment="Center"

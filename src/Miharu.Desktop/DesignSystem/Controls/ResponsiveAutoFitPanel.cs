@@ -10,7 +10,35 @@ namespace Miharu.Desktop.DesignSystem.Controls;
 /// </summary>
 public partial class ResponsiveAutoFitPanel : Panel
 {
+    private static bool s_isGlobalLayoutDeferred;
+    private static event EventHandler? GlobalLayoutDeferralEnded;
+
     private readonly List<Control> _rowBuffer = new(16);
+    private bool _isSubscribed;
+    private bool _hasCachedLayout;
+    private int _lastColumns = 1;
+    private double _lastCellWidth = 164.0;
+    private double _lastTotalHeight;
+    private int _lastChildCount = -1;
+
+    /// <summary>
+    /// Temporarily defers full child re-measurement across active grids during short shell width
+    /// animations (such as Sidebar collapse/expand) so cards settle in one single clean layout pass
+    /// instead of re-measuring and resampling covers on every animation frame.
+    /// </summary>
+    public static void SetGlobalLayoutDeferred(bool deferred)
+    {
+        if (s_isGlobalLayoutDeferred == deferred)
+        {
+            return;
+        }
+
+        s_isGlobalLayoutDeferred = deferred;
+        if (!deferred)
+        {
+            GlobalLayoutDeferralEnded?.Invoke(null, EventArgs.Empty);
+        }
+    }
 
     static ResponsiveAutoFitPanel()
     {
@@ -45,11 +73,42 @@ public partial class ResponsiveAutoFitPanel : Panel
     [GeneratedStyledProperty(DefaultValue = 16.0)]
     public partial double LineSpacing { get; set; }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (!_isSubscribed)
+        {
+            _isSubscribed = true;
+            GlobalLayoutDeferralEnded += OnGlobalLayoutDeferralEnded;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_isSubscribed)
+        {
+            _isSubscribed = false;
+            GlobalLayoutDeferralEnded -= OnGlobalLayoutDeferralEnded;
+        }
+    }
+
+    private void OnGlobalLayoutDeferralEnded(object? sender, EventArgs e)
+    {
+        InvalidateMeasure();
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         double availableWidth = availableSize.Width;
         double gapX = Math.Max(0.0, ItemSpacing);
         double gapY = Math.Max(0.0, LineSpacing);
+
+        if (s_isGlobalLayoutDeferred && _hasCachedLayout && Children.Count == _lastChildCount)
+        {
+            double deferredWidth = double.IsFinite(availableWidth) ? Math.Max(0.0, availableWidth) : _lastColumns * _lastCellWidth;
+            return new Size(deferredWidth, _lastTotalHeight);
+        }
 
         (int columns, double cellWidth) = ComputeLayout(availableWidth, gapX);
 
@@ -93,20 +152,28 @@ public partial class ResponsiveAutoFitPanel : Panel
             totalHeight += currentRowHeight;
         }
 
+        _hasCachedLayout = true;
+        _lastColumns = columns;
+        _lastCellWidth = cellWidth;
+        _lastTotalHeight = Math.Max(0.0, totalHeight);
+        _lastChildCount = Children.Count;
+
         double measuredWidth = double.IsFinite(availableWidth)
             ? availableWidth
             : visibleCount == 0
                 ? 0.0
                 : Math.Min(visibleCount, columns) * cellWidth + Math.Max(0, Math.Min(visibleCount, columns) - 1) * gapX;
 
-        return new Size(Math.Max(0.0, measuredWidth), Math.Max(0.0, totalHeight));
+        return new Size(Math.Max(0.0, measuredWidth), _lastTotalHeight);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         double gapX = Math.Max(0.0, ItemSpacing);
         double gapY = Math.Max(0.0, LineSpacing);
-        (int columns, double cellWidth) = ComputeLayout(finalSize.Width, gapX);
+        (int columns, double cellWidth) = s_isGlobalLayoutDeferred && _hasCachedLayout
+            ? (_lastColumns, _lastCellWidth)
+            : ComputeLayout(finalSize.Width, gapX);
 
         _rowBuffer.Clear();
         double y = 0.0;

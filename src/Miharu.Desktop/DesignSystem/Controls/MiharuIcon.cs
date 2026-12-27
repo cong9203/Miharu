@@ -7,7 +7,7 @@ namespace Miharu.Desktop.DesignSystem.Controls;
 
 /// <summary>
 /// Zero-dependency vector icon control backed by official <c>@phosphor-icons/core</c> SVG paths
-/// (<c>Regular</c> default / <c>Fill</c> active state) using Avalonia 12 <see cref="GeneratedStyledPropertyAttribute"/>.
+/// (<c>Bold</c> default / <c>Fill</c> active state) using Avalonia 12 <see cref="GeneratedStyledPropertyAttribute"/>.
 /// </summary>
 public partial class MiharuIcon : Control
 {
@@ -24,7 +24,7 @@ public partial class MiharuIcon : Control
     public partial MiharuIconKind Kind { get; set; }
 
     /// <summary>
-    /// Gets or sets whether to render the <c>Fill</c> weight (<see langword="true"/>) or <c>Regular</c> weight (<see langword="false"/>).
+    /// Gets or sets whether to render the <c>Fill</c> weight (<see langword="true"/>) or <c>Bold</c> weight (<see langword="false"/>).
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = false)]
     public partial bool IsFilled { get; set; }
@@ -32,7 +32,7 @@ public partial class MiharuIcon : Control
     /// <summary>
     /// Gets or sets the square icon size in device-independent pixels.
     /// </summary>
-    [GeneratedStyledProperty(DefaultValue = 18.0)]
+    [GeneratedStyledProperty(DefaultValue = 20.0)]
     public partial double IconSize { get; set; }
 
     /// <summary>

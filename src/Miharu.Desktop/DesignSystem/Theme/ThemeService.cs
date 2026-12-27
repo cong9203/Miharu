@@ -23,17 +23,65 @@ public sealed class ThemeService
     private bool _isAmbientTintEnabled = true;
 
     /// <summary>
-    /// Curated set of global accent presets.
+    /// Curated 7-color adaptive global accent presets in fixed order (Sky is default).
     /// </summary>
     public static IReadOnlyList<AccentPreset> AccentPresets { get; } =
     [
-        new("Indigo", "#6366F1"),
-        new("Rose", "#E11D48"),
-        new("Teal", "#0D9488"),
-        new("Amber", "#D97706"),
-        new("Sky", "#0284C7"),
-        new("Violet", "#7C3AED")
+        new("Sky", "#5B9BD5", "#94C2EE"),
+        new("Sage", "#74A882", "#ABD0B3"),
+        new("Mint", "#55B0A3", "#9EDDD3"),
+        new("Lavender", "#9A86D1", "#C3B6E8"),
+        new("Blush", "#D9829A", "#EFB6C6"),
+        new("Peach", "#E8936F", "#F6C3AD"),
+        new("Butter", "#D4AC4E", "#F0D79C")
     ];
+
+    /// <summary>
+    /// Resolves a stored accent hex (Light or Dark variant) to its curated <see cref="AccentPreset"/>, if any.
+    /// </summary>
+    public static bool TryFindPreset(string? hex, out AccentPreset? preset)
+    {
+        if (!string.IsNullOrWhiteSpace(hex))
+        {
+            foreach (AccentPreset candidate in AccentPresets)
+            {
+                if (string.Equals(candidate.LightHex, hex, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(candidate.DarkHex, hex, StringComparison.OrdinalIgnoreCase))
+                {
+                    preset = candidate;
+                    return true;
+                }
+            }
+        }
+
+        preset = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Normalizes a stored accent hex, migrating the legacy v0.1.2 Indigo default to Sky
+    /// and mapping paired Dark preset hexes to their canonical Light hex key.
+    /// </summary>
+    public static string NormalizeGlobalAccentHex(string? hex)
+    {
+        if (!AdaptiveColorCalculator.TryParseHex(hex, out RgbColor parsed))
+        {
+            return AdaptiveColorCalculator.DefaultAccentHex;
+        }
+
+        string normalized = parsed.ToHex();
+        if (string.Equals(normalized, AdaptiveColorCalculator.LegacyDefaultAccentHex, StringComparison.OrdinalIgnoreCase))
+        {
+            return AdaptiveColorCalculator.DefaultAccentHex;
+        }
+
+        if (TryFindPreset(normalized, out AccentPreset? preset) && preset is not null)
+        {
+            return preset.LightHex;
+        }
+
+        return normalized;
+    }
 
     /// <summary>
     /// Raised whenever the effective theme polarity, adaptive palette, ambient tint, or glass transparency setting changes.
@@ -103,7 +151,7 @@ public sealed class ThemeService
     /// Gets the most recently computed adaptive accent palette.
     /// </summary>
     public AdaptiveAccentPalette CurrentPalette { get; private set; } =
-        AdaptiveColorCalculator.BuildPalette(AdaptiveColorCalculator.DefaultAccentHex, isDarkTheme: false);
+        AdaptiveColorCalculator.BuildCuratedPalette(AdaptiveColorCalculator.DefaultAccentHex, isDarkTheme: false);
 
     /// <summary>
     /// Attaches this service to the running Avalonia <see cref="Application"/> and applies initial theme resources.
@@ -136,14 +184,7 @@ public sealed class ThemeService
         bool isAmbientTintEnabled)
     {
         _preference = preference;
-        if (AdaptiveColorCalculator.TryParseHex(globalAccentHex, out RgbColor parsed))
-        {
-            _globalAccentHex = parsed.ToHex();
-        }
-        else
-        {
-            _globalAccentHex = AdaptiveColorCalculator.DefaultAccentHex;
-        }
+        _globalAccentHex = NormalizeGlobalAccentHex(globalAccentHex);
 
         _isAdaptiveCoverTintEnabled = isAdaptiveCoverTintEnabled;
         _isGlassTransparencyEnabled = isGlassTransparencyEnabled;
@@ -181,12 +222,12 @@ public sealed class ThemeService
     /// </summary>
     public void SetGlobalAccent(string hexColor)
     {
-        if (!AdaptiveColorCalculator.TryParseHex(hexColor, out RgbColor parsed))
+        if (!AdaptiveColorCalculator.TryParseHex(hexColor, out _))
         {
             return;
         }
 
-        string normalized = parsed.ToHex();
+        string normalized = NormalizeGlobalAccentHex(hexColor);
         if (string.Equals(_globalAccentHex, normalized, StringComparison.OrdinalIgnoreCase))
         {
             return;
@@ -283,9 +324,23 @@ public sealed class ThemeService
 
     private void ApplyAdaptiveResources()
     {
-        string effectiveSource = (_isAdaptiveCoverTintEnabled ? _dynamicOverrideHex : null) ?? _globalAccentHex;
         bool isDark = IsDarkTheme;
-        AdaptiveAccentPalette palette = AdaptiveColorCalculator.BuildPalette(effectiveSource, isDark);
+        string? coverOverride = _isAdaptiveCoverTintEnabled ? _dynamicOverrideHex : null;
+
+        AdaptiveAccentPalette palette;
+        if (coverOverride is not null)
+        {
+            palette = AdaptiveColorCalculator.BuildPalette(coverOverride, isDark);
+        }
+        else if (TryFindPreset(_globalAccentHex, out AccentPreset? preset) && preset is not null)
+        {
+            palette = AdaptiveColorCalculator.BuildCuratedPalette(preset.GetHex(isDark), isDark);
+        }
+        else
+        {
+            palette = AdaptiveColorCalculator.BuildPalette(_globalAccentHex, isDark);
+        }
+
         CurrentPalette = palette;
 
         if (_application is null)

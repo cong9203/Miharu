@@ -2,7 +2,7 @@ namespace Miharu.Desktop.DesignSystem.Controls;
 
 /// <summary>
 /// Core vector icon identifiers backed by official <c>@phosphor-icons/core</c> SVG geometry
-/// (<c>Regular</c> and <c>Fill</c> weights).
+/// (<c>Bold</c> and <c>Fill</c> weights).
 /// </summary>
 public enum MiharuIconKind
 {
@@ -16,6 +16,7 @@ public enum MiharuIconKind
     MagnifyingGlass,
     Sun,
     Moon,
+    Monitor,
     Minus,
     Square,
     Copy,

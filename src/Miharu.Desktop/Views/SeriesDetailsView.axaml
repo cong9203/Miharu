@@ -5,24 +5,60 @@
              x:Class="Miharu.Desktop.Views.SeriesDetailsView"
              x:DataType="vm:SeriesDetailsViewModel">
   <Panel>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                  VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="{StaticResource Padding.Section}"
-                  Spacing="{StaticResource Space.6}"
-                  MaxWidth="1040"
-                  HorizontalAlignment="Stretch">
-      <!-- Top Back Navigation -->
-      <Button Command="{Binding GoBackCommand}"
-              HorizontalAlignment="Left"
-              Padding="{StaticResource Padding.ButtonCompact}">
-        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-          <controls:MiharuIcon Kind="ArrowLeft"
-                               IconSize="{StaticResource Icon.Size.Sm}"
-                               VerticalAlignment="Center" />
-          <TextBlock Text="{Binding BackLabel}"
-                     VerticalAlignment="Center" />
-        </StackPanel>
-      </Button>
+    <Grid RowDefinitions="Auto,*">
+      <!-- Pinned Top Header Row: Back Button + Draggable TitleBar + Window Caption Buttons -->
+      <Panel Grid.Row="0" Height="56">
+        <Border Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar" />
+
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="18,0,10,0">
+          <Button Grid.Column="0"
+                  Command="{Binding GoBackCommand}"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center"
+                  Padding="{StaticResource Padding.ButtonCompact}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+              <controls:MiharuIcon Kind="ArrowLeft"
+                                   IconSize="{StaticResource Icon.Size.Sm}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="{Binding BackLabel}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      Spacing="2"
+                      VerticalAlignment="Center">
+            <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+                    Click="OnMinimizeClick"
+                    ToolTip.Tip="Minimize">
+              <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+
+            <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+                    Click="OnMaximizeRestoreClick"
+                    ToolTip.Tip="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreTooltip}">
+              <controls:MiharuIcon Kind="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreIcon}"
+                                   IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+
+            <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
+                    Click="OnCloseClick"
+                    ToolTip.Tip="Close">
+              <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Panel>
+
+      <ScrollViewer Grid.Row="1"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,6,24,24"
+                    Spacing="{StaticResource Space.6}"
+                    MaxWidth="1040"
+                    HorizontalAlignment="Stretch">
 
       <!-- Series Hero Header -->
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.6}">
@@ -84,12 +120,14 @@
                 <TextBlock Text="{Binding YearText}"
                            FontSize="{StaticResource Font.Size.Caption}"
                            FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           FontFeatures="+tnum"
                            Foreground="{DynamicResource Brush.Text.Secondary}" />
               </Border>
             </StackPanel>
 
             <TextBlock Text="{Binding StatsText}"
                        FontSize="{StaticResource Font.Size.Caption}"
+                       FontFeatures="+tnum"
                        Foreground="{DynamicResource Brush.Text.Muted}" />
           </StackPanel>
 
@@ -280,6 +318,7 @@
                       <TextBlock Text="{Binding VolumeBadge}"
                                  FontSize="{StaticResource Font.Size.Micro}"
                                  FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                 FontFeatures="+tnum"
                                  Foreground="{DynamicResource Brush.Text.Secondary}" />
                     </Border>
 
@@ -295,6 +334,7 @@
                   <TextBlock Grid.Row="0" Grid.Column="1"
                              Text="{Binding PageInfoText}"
                              FontSize="{StaticResource Font.Size.Caption}"
+                             FontFeatures="+tnum"
                              Foreground="{DynamicResource Brush.Text.Muted}"
                              VerticalAlignment="Center" />
 
@@ -323,7 +363,8 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       </StackPanel>
-    </ScrollViewer>
+      </ScrollViewer>
+    </Grid>
 
     <!-- In-View GlassSurface Modal Overlay: Edit Metadata -->
     <Border IsVisible="{Binding IsEditMetadataOpen}"

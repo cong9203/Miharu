@@ -260,7 +260,7 @@
             </Transitions>
           </Border.Transitions>
 
-          <Canvas x:Name="PART_SwitchKnobBounds"
+          <Canvas x:Name="PART_SwitchKnob"
                   Width="50"
                   Height="20"
                   HorizontalAlignment="Center"

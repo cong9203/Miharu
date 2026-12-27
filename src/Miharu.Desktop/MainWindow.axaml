@@ -91,6 +91,7 @@
                         <TextBlock Text="{Binding AppVersionLabel}"
                                    FontSize="9"
                                    FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                   FontFeatures="+tnum"
                                    Foreground="{DynamicResource Brush.Text.Muted}" />
                       </Border>
                     </StackPanel>
@@ -262,20 +263,35 @@
           </Grid>
         </controls:GlassSurface>
 
-        <!-- Right Pane: 2 Floating Glass Cards (Top Bar Card + Bottom Content Card) -->
+        <!-- Right Pane: 2 Floating Glass Cards (Auto-Hiding Top Bar Card + Persistent Bottom Content Card) -->
         <Grid Grid.Column="1"
               RowDefinitions="Auto,*"
               Margin="12"
-              RowSpacing="12"
               ClipToBounds="False">
-          <!-- Top Floating Glass Card: Search, Sort, Draggable Titlebar Area & Window Caption Buttons -->
+          <!-- Top Floating Glass Card: Smoothly Auto-Hides on Series Details -->
           <controls:GlassSurface Grid.Row="0"
-                                 Height="56"
+                                 Height="{Binding TopCardHeight}"
+                                 Margin="{Binding TopCardMargin}"
+                                 Opacity="{Binding TopCardOpacity}"
+                                 IsHitTestVisible="{Binding IsTopCardVisible}"
                                  Padding="0"
                                  CornerRadius="{StaticResource Radius.GlassPanel}"
                                  ClipToBounds="False"
-                                 IsBlurEnabled="{Binding !IsInReaderMode}"
+                                 IsBlurEnabled="{Binding IsTopCardVisible}"
                                  IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
+            <controls:GlassSurface.Transitions>
+              <Transitions>
+                <DoubleTransition Property="Height"
+                                  Duration="{StaticResource Duration.Normal}"
+                                  Easing="CubicEaseOut" />
+                <ThicknessTransition Property="Margin"
+                                     Duration="{StaticResource Duration.Normal}"
+                                     Easing="CubicEaseOut" />
+                <DoubleTransition Property="Opacity"
+                                  Duration="{StaticResource Duration.Fast}"
+                                  Easing="CubicEaseOut" />
+              </Transitions>
+            </controls:GlassSurface.Transitions>
             <Panel>
               <!-- Native OS drag & double-click-maximize surface across empty Top Card space -->
               <Border Background="Transparent"
@@ -310,7 +326,7 @@
                             MinHeight="26"
                             Padding="4"
                             Margin="0,0,3,0">
-                      <controls:MiharuIcon Kind="X" IconSize="12" />
+                      <controls:MiharuIcon Kind="X" IconSize="14" />
                     </Button>
                   </Grid>
 
@@ -397,6 +413,25 @@
         <ContentControl Grid.Row="1"
                         Content="{Binding ActiveReader}" />
       </Grid>
+
+      <!-- Centered Floating Settings Modal Overlay (~70% Window Size; Closes Only via X or Esc) -->
+      <Panel IsVisible="{Binding IsSettingsOpen}"
+             ClipToBounds="False">
+        <Border Background="{DynamicResource Brush.Modal.Scrim}"
+                IsHitTestVisible="True" />
+
+        <controls:GlassSurface Width="{Binding SettingsModalWidth}"
+                               Height="{Binding SettingsModalHeight}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Padding="0"
+                               CornerRadius="{StaticResource Radius.GlassPanel}"
+                               ClipToBounds="False"
+                               IsBlurEnabled="{Binding IsSettingsOpen}"
+                               IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
+          <views:SettingsView DataContext="{Binding SettingsSection}" />
+        </controls:GlassSurface>
+      </Panel>
     </Panel>
   </Panel>
 </Window>

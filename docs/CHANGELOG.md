@@ -2,6 +2,23 @@
 
 All notable changes to Miharu are documented in this file.
 
+## [0.1.3] - 2026-12-27
+
+### Added
+- **7-Color Adaptive Accent Palette:** Choose from seven curated accent colors (**Sky** default, **Sage**, **Mint**, **Lavender**, **Blush**, **Peach**, and **Butter**) that automatically adapt between Light and Dark modes, displayed with a double-ring selection indicator.
+- **Icon-Only Theme Switcher:** Switch between Auto, Light, and Dark modes in Settings using a compact three-way segmented pill with Monitor, Sun, and Moon icons.
+- **Inter Typography & Tabular Numerals:** Switched the interface to the Inter font family with aligned tabular digits across counts, file sizes, release years, version badges, and reader page counters.
+
+### Changed
+- **Centered Floating Settings Modal:** Settings now opens as a centered frosted-glass overlay over the main window (closing cleanly via the header close button or `Esc`) while keeping your current library or series view intact underneath.
+- **Auto-Hiding Top Bar on Series Details:** Entering a series smoothly hides the top toolbar so the detail view expands upward, with a draggable titlebar and window Minimize, Maximize, and Close buttons beside the Back button.
+- **Smooth Progressive Header Blur:** Upgraded the Library, Favorites, and Continue Reading headers to a continuous progressive blur that blends seamlessly into scrolled covers with no hard edges.
+- **Bolder, Larger Icons:** Upgraded all interface icons to Phosphor Bold and Fill weights at slightly larger sizes for stronger visual clarity.
+
+### Fixed
+- **Toggle Switch Animation:** Fixed toggle switches in Settings so the white oval thumb slides smoothly between Off and On states when clicked or dragged.
+- **Smoother Sidebar Collapse & Expand:** Eliminated remaining frame-drop stutter during Sidebar collapse and expand animations by deferring card-grid reflow until the transition settles.
+
 ## [0.1.2] - 2026-12-26
 
 ### Added

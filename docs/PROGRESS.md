@@ -2,9 +2,25 @@
 
 ## Current Status
 
-- **Milestone:** v0.1.2 (UI/UX Polish, 2-Card Floating Glass Layout, Integrated Settings Tab, Smooth Sidebar, Metadata Editor & Crash Diagnostics) — **Complete**
-- **Active Brief:** Brief #9.4 (`v0.1.2`)
-- **Overall State:** Brief #1 through Brief #9.4 (`v0.1.2`) complete and verified
+- **Milestone:** v0.1.3 (UI Polish, Floating Settings Modal, Adaptive 7-Color Palette, Inter Typography & Smooth Animations) — **Complete**
+- **Active Brief:** Brief #10 (`v0.1.3`)
+- **Overall State:** Brief #1 through Brief #10 (`v0.1.3`) complete and verified
+
+## Brief #10 (v0.1.3) Checklist
+
+- [x] **Version Bump & Inter Typography (`0.1.3`):** Bumped `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` to `0.1.3` / `0.1.3.0` in `Directory.Build.props`; added `Avalonia.Fonts.Inter 12.2.2` centrally in `Directory.Packages.props` and `Miharu.Desktop.csproj`, chained `.WithInterFont()` in `Program.cs`, switched `Font.Family.Primary` to `fonts:Inter#Inter, Segoe UI Variable, Segoe UI, sans-serif`, and applied OpenType tabular numerals (`FontFeatures="+tnum"`) across numeric readouts (version badges, series/folder counts, folder sizes, release year, stats, chapter volumes/pages, progress, cover cache size, zoom percentage, and reader page counter)
+- [x] **Fix `ToggleSwitch` Sliding Thumb (`Inputs.axaml`):** Fixed the `ToggleSwitch` `ControlTemplate` to use Avalonia 12's required `Canvas#PART_SwitchKnob` + `Grid#PART_MovingKnobs` hierarchy so the `30×20` white oval thumb slides smoothly across the `56×26` track (`Canvas.Left` `DoubleTransition`) on both click and drag
+- [x] **Centered Floating Settings Modal (~70% Window Size):** Replaced the integrated Settings tab with a centered floating `GlassSurface` overlay in `MainWindow` dynamically sized to `70%` of window bounds (clamped `660×460`–`1120×820`) over a non-dismissing dimmed scrim; closes exclusively via the dedicated header **`X`** button or pressing **`Esc`** (cancelling an open confirmation dialog first) while keeping all 5 categories, instant-apply persistence, and confirmation dialogs intact
+- [x] **Sidebar Collapse / Expand Lag Elimination:** Added `ResponsiveAutoFitPanel.SetGlobalLayoutDeferred` with a `220ms` deferral window during Sidebar collapse/expand so card grids settle in 1 single clean layout pass instead of re-measuring/resampling covers on every animation tick, and removed duplicate `PART_ClipHost` `RectangleGeometry` mutations in `GlassSurface.cs`
+- [x] **7-Color Adaptive Accent Palette & Icon-Only Theme Mode Segmented Pill:** Added `AdaptiveColorCalculator.BuildCuratedPalette` (preserving exact curated Light/Dark hexes) and upgraded `AccentPreset` + `ThemeService` with paired Light/Dark variants for **Sky** (Default, `#5B9BD5` / `#94C2EE`, with automatic legacy `#6366F1` migration), **Sage**, **Mint**, **Lavender**, **Blush**, **Peach**, and **Butter**; rendered Sky left of a subtle vertical divider from the other 6 colors with a crisp double-ring active indicator; replaced the Theme Mode dropdown with a 3-way icon-only segmented pill (`Monitor` / `Sun` / `Moon`)
+- [x] **Phosphor Bold & Fill Icon Upgrade:** Added `MiharuIconKind.Monitor`, replaced all 35 icon paths in `PhosphorIconData.cs` with official `@phosphor-icons/core@2.1.1` **Bold** and **Fill** SVG paths (zero `Regular` paths remaining), and bumped icon size tokens (`Sm=16`, `Md=20`, `Lg=26`, `Hero=48`)
+- [x] **Smooth Progressive Header Blur (`HeaderBlurBackdrop`):** Upgraded `HeaderBlurBackdrop` (`Height="76"`) to 4 overlapping feathered `Visual.BackdropEffect` (`BlurEffect`) layers with smooth vertical `LinearGradientBrush` `OpacityMask`s and matching vertical `Brush.HeaderBlur.Tint` / `Brush.HeaderBlur.OpaqueFallback` gradients across Library, Favorites, and Continue Reading (strictly disabling live blur when hidden, startup-deferred, or glass transparency is off)
+- [x] **Auto-Hide Top Card on Series Details:** Animated the Right Pane Top Card (`Height`, `Margin`, `Opacity`, `IsBlurEnabled`) smoothly out of view when entering `SeriesDetailsView` and back in on return; added a pinned `56px` top header bar inside `SeriesDetailsView` with `← Back to Library`, draggable `TitleBar` surface, and right-aligned Minimize / Maximize-Restore / Close caption buttons
+- [x] Added 14 new xUnit v3 tests in `AdaptiveColorCalculatorTests` covering `BuildCuratedPalette` across all 7 Light/Dark presets
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (150/150 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.1.3.0`, `OverlayLayer` active, zero stdout/stderr or runtime log errors)
 
 ## Brief #9.4 (v0.1.2) Checklist
 
@@ -279,7 +295,7 @@
 
 ## Active Tasks
 
-- **v0.1.2 (Brief #8 through Brief #9.4) complete and verified** (136/136 xUnit v3 tests passing, 0 warnings, 0 errors, Release smoke test verified). Ready for manual `v0.1.2` release tag.
+- **v0.1.3 (Brief #10) complete and verified** (150/150 xUnit v3 tests passing, 0 warnings, 0 errors, Release smoke test verified). Ready for manual `v0.1.3` release tag.
 
 ## Risks & Watchlist
 

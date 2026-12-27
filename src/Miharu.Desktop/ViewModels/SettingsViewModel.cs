@@ -56,26 +56,36 @@ public sealed partial class SettingsCategoryItemViewModel : ObservableObject
 }
 
 /// <summary>
-/// Selectable global accent swatch displayed in General Settings.
+/// Selectable global accent swatch displayed in General Settings, adapting live between Light and Dark hex variants.
 /// </summary>
 public sealed partial class AccentSwatchViewModel : ObservableObject
 {
+    private readonly AccentPreset _preset;
+
     [ObservableProperty]
     private bool _isSelected;
 
-    public AccentSwatchViewModel(AccentPreset preset, bool isSelected, IRelayCommand selectCommand)
+    [ObservableProperty]
+    private IBrush _swatchBrush;
+
+    public AccentSwatchViewModel(AccentPreset preset, bool isDarkTheme, bool isSelected, IRelayCommand selectCommand)
     {
+        _preset = preset;
         Name = preset.Name;
-        Hex = preset.Hex;
-        SwatchBrush = new SolidColorBrush(Color.Parse(preset.Hex));
+        Hex = preset.LightHex;
+        _swatchBrush = new SolidColorBrush(Color.Parse(preset.GetHex(isDarkTheme)));
         SelectCommand = selectCommand;
         _isSelected = isSelected;
     }
 
     public string Name { get; }
     public string Hex { get; }
-    public IBrush SwatchBrush { get; }
     public IRelayCommand SelectCommand { get; }
+
+    public void UpdateThemeVariant(bool isDarkTheme)
+    {
+        SwatchBrush = new SolidColorBrush(Color.Parse(_preset.GetHex(isDarkTheme)));
+    }
 }
 
 /// <summary>
@@ -118,7 +128,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     // General / Appearance
     [ObservableProperty]
-    private SettingsOptionItem<ThemePreference> _selectedThemeMode;
+    private ThemePreference _selectedThemePreference = ThemePreference.System;
 
     [ObservableProperty]
     private bool _isAdaptiveCoverTintEnabled = true;
@@ -253,19 +263,17 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new SettingsCategoryItemViewModel(SettingsCategory.About, "About", MiharuIconKind.Sparkle, new RelayCommand(() => SelectCategory(SettingsCategory.About)))
         ];
 
-        ThemeModeOptions =
-        [
-            new SettingsOptionItem<ThemePreference>(ThemePreference.System, "System"),
-            new SettingsOptionItem<ThemePreference>(ThemePreference.Light, "Light"),
-            new SettingsOptionItem<ThemePreference>(ThemePreference.Dark, "Dark")
-        ];
-
+        bool isDark = _themeService.IsDarkTheme;
         AccentSwatches = ThemeService.AccentPresets
             .Select(preset => new AccentSwatchViewModel(
                 preset,
-                string.Equals(preset.Hex, _themeService.GlobalAccentHex, StringComparison.OrdinalIgnoreCase),
-                new RelayCommand(() => SelectAccent(preset.Hex))))
+                isDark,
+                string.Equals(preset.LightHex, _themeService.GlobalAccentHex, StringComparison.OrdinalIgnoreCase),
+                new RelayCommand(() => SelectAccent(preset.LightHex))))
             .ToArray();
+
+        DefaultAccentSwatch = AccentSwatches[0];
+        OtherAccentSwatches = AccentSwatches.Skip(1).ToArray();
 
         DefaultSortOptions =
         [
@@ -334,7 +342,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new("Esc", "Close popover, exit fullscreen, or close reader")
         ];
 
-        _selectedThemeMode = ThemeModeOptions[0];
+        _selectedThemePreference = _themeService.Preference;
         _selectedDefaultSort = DefaultSortOptions[0];
         _selectedDefaultReadingMode = ReadingModeOptions[0];
         _selectedDefaultReadingDirection = ReadingDirectionOptions[0];
@@ -349,9 +357,16 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _orchestrator.ScanStateChanged += OnScanStateChanged;
     }
 
+    public event EventHandler? CloseRequested;
+
     public IReadOnlyList<SettingsCategoryItemViewModel> Categories { get; }
-    public IReadOnlyList<SettingsOptionItem<ThemePreference>> ThemeModeOptions { get; }
     public IReadOnlyList<AccentSwatchViewModel> AccentSwatches { get; }
+    public AccentSwatchViewModel DefaultAccentSwatch { get; }
+    public IReadOnlyList<AccentSwatchViewModel> OtherAccentSwatches { get; }
+
+    public bool IsAutoThemeSelected => SelectedThemePreference == ThemePreference.System;
+    public bool IsLightThemeSelected => SelectedThemePreference == ThemePreference.Light;
+    public bool IsDarkThemeSelected => SelectedThemePreference == ThemePreference.Dark;
     public IReadOnlyList<LibrarySortOptionItem> DefaultSortOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ReadingMode>> ReadingModeOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ReadingDirection>> ReadingDirectionOptions { get; }
@@ -439,16 +454,32 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     }
 
     // Instant-apply property change handlers
-    partial void OnSelectedThemeModeChanged(SettingsOptionItem<ThemePreference> value)
+    partial void OnSelectedThemePreferenceChanged(ThemePreference value)
     {
-        if (_isSyncing || value is null)
+        OnPropertyChanged(nameof(IsAutoThemeSelected));
+        OnPropertyChanged(nameof(IsLightThemeSelected));
+        OnPropertyChanged(nameof(IsDarkThemeSelected));
+
+        if (_isSyncing)
         {
             return;
         }
 
-        _themeService.SetThemePreference(value.Value);
-        _settingsService.Update(s => s with { ThemeMode = value.Value });
+        _themeService.SetThemePreference(value);
+        _settingsService.Update(s => s with { ThemeMode = value });
     }
+
+    [RelayCommand]
+    private void SelectAutoTheme() => SelectedThemePreference = ThemePreference.System;
+
+    [RelayCommand]
+    private void SelectLightTheme() => SelectedThemePreference = ThemePreference.Light;
+
+    [RelayCommand]
+    private void SelectDarkTheme() => SelectedThemePreference = ThemePreference.Dark;
+
+    [RelayCommand]
+    private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     partial void OnIsAdaptiveCoverTintEnabledChanged(bool value)
     {
@@ -935,13 +966,15 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _isSyncing = true;
         try
         {
-            SelectedThemeMode = FindOption(ThemeModeOptions, _themeService.Preference);
+            SelectedThemePreference = _themeService.Preference;
             IsAdaptiveCoverTintEnabled = _themeService.IsAdaptiveCoverTintEnabled;
             IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
             IsAmbientTintEnabled = _themeService.IsAmbientTintEnabled;
 
+            bool isDark = _themeService.IsDarkTheme;
             foreach (AccentSwatchViewModel swatch in AccentSwatches)
             {
+                swatch.UpdateThemeVariant(isDark);
                 swatch.IsSelected = string.Equals(
                     swatch.Hex,
                     _themeService.GlobalAccentHex,

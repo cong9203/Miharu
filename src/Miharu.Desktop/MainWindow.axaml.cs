@@ -1,7 +1,11 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.Services;
 using Miharu.Desktop.ViewModels;
 
@@ -12,6 +16,7 @@ public partial class MainWindow : Window
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
     private bool _isClosingAfterReaderFlush;
+    private DispatcherTimer? _sidebarDeferralTimer;
 
     public MainWindow()
     {
@@ -26,6 +31,7 @@ public partial class MainWindow : Window
         if (_boundViewModel is not null)
         {
             _boundViewModel.FullscreenRequested -= OnFullscreenRequested;
+            _boundViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
         _boundViewModel = DataContext as MainWindowViewModel;
@@ -33,6 +39,8 @@ public partial class MainWindow : Window
         if (_boundViewModel is not null)
         {
             _boundViewModel.FullscreenRequested += OnFullscreenRequested;
+            _boundViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _boundViewModel.UpdateSettingsModalBounds(Bounds.Width, Bounds.Height);
         }
 
         UpdateWindowStateVisuals();
@@ -57,6 +65,22 @@ public partial class MainWindow : Window
         {
             UpdateWindowStateVisuals();
         }
+        else if (change.Property == BoundsProperty)
+        {
+            _boundViewModel?.UpdateSettingsModalBounds(Bounds.Width, Bounds.Height);
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _boundViewModel is { IsSettingsOpen: true } vm)
+        {
+            vm.CloseSettingsCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        base.OnKeyDown(e);
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -74,13 +98,53 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        if (_sidebarDeferralTimer is not null)
+        {
+            _sidebarDeferralTimer.Stop();
+            _sidebarDeferralTimer = null;
+            ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(false);
+        }
+
         if (_boundViewModel is not null)
         {
             _boundViewModel.FullscreenRequested -= OnFullscreenRequested;
+            _boundViewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _boundViewModel = null;
         }
 
         base.OnClosed(e);
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsSidebarCollapsed), StringComparison.Ordinal))
+        {
+            BeginSidebarLayoutDeferral();
+        }
+    }
+
+    private void BeginSidebarLayoutDeferral()
+    {
+        ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(true);
+
+        if (_sidebarDeferralTimer is null)
+        {
+            _sidebarDeferralTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(220)
+            };
+            _sidebarDeferralTimer.Tick += (_, _) =>
+            {
+                _sidebarDeferralTimer?.Stop();
+                ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(false);
+            };
+        }
+        else
+        {
+            _sidebarDeferralTimer.Stop();
+        }
+
+        _sidebarDeferralTimer.Start();
     }
 
     private async Task FlushReaderAndCloseAsync(MainWindowViewModel viewModel)

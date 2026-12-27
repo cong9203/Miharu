@@ -64,11 +64,12 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- Single Uniform Top Header Backdrop Blur with Translucent Tint -->
-      <controls:HeaderBlurBackdrop Height="58"
+      <!-- Smooth Progressive Top Header Backdrop Blur -->
+      <controls:HeaderBlurBackdrop Height="76"
                                    VerticalAlignment="Top"
                                    Margin="0,0,12,0"
-                                   Background="{DynamicResource Brush.HeaderBlur.Tint}"
+                                   TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"
+                                   FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
 
       <!-- Floating Top Header Row Inside Unified Glass Card -->
@@ -86,6 +87,7 @@
                      VerticalAlignment="Center" />
           <TextBlock Text="{Binding FavoritesCountLabel}"
                      FontSize="{StaticResource Font.Size.Caption}"
+                     FontFeatures="+tnum"
                      Foreground="{DynamicResource Brush.Text.Muted}"
                      VerticalAlignment="Center"
                      Margin="0,2,0,0" />

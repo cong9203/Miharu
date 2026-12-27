@@ -47,12 +47,26 @@
 
       <!-- Right Category Content -->
       <Grid Grid.Column="1" RowDefinitions="Auto,*">
-        <!-- Category Header -->
-        <Border Grid.Row="0" Padding="24,18,24,10">
-          <TextBlock Text="{Binding SelectedCategoryTitle}"
-                     FontSize="{StaticResource Font.Size.Title}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}" />
+        <!-- Category Header + Modal Close Button -->
+        <Border Grid.Row="0" Padding="24,16,16,10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0"
+                       Text="{Binding SelectedCategoryTitle}"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding CloseCommand}"
+                    ToolTip.Tip="Close Settings (Esc)"
+                    MinWidth="34"
+                    MinHeight="34"
+                    VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="X"
+                                   IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+          </Grid>
         </Border>
 
         <!-- Category Scrollable Body -->
@@ -71,57 +85,120 @@
                       BorderBrush="{DynamicResource Brush.Border.Subtle}"
                       BorderThickness="{StaticResource Border.Thin}">
                 <StackPanel Spacing="{StaticResource Space.4}">
-                  <!-- Theme Mode -->
-                  <Grid ColumnDefinitions="*,180" ColumnSpacing="{StaticResource Space.4}">
+                  <!-- Theme Mode (3-Way Icon-Only Segmented Pill: Auto / Light / Dark) -->
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
                     <TextBlock Grid.Column="0"
                                Text="Theme Mode"
                                FontWeight="{StaticResource Font.Weight.Medium}"
                                Foreground="{DynamicResource Brush.Text.Primary}"
                                VerticalAlignment="Center" />
-                    <ComboBox Grid.Column="1"
-                              ItemsSource="{Binding ThemeModeOptions}"
-                              SelectedItem="{Binding SelectedThemeMode, Mode=TwoWay}"
-                              VerticalAlignment="Center" />
+                    <Border Grid.Column="1"
+                            Background="{DynamicResource Brush.Surface.Secondary}"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                            BorderThickness="{StaticResource Border.Thin}"
+                            CornerRadius="{StaticResource Radius.Capsule}"
+                            Padding="3"
+                            VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Theme="{StaticResource ThemePillSegmentButtonTheme}"
+                                Classes.active="{Binding IsAutoThemeSelected}"
+                                Command="{Binding SelectAutoThemeCommand}"
+                                ToolTip.Tip="Auto (System)">
+                          <controls:MiharuIcon Kind="Monitor"
+                                               IsFilled="{Binding IsAutoThemeSelected}"
+                                               IconSize="{StaticResource Icon.Size.Sm}" />
+                        </Button>
+                        <Button Theme="{StaticResource ThemePillSegmentButtonTheme}"
+                                Classes.active="{Binding IsLightThemeSelected}"
+                                Command="{Binding SelectLightThemeCommand}"
+                                ToolTip.Tip="Light">
+                          <controls:MiharuIcon Kind="Sun"
+                                               IsFilled="{Binding IsLightThemeSelected}"
+                                               IconSize="{StaticResource Icon.Size.Sm}" />
+                        </Button>
+                        <Button Theme="{StaticResource ThemePillSegmentButtonTheme}"
+                                Classes.active="{Binding IsDarkThemeSelected}"
+                                Command="{Binding SelectDarkThemeCommand}"
+                                ToolTip.Tip="Dark">
+                          <controls:MiharuIcon Kind="Moon"
+                                               IsFilled="{Binding IsDarkThemeSelected}"
+                                               IconSize="{StaticResource Icon.Size.Sm}" />
+                        </Button>
+                      </StackPanel>
+                    </Border>
                   </Grid>
 
                   <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
-                  <!-- Accent Color -->
-                  <StackPanel Spacing="{StaticResource Space.2}">
-                    <TextBlock Text="Accent Color"
+                  <!-- Accent Color (7-Color Adaptive Palette: Sky | Sage Mint Lavender Blush Peach Butter) -->
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                    <TextBlock Grid.Column="0"
+                               Text="Accent Color"
                                FontWeight="{StaticResource Font.Weight.Medium}"
-                               Foreground="{DynamicResource Brush.Text.Primary}" />
-                    <ItemsControl ItemsSource="{Binding AccentSwatches}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" />
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:AccentSwatchViewModel">
-                          <Button Command="{Binding SelectCommand}"
-                                  Padding="10,6"
-                                  CornerRadius="{StaticResource Radius.Capsule}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                              <Border Width="14"
-                                      Height="14"
-                                      CornerRadius="{StaticResource Radius.Capsule}"
-                                      Background="{Binding SwatchBrush}"
-                                      VerticalAlignment="Center" />
-                              <TextBlock Text="{Binding Name}"
-                                         FontSize="{StaticResource Font.Size.Caption}"
-                                         VerticalAlignment="Center" />
-                              <controls:MiharuIcon Kind="Check"
-                                                   IconSize="12"
-                                                   IsVisible="{Binding IsSelected}"
-                                                   Foreground="{DynamicResource Brush.Accent.Primary}"
-                                                   VerticalAlignment="Center" />
-                            </StackPanel>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
+                               Foreground="{DynamicResource Brush.Text.Primary}"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center">
+                      <!-- Default Sky Swatch -->
+                      <Button Theme="{StaticResource AccentSwatchButtonTheme}"
+                              DataContext="{Binding DefaultAccentSwatch}"
+                              x:DataType="vm:AccentSwatchViewModel"
+                              Command="{Binding SelectCommand}"
+                              ToolTip.Tip="{Binding Name}">
+                        <Panel Width="28" Height="28">
+                          <Border CornerRadius="{StaticResource Radius.Capsule}"
+                                  BorderBrush="{Binding SwatchBrush}"
+                                  BorderThickness="2"
+                                  IsVisible="{Binding IsSelected}" />
+                          <Border Width="20"
+                                  Height="20"
+                                  CornerRadius="{StaticResource Radius.Capsule}"
+                                  Background="{Binding SwatchBrush}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        </Panel>
+                      </Button>
+
+                      <!-- Subtle Vertical Divider Separating Default Sky from Other 6 Accents -->
+                      <Border Width="1"
+                              Height="20"
+                              Margin="2,0"
+                              Background="{DynamicResource Brush.Border.Subtle}"
+                              VerticalAlignment="Center" />
+
+                      <!-- Other 6 Accent Swatches -->
+                      <ItemsControl ItemsSource="{Binding OtherAccentSwatches}"
+                                    VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="8" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:AccentSwatchViewModel">
+                            <Button Theme="{StaticResource AccentSwatchButtonTheme}"
+                                    Command="{Binding SelectCommand}"
+                                    ToolTip.Tip="{Binding Name}">
+                              <Panel Width="28" Height="28">
+                                <Border CornerRadius="{StaticResource Radius.Capsule}"
+                                        BorderBrush="{Binding SwatchBrush}"
+                                        BorderThickness="2"
+                                        IsVisible="{Binding IsSelected}" />
+                                <Border Width="20"
+                                        Height="20"
+                                        CornerRadius="{StaticResource Radius.Capsule}"
+                                        Background="{Binding SwatchBrush}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center" />
+                              </Panel>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Grid>
 
                   <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
@@ -456,6 +533,7 @@
                                    FontWeight="{StaticResource Font.Weight.Medium}"
                                    Foreground="{DynamicResource Brush.Text.Primary}" />
                         <TextBlock Text="{Binding CoverCacheSizeLabel}"
+                                   FontFeatures="+tnum"
                                    FontSize="{StaticResource Font.Size.Caption}"
                                    Foreground="{DynamicResource Brush.Text.Muted}" />
                       </StackPanel>
@@ -678,6 +756,7 @@
                                 Padding="8,2"
                                 VerticalAlignment="Center">
                           <TextBlock Text="{Binding AppVersionLabel}"
+                                     FontFeatures="+tnum"
                                      FontSize="{StaticResource Font.Size.Caption}"
                                      FontWeight="{StaticResource Font.Weight.SemiBold}"
                                      Foreground="{DynamicResource Brush.Text.Secondary}" />

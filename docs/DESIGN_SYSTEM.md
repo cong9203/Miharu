@@ -18,7 +18,7 @@ All tokens and control templates live in dedicated Avalonia `ResourceDictionary`
 | **Colors** | Semantic neutrals, text hierarchy, status, borders | `Color.Canvas.Base`, `Color.Text.Primary`, `Color.Text.Secondary`, `Color.Accent.Primary` |
 | **Ambient Tint** | Subtle radial/wash background tint driven by accent or cover color | `Brush.AmbientTint.Primary`, `Opacity.AmbientTint` |
 | **Glass Surface** | Internal floating panel fill, backdrop blur radius, specular edge highlight | `Brush.Glass.Fill`, `Blur.Glass.Radius`, `Brush.Glass.SpecularBorder`, `Brush.Glass.InnerShadow` |
-| **Typography** | Scale for display, title, card title, body, caption, and numeric indicators | `Font.Size.Title`, `Font.Size.CardTitle`, `Font.Size.Body`, `Font.Size.Caption`, `Font.Weight.*` |
+| **Typography** | Inter primary font (`Avalonia.Fonts.Inter`), scale for display/title/body/caption, OpenType tabular numbers (`+tnum`) | `Font.Family.Primary` (`fonts:Inter#Inter`), `Font.Size.Title`, `Font.Size.Body`, `FontFeatures="+tnum"` |
 | **Spacing** | Consistent rhythm scale (base 4px grid) | `Space.1` (4), `Space.2` (8), `Space.3` (12), `Space.4` (16), `Space.6` (24), `Space.8` (32) |
 | **Radii / Capsule** | Corner rounding hierarchy from subtle cards to pill HUD controls | `Radius.Sm` (6), `Radius.Md` (10), `Radius.Lg` (16), `Radius.Card` (12), `Radius.Capsule` (999) |
 | **Elevation** | Layered soft shadows distinguishing floating glass from canvas | `Shadow.Card`, `Shadow.GlassPanel`, `Shadow.Popover`, `Shadow.Pill` |
@@ -28,7 +28,7 @@ All tokens and control templates live in dedicated Avalonia `ResourceDictionary`
 
 | Surface | Color Source | Behavior |
 | :--- | :--- | :--- |
-| **Library View** | Global user accent | Subtle ambient canvas tint derived from the global accent color; cards remain neutral so cover art stands out cleanly. |
+| **Library View** | Global 7-color adaptive accent (paired Light/Dark variants; Sky default) | Exact curated Light/Dark hex powers `Brush.Accent.Primary` and subtle ambient canvas tint; cards remain neutral so cover art stands out cleanly. |
 | **Series Details View** | Cover-extracted dominant color | Dominant color extracted off-thread via `SkiaSharp` tints the ambient backdrop and subtle interactive accents for that series. Contrast is clamped to preserve WCAG AA readability in both Light and Dark modes. |
 | **Reader View** | Neutral canvas | Distraction-free backdrop behind manga pages; glass pills adapt lightly to the active theme. |
 
@@ -36,9 +36,10 @@ All tokens and control templates live in dedicated Avalonia `ResourceDictionary`
 
 ### Library Shell
 - **Full-Height Collapsible Floating Glass Sidebar:** Extends flush with the top and bottom of the right pane (`12px` outer margin, rounded `Radius.GlassPanel` corners, specular border), featuring an elevated brand card at the top, icons + labels when expanded (or compact centered icon rail when collapsed), and a bottom footer pairing **Settings** and the **Light/Dark Theme Toggle** separated by a subtle vertical divider (no horizontal divider above).
-- **2-Card Right Pane:**
-  - **Top Floating Glass Card:** Houses Library Search and Sort controls on the left (when viewing Library), an open native-draggable `TitleBar` drag & double-click-maximize surface in the middle, and rounded window caption buttons (Minimize / Maximize / Close) on the far right — eliminating any separate top window titlebar strip in normal shell mode (windowed Reader mode shows a slim draggable titlebar only when `!IsFullscreen`).
-  - **Bottom Floating Glass Card:** Persistent shared content card hosting Library (with **Rescan** and **Add Folder** on the right of the floating header row), Continue Reading, Favorites, Series Details, and the integrated **Settings** tab (left category rail + right scrollable content + in-view confirmation overlay).
+- **2-Card Right Pane & Series Details Header:**
+  - **Top Floating Glass Card:** Houses Library Search and Sort controls on the left (when viewing Library), an open native-draggable `TitleBar` drag & double-click-maximize surface in the middle, and rounded window caption buttons (Minimize / Maximize / Close) on the far right. Smoothly auto-hides (`Height`, `Margin`, `Opacity`) when entering **Series Details**, where a pinned top header row pairs `← Back to Library`, draggable `TitleBar` space, and the 3 window caption buttons.
+  - **Bottom Floating Glass Card:** Persistent shared content card hosting Library (with **Rescan**, **Add Folder**, and a smooth 4-layer feathered progressive header blur), Continue Reading, Favorites, and Series Details.
+- **Centered Floating Settings Modal:** Opens as a centered floating `GlassSurface` overlay (~70% window width and height, clamped `660×460`–`1120×820`) over a dimmed non-dismissing scrim, closing exclusively via the modal header **`X`** button or **`Esc`**. Features an icon-only 3-way Theme Mode segmented pill (`Monitor` / `Sun` / `Moon`) and the 7-color adaptive accent swatch row (**Sky** separated by a subtle vertical divider from **Sage, Mint, Lavender, Blush, Peach, Butter**, with a double-ring active indicator).
 - **Clean Manga Card:** High-contrast cover image with rounded clipping, **title below cover**, and a **thin reading progress bar** directly underneath. Avoid cluttering covers with stacked badges or dense metadata overlays.
 - **Oval `ToggleSwitch`:** `56×26` capsule track with a `30×20` white oval thumb, dynamic `Brush.Accent.Primary` On-state track color, smooth `KnobTransitions` (`Canvas.Left`) slide, and `BrushTransition` track cross-fade.
 
@@ -53,7 +54,7 @@ All tokens and control templates live in dedicated Avalonia `ResourceDictionary`
 ### Iconography (`MiharuIcon`)
 - All UI icons are rendered through a zero-dependency `MiharuIcon` control under `src/Miharu.Desktop/DesignSystem/` (no `Material.Icons.Avalonia` or other third-party icon packages).
 - Vector geometry uses official `@phosphor-icons/core` SVG paths with Avalonia 12.2.2 `[GeneratedStyledProperty]` properties:
-  - **Inactive / default state:** `Regular` (or `Bold` where higher optical weight is needed).
+  - **Inactive / default state:** `Bold`.
   - **Active / selected state:** `Fill`.
 - Icon color, size, and state transitions MUST reference design tokens rather than hardcoded literals and maintain parity across Light and Dark themes.
 

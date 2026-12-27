@@ -149,7 +149,7 @@
                           VerticalAlignment="Center">
                     <controls:MiharuIcon Kind="Folder"
                                          IsFilled="True"
-                                         IconSize="24"
+                                         IconSize="{StaticResource Icon.Size.Lg}"
                                          Foreground="{DynamicResource Brush.Accent.Primary}"
                                          HorizontalAlignment="Center"
                                          VerticalAlignment="Center" />
@@ -168,10 +168,12 @@
                     <TextBlock Text="{Binding SeriesCountLabel}"
                                FontSize="{StaticResource Font.Size.Caption}"
                                FontWeight="{StaticResource Font.Weight.SemiBold}"
+                               FontFeatures="+tnum"
                                Foreground="{DynamicResource Brush.Accent.Primary}" />
                     <TextBlock Text="{Binding TotalSizeLabel}"
                                IsVisible="{Binding HasTotalSize}"
                                FontSize="{StaticResource Font.Size.Caption}"
+                               FontFeatures="+tnum"
                                Foreground="{DynamicResource Brush.Text.Muted}" />
                   </StackPanel>
                 </Grid>
@@ -204,11 +206,12 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- Single Uniform Top Header Backdrop Blur with Translucent Tint -->
-      <controls:HeaderBlurBackdrop Height="58"
+      <!-- Smooth Progressive Top Header Backdrop Blur -->
+      <controls:HeaderBlurBackdrop Height="76"
                                    VerticalAlignment="Top"
                                    Margin="0,0,12,0"
-                                   Background="{DynamicResource Brush.HeaderBlur.Tint}"
+                                   TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"
+                                   FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
                                    IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
 
       <!-- Floating Top Header Row Inside Unified Glass Card -->
@@ -263,6 +266,7 @@
 
             <TextBlock Text="{Binding SeriesCountLabel}"
                        FontSize="{StaticResource Font.Size.Caption}"
+                       FontFeatures="+tnum"
                        Foreground="{DynamicResource Brush.Text.Muted}"
                        VerticalAlignment="Center"
                        Margin="4,1,0,0" />
@@ -278,7 +282,7 @@
                     VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <controls:MiharuIcon Kind="ArrowsClockwise"
-                                     IconSize="12"
+                                     IconSize="14"
                                      Foreground="{DynamicResource Brush.Accent.Primary}"
                                      VerticalAlignment="Center" />
                 <TextBlock Text="{Binding ScanStatusText}"
