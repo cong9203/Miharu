@@ -16,10 +16,10 @@ namespace Miharu.Desktop;
 
 public partial class MainWindow : Window
 {
-    private const double ExpandedLeftMargin = 216.0;
-    private const double CollapsedLeftMargin = 76.0;
-    private const double TopCardVisibleMargin = 68.0;
-    private const double TopCardHiddenMargin = 6.0;
+    private const double ExpandedLeftMargin = 220.0;
+    private const double CollapsedLeftMargin = 80.0;
+    private const double TopCardVisibleMargin = 72.0;
+    private const double TopCardHiddenMargin = 8.0;
 
     private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Win32WindowAnimationHelper.Attach(this);
         UpdateWindowStateVisuals();
     }
 
@@ -127,6 +128,7 @@ public partial class MainWindow : Window
         }
 
         EndShellTransition();
+        Win32WindowAnimationHelper.Detach(this);
 
         if (_boundViewModel is not null)
         {
@@ -201,7 +203,7 @@ public partial class MainWindow : Window
 
         double left = _boundViewModel.IsSidebarCollapsed ? CollapsedLeftMargin : ExpandedLeftMargin;
         double top = _boundViewModel.IsTopCardVisible ? TopCardVisibleMargin : TopCardHiddenMargin;
-        PART_BottomCard.Margin = new Thickness(left, top, 6, 6);
+        PART_BottomCard.Margin = new Thickness(left, top, 8, 8);
     }
 
     private void BeginShellTransition(bool cacheTopCard)
@@ -322,5 +324,7 @@ public partial class MainWindow : Window
             viewModel.IsMaximized = isMaximized;
             viewModel.SyncFullscreenState(isFullscreen);
         }
+
+        Win32WindowAnimationHelper.RefreshDwmAttributes(this);
     }
 }

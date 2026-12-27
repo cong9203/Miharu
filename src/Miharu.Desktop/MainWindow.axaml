@@ -379,7 +379,7 @@
         <!-- Bottom Floating Glass Card: Persistent Main Section Content Host (120Hz Compositor Offset Animation) -->
         <controls:GlassSurface x:Name="PART_BottomCard"
                                ZIndex="1"
-                               Margin="216,68,6,6"
+                               Margin="220,72,8,8"
                                Padding="0"
                                CornerRadius="{StaticResource Radius.GlassPanel}"
                                ClipToBounds="False"

@@ -1,22 +1,23 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 
 namespace Miharu.Desktop.Services;
 
 /// <summary>
-/// Preserves native Windows DWM minimize, maximize, and restore animations on borderless
-/// <c>ExtendClientAreaToDecorationsHint</c> windows by ensuring required Win32 styles,
-/// enabling DWM transitions, and routing caption button actions through <c>WM_SYSCOMMAND</c>.
+/// Preserves native Windows 11 rounded corners and smooth DWM minimize, maximize, and restore
+/// animations on borderless <c>ExtendClientAreaToDecorationsHint</c> windows by hooking Avalonia's
+/// Win32 window style callback, configuring DWM attributes, and dispatching <c>WM_SYSCOMMAND</c>.
 /// </summary>
 internal static class Win32WindowAnimationHelper
 {
     private const int GwlStyle = -16;
-    private const nint WsCaption = 0x00C0_0000;
-    private const nint WsSysMenu = 0x0008_0000;
-    private const nint WsThickFrame = 0x0004_0000;
-    private const nint WsMinimizeBox = 0x0002_0000;
-    private const nint WsMaximizeBox = 0x0001_0000;
-    private const nint RequiredAnimationStyles = WsCaption | WsSysMenu | WsThickFrame | WsMinimizeBox | WsMaximizeBox;
+    private const uint WsCaption = 0x00C0_0000;
+    private const uint WsSysMenu = 0x0008_0000;
+    private const uint WsThickFrame = 0x0004_0000;
+    private const uint WsMinimizeBox = 0x0002_0000;
+    private const uint WsMaximizeBox = 0x0001_0000;
+    private const uint RequiredAnimationStyles = WsCaption | WsSysMenu | WsThickFrame | WsMinimizeBox | WsMaximizeBox;
 
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
@@ -25,10 +26,65 @@ internal static class Win32WindowAnimationHelper
     private const uint SwpFrameChanged = 0x0020;
 
     private const int DwmwaTransitionsForceDisabled = 3;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwcpDoNotRound = 1;
+    private const int DwmwcpRound = 2;
+
     private const uint WmSysCommand = 0x0112;
     private const nint ScMinimize = 0xF020;
     private const nint ScMaximize = 0xF030;
     private const nint ScRestore = 0xF120;
+
+    private static readonly ConditionalWeakTable<Window, Win32Properties.CustomWindowStylesCallback> StyleCallbacks = [];
+
+    /// <summary>
+    /// Registers an Avalonia <see cref="Win32Properties.AddWindowStylesCallback"/> so Avalonia never strips
+    /// <c>WS_CAPTION</c>, <c>WS_SYSMENU</c>, <c>WS_THICKFRAME</c>, <c>WS_MINIMIZEBOX</c>, or <c>WS_MAXIMIZEBOX</c>
+    /// during window state or property updates (except in Fullscreen mode).
+    /// </summary>
+    public static void Attach(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        if (StyleCallbacks.TryGetValue(window, out _))
+        {
+            return;
+        }
+
+        Win32Properties.CustomWindowStylesCallback callback = (style, exStyle) =>
+        {
+            if (window.WindowState == WindowState.FullScreen)
+            {
+                return (style, exStyle);
+            }
+
+            return (style | RequiredAnimationStyles, exStyle);
+        };
+
+        StyleCallbacks.Add(window, callback);
+        Win32Properties.AddWindowStylesCallback(window, callback);
+    }
+
+    public static void Detach(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        if (StyleCallbacks.TryGetValue(window, out Win32Properties.CustomWindowStylesCallback? callback))
+        {
+            Win32Properties.RemoveWindowStylesCallback(window, callback);
+            StyleCallbacks.Remove(window);
+        }
+    }
 
     public static void EnableNativeAnimations(Window window)
     {
@@ -48,7 +104,10 @@ internal static class Win32WindowAnimationHelper
         try
         {
             nint currentStyle = GetWindowLongPtr(hwnd, GwlStyle);
-            nint desiredStyle = currentStyle | RequiredAnimationStyles;
+            nint desiredStyle = window.WindowState == WindowState.FullScreen
+                ? currentStyle
+                : currentStyle | (nint)RequiredAnimationStyles;
+
             if (desiredStyle != currentStyle)
             {
                 _ = SetWindowLongPtr(hwnd, GwlStyle, desiredStyle);
@@ -62,12 +121,7 @@ internal static class Win32WindowAnimationHelper
                     SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
             }
 
-            int transitionsDisabled = 0;
-            _ = DwmSetWindowAttribute(
-                hwnd,
-                DwmwaTransitionsForceDisabled,
-                ref transitionsDisabled,
-                sizeof(int));
+            RefreshDwmAttributes(window);
 
             CrashLogger.LogMessage(
                 "INFO",
@@ -77,6 +131,49 @@ internal static class Win32WindowAnimationHelper
         catch (Exception ex)
         {
             CrashLogger.LogException("Win32WindowAnimationHelper.EnableNativeAnimations", ex);
+        }
+    }
+
+    /// <summary>
+    /// Applies Windows 11 rounded corners (<c>DWMWCP_ROUND</c> in normal state; flush edges in fullscreen/maximized)
+    /// and ensures DWM transition animations remain enabled.
+    /// </summary>
+    public static void RefreshDwmAttributes(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        nint hwnd = window.TryGetPlatformHandle()?.Handle ?? nint.Zero;
+        if (hwnd == nint.Zero)
+        {
+            return;
+        }
+
+        try
+        {
+            int transitionsDisabled = 0;
+            _ = DwmSetWindowAttribute(
+                hwnd,
+                DwmwaTransitionsForceDisabled,
+                ref transitionsDisabled,
+                sizeof(int));
+
+            int cornerPreference = window.WindowState == WindowState.FullScreen
+                ? DwmwcpDoNotRound
+                : DwmwcpRound;
+            _ = DwmSetWindowAttribute(
+                hwnd,
+                DwmwaWindowCornerPreference,
+                ref cornerPreference,
+                sizeof(int));
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("Win32WindowAnimationHelper.RefreshDwmAttributes", ex);
         }
     }
 
@@ -113,6 +210,17 @@ internal static class Win32WindowAnimationHelper
         if (hwnd == nint.Zero)
         {
             return false;
+        }
+
+        // Ensure animation styles are still present immediately before dispatching WM_SYSCOMMAND.
+        if (window.WindowState != WindowState.FullScreen)
+        {
+            nint currentStyle = GetWindowLongPtr(hwnd, GwlStyle);
+            nint desiredStyle = currentStyle | (nint)RequiredAnimationStyles;
+            if (desiredStyle != currentStyle)
+            {
+                _ = SetWindowLongPtr(hwnd, GwlStyle, desiredStyle);
+            }
         }
 
         return PostMessage(hwnd, WmSysCommand, sysCommand, nint.Zero);

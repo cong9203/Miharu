@@ -167,8 +167,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsTopCardVisible => !IsInReaderMode && !IsViewingSeriesDetails;
 
     public Thickness TopCardOuterMargin => IsSidebarCollapsed
-        ? new Thickness(76, 6, 6, 0)
-        : new Thickness(216, 6, 6, 0);
+        ? new Thickness(80, 8, 8, 0)
+        : new Thickness(220, 8, 8, 0);
 
     public bool IsShowingLibraryTopControls => !IsInReaderMode && ReferenceEquals(CurrentContent, LibrarySection);
 

@@ -3,8 +3,17 @@
 ## Current Status
 
 - **Milestone:** v0.2.0 (Part 1: UI Fixes, Shell Spacing, Window Animations, Reader HUD, Settings Canvas & Metadata Overhaul) — **Complete** (Part 2 Pixiv Online pending before `v0.2.0` tag)
-- **Active Brief:** Implementation Brief #11 (`v0.2.0` Part 1)
-- **Overall State:** Brief #1 through Implementation Brief #11 (`v0.2.0` Part 1) complete and verified
+- **Active Brief:** Fix Brief #11.1 (`v0.2.0` Part 1)
+- **Overall State:** Brief #1 through Fix Brief #11.1 (`v0.2.0` Part 1) complete and verified
+
+## Fix Brief #11.1 (`v0.2.0` Part 1) Checklist
+
+- [x] **8px Shell Spacing & Outer Margins (`Spacing.axaml`, `MainWindow.axaml` / `.cs`, `MainWindowViewModel.cs`):** Updated outer window margins and inter-card gaps across Sidebar, Top Card, and Bottom Card from `6px` to `8px` (`Margin.Sidebar = 8,8,0,8`, `ExpandedLeftMargin = 220`, `CollapsedLeftMargin = 80`, `TopCardVisibleMargin = 72`, `TopCardHiddenMargin = 8`, right/bottom `8,8`)
+- [x] **Native Windows 11 Rounded Corners & Full Minimize / Restore / Maximize DWM Animations (`Win32WindowAnimationHelper.cs`, `MainWindow.axaml.cs`):** Hooked Avalonia 12's official `Win32Properties.AddWindowStylesCallback` so `WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX` are never stripped across state updates (except Fullscreen), explicitly applied `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND (2)` and `DWMWA_TRANSITIONS_FORCEDISABLED = 0` on open and state changes, and verified `Style=0x16CF0000`/`0x17CF0000`/`0x36CF0000`, `CornerPref=2`, and `TopDelta=0` across Normal, Maximized, Restored, and Minimized transitions
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (158/158 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.2.0.0`, `CornerPref=2`, `WS_CAPTION | WS_SYSMENU` preserved across all transitions)
 
 ## Brief #11 (`v0.2.0` Part 1) Checklist
 
