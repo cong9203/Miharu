@@ -42,7 +42,7 @@ public sealed partial class PixivFavoriteTagChipViewModel : ObservableObject
 }
 
 /// <summary>
-/// ViewModel for Pixiv -> Favorite Tag (app-local SQLite tag list + Pixiv public AJAX Tag Info Card + All-age/R-18 artwork grid).
+/// ViewModel for Pixiv -> Favorite Tag (app-local SQLite tag list + Pixiv public AJAX Tag Info Card + All/R-18 artwork grid).
 /// </summary>
 public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, IDisposable
 {
@@ -70,7 +70,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
     private string? _selectedTagName;
 
     [ObservableProperty]
-    private PixivAgeFilter _selectedAgeFilter = PixivAgeFilter.AllAge;
+    private PixivAgeFilter? _selectedAgeFilter;
 
     // Tag Info Card (fetched from Pixiv's 2 public AJAX endpoints)
     [ObservableProperty]
@@ -143,7 +143,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
     public bool HasArtworks => Artworks.Count > 0;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
-    public bool IsAllAgeSelected => SelectedAgeFilter == PixivAgeFilter.AllAge;
+    public bool IsAllSelected => SelectedAgeFilter is null;
     public bool IsR18Selected => SelectedAgeFilter == PixivAgeFilter.R18;
 
     public bool ShowEmptyTagsState => !HasFavoriteTags;
@@ -155,9 +155,9 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         OnPropertyChanged(nameof(ShowEmptyResultsState));
     }
 
-    partial void OnSelectedAgeFilterChanged(PixivAgeFilter value)
+    partial void OnSelectedAgeFilterChanged(PixivAgeFilter? value)
     {
-        OnPropertyChanged(nameof(IsAllAgeSelected));
+        OnPropertyChanged(nameof(IsAllSelected));
         OnPropertyChanged(nameof(IsR18Selected));
 
         if (_hasActivated && HasSelectedTag)
@@ -189,7 +189,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
     }
 
     [RelayCommand]
-    private void SelectAllAge() => SelectedAgeFilter = PixivAgeFilter.AllAge;
+    private void SelectAll() => SelectedAgeFilter = null;
 
     [RelayCommand]
     private void SelectR18() => SelectedAgeFilter = PixivAgeFilter.R18;
@@ -346,7 +346,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         }
 
         string tagName = SelectedTagName;
-        PixivAgeFilter ageFilter = SelectedAgeFilter;
+        PixivAgeFilter? ageFilter = SelectedAgeFilter;
 
         CancellationTokenSource nextCts = new();
         CancellationTokenSource? prev = Interlocked.Exchange(ref _loadCts, nextCts);
@@ -435,7 +435,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         await tagInfoTask.ConfigureAwait(true);
     }
 
-    private async Task LoadTagInfoCoreAsync(string tagName, PixivAgeFilter ageFilter, CancellationToken ct)
+    private async Task LoadTagInfoCoreAsync(string tagName, PixivAgeFilter? ageFilter, CancellationToken ct)
     {
         try
         {

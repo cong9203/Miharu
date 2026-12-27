@@ -210,7 +210,7 @@ public sealed class PixivJsonAndStorageTests : IAsyncLifetime
         Assert.Single(ugoira.Pages);
         Assert.Equal("https://i.pximg.net/1003_large.jpg", ugoira.Pages[0].ResolveUrl(PixivReadingQuality.Original, isUgoira: true));
 
-        // Safeguard #1: All-age vs R-18 enforcement.
+        // Age filtering: All-age (Rankings) excludes R-18; R-18 keeps only x_restrict > 0.
         IReadOnlyList<PixivArtwork> allAgeOnly = PixivApiClient.FilterByAge(result.Artworks, PixivAgeFilter.AllAge);
         Assert.Equal(2, allAgeOnly.Count);
         Assert.All(allAgeOnly, static a => Assert.Equal(0, a.XRestrict));
@@ -219,6 +219,7 @@ public sealed class PixivJsonAndStorageTests : IAsyncLifetime
         Assert.Single(r18Only);
         Assert.All(r18Only, static a => Assert.True(a.XRestrict > 0));
 
+        Assert.Equal("scenery", PixivApiClient.BuildSearchWord("scenery", null));
         Assert.Equal("scenery", PixivApiClient.BuildSearchWord("scenery", PixivAgeFilter.AllAge));
         Assert.Equal("scenery R-18", PixivApiClient.BuildSearchWord("scenery", PixivAgeFilter.R18));
         Assert.Equal("scenery R-18", PixivApiClient.BuildSearchWord("scenery R-18", PixivAgeFilter.R18));
@@ -334,9 +335,109 @@ public sealed class PixivJsonAndStorageTests : IAsyncLifetime
         Assert.Equal(["orig0", "orig1"], origPages.Select(static p => p.RelativePath).ToArray());
     }
 
+    [Fact]
+    public async ValueTask SearchAndTagInfo_AllIncludesSfwAndR18_R18FiltersToR18Only()
+    {
+        const string mixedSearchJson = """
+            {
+              "illusts": [
+                {
+                  "id": 2001,
+                  "title": "SFW Art",
+                  "type": "illust",
+                  "x_restrict": 0,
+                  "page_count": 1,
+                  "user": { "id": 1, "name": "A", "account": "a" },
+                  "image_urls": { "medium": "https://i.pximg.net/2001.jpg" },
+                  "meta_single_page": {},
+                  "meta_pages": [],
+                  "tags": []
+                },
+                {
+                  "id": 2002,
+                  "title": "R18 Art",
+                  "type": "illust",
+                  "x_restrict": 1,
+                  "page_count": 1,
+                  "user": { "id": 2, "name": "B", "account": "b" },
+                  "image_urls": { "medium": "https://i.pximg.net/2002.jpg" },
+                  "meta_single_page": {},
+                  "meta_pages": [],
+                  "tags": []
+                }
+              ],
+              "next_url": null
+            }
+            """;
+
+        const string tagJson = """{ "error": false, "body": { "tag": "test", "pixpedia": [] } }""";
+        const string artworksCountJson = """{ "error": false, "body": { "illustManga": { "total": 123 } } }""";
+
+        var requestedUrls = new List<string>();
+        using var appClient = new HttpClient(new StubHttpMessageHandler(req =>
+        {
+            requestedUrls.Add(req.RequestUri!.AbsoluteUri);
+            return mixedSearchJson;
+        }));
+        using var webClient = new HttpClient(new StubHttpMessageHandler(req =>
+        {
+            string url = req.RequestUri!.AbsoluteUri;
+            requestedUrls.Add(url);
+            return url.Contains("/ajax/search/tags/", StringComparison.Ordinal) ? tagJson : artworksCountJson;
+        }));
+        using var apiClient = new PixivApiClient(new StubPixivAuthService(), appClient, webClient);
+
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        // Search "All" (null): keeps raw query and returns both SFW and R-18 artworks.
+        PixivArtworkPageResult allResult = await apiClient.SearchArtworksAsync("landscape", PixivSearchScope.Tags, ageFilter: null, cancellationToken: ct);
+        Assert.Equal(2, allResult.Artworks.Count);
+        Assert.Contains(allResult.Artworks, static a => a.XRestrict == 0);
+        Assert.Contains(allResult.Artworks, static a => a.XRestrict > 0);
+        Assert.Contains("word=landscape&", requestedUrls[^1], StringComparison.Ordinal);
+
+        // Search "R-18": appends R-18 to query and returns R-18 artworks only.
+        PixivArtworkPageResult r18Result = await apiClient.SearchArtworksAsync("landscape", PixivSearchScope.Tags, ageFilter: PixivAgeFilter.R18, cancellationToken: ct);
+        Assert.Single(r18Result.Artworks);
+        Assert.Equal(2002, r18Result.Artworks[0].Id);
+        Assert.Contains("word=landscape%20R-18&", requestedUrls[^1], StringComparison.Ordinal);
+
+        // Tag info "All" (null) uses mode=all; "R-18" uses mode=r18.
+        _ = await apiClient.GetTagInfoAsync("landscape", ageFilter: null, cancellationToken: ct);
+        Assert.Contains(requestedUrls, static u => u.Contains("/ajax/search/artworks/landscape?", StringComparison.Ordinal) && u.Contains("mode=all", StringComparison.Ordinal));
+
+        requestedUrls.Clear();
+        _ = await apiClient.GetTagInfoAsync("landscape", ageFilter: PixivAgeFilter.R18, cancellationToken: ct);
+        Assert.Contains(requestedUrls, static u => u.Contains("/ajax/search/artworks/landscape?", StringComparison.Ordinal) && u.Contains("mode=r18", StringComparison.Ordinal));
+    }
+
     private sealed class StubPixivImageClient : IPixivImageClient
     {
         public Task<Stream> OpenImageStreamAsync(string imageUrl, CancellationToken cancellationToken = default) =>
             Task.FromResult<Stream>(new MemoryStream([1, 2, 3, 4]));
+    }
+
+    private sealed class StubPixivAuthService : IPixivAuthService
+    {
+        public bool HasRefreshToken => true;
+        public string? CurrentUserName => "Tester";
+        public void ConfigureRefreshToken(string? refreshToken) { }
+        public Task<PixivAuthValidationResult> ValidateRefreshTokenAsync(string refreshToken, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new PixivAuthValidationResult(true, "Tester", 1, refreshToken, null));
+        public Task<string> GetValidAccessTokenAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult("stub-token");
+        public void InvalidateAccessToken() { }
+    }
+
+    private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, string> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(responder(request), System.Text.Encoding.UTF8, "application/json")
+            };
+            return Task.FromResult(response);
+        }
     }
 }

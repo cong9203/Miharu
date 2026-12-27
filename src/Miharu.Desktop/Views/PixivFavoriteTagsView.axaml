@@ -262,7 +262,7 @@
                        FontWeight="{StaticResource Font.Weight.SemiBold}"
                        Foreground="{DynamicResource Brush.Text.Primary}"
                        HorizontalAlignment="Center" />
-            <TextBlock Text="Try switching between All-age and R-18 or selecting another tag."
+            <TextBlock Text="Try switching between All and R-18 or selecting another tag."
                        FontSize="{StaticResource Font.Size.Caption}"
                        Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap"
@@ -290,7 +290,7 @@
                      Foreground="{DynamicResource Brush.Text.Primary}"
                      VerticalAlignment="Center" />
 
-          <!-- All-age / R-18 Filter -->
+          <!-- All / R-18 Filter -->
           <Border Background="{DynamicResource Brush.Surface.Secondary}"
                   BorderBrush="{DynamicResource Brush.Border.Subtle}"
                   BorderThickness="{StaticResource Border.Thin}"
@@ -299,9 +299,9 @@
                   VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="2">
               <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                      Classes.active="{Binding IsAllAgeSelected}"
-                      Command="{Binding SelectAllAgeCommand}"
-                      Content="All-age" />
+                      Classes.active="{Binding IsAllSelected}"
+                      Command="{Binding SelectAllCommand}"
+                      Content="All" />
               <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
                       Classes.active="{Binding IsR18Selected}"
                       Command="{Binding SelectR18Command}"

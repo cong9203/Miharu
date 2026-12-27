@@ -67,7 +67,7 @@ public interface IPixivApiClient
 
     Task<PixivTagInfo> GetTagInfoAsync(
         string tagName,
-        PixivAgeFilter ageFilter = PixivAgeFilter.AllAge,
+        PixivAgeFilter? ageFilter = null,
         CancellationToken cancellationToken = default);
 }
 

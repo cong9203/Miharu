@@ -99,7 +99,7 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IDispos
     private PixivSearchScope _activeScope = PixivSearchScope.Tags;
 
     [ObservableProperty]
-    private PixivAgeFilter _selectedAgeFilter = PixivAgeFilter.AllAge;
+    private PixivAgeFilter? _selectedAgeFilter;
 
     [ObservableProperty]
     private bool _isLoading;
@@ -149,7 +149,7 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IDispos
 
     public bool IsArtistSearch => ActiveScope == PixivSearchScope.Artist;
     public bool IsArtworkSearch => !IsArtistSearch;
-    public bool IsAllAgeSelected => SelectedAgeFilter == PixivAgeFilter.AllAge;
+    public bool IsAllSelected => SelectedAgeFilter is null;
     public bool IsR18Selected => SelectedAgeFilter == PixivAgeFilter.R18;
 
     public bool HasArtworks => Artworks.Count > 0;
@@ -178,9 +178,9 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IDispos
         OnPropertyChanged(nameof(ShowEmptyState));
     }
 
-    partial void OnSelectedAgeFilterChanged(PixivAgeFilter value)
+    partial void OnSelectedAgeFilterChanged(PixivAgeFilter? value)
     {
-        OnPropertyChanged(nameof(IsAllAgeSelected));
+        OnPropertyChanged(nameof(IsAllSelected));
         OnPropertyChanged(nameof(IsR18Selected));
 
         if (!string.IsNullOrWhiteSpace(ActiveQuery) && IsArtworkSearch)
@@ -198,7 +198,7 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IDispos
     }
 
     [RelayCommand]
-    private void SelectAllAge() => SelectedAgeFilter = PixivAgeFilter.AllAge;
+    private void SelectAll() => SelectedAgeFilter = null;
 
     [RelayCommand]
     private void SelectR18() => SelectedAgeFilter = PixivAgeFilter.R18;

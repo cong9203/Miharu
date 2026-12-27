@@ -7,7 +7,7 @@ namespace Miharu.Infrastructure.Pixiv;
 
 /// <summary>
 /// Dedicated Pixiv App API v1/v2 and Web AJAX Tag Info client with automatic Bearer token injection,
-/// single 401 refresh-retry, and strict All-age / R-18 enforcement.
+/// single 401 refresh-retry, and age-rating filtering (All, All-age for Rankings, and R-18).
 /// </summary>
 public sealed class PixivApiClient : IPixivApiClient, IDisposable
 {
@@ -85,7 +85,8 @@ public sealed class PixivApiClient : IPixivApiClient, IDisposable
         string json = await GetAuthenticatedAppJsonAsync(url, cancellationToken).ConfigureAwait(false);
         PixivArtworkPageResult parsed = PixivJsonParser.ParseArtworkListResponse(json);
 
-        // Safeguard #1: Strictly enforce x_restrict == 0 for All-age and x_restrict > 0 for R-18.
+        // When ageFilter is null (All), keep both SFW and R-18 artworks.
+        // When specified, enforce x_restrict == 0 for All-age and x_restrict > 0 for R-18.
         IReadOnlyList<PixivArtwork> filtered = ageFilter.HasValue
             ? FilterByAge(parsed.Artworks, ageFilter.Value)
             : parsed.Artworks;
@@ -152,7 +153,7 @@ public sealed class PixivApiClient : IPixivApiClient, IDisposable
 
     public async Task<PixivTagInfo> GetTagInfoAsync(
         string tagName,
-        PixivAgeFilter ageFilter = PixivAgeFilter.AllAge,
+        PixivAgeFilter? ageFilter = null,
         CancellationToken cancellationToken = default)
     {
         string trimmed = tagName?.Trim() ?? string.Empty;

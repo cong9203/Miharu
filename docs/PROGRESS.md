@@ -3,8 +3,17 @@
 ## Current Status
 
 - **Milestone:** v0.2.0 (Part 1 UI/Metadata Overhaul + Part 2 Online Pixiv Browser & Direct Stream Reader) — **Complete** (ready for manual `v0.2.0` tag)
-- **Active Brief:** Brief #12 (`v0.2.0` Part 2)
-- **Overall State:** Brief #1 through Brief #12 (`v0.2.0` complete) implemented and verified
+- **Active Brief:** Fix Brief #12.1 (`v0.2.0` Part 2)
+- **Overall State:** Brief #1 through Fix Brief #12.1 (`v0.2.0` complete) implemented and verified
+
+## Fix Brief #12.1 (`v0.2.0` Part 2: `All | R-18` Filter for Favorite Tag & Search) Checklist
+
+- [x] **Favorite Tag & Search Filter (`IPixivContracts.cs`, `PixivApiClient.cs`, `PixivFavoriteTagsViewModel.cs`, `PixivFavoriteTagsView.axaml`, `PixivSearchViewModel.cs`, `PixivSearchView.axaml`):** Switched the 2-way segmented pill from `All-age | R-18` to **`All` | `R-18`** (defaulting to `All` via `PixivAgeFilter?` = `null`), returning both SFW and R-18 artworks without filtering `x_restrict > 0` and keeping `mode=all` for `/ajax/search/artworks/{tag}` total counts; `R-18` continues enforcing `R-18` query + `x_restrict > 0` + `mode=r18`
+- [x] **Rankings Kept As-Is (`PixivRankingsView` / `PixivRankingsViewModel`):** Retained `All-age | R-18` filter matching Pixiv's `/v1/illust/ranking` chart separation
+- [x] Updated `PixivJsonAndStorageTests` (`SearchAndTagInfo_AllIncludesSfwAndR18_R18FiltersToR18Only` and `BuildSearchWord` assertions for `null` = `All`)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
 
 ## Brief #12 (`v0.2.0` Part 2: Online Pixiv Integration) Checklist
 
