@@ -1,0 +1,342 @@
+using Dapper;
+using Microsoft.Data.Sqlite;
+using Miharu.Core.Models;
+using Miharu.Core.Pixiv;
+using Miharu.Infrastructure.Persistence;
+using Miharu.Infrastructure.Pixiv;
+
+namespace Miharu.Infrastructure.Tests;
+
+public sealed class PixivJsonAndStorageTests : IAsyncLifetime
+{
+    private readonly string _tempDir;
+    private readonly string _dbPath;
+    private SqliteConnectionFactory _connectionFactory = null!;
+    private SqliteDatabaseInitializer _initializer = null!;
+    private SqlitePixivStorageRepository _pixivRepo = null!;
+
+    public PixivJsonAndStorageTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"miharu-pixiv-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+        _dbPath = Path.Combine(_tempDir, "miharu.db");
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        var pathProvider = DefaultDatabasePathProvider.ForPath(_dbPath, StorageMode.Portable);
+        _connectionFactory = new SqliteConnectionFactory(pathProvider, pooling: false);
+        _initializer = new SqliteDatabaseInitializer(_connectionFactory);
+        await _initializer.InitializeAsync(TestContext.Current.CancellationToken);
+        _pixivRepo = new SqlitePixivStorageRepository(_connectionFactory);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_tempDir))
+        {
+            Directory.Delete(_tempDir, recursive: true);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public void ParseTagAjaxResponse_ExtractsTranslatedNameDescriptionCoverAndTotalCount()
+    {
+        const string tagJson = """
+            {
+              "error": false,
+              "message": "",
+              "body": {
+                "tag": "原神",
+                "tagTranslation": {
+                  "原神": {
+                    "en": "Genshin Impact"
+                  }
+                },
+                "pixpedia": {
+                  "tag": "原神",
+                  "abstract": "Open-world action RPG by HoYoverse.<br/>Features Teyvat &amp; characters.",
+                  "image": "https://i.pximg.net/c/250x250_80_a2/custom-thumb/img/tag_cover.jpg"
+                }
+              }
+            }
+            """;
+
+        const string artworksJson = """
+            {
+              "error": false,
+              "message": "",
+              "body": {
+                "illustManga": {
+                  "data": [],
+                  "total": 608346
+                }
+              }
+            }
+            """;
+
+        PixivTagInfo info = PixivJsonParser.ParseTagAjaxResponse("原神", tagJson, artworksJson);
+
+        Assert.Equal("原神", info.TagName);
+        Assert.Equal("Genshin Impact", info.TranslatedName);
+        Assert.Equal("Open-world action RPG by HoYoverse.\nFeatures Teyvat & characters.", info.Description);
+        Assert.Equal("https://i.pximg.net/c/250x250_80_a2/custom-thumb/img/tag_cover.jpg", info.CoverImageUrl);
+        Assert.Equal(608346, info.TotalArtworkCount);
+    }
+
+    [Fact]
+    public void ParseTagAjaxResponse_HandlesEmptyPixpediaFallbackAndThrottledResponsesGracefully()
+    {
+        const string emptyPixpediaJson = """
+            {
+              "error": false,
+              "body": {
+                "tag": "oc",
+                "tagTranslation": { "en": "Original Character" },
+                "pixpedia": []
+              }
+            }
+            """;
+
+        const string illustFallbackJson = """
+            {
+              "error": false,
+              "body": {
+                "illust": {
+                  "total": 4200
+                }
+              }
+            }
+            """;
+
+        PixivTagInfo partial = PixivJsonParser.ParseTagAjaxResponse("oc", emptyPixpediaJson, illustFallbackJson);
+        Assert.Equal("Original Character", partial.TranslatedName);
+        Assert.Null(partial.Description);
+        Assert.Null(partial.CoverImageUrl);
+        Assert.Equal(4200, partial.TotalArtworkCount);
+
+        // Throttled HTML / null responses must never throw.
+        PixivTagInfo degraded = PixivJsonParser.ParseTagAjaxResponse("landscape", "<html>429</html>", null);
+        Assert.Equal("landscape", degraded.TagName);
+        Assert.Null(degraded.TranslatedName);
+        Assert.Null(degraded.TotalArtworkCount);
+    }
+
+    [Fact]
+    public void ParseArtworkListResponse_HandlesSinglePageMultiPageAndUgoiraSafeguard()
+    {
+        const string json = """
+            {
+              "illusts": [
+                {
+                  "id": 1001,
+                  "title": "Single Illust",
+                  "type": "illust",
+                  "caption": "Hello <b>world</b>",
+                  "x_restrict": 0,
+                  "page_count": 1,
+                  "width": 1200,
+                  "height": 1800,
+                  "total_view": 500,
+                  "total_bookmarks": 120,
+                  "create_date": "2026-05-01T10:00:00+09:00",
+                  "user": { "id": 10, "name": "Alice", "account": "alice_art" },
+                  "image_urls": {
+                    "square_medium": "https://i.pximg.net/1001_sq.jpg",
+                    "medium": "https://i.pximg.net/1001_med.jpg",
+                    "large": "https://i.pximg.net/1001_large.jpg"
+                  },
+                  "meta_single_page": { "original_image_url": "https://i.pximg.net/1001_orig.png" },
+                  "meta_pages": [],
+                  "tags": [{ "name": "scenery", "translated_name": "Scenery" }]
+                },
+                {
+                  "id": 1002,
+                  "title": "Multi Page Manga",
+                  "type": "manga",
+                  "x_restrict": 1,
+                  "page_count": 2,
+                  "user": { "id": 20, "name": "Bob", "account": "bob_art" },
+                  "image_urls": { "medium": "https://i.pximg.net/1002_p0_med.jpg" },
+                  "meta_pages": [
+                    { "image_urls": { "square_medium": "sq0", "medium": "med0", "large": "large0", "original": "orig0" } },
+                    { "image_urls": { "square_medium": "sq1", "medium": "med1", "large": "large1", "original": "orig1" } }
+                  ],
+                  "tags": [{ "name": "R-18" }]
+                },
+                {
+                  "id": 1003,
+                  "title": "Animated Ugoira",
+                  "type": "ugoira",
+                  "x_restrict": 0,
+                  "page_count": 1,
+                  "user": { "id": 30, "name": "Cara", "account": "cara_anim" },
+                  "image_urls": {
+                    "square_medium": "https://i.pximg.net/1003_sq.jpg",
+                    "medium": "https://i.pximg.net/1003_med.jpg",
+                    "large": "https://i.pximg.net/1003_large.jpg"
+                  },
+                  "meta_single_page": {},
+                  "meta_pages": [],
+                  "tags": []
+                }
+              ],
+              "next_url": "https://app-api.pixiv.net/v1/illust/ranking?offset=30"
+            }
+            """;
+
+        PixivArtworkPageResult result = PixivJsonParser.ParseArtworkListResponse(json);
+
+        Assert.Equal("https://app-api.pixiv.net/v1/illust/ranking?offset=30", result.NextUrl);
+        Assert.Equal(3, result.Artworks.Count);
+
+        PixivArtwork single = result.Artworks[0];
+        Assert.Equal(1, single.PageCount);
+        Assert.Equal("Hello world", single.Caption);
+        Assert.Equal("https://i.pximg.net/1001_orig.png", single.Pages[0].ResolveUrl(PixivReadingQuality.Original));
+
+        PixivArtwork multi = result.Artworks[1];
+        Assert.Equal(2, multi.PageCount);
+        Assert.Equal(2, multi.Pages.Count);
+        Assert.Equal("orig1", multi.Pages[1].ResolveUrl(PixivReadingQuality.Original));
+        Assert.True(multi.IsR18);
+
+        // Safeguard #3: ugoira falls back cleanly to static preview frame.
+        PixivArtwork ugoira = result.Artworks[2];
+        Assert.True(ugoira.IsUgoira);
+        Assert.Single(ugoira.Pages);
+        Assert.Equal("https://i.pximg.net/1003_large.jpg", ugoira.Pages[0].ResolveUrl(PixivReadingQuality.Original, isUgoira: true));
+
+        // Safeguard #1: All-age vs R-18 enforcement.
+        IReadOnlyList<PixivArtwork> allAgeOnly = PixivApiClient.FilterByAge(result.Artworks, PixivAgeFilter.AllAge);
+        Assert.Equal(2, allAgeOnly.Count);
+        Assert.All(allAgeOnly, static a => Assert.Equal(0, a.XRestrict));
+
+        IReadOnlyList<PixivArtwork> r18Only = PixivApiClient.FilterByAge(result.Artworks, PixivAgeFilter.R18);
+        Assert.Single(r18Only);
+        Assert.All(r18Only, static a => Assert.True(a.XRestrict > 0));
+
+        Assert.Equal("scenery", PixivApiClient.BuildSearchWord("scenery", PixivAgeFilter.AllAge));
+        Assert.Equal("scenery R-18", PixivApiClient.BuildSearchWord("scenery", PixivAgeFilter.R18));
+        Assert.Equal("scenery R-18", PixivApiClient.BuildSearchWord("scenery R-18", PixivAgeFilter.R18));
+    }
+
+    [Fact]
+    public async ValueTask MigrationV004_IsIdempotentAndIsolatedFromLocalLibraryTables()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _initializer.InitializeAsync(ct);
+
+        await using var conn = await _connectionFactory.OpenConnectionAsync(ct);
+        long pixivTables = await conn.ExecuteScalarAsync<long>(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('PixivSavedArtworks', 'PixivSavedArtists', 'PixivFavoriteTags');");
+        long localSeriesCount = await conn.ExecuteScalarAsync<long>("SELECT COUNT(*) FROM Series;");
+
+        Assert.Equal(3, pixivTables);
+        Assert.Equal(0, localSeriesCount);
+    }
+
+    [Fact]
+    public async ValueTask SqlitePixivStorageRepository_SavedArtworksArtistsAndTagsCrud()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        DateTimeOffset t1 = new(2026, 5, 1, 10, 0, 0, TimeSpan.Zero);
+        DateTimeOffset t2 = new(2026, 5, 2, 10, 0, 0, TimeSpan.Zero);
+
+        // 1. Saved Artworks CRUD
+        var art1 = new PixivSavedArtworkRecord(101, "Art One", 500, "Artist A", "https://i.pximg.net/101.jpg", 1, 0, t1);
+        var art2 = new PixivSavedArtworkRecord(202, "Art Two", 600, "Artist B", "https://i.pximg.net/202.jpg", 5, 1, t2);
+        await _pixivRepo.SaveArtworkAsync(art1, ct);
+        await _pixivRepo.SaveArtworkAsync(art2, ct);
+
+        Assert.True(await _pixivRepo.IsArtworkSavedAsync(101, ct));
+        Assert.False(await _pixivRepo.IsArtworkSavedAsync(999, ct));
+
+        IReadOnlyList<PixivSavedArtworkRecord> savedArts = await _pixivRepo.GetSavedArtworksAsync(ct);
+        Assert.Equal(2, savedArts.Count);
+        Assert.Equal(202, savedArts[0].ArtworkId); // Ordered newest first
+        Assert.Equal(101, savedArts[1].ArtworkId);
+
+        // Upsert updates existing artwork title/page count
+        await _pixivRepo.SaveArtworkAsync(art1 with { Title = "Art One Updated", PageCount = 3 }, ct);
+        savedArts = await _pixivRepo.GetSavedArtworksAsync(ct);
+        Assert.Equal(2, savedArts.Count);
+        Assert.Equal("Art One Updated", savedArts.Single(a => a.ArtworkId == 101).Title);
+        Assert.Equal(3, savedArts.Single(a => a.ArtworkId == 101).PageCount);
+
+        await _pixivRepo.RemoveSavedArtworkAsync(101, ct);
+        Assert.False(await _pixivRepo.IsArtworkSavedAsync(101, ct));
+        Assert.Single(await _pixivRepo.GetSavedArtworkIdsAsync(ct));
+
+        // 2. Saved Artists CRUD
+        var artist1 = new PixivSavedArtistRecord(500, "Artist A", "artist_a", "https://i.pximg.net/av1.jpg", t1);
+        var artist2 = new PixivSavedArtistRecord(600, "Artist B", "artist_b", null, t2);
+        await _pixivRepo.SaveArtistAsync(artist1, ct);
+        await _pixivRepo.SaveArtistAsync(artist2, ct);
+
+        Assert.True(await _pixivRepo.IsArtistSavedAsync(500, ct));
+        IReadOnlyList<PixivSavedArtistRecord> savedArtists = await _pixivRepo.GetSavedArtistsAsync(ct);
+        Assert.Equal(2, savedArtists.Count);
+        Assert.Equal(600, savedArtists[0].ArtistId);
+
+        await _pixivRepo.RemoveSavedArtistAsync(600, ct);
+        Assert.False(await _pixivRepo.IsArtistSavedAsync(600, ct));
+        Assert.Single(await _pixivRepo.GetSavedArtistIdsAsync(ct));
+
+        // 3. Favorite Tags CRUD (case-insensitive dedup)
+        await _pixivRepo.AddFavoriteTagAsync(new PixivFavoriteTagRecord("Landscape", "Scenery", t1), ct);
+        await _pixivRepo.AddFavoriteTagAsync(new PixivFavoriteTagRecord("landscape", null, t2), ct);
+
+        Assert.True(await _pixivRepo.IsTagFavoritedAsync("LANDSCAPE", ct));
+        IReadOnlyList<PixivFavoriteTagRecord> favTags = await _pixivRepo.GetFavoriteTagsAsync(ct);
+        Assert.Single(favTags);
+        Assert.Equal("Scenery", favTags[0].TranslatedName); // Preserved existing translation on null upsert
+
+        await _pixivRepo.RemoveFavoriteTagAsync("landscape", ct);
+        Assert.False(await _pixivRepo.IsTagFavoritedAsync("Landscape", ct));
+        Assert.Empty(await _pixivRepo.GetFavoriteTagNamesAsync(ct));
+    }
+
+    [Fact]
+    public async ValueTask PixivOnlinePageProvider_ResolvesQualityUrlsWithoutLocalDiskAccess()
+    {
+        var artwork = new PixivArtwork(
+            Id: 777,
+            Title: "Test Multi",
+            Caption: string.Empty,
+            Artist: new PixivArtistSummary(1, "Artist", "artist"),
+            ThumbnailUrl: "thumb",
+            Pages:
+            [
+                new PixivPageImageUrls("sq0", "med0", "large0", "orig0"),
+                new PixivPageImageUrls("sq1", "med1", "large1", "orig1")
+            ],
+            Tags: [],
+            PageCount: 2,
+            Width: 1000,
+            Height: 1500,
+            TotalView: 10,
+            TotalBookmarks: 5,
+            XRestrict: 0,
+            CreatedAtUtc: DateTimeOffset.UtcNow);
+
+        var stubClient = new StubPixivImageClient();
+        var fastProvider = new PixivOnlinePageProvider(artwork, PixivReadingQuality.Fast, stubClient);
+        var origProvider = new PixivOnlinePageProvider(artwork, PixivReadingQuality.Original, stubClient);
+
+        IReadOnlyList<PageEntry> fastPages = await fastProvider.GetPagesAsync(TestContext.Current.CancellationToken);
+        IReadOnlyList<PageEntry> origPages = await origProvider.GetPagesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["med0", "med1"], fastPages.Select(static p => p.RelativePath).ToArray());
+        Assert.Equal(["orig0", "orig1"], origPages.Select(static p => p.RelativePath).ToArray());
+    }
+
+    private sealed class StubPixivImageClient : IPixivImageClient
+    {
+        public Task<Stream> OpenImageStreamAsync(string imageUrl, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Stream>(new MemoryStream([1, 2, 3, 4]));
+    }
+}

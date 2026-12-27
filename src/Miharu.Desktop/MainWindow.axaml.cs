@@ -313,6 +313,15 @@ public partial class MainWindow : Window
         Close();
     }
 
+    private void OnPixivSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _boundViewModel is not null)
+        {
+            _boundViewModel.SubmitPixivSearch();
+            e.Handled = true;
+        }
+    }
+
     private void UpdateWindowStateVisuals()
     {
         bool isMaximized = WindowState == WindowState.Maximized;

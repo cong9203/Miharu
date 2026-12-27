@@ -1,0 +1,396 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:views="using:Miharu.Desktop.Views"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.PixivArtworkDetailView"
+             x:DataType="vm:PixivArtworkDetailViewModel">
+  <Panel>
+    <Grid RowDefinitions="Auto,*">
+      <!-- Pinned Top Header Row (matches SeriesDetailsView): Back Button + Draggable TitleBar + 3 Caption Buttons -->
+      <Panel Grid.Row="0" Height="56">
+        <Border Background="Transparent"
+                WindowDecorationProperties.ElementRole="TitleBar" />
+
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="18,0,10,0">
+          <Button Grid.Column="0"
+                  Command="{Binding GoBackCommand}"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center"
+                  Padding="{StaticResource Padding.ButtonCompact}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+              <controls:MiharuIcon Kind="ArrowLeft"
+                                   IconSize="{StaticResource Icon.Size.Sm}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="{Binding BackLabel}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      Spacing="2"
+                      VerticalAlignment="Center">
+            <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+                    Click="OnMinimizeClick"
+                    ToolTip.Tip="Minimize">
+              <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+
+            <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+                    Click="OnMaximizeRestoreClick"
+                    ToolTip.Tip="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreTooltip}">
+              <controls:MiharuIcon Kind="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreIcon}"
+                                   IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+
+            <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
+                    Click="OnCloseClick"
+                    ToolTip.Tip="Close">
+              <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Panel>
+
+      <ScrollViewer Grid.Row="1"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,6,24,28"
+                    Spacing="{StaticResource Space.6}"
+                    MaxWidth="1060"
+                    HorizontalAlignment="Stretch">
+          <!-- Auth Required -->
+          <Border IsVisible="{Binding RequiresAuth}"
+                  Padding="{StaticResource Padding.EmptyCard}"
+                  CornerRadius="{StaticResource Radius.Lg}"
+                  Background="{DynamicResource Brush.Surface.Card}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  MaxWidth="440"
+                  HorizontalAlignment="Center">
+            <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+              <TextBlock Text="Sign in to view this artwork"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="Add your Pixiv OAuth Refresh Token in Settings to load artwork details and read online."
+                         FontSize="{StaticResource Font.Size.Body}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center" />
+              <Button Theme="{StaticResource PrimaryButtonTheme}"
+                      Command="{Binding OpenPixivSettingsCommand}"
+                      Content="Open Pixiv Settings"
+                      HorizontalAlignment="Center" />
+            </StackPanel>
+          </Border>
+
+          <!-- Error Banner -->
+          <Border IsVisible="{Binding HasError}"
+                  Padding="{StaticResource Padding.Card}"
+                  CornerRadius="{StaticResource Radius.Card}"
+                  Background="{DynamicResource Brush.Surface.Card}"
+                  BorderBrush="{DynamicResource Brush.Status.Danger}"
+                  BorderThickness="{StaticResource Border.Thin}">
+            <TextBlock Text="{Binding ErrorMessage}"
+                       Foreground="{DynamicResource Brush.Status.Danger}"
+                       TextWrapping="Wrap" />
+          </Border>
+
+          <!-- Loading -->
+          <Border IsVisible="{Binding IsLoading}"
+                  Padding="16,10"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Background="{DynamicResource Brush.Surface.Card}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  HorizontalAlignment="Center">
+            <TextBlock Text="Loading artwork details..."
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </Border>
+
+          <!-- Artwork Hero Section -->
+          <Grid IsVisible="{Binding HasArtwork}"
+                ColumnDefinitions="Auto,*"
+                ColumnSpacing="{StaticResource Space.6}">
+            <!-- Cover Preview -->
+            <Border Grid.Column="0"
+                    Width="210"
+                    Height="296"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    Background="{DynamicResource Brush.Card.Placeholder}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    BoxShadow="{DynamicResource Shadow.Card}"
+                    VerticalAlignment="Top">
+              <Border CornerRadius="{StaticResource Radius.Card}" ClipToBounds="True">
+                <Panel>
+                  <controls:MiharuIcon Kind="Palette"
+                                       IconSize="{StaticResource Icon.Size.Hero}"
+                                       Foreground="{DynamicResource Brush.Text.Muted}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding !HasCover}" />
+                  <Image Source="{Binding CoverBitmap}"
+                         Stretch="UniformToFill"
+                         RenderOptions.BitmapInterpolationMode="HighQuality"
+                         IsVisible="{Binding HasCover}" />
+                </Panel>
+              </Border>
+            </Border>
+
+            <!-- Artwork Metadata & Actions -->
+            <StackPanel Grid.Column="1" Spacing="{StaticResource Space.3}" VerticalAlignment="Top">
+              <StackPanel Spacing="{StaticResource Space.2}">
+                <TextBlock Text="{Binding Title}"
+                           FontSize="{StaticResource Font.Size.Display}"
+                           FontWeight="{StaticResource Font.Weight.Bold}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           TextWrapping="Wrap" />
+
+                <!-- Stat Badges (Page Count, Views, Bookmarks, Date, R-18, Ugoira) -->
+                <WrapPanel Orientation="Horizontal">
+                  <Border Background="{DynamicResource Brush.Chip.Background}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="{StaticResource Radius.Capsule}"
+                          Padding="10,3"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding PageCountBadgeText}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               FontWeight="{StaticResource Font.Weight.SemiBold}"
+                               FontFeatures="+tnum"
+                               Foreground="{DynamicResource Brush.Text.Primary}" />
+                  </Border>
+
+                  <Border Background="{DynamicResource Brush.Chip.Background}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="{StaticResource Radius.Capsule}"
+                          Padding="10,3"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding ViewsBadgeText}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               FontWeight="{StaticResource Font.Weight.Medium}"
+                               FontFeatures="+tnum"
+                               Foreground="{DynamicResource Brush.Text.Secondary}" />
+                  </Border>
+
+                  <Border Background="{DynamicResource Brush.Chip.Background}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="{StaticResource Radius.Capsule}"
+                          Padding="10,3"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding BookmarksBadgeText}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               FontWeight="{StaticResource Font.Weight.Medium}"
+                               FontFeatures="+tnum"
+                               Foreground="{DynamicResource Brush.Text.Secondary}" />
+                  </Border>
+
+                  <Border Background="{DynamicResource Brush.Chip.Background}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="{StaticResource Radius.Capsule}"
+                          Padding="10,3"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding CreatedDateBadgeText}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               FontFeatures="+tnum"
+                               Foreground="{DynamicResource Brush.Text.Muted}" />
+                  </Border>
+
+                  <Border IsVisible="{Binding IsR18}"
+                          Background="{DynamicResource Brush.Status.Danger}"
+                          CornerRadius="{StaticResource Radius.Capsule}"
+                          Padding="10,3"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="R-18"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               FontWeight="{StaticResource Font.Weight.Bold}"
+                               Foreground="{DynamicResource Brush.Text.OnAccent}" />
+                  </Border>
+
+                  <Border IsVisible="{Binding IsUgoira}"
+                          Background="{DynamicResource Brush.Accent.Subtle}"
+                          BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="{StaticResource Radius.Capsule}"
+                          Padding="10,3"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="Ugoira (Static Preview)"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               FontWeight="{StaticResource Font.Weight.SemiBold}"
+                               Foreground="{DynamicResource Brush.Accent.Primary}" />
+                  </Border>
+                </WrapPanel>
+              </StackPanel>
+
+              <!-- Clickable Author / Artist Chip -> Artist Profile -->
+              <Button Theme="{StaticResource ClickableChipButtonTheme}"
+                      Command="{Binding OpenArtistProfileCommand}"
+                      HorizontalAlignment="Left"
+                      Padding="10,5"
+                      ToolTip.Tip="Open artist profile">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border Width="22"
+                          Height="22"
+                          CornerRadius="{StaticResource Radius.Capsule}"
+                          Background="{DynamicResource Brush.Card.Placeholder}"
+                          ClipToBounds="True"
+                          VerticalAlignment="Center">
+                    <Panel>
+                      <controls:MiharuIcon Kind="Users"
+                                           IconSize="12"
+                                           Foreground="{DynamicResource Brush.Text.Muted}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasArtistAvatar}" />
+                      <Image Source="{Binding ArtistAvatarBitmap}"
+                             Stretch="UniformToFill"
+                             IsVisible="{Binding HasArtistAvatar}" />
+                    </Panel>
+                  </Border>
+                  <TextBlock Text="{Binding ArtistName}"
+                             FontSize="{StaticResource Font.Size.Body}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <!-- Caption Preview -->
+              <TextBlock IsVisible="{Binding HasCaption}"
+                         Text="{Binding Caption}"
+                         FontSize="{StaticResource Font.Size.Body}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         TextWrapping="Wrap"
+                         MaxLines="4"
+                         TextTrimming="CharacterEllipsis" />
+
+              <!-- Clickable Tags with Integrated Favorite Heart Toggle -->
+              <ItemsControl ItemsSource="{Binding Tags}" IsVisible="{Binding HasTags}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PixivDetailTagChipViewModel">
+                    <Border Margin="0,0,6,6"
+                            CornerRadius="{StaticResource Radius.Capsule}"
+                            Background="{DynamicResource Brush.Chip.Background}"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                            BorderThickness="{StaticResource Border.Thin}">
+                      <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Theme="{StaticResource ClickableChipButtonTheme}"
+                                Command="{Binding SearchCommand}"
+                                BorderThickness="0"
+                                Background="Transparent"
+                                Padding="10,4,6,4"
+                                ToolTip.Tip="Search Pixiv artworks by this tag">
+                          <TextBlock Text="{Binding DisplayLabel}" VerticalAlignment="Center" />
+                        </Button>
+                        <Button Theme="{StaticResource IconButtonTheme}"
+                                Command="{Binding ToggleFavoriteCommand}"
+                                ToolTip.Tip="{Binding FavoriteTooltip}"
+                                MinWidth="24"
+                                MinHeight="24"
+                                Padding="3"
+                                Margin="0,0,3,0"
+                                VerticalAlignment="Center">
+                          <controls:MiharuIcon Kind="Heart"
+                                               IsFilled="{Binding IsFavorited}"
+                                               IconSize="13"
+                                               Foreground="{DynamicResource Brush.Status.Favorite}" />
+                        </Button>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <!-- Primary Actions: Read Online, Save Artwork, Save Artist (NO Edit Metadata) -->
+              <WrapPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <Button Theme="{StaticResource PrimaryButtonTheme}"
+                        Command="{Binding ReadOnlineCommand}"
+                        Margin="0,0,8,8">
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <controls:MiharuIcon Kind="BookOpenText"
+                                         IsFilled="True"
+                                         IconSize="{StaticResource Icon.Size.Sm}"
+                                         VerticalAlignment="Center" />
+                    <TextBlock Text="Read Online" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Button Command="{Binding ToggleSaveArtworkCommand}"
+                        Margin="0,0,8,8">
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <controls:MiharuIcon Kind="BookmarkSimple"
+                                         IsFilled="{Binding IsArtworkSaved}"
+                                         IconSize="{StaticResource Icon.Size.Sm}"
+                                         VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding SaveArtworkLabel}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Button Command="{Binding ToggleSaveArtistCommand}"
+                        Margin="0,0,8,8">
+                  <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                    <controls:MiharuIcon Kind="UserPlus"
+                                         IsFilled="{Binding IsArtistSaved}"
+                                         IconSize="{StaticResource Icon.Size.Sm}"
+                                         VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding SaveArtistLabel}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </WrapPanel>
+            </StackPanel>
+          </Grid>
+
+          <!-- Related Artworks Section -->
+          <StackPanel IsVisible="{Binding HasArtwork}" Spacing="{StaticResource Space.3}" Margin="0,8,0,0">
+            <TextBlock Text="Related Artworks"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}" />
+
+            <TextBlock IsVisible="{Binding IsLoadingRelated}"
+                       Text="Loading related artworks..."
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Muted}" />
+
+            <ItemsControl ItemsSource="{Binding RelatedArtworks}"
+                          IsVisible="{Binding HasRelatedArtworks}"
+                          ClipToBounds="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:ResponsiveAutoFitPanel MinItemWidth="164"
+                                                   MaxItemWidth="216"
+                                                   ItemSpacing="{StaticResource Card.GridSpacing}"
+                                                   LineSpacing="{StaticResource Card.GridSpacing}"
+                                                   ClipToBounds="False" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
+                  <views:PixivArtworkCardView />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button IsVisible="{Binding CanLoadMoreRelated}"
+                    Command="{Binding LoadMoreRelatedCommand}"
+                    IsEnabled="{Binding !IsLoadingMoreRelated}"
+                    HorizontalAlignment="Center"
+                    Margin="0,6,0,0">
+              <TextBlock Text="Load More Related" />
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Panel>
+</UserControl>

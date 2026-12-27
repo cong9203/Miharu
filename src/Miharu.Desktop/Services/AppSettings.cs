@@ -1,4 +1,5 @@
 using Miharu.Core.Models;
+using Miharu.Core.Pixiv;
 using Miharu.Core.Theming;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Reader;
@@ -41,6 +42,11 @@ public sealed record AppSettings
     // Updates
     public bool AutoCheckUpdatesOnStartup { get; init; } = true;
 
+    // Pixiv — Online (future Downloads settings will live alongside this group)
+    public string PixivRefreshToken { get; init; } = string.Empty;
+    public PixivReadingQuality PixivReadingQuality { get; init; } = PixivReadingQuality.Good;
+    public int PixivPreloadNextPages { get; init; } = 2;
+
     /// <summary>
     /// Creates a fresh default <see cref="AppSettings"/> instance.
     /// </summary>
@@ -66,12 +72,22 @@ public sealed record AppSettings
             ? ReaderRamCacheLimitMb
             : 256;
 
+        PixivReadingQuality pixivQuality = Enum.IsDefined(PixivReadingQuality)
+            ? PixivReadingQuality
+            : PixivReadingQuality.Good;
+
+        int pixivPreload = PixivPreloadWindowCalculator.ClampPreloadCount(PixivPreloadNextPages);
+        string pixivToken = PixivRefreshToken?.Trim() ?? string.Empty;
+
         return this with
         {
             AccentHex = normalizedAccent,
             DefaultReadingDirection = direction,
             DefaultFitMode = fitMode,
-            ReaderRamCacheLimitMb = ramLimitMb
+            ReaderRamCacheLimitMb = ramLimitMb,
+            PixivRefreshToken = pixivToken,
+            PixivReadingQuality = pixivQuality,
+            PixivPreloadNextPages = pixivPreload
         };
     }
 }

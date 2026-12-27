@@ -53,7 +53,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         Assert.Equal("wal", journalMode, ignoreCase: true);
         Assert.Equal(1, foreignKeys);
-        Assert.Equal(3, migrationCount);
+        Assert.Equal(4, migrationCount);
     }
 
     [Fact]

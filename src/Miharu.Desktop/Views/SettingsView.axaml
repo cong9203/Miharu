@@ -732,6 +732,162 @@
               </StackPanel>
             </StackPanel>
 
+            <!-- 3. PIXIV (Online section; cleanly structured for future Downloads section) -->
+            <StackPanel IsVisible="{Binding IsPixivSelected}" Spacing="{StaticResource Space.5}">
+              <StackPanel Spacing="{StaticResource Space.3}">
+                <TextBlock Text="Online"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Muted}" />
+
+                <Border Padding="{StaticResource Padding.Card}"
+                        CornerRadius="{StaticResource Radius.Card}"
+                        Background="{DynamicResource Brush.Surface.Card}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}">
+                  <StackPanel Spacing="{StaticResource Space.4}">
+                    <!-- OAuth Refresh Token + Check Button + Live Status -->
+                    <StackPanel Spacing="{StaticResource Space.2}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="OAuth Refresh Token"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Used to authenticate with Pixiv App API and refresh access tokens automatically."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                        <Grid Grid.Column="0">
+                          <TextBox Text="{Binding PixivRefreshToken, Mode=TwoWay}"
+                                   PlaceholderText="Paste Pixiv OAuth refresh token..."
+                                   PasswordChar="{Binding PixivTokenPasswordChar}"
+                                   Padding="12,8,38,8" />
+                          <Button Theme="{StaticResource IconButtonTheme}"
+                                  Command="{Binding TogglePixivTokenRevealCommand}"
+                                  ToolTip.Tip="{Binding PixivTokenRevealTooltip}"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  MinWidth="28"
+                                  MinHeight="28"
+                                  Padding="4"
+                                  Margin="0,0,4,0">
+                            <controls:MiharuIcon Kind="{Binding PixivTokenRevealIcon}"
+                                                 IconSize="{StaticResource Icon.Size.Sm}" />
+                          </Button>
+                        </Grid>
+
+                        <Button Grid.Column="1"
+                                Theme="{StaticResource PrimaryButtonTheme}"
+                                Command="{Binding CheckPixivTokenCommand}"
+                                MinWidth="84"
+                                VerticalAlignment="Center"
+                                Content="Check" />
+                      </Grid>
+
+                      <Panel IsVisible="{Binding HasPixivAuthStatus}" Margin="2,2,0,0">
+                        <TextBlock IsVisible="{Binding IsPixivAuthNeutral}"
+                                   Text="{Binding PixivAuthStatusText}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock IsVisible="{Binding IsPixivAuthSuccess}"
+                                   Text="{Binding PixivAuthStatusText}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Status.Success}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock IsVisible="{Binding IsPixivAuthError}"
+                                   Text="{Binding PixivAuthStatusText}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Status.Danger}"
+                                   TextWrapping="Wrap" />
+                      </Panel>
+                    </StackPanel>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Reading Quality (3-Way Segmented Pill: Fast | Good | Original) -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Reading Quality"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Fast (Medium), Good (Large), or Original resolution from Pixiv."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+
+                      <Border Grid.Column="1"
+                              Background="{DynamicResource Brush.Surface.Secondary}"
+                              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                              BorderThickness="{StaticResource Border.Thin}"
+                              CornerRadius="{StaticResource Radius.Capsule}"
+                              Padding="3"
+                              VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                                  Classes.active="{Binding IsPixivFastQuality}"
+                                  Command="{Binding SelectPixivFastQualityCommand}"
+                                  Content="Fast"
+                                  ToolTip.Tip="Medium image size" />
+                          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                                  Classes.active="{Binding IsPixivGoodQuality}"
+                                  Command="{Binding SelectPixivGoodQualityCommand}"
+                                  Content="Good"
+                                  ToolTip.Tip="Large image size" />
+                          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                                  Classes.active="{Binding IsPixivOriginalQuality}"
+                                  Command="{Binding SelectPixivOriginalQualityCommand}"
+                                  Content="Original"
+                                  ToolTip.Tip="Original full-resolution image" />
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Preload Next Pages (Custom Linear Slider with Tick Marks 0..5) -->
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                          <TextBlock Text="Preload Next Pages"
+                                     FontWeight="{StaticResource Font.Weight.Medium}"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" />
+                          <TextBlock Text="Upcoming pages prefetched in memory while streaming Pixiv artworks."
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     Foreground="{DynamicResource Brush.Text.Muted}" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="{DynamicResource Brush.Chip.Background}"
+                                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                                BorderThickness="{StaticResource Border.Thin}"
+                                CornerRadius="{StaticResource Radius.Capsule}"
+                                Padding="10,4"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="{Binding PixivPreloadValueLabel}"
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                     FontFeatures="+tnum"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" />
+                        </Border>
+                      </Grid>
+
+                      <Slider Theme="{StaticResource TickSliderTheme}"
+                              Minimum="0"
+                              Maximum="5"
+                              TickFrequency="1"
+                              IsSnapToTickEnabled="True"
+                              Value="{Binding PixivPreloadNextPages, Mode=TwoWay}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+
             <!-- 5. ABOUT -->
             <StackPanel IsVisible="{Binding IsAboutSelected}" Spacing="{StaticResource Space.5}">
               <!-- App Identity & Updates -->

@@ -1,0 +1,627 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Pixiv;
+using Miharu.Desktop.DesignSystem.Theme;
+using Miharu.Desktop.Services;
+using Miharu.Infrastructure.Pixiv;
+
+namespace Miharu.Desktop.ViewModels;
+
+/// <summary>
+/// Selectable chip representing either "All Saved Artists" or an individual app-local Saved Pixiv Artist.
+/// </summary>
+public sealed partial class PixivSavedArtistChipViewModel : ObservableObject
+{
+    private readonly PixivRemoteImageLoader? _imageLoader;
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    [ObservableProperty]
+    private Bitmap? _avatarBitmap;
+
+    public PixivSavedArtistChipViewModel(
+        bool isAllArtists,
+        long artistId,
+        string name,
+        string account,
+        string? avatarUrl,
+        PixivRemoteImageLoader? imageLoader,
+        IRelayCommand selectCommand,
+        IRelayCommand? removeCommand = null,
+        IRelayCommand? openProfileCommand = null)
+    {
+        IsAllArtists = isAllArtists;
+        ArtistId = artistId;
+        Name = name;
+        Account = account;
+        AvatarUrl = avatarUrl;
+        _imageLoader = imageLoader;
+        SelectCommand = selectCommand;
+        RemoveCommand = removeCommand;
+        OpenProfileCommand = openProfileCommand;
+
+        if (!isAllArtists && !string.IsNullOrWhiteSpace(avatarUrl) && imageLoader is not null)
+        {
+            _ = LoadAvatarAsync(avatarUrl);
+        }
+    }
+
+    public bool IsAllArtists { get; }
+    public bool IsIndividualArtist => !IsAllArtists;
+    public long ArtistId { get; }
+    public string Name { get; }
+    public string Account { get; }
+    public string? AvatarUrl { get; }
+    public bool HasAvatar => AvatarBitmap is not null;
+
+    public IRelayCommand SelectCommand { get; }
+    public IRelayCommand? RemoveCommand { get; }
+    public IRelayCommand? OpenProfileCommand { get; }
+
+    partial void OnAvatarBitmapChanged(Bitmap? value) => OnPropertyChanged(nameof(HasAvatar));
+
+    private async Task LoadAvatarAsync(string url)
+    {
+        if (_imageLoader is null)
+        {
+            return;
+        }
+
+        Bitmap? bmp = await _imageLoader.LoadAsync(url).ConfigureAwait(false);
+        if (bmp is not null)
+        {
+            Dispatcher.UIThread.Post(() => AvatarBitmap = bmp);
+        }
+    }
+}
+
+/// <summary>
+/// ViewModel for Pixiv -> Saved (strictly app-local SQLite Saved Artworks &amp; Saved Artists, online browsing).
+/// Supports toggling between Saved Artworks and Saved Artists (All Saved Artists combined feed or individual artist feed).
+/// </summary>
+public sealed partial class PixivSavedViewModel : SectionViewModelBase, IDisposable
+{
+    // Safeguard #2: Cap fan-out concurrency to 3 concurrent artist requests to avoid Pixiv 429 throttling.
+    private const int MaxArtistFeedFanOutConcurrency = 3;
+
+    private readonly IPixivStorageRepository _storage;
+    private readonly IPixivApiClient _apiClient;
+    private readonly IPixivAuthService _authService;
+    private readonly PixivRemoteImageLoader _imageLoader;
+    private readonly ThemeService _themeService;
+    private readonly PixivDataSyncBus _syncBus;
+    private readonly Action<PixivArtwork?, long> _openArtwork;
+    private readonly Action<long, PixivArtistSummary?> _openArtistProfile;
+    private readonly Action _openPixivSettings;
+
+    private CancellationTokenSource? _loadCts;
+    private string? _singleArtistNextUrl;
+    private bool _hasActivated;
+    private bool _disposed;
+
+    [ObservableProperty]
+    private bool _isGlassTransparencyEnabled = true;
+
+    [ObservableProperty]
+    private bool _isShowingArtistsMode;
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private bool _isLoadingMore;
+
+    [ObservableProperty]
+    private bool _requiresAuth;
+
+    [ObservableProperty]
+    private string? _errorMessage;
+
+    [ObservableProperty]
+    private long? _selectedArtistId;
+
+    [ObservableProperty]
+    private string _selectedArtistName = "All Saved Artists";
+
+    [ObservableProperty]
+    private bool _canLoadMore;
+
+    public PixivSavedViewModel(
+        IPixivStorageRepository storage,
+        IPixivApiClient apiClient,
+        IPixivAuthService authService,
+        PixivRemoteImageLoader imageLoader,
+        ThemeService themeService,
+        PixivDataSyncBus syncBus,
+        Action<PixivArtwork?, long> openArtwork,
+        Action<long, PixivArtistSummary?> openArtistProfile,
+        Action openPixivSettings)
+        : base(NavSection.PixivSaved, "Saved", "App-local saved Pixiv artworks and artists.")
+    {
+        _storage = storage;
+        _apiClient = apiClient;
+        _authService = authService;
+        _imageLoader = imageLoader;
+        _themeService = themeService;
+        _syncBus = syncBus;
+        _openArtwork = openArtwork;
+        _openArtistProfile = openArtistProfile;
+        _openPixivSettings = openPixivSettings;
+
+        _isGlassTransparencyEnabled = themeService.IsGlassTransparencyEnabled;
+        _themeService.ThemeChanged += OnThemeChanged;
+        _syncBus.SavedArtworksChanged += OnSavedArtworksChanged;
+        _syncBus.SavedArtistsChanged += OnSavedArtistsChanged;
+        _syncBus.AuthStateChanged += OnAuthStateChanged;
+    }
+
+    public ObservableCollection<PixivArtworkCardViewModel> SavedArtworks { get; } = [];
+    public ObservableCollection<PixivSavedArtistChipViewModel> ArtistChips { get; } = [];
+    public ObservableCollection<PixivArtworkCardViewModel> ArtistFeedArtworks { get; } = [];
+
+    public bool IsShowingArtworksMode => !IsShowingArtistsMode;
+    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public bool HasSavedArtworks => SavedArtworks.Count > 0;
+    public bool HasSavedArtists => ArtistChips.Count > 1; // Index 0 is "All Saved Artists"
+    public bool HasArtistFeedArtworks => ArtistFeedArtworks.Count > 0;
+    public bool IsIndividualArtistSelected => SelectedArtistId.HasValue;
+
+    public bool ShowEmptySavedArtworks => IsShowingArtworksMode && !IsLoading && !HasSavedArtworks;
+    public bool ShowEmptySavedArtists => IsShowingArtistsMode && !IsLoading && !HasSavedArtists;
+    public bool ShowArtistFeedAuthPrompt => IsShowingArtistsMode && HasSavedArtists && RequiresAuth && !IsLoading;
+    public bool ShowArtistFeedEmpty => IsShowingArtistsMode && HasSavedArtists && !RequiresAuth && !IsLoading && !HasError && !HasArtistFeedArtworks;
+
+    public string ItemCountLabel => IsShowingArtworksMode
+        ? (SavedArtworks.Count == 1 ? "1 saved artwork" : $"{SavedArtworks.Count} saved artworks")
+        : (Math.Max(0, ArtistChips.Count - 1) == 1 ? "1 saved artist" : $"{Math.Max(0, ArtistChips.Count - 1)} saved artists");
+
+    partial void OnIsShowingArtistsModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsShowingArtworksMode));
+        OnPropertyChanged(nameof(ItemCountLabel));
+        NotifyVisibilityStates();
+        _ = RefreshAsync();
+    }
+
+    partial void OnIsLoadingChanged(bool value) => NotifyVisibilityStates();
+    partial void OnRequiresAuthChanged(bool value) => NotifyVisibilityStates();
+    partial void OnErrorMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasError));
+        NotifyVisibilityStates();
+    }
+
+    partial void OnSelectedArtistIdChanged(long? value) => OnPropertyChanged(nameof(IsIndividualArtistSelected));
+
+    public void OnActivated()
+    {
+        if (!_hasActivated)
+        {
+            _hasActivated = true;
+            _ = RefreshAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void ShowArtworks() => IsShowingArtistsMode = false;
+
+    [RelayCommand]
+    private void ShowArtists() => IsShowingArtistsMode = true;
+
+    [RelayCommand]
+    private void OpenPixivSettings() => _openPixivSettings();
+
+    [RelayCommand]
+    private void OpenSelectedArtistProfile()
+    {
+        if (SelectedArtistId is { } id)
+        {
+            PixivSavedArtistChipViewModel? chip = ArtistChips.FirstOrDefault(c => c.ArtistId == id);
+            PixivArtistSummary? summary = chip is null
+                ? null
+                : new PixivArtistSummary(chip.ArtistId, chip.Name, chip.Account, chip.AvatarUrl);
+            _openArtistProfile(id, summary);
+        }
+    }
+
+    [RelayCommand]
+    public async Task RefreshAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancellationTokenSource nextCts = new();
+        CancellationTokenSource? prev = Interlocked.Exchange(ref _loadCts, nextCts);
+        prev?.Cancel();
+        prev?.Dispose();
+        CancellationToken ct = nextCts.Token;
+
+        IsLoading = true;
+        ErrorMessage = null;
+        RequiresAuth = false;
+        CanLoadMore = false;
+        _singleArtistNextUrl = null;
+
+        try
+        {
+            if (IsShowingArtworksMode)
+            {
+                IReadOnlyList<PixivSavedArtworkRecord> records = await _storage.GetSavedArtworksAsync(ct).ConfigureAwait(true);
+                if (ct.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+
+                SavedArtworks.Clear();
+                foreach (PixivSavedArtworkRecord record in records)
+                {
+                    SavedArtworks.Add(new PixivArtworkCardViewModel(record, _imageLoader, _openArtwork, ToggleArtworkSaveAsync));
+                }
+
+                OnPropertyChanged(nameof(HasSavedArtworks));
+                OnPropertyChanged(nameof(ItemCountLabel));
+            }
+            else
+            {
+                await LoadSavedArtistsAndFeedAsync(ct).ConfigureAwait(true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded.
+        }
+        catch (PixivApiException ex)
+        {
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                RequiresAuth = ex.IsAuthenticationRequired;
+                ErrorMessage = ex.IsAuthenticationRequired ? null : ex.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("PixivSavedViewModel.RefreshAsync", ex);
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                ErrorMessage = $"Could not load saved items: {ex.Message}";
+            }
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                IsLoading = false;
+                NotifyVisibilityStates();
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task LoadMoreAsync()
+    {
+        if (_disposed || IsLoading || IsLoadingMore || !CanLoadMore || SelectedArtistId is not { } artistId || string.IsNullOrWhiteSpace(_singleArtistNextUrl))
+        {
+            return;
+        }
+
+        IsLoadingMore = true;
+        try
+        {
+            PixivArtworkPageResult page = await _apiClient.GetArtistArtworksAsync(artistId, _singleArtistNextUrl).ConfigureAwait(true);
+            IReadOnlySet<long> savedIds = await _storage.GetSavedArtworkIdsAsync().ConfigureAwait(true);
+
+            var existingIds = ArtistFeedArtworks.Select(static a => a.ArtworkId).ToHashSet();
+            foreach (PixivArtwork artwork in page.Artworks)
+            {
+                if (existingIds.Add(artwork.Id))
+                {
+                    ArtistFeedArtworks.Add(new PixivArtworkCardViewModel(
+                        artwork,
+                        savedIds.Contains(artwork.Id),
+                        _imageLoader,
+                        _openArtwork,
+                        ToggleArtworkSaveAsync));
+                }
+            }
+
+            _singleArtistNextUrl = page.NextUrl;
+            CanLoadMore = !string.IsNullOrWhiteSpace(_singleArtistNextUrl);
+            OnPropertyChanged(nameof(HasArtistFeedArtworks));
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsLoadingMore = false;
+            NotifyVisibilityStates();
+        }
+    }
+
+    private async Task LoadSavedArtistsAndFeedAsync(CancellationToken ct)
+    {
+        IReadOnlyList<PixivSavedArtistRecord> artists = await _storage.GetSavedArtistsAsync(ct).ConfigureAwait(true);
+        if (ct.IsCancellationRequested || _disposed)
+        {
+            return;
+        }
+
+        if (SelectedArtistId.HasValue && artists.All(a => a.ArtistId != SelectedArtistId.Value))
+        {
+            SelectedArtistId = null;
+            SelectedArtistName = "All Saved Artists";
+        }
+
+        ArtistChips.Clear();
+        ArtistChips.Add(new PixivSavedArtistChipViewModel(
+            isAllArtists: true,
+            artistId: 0,
+            name: "All Saved Artists",
+            account: string.Empty,
+            avatarUrl: null,
+            imageLoader: null,
+            selectCommand: new RelayCommand(() => SelectArtistFilter(null, "All Saved Artists")))
+        {
+            IsSelected = !SelectedArtistId.HasValue
+        });
+
+        foreach (PixivSavedArtistRecord artist in artists)
+        {
+            long id = artist.ArtistId;
+            string name = artist.Name;
+            string account = artist.Account;
+            string? avatar = artist.AvatarUrl;
+
+            ArtistChips.Add(new PixivSavedArtistChipViewModel(
+                isAllArtists: false,
+                artistId: id,
+                name: name,
+                account: account,
+                avatarUrl: avatar,
+                imageLoader: _imageLoader,
+                selectCommand: new RelayCommand(() => SelectArtistFilter(id, name)),
+                removeCommand: new AsyncRelayCommand(() => RemoveSavedArtistAsync(id)),
+                openProfileCommand: new RelayCommand(() => _openArtistProfile(id, new PixivArtistSummary(id, name, account, avatar))))
+            {
+                IsSelected = SelectedArtistId == id
+            });
+        }
+
+        OnPropertyChanged(nameof(HasSavedArtists));
+        OnPropertyChanged(nameof(ItemCountLabel));
+
+        ArtistFeedArtworks.Clear();
+        OnPropertyChanged(nameof(HasArtistFeedArtworks));
+
+        if (artists.Count == 0)
+        {
+            return;
+        }
+
+        if (!_authService.HasRefreshToken)
+        {
+            RequiresAuth = true;
+            return;
+        }
+
+        IReadOnlySet<long> savedArtworkIds = await _storage.GetSavedArtworkIdsAsync(ct).ConfigureAwait(true);
+
+        if (SelectedArtistId is { } targetId)
+        {
+            PixivArtworkPageResult page = await _apiClient.GetArtistArtworksAsync(targetId, cancellationToken: ct).ConfigureAwait(true);
+            if (ct.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            foreach (PixivArtwork artwork in page.Artworks)
+            {
+                ArtistFeedArtworks.Add(new PixivArtworkCardViewModel(
+                    artwork,
+                    savedArtworkIds.Contains(artwork.Id),
+                    _imageLoader,
+                    _openArtwork,
+                    ToggleArtworkSaveAsync));
+            }
+
+            _singleArtistNextUrl = page.NextUrl;
+            CanLoadMore = !string.IsNullOrWhiteSpace(_singleArtistNextUrl);
+        }
+        else
+        {
+            // Combined feed across all saved artists with bounded concurrency (max 3) to avoid Pixiv 429 throttling.
+            using var gate = new SemaphoreSlim(MaxArtistFeedFanOutConcurrency, MaxArtistFeedFanOutConcurrency);
+            var combined = new List<PixivArtwork>();
+            PixivApiException? authFailure = null;
+            int failures = 0;
+
+            Task[] tasks = artists.Select(artist => Task.Run(async () =>
+            {
+                await gate.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    PixivArtworkPageResult page = await _apiClient
+                        .GetArtistArtworksAsync(artist.ArtistId, cancellationToken: ct)
+                        .ConfigureAwait(false);
+
+                    lock (combined)
+                    {
+                        combined.AddRange(page.Artworks);
+                    }
+                }
+                catch (PixivApiException ex) when (ex.IsAuthenticationRequired)
+                {
+                    Interlocked.CompareExchange(ref authFailure, ex, null);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch
+                {
+                    Interlocked.Increment(ref failures);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }, ct)).ToArray();
+
+            await Task.WhenAll(tasks).ConfigureAwait(true);
+            if (ct.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            if (authFailure is not null && combined.Count == 0)
+            {
+                RequiresAuth = true;
+                return;
+            }
+
+            List<PixivArtwork> merged = combined
+                .GroupBy(static a => a.Id)
+                .Select(static g => g.First())
+                .OrderByDescending(static a => a.CreatedAtUtc)
+                .ThenByDescending(static a => a.Id)
+                .ToList();
+
+            foreach (PixivArtwork artwork in merged)
+            {
+                ArtistFeedArtworks.Add(new PixivArtworkCardViewModel(
+                    artwork,
+                    savedArtworkIds.Contains(artwork.Id),
+                    _imageLoader,
+                    _openArtwork,
+                    ToggleArtworkSaveAsync));
+            }
+
+            if (merged.Count == 0 && failures > 0)
+            {
+                ErrorMessage = "Could not load online artworks from saved artists right now.";
+            }
+        }
+
+        OnPropertyChanged(nameof(HasArtistFeedArtworks));
+    }
+
+    private void SelectArtistFilter(long? artistId, string name)
+    {
+        if (SelectedArtistId == artistId)
+        {
+            return;
+        }
+
+        SelectedArtistId = artistId;
+        SelectedArtistName = name;
+        foreach (PixivSavedArtistChipViewModel chip in ArtistChips)
+        {
+            chip.IsSelected = artistId.HasValue ? chip.ArtistId == artistId.Value : chip.IsAllArtists;
+        }
+
+        _ = RefreshAsync();
+    }
+
+    private async Task RemoveSavedArtistAsync(long artistId)
+    {
+        await _storage.RemoveSavedArtistAsync(artistId).ConfigureAwait(true);
+        _syncBus.NotifySavedArtistsChanged();
+    }
+
+    private async Task ToggleArtworkSaveAsync(PixivArtworkCardViewModel card)
+    {
+        if (card.IsSaved)
+        {
+            await _storage.RemoveSavedArtworkAsync(card.ArtworkId).ConfigureAwait(true);
+            card.IsSaved = false;
+        }
+        else
+        {
+            await _storage.SaveArtworkAsync(card.ToSavedRecord()).ConfigureAwait(true);
+            card.IsSaved = true;
+        }
+
+        _syncBus.NotifySavedArtworksChanged();
+    }
+
+    private void NotifyVisibilityStates()
+    {
+        OnPropertyChanged(nameof(ShowEmptySavedArtworks));
+        OnPropertyChanged(nameof(ShowEmptySavedArtists));
+        OnPropertyChanged(nameof(ShowArtistFeedAuthPrompt));
+        OnPropertyChanged(nameof(ShowArtistFeedEmpty));
+    }
+
+    private void OnSavedArtworksChanged(object? sender, EventArgs e)
+    {
+        if (_hasActivated)
+        {
+            Dispatcher.UIThread.Post(() => _ = SyncSavedArtworkBadgesOrReloadAsync());
+        }
+    }
+
+    private async Task SyncSavedArtworkBadgesOrReloadAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (IsShowingArtworksMode)
+        {
+            await RefreshAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            IReadOnlySet<long> savedIds = await _storage.GetSavedArtworkIdsAsync().ConfigureAwait(true);
+            foreach (PixivArtworkCardViewModel card in ArtistFeedArtworks)
+            {
+                card.IsSaved = savedIds.Contains(card.ArtworkId);
+            }
+        }
+    }
+
+    private void OnSavedArtistsChanged(object? sender, EventArgs e)
+    {
+        if (_hasActivated && IsShowingArtistsMode)
+        {
+            Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        }
+    }
+
+    private void OnAuthStateChanged(object? sender, EventArgs e)
+    {
+        if (_hasActivated && IsShowingArtistsMode)
+        {
+            Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        }
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() => IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled);
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _themeService.ThemeChanged -= OnThemeChanged;
+        _syncBus.SavedArtworksChanged -= OnSavedArtworksChanged;
+        _syncBus.SavedArtistsChanged -= OnSavedArtistsChanged;
+        _syncBus.AuthStateChanged -= OnAuthStateChanged;
+
+        CancellationTokenSource? cts = Interlocked.Exchange(ref _loadCts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+}

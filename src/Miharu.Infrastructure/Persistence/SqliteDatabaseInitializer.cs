@@ -100,7 +100,40 @@ public sealed class SqliteDatabaseInitializer
             Version: 3,
             Name: "v003_MetadataOverhaul",
             Sql: string.Empty,
-            CustomApplyAsync: ApplyMetadataOverhaulMigrationAsync)
+            CustomApplyAsync: ApplyMetadataOverhaulMigrationAsync),
+        new(
+            Version: 4,
+            Name: "v004_PixivOnlineStorage",
+            Sql: """
+                CREATE TABLE IF NOT EXISTS PixivSavedArtworks (
+                    ArtworkId INTEGER PRIMARY KEY,
+                    Title TEXT NOT NULL,
+                    ArtistId INTEGER NOT NULL,
+                    ArtistName TEXT NOT NULL,
+                    ThumbnailUrl TEXT NOT NULL,
+                    PageCount INTEGER NOT NULL,
+                    XRestrict INTEGER NOT NULL DEFAULT 0,
+                    SavedAtUtc TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS PixivSavedArtists (
+                    ArtistId INTEGER PRIMARY KEY,
+                    Name TEXT NOT NULL,
+                    Account TEXT NOT NULL,
+                    AvatarUrl TEXT NULL,
+                    SavedAtUtc TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS PixivFavoriteTags (
+                    TagName TEXT PRIMARY KEY COLLATE NOCASE,
+                    TranslatedName TEXT NULL,
+                    AddedAtUtc TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS IX_PixivSavedArtworks_SavedAtUtc ON PixivSavedArtworks(SavedAtUtc DESC);
+                CREATE INDEX IF NOT EXISTS IX_PixivSavedArtists_SavedAtUtc ON PixivSavedArtists(SavedAtUtc DESC);
+                CREATE INDEX IF NOT EXISTS IX_PixivFavoriteTags_AddedAtUtc ON PixivFavoriteTags(AddedAtUtc DESC);
+                """)
     ];
 
     public SqliteDatabaseInitializer(SqliteConnectionFactory connectionFactory)

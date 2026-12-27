@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Models;
+using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Reader;
@@ -24,6 +25,7 @@ public enum SettingsCategory
 {
     General,
     LibraryAndReader,
+    Pixiv,
     StorageAndBackup,
     KeyboardShortcuts,
     About
@@ -115,7 +117,10 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private readonly AsyncCoverImageLoader _coverLoader;
     private readonly IFolderPickerService _folderPicker;
     private readonly AppUpdateService _updateService;
+    private readonly IPixivAuthService _pixivAuthService;
+    private readonly PixivDataSyncBus _pixivSyncBus;
 
+    private CancellationTokenSource? _pixivCheckCts;
     private bool _isSyncing;
     private bool _disposed;
     private Func<Task>? _pendingConfirmationAction;
@@ -206,6 +211,31 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private string _updateStatusText = string.Empty;
 
+    // Pixiv — Online (future Downloads settings will sit cleanly alongside this group)
+    [ObservableProperty]
+    private string _pixivRefreshToken = string.Empty;
+
+    [ObservableProperty]
+    private bool _isPixivTokenRevealed;
+
+    [ObservableProperty]
+    private bool _isCheckingPixivToken;
+
+    [ObservableProperty]
+    private string _pixivAuthStatusText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isPixivAuthSuccess;
+
+    [ObservableProperty]
+    private bool _isPixivAuthError;
+
+    [ObservableProperty]
+    private PixivReadingQuality _pixivReadingQuality = PixivReadingQuality.Good;
+
+    [ObservableProperty]
+    private double _pixivPreloadNextPages = 2.0;
+
     // In-view Confirmation Overlay
     [ObservableProperty]
     private bool _isConfirmationOpen;
@@ -227,11 +257,13 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         LibraryOrchestrator orchestrator,
         AsyncCoverImageLoader coverLoader,
         IFolderPickerService folderPicker,
-        AppUpdateService updateService)
+        AppUpdateService updateService,
+        IPixivAuthService pixivAuthService,
+        PixivDataSyncBus pixivSyncBus)
         : base(
             NavSection.Settings,
             "Settings",
-            "Customize appearance, library, reader, and storage.")
+            "Customize appearance, library, reader, Pixiv, and storage.")
     {
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
@@ -241,6 +273,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         ArgumentNullException.ThrowIfNull(coverLoader);
         ArgumentNullException.ThrowIfNull(folderPicker);
         ArgumentNullException.ThrowIfNull(updateService);
+        ArgumentNullException.ThrowIfNull(pixivAuthService);
+        ArgumentNullException.ThrowIfNull(pixivSyncBus);
 
         _settingsService = settingsService;
         _themeService = themeService;
@@ -250,6 +284,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _coverLoader = coverLoader;
         _folderPicker = folderPicker;
         _updateService = updateService;
+        _pixivAuthService = pixivAuthService;
+        _pixivSyncBus = pixivSyncBus;
 
         AppVersionLabel = updateService.CurrentVersionLabel;
         StorageModeLabel = databasePathProvider.Mode.ToString();
@@ -261,6 +297,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         [
             new SettingsCategoryItemViewModel(SettingsCategory.General, "General", MiharuIconKind.SlidersHorizontal, new RelayCommand(() => SelectCategory(SettingsCategory.General))) { IsSelected = true },
             new SettingsCategoryItemViewModel(SettingsCategory.LibraryAndReader, "Library & Reader", MiharuIconKind.BookOpenText, new RelayCommand(() => SelectCategory(SettingsCategory.LibraryAndReader))),
+            new SettingsCategoryItemViewModel(SettingsCategory.Pixiv, "Pixiv", MiharuIconKind.Palette, new RelayCommand(() => SelectCategory(SettingsCategory.Pixiv))),
             new SettingsCategoryItemViewModel(SettingsCategory.StorageAndBackup, "Storage & Backup", MiharuIconKind.Folder, new RelayCommand(() => SelectCategory(SettingsCategory.StorageAndBackup))),
             new SettingsCategoryItemViewModel(SettingsCategory.KeyboardShortcuts, "Keyboard Shortcuts", MiharuIconKind.List, new RelayCommand(() => SelectCategory(SettingsCategory.KeyboardShortcuts))),
             new SettingsCategoryItemViewModel(SettingsCategory.About, "About", MiharuIconKind.Sparkle, new RelayCommand(() => SelectCategory(SettingsCategory.About)))
@@ -387,6 +424,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     public bool IsGeneralSelected => SelectedCategory == SettingsCategory.General;
     public bool IsLibraryAndReaderSelected => SelectedCategory == SettingsCategory.LibraryAndReader;
+    public bool IsPixivSelected => SelectedCategory == SettingsCategory.Pixiv;
     public bool IsStorageAndBackupSelected => SelectedCategory == SettingsCategory.StorageAndBackup;
     public bool IsKeyboardShortcutsSelected => SelectedCategory == SettingsCategory.KeyboardShortcuts;
     public bool IsAboutSelected => SelectedCategory == SettingsCategory.About;
@@ -394,11 +432,34 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public string SelectedCategoryTitle => SelectedCategory switch
     {
         SettingsCategory.LibraryAndReader => "Library & Reader",
+        SettingsCategory.Pixiv => "Pixiv",
         SettingsCategory.StorageAndBackup => "Storage & Backup",
         SettingsCategory.KeyboardShortcuts => "Keyboard Shortcuts",
         SettingsCategory.About => "About",
         _ => "General"
     };
+
+    public bool HasPixivAuthStatus => !string.IsNullOrWhiteSpace(PixivAuthStatusText);
+    public bool IsPixivAuthNeutral => HasPixivAuthStatus && !IsPixivAuthSuccess && !IsPixivAuthError;
+    public char PixivTokenPasswordChar => IsPixivTokenRevealed ? '\0' : '•';
+    public MiharuIconKind PixivTokenRevealIcon => IsPixivTokenRevealed ? MiharuIconKind.EyeSlash : MiharuIconKind.Eye;
+    public string PixivTokenRevealTooltip => IsPixivTokenRevealed ? "Hide token" : "Show token";
+    public bool IsPixivFastQuality => PixivReadingQuality == PixivReadingQuality.Fast;
+    public bool IsPixivGoodQuality => PixivReadingQuality == PixivReadingQuality.Good;
+    public bool IsPixivOriginalQuality => PixivReadingQuality == PixivReadingQuality.Original;
+    public string PixivPreloadValueLabel
+    {
+        get
+        {
+            int count = PixivPreloadWindowCalculator.ClampPreloadCount((int)Math.Round(PixivPreloadNextPages));
+            return count switch
+            {
+                0 => "Off",
+                1 => "1 page",
+                _ => $"{count} pages"
+            };
+        }
+    }
 
     public bool HasNoLibraryRoots => !HasLibraryRoots;
     public bool HasStorageStatus => !string.IsNullOrWhiteSpace(StorageStatusText);
@@ -413,6 +474,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
         OnPropertyChanged(nameof(IsGeneralSelected));
         OnPropertyChanged(nameof(IsLibraryAndReaderSelected));
+        OnPropertyChanged(nameof(IsPixivSelected));
         OnPropertyChanged(nameof(IsStorageAndBackupSelected));
         OnPropertyChanged(nameof(IsKeyboardShortcutsSelected));
         OnPropertyChanged(nameof(IsAboutSelected));
@@ -625,6 +687,166 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
 
         _settingsService.Update(s => s with { AutoCheckUpdatesOnStartup = value });
+    }
+
+    partial void OnPixivRefreshTokenChanged(string value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        string normalized = value?.Trim() ?? string.Empty;
+        _pixivAuthService.ConfigureRefreshToken(normalized);
+        _settingsService.Update(s => s with { PixivRefreshToken = normalized });
+        _pixivSyncBus.NotifyAuthStateChanged();
+
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            IsPixivAuthSuccess = false;
+            IsPixivAuthError = false;
+            PixivAuthStatusText = string.Empty;
+        }
+    }
+
+    partial void OnIsPixivTokenRevealedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PixivTokenPasswordChar));
+        OnPropertyChanged(nameof(PixivTokenRevealIcon));
+        OnPropertyChanged(nameof(PixivTokenRevealTooltip));
+    }
+
+    partial void OnIsCheckingPixivTokenChanged(bool value) => CheckPixivTokenCommand.NotifyCanExecuteChanged();
+
+    partial void OnPixivAuthStatusTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasPixivAuthStatus));
+        OnPropertyChanged(nameof(IsPixivAuthNeutral));
+    }
+
+    partial void OnIsPixivAuthSuccessChanged(bool value) => OnPropertyChanged(nameof(IsPixivAuthNeutral));
+
+    partial void OnIsPixivAuthErrorChanged(bool value) => OnPropertyChanged(nameof(IsPixivAuthNeutral));
+
+    partial void OnPixivReadingQualityChanged(PixivReadingQuality value)
+    {
+        OnPropertyChanged(nameof(IsPixivFastQuality));
+        OnPropertyChanged(nameof(IsPixivGoodQuality));
+        OnPropertyChanged(nameof(IsPixivOriginalQuality));
+
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { PixivReadingQuality = value });
+    }
+
+    partial void OnPixivPreloadNextPagesChanged(double value)
+    {
+        int clamped = PixivPreloadWindowCalculator.ClampPreloadCount((int)Math.Round(value));
+        if (Math.Abs(value - clamped) > 0.001)
+        {
+            PixivPreloadNextPages = clamped;
+            return;
+        }
+
+        OnPropertyChanged(nameof(PixivPreloadValueLabel));
+
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { PixivPreloadNextPages = clamped });
+    }
+
+    [RelayCommand]
+    private void TogglePixivTokenReveal() => IsPixivTokenRevealed = !IsPixivTokenRevealed;
+
+    [RelayCommand]
+    private void SelectPixivFastQuality() => PixivReadingQuality = PixivReadingQuality.Fast;
+
+    [RelayCommand]
+    private void SelectPixivGoodQuality() => PixivReadingQuality = PixivReadingQuality.Good;
+
+    [RelayCommand]
+    private void SelectPixivOriginalQuality() => PixivReadingQuality = PixivReadingQuality.Original;
+
+    [RelayCommand(CanExecute = nameof(CanCheckPixivToken))]
+    private async Task CheckPixivTokenAsync()
+    {
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _pixivCheckCts, new CancellationTokenSource());
+        previous?.Cancel();
+        previous?.Dispose();
+
+        CancellationToken ct = _pixivCheckCts?.Token ?? CancellationToken.None;
+        string token = PixivRefreshToken?.Trim() ?? string.Empty;
+
+        IsCheckingPixivToken = true;
+        IsPixivAuthSuccess = false;
+        IsPixivAuthError = false;
+        PixivAuthStatusText = "Checking...";
+
+        try
+        {
+            PixivAuthValidationResult result = await _pixivAuthService
+                .ValidateRefreshTokenAsync(token, ct)
+                .ConfigureAwait(true);
+
+            if (ct.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            if (result.IsValid)
+            {
+                string finalToken = result.UpdatedRefreshToken ?? token;
+                if (!string.Equals(finalToken, _settingsService.Current.PixivRefreshToken, StringComparison.Ordinal))
+                {
+                    _settingsService.Update(s => s with { PixivRefreshToken = finalToken });
+                }
+
+                IsPixivAuthSuccess = true;
+                IsPixivAuthError = false;
+                PixivAuthStatusText = $"Logged in as {result.UserName ?? "Pixiv User"}";
+                _pixivSyncBus.NotifyAuthStateChanged();
+            }
+            else
+            {
+                IsPixivAuthSuccess = false;
+                IsPixivAuthError = true;
+                PixivAuthStatusText = result.ErrorMessage ?? "Invalid or expired refresh token.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer validation or close.
+        }
+        catch (Exception)
+        {
+            if (!_disposed)
+            {
+                IsPixivAuthSuccess = false;
+                IsPixivAuthError = true;
+                PixivAuthStatusText = "Could not verify Pixiv token.";
+            }
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                IsCheckingPixivToken = false;
+            }
+        }
+    }
+
+    private bool CanCheckPixivToken() => !IsCheckingPixivToken;
+
+    public void OpenCategory(SettingsCategory category)
+    {
+        SelectedCategory = category;
+        OnActivated();
     }
 
     public void OnActivated()
@@ -890,6 +1112,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
 
         _disposed = true;
+        CancellationTokenSource? pixivCts = Interlocked.Exchange(ref _pixivCheckCts, null);
+        pixivCts?.Cancel();
+        pixivCts?.Dispose();
         _themeService.ThemeChanged -= OnThemeChanged;
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _orchestrator.ScanStateChanged -= OnScanStateChanged;
@@ -997,6 +1222,16 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
             SelectedRamCacheLimit = FindOption(RamCacheLimitOptions, s.ReaderRamCacheLimitMb);
             AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
+
+            PixivRefreshToken = s.PixivRefreshToken;
+            PixivReadingQuality = s.PixivReadingQuality;
+            PixivPreloadNextPages = s.PixivPreloadNextPages;
+            if (!string.IsNullOrWhiteSpace(_pixivAuthService.CurrentUserName) && !string.IsNullOrWhiteSpace(s.PixivRefreshToken))
+            {
+                IsPixivAuthSuccess = true;
+                IsPixivAuthError = false;
+                PixivAuthStatusText = $"Logged in as {_pixivAuthService.CurrentUserName}";
+            }
         }
         finally
         {

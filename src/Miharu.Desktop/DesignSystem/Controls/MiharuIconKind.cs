@@ -40,5 +40,17 @@ public enum MiharuIconKind
     SkipBack,
     SkipForward,
     ArrowsDownUp,
-    PencilSimple
+    PencilSimple,
+    Palette,
+    BookmarkSimple,
+    Users,
+    Tag,
+    ChartBar,
+    CaretDown,
+    UserPlus,
+    UserCheck,
+    Eye,
+    EyeSlash,
+    Images,
+    Plus
 }

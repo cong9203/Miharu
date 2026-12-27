@@ -1,0 +1,204 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:views="using:Miharu.Desktop.Views"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.PixivRankingsView"
+             x:DataType="vm:PixivRankingsViewModel">
+  <Panel>
+    <ScrollViewer x:Name="PART_ScrollViewer"
+                  HorizontalScrollBarVisibility="Disabled"
+                  ScrollChanged="OnGridScrollChanged">
+      <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+        <Border IsVisible="{Binding HasError}"
+                Padding="{StaticResource Padding.Card}"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Status.Danger}"
+                BorderThickness="{StaticResource Border.Thin}">
+          <TextBlock Text="{Binding ErrorMessage}"
+                     Foreground="{DynamicResource Brush.Status.Danger}"
+                     TextWrapping="Wrap" />
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Artworks}"
+                      IsVisible="{Binding HasArtworks}"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
+                                               MaxItemWidth="216"
+                                               ItemSpacing="{StaticResource Card.GridSpacing}"
+                                               LineSpacing="{StaticResource Card.GridSpacing}"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
+              <views:PixivArtworkCardView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button IsVisible="{Binding CanLoadMore}"
+                Command="{Binding LoadMoreCommand}"
+                IsEnabled="{Binding !IsLoadingMore}"
+                HorizontalAlignment="Center"
+                Margin="0,8,0,0">
+          <TextBlock Text="Load More" />
+        </Button>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Empty / Auth / Loading States -->
+    <Panel Margin="24,64,24,24">
+      <Border IsVisible="{Binding RequiresAuth}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              BoxShadow="{DynamicResource Shadow.Card}"
+              MaxWidth="440"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+          <controls:MiharuIcon Kind="ChartBar"
+                               IconSize="{StaticResource Icon.Size.Hero}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center" />
+          <TextBlock Text="Connect your Pixiv account"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="Paste your Pixiv OAuth Refresh Token in Settings to browse Daily, Weekly, and Monthly rankings."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+          <Button Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding OpenPixivSettingsCommand}"
+                  Content="Open Pixiv Settings"
+                  HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <Border IsVisible="{Binding ShowEmptyState}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              BoxShadow="{DynamicResource Shadow.Card}"
+              MaxWidth="420"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+          <controls:MiharuIcon Kind="ChartBar"
+                               IconSize="{StaticResource Icon.Size.Hero}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center" />
+          <TextBlock Text="No ranking entries"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="Try switching period or refreshing rankings."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <Border IsVisible="{Binding IsLoading}"
+              Padding="16,10"
+              CornerRadius="{StaticResource Radius.Capsule}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <TextBlock Text="Loading rankings..."
+                   FontSize="{StaticResource Font.Size.Body}"
+                   Foreground="{DynamicResource Brush.Text.Secondary}" />
+      </Border>
+    </Panel>
+
+    <controls:HeaderBlurBackdrop x:Name="PART_HeaderBlur"
+                                 Height="58"
+                                 BlurRadius="20"
+                                 VerticalAlignment="Top"
+                                 Margin="0,0,12,0"
+                                 TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"
+                                 FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
+                                 IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+    <Border VerticalAlignment="Top" Height="58" Padding="18,0" Background="Transparent">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space.3}" VerticalAlignment="Center">
+          <TextBlock Text="Rankings"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     VerticalAlignment="Center" />
+
+          <!-- All-age / R-18 Filter -->
+          <Border Background="{DynamicResource Brush.Surface.Secondary}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="3"
+                  VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsAllAgeSelected}"
+                      Command="{Binding SelectAllAgeCommand}"
+                      Content="All-age" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsR18Selected}"
+                      Command="{Binding SelectR18Command}"
+                      Content="R-18" />
+            </StackPanel>
+          </Border>
+
+          <!-- Period Selector: Daily / Weekly / Monthly -->
+          <Border Background="{DynamicResource Brush.Surface.Secondary}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="3"
+                  VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsDailySelected}"
+                      Command="{Binding SelectDailyCommand}"
+                      Content="Daily" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsWeeklySelected}"
+                      Command="{Binding SelectWeeklyCommand}"
+                      Content="Weekly" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsMonthlySelected}"
+                      IsEnabled="{Binding IsMonthlyEnabled}"
+                      Command="{Binding SelectMonthlyCommand}"
+                      ToolTip.Tip="{Binding MonthlyTooltip}"
+                      Content="Monthly" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <Button Grid.Column="1"
+                Theme="{StaticResource IconButtonTheme}"
+                Command="{Binding RefreshCommand}"
+                ToolTip.Tip="Refresh rankings"
+                MinWidth="34"
+                MinHeight="34"
+                VerticalAlignment="Center">
+          <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Md}" />
+        </Button>
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

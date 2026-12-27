@@ -1,10 +1,12 @@
 using Miharu.Core.Abstractions;
+using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.ViewModels;
 using Miharu.Infrastructure.Archives;
 using Miharu.Infrastructure.Imaging;
 using Miharu.Infrastructure.Metadata;
 using Miharu.Infrastructure.Persistence;
+using Miharu.Infrastructure.Pixiv;
 using Miharu.Infrastructure.Scanning;
 
 namespace Miharu.Desktop.Services;
@@ -54,6 +56,16 @@ public sealed class AppServices : IDisposable
             CoverSyncService,
             DatabaseBackupService);
 
+        // Strictly decoupled Online Pixiv subsystem (separate SQLite tables, HTTP clients, and in-memory image cache)
+        PixivStorageRepository = new SqlitePixivStorageRepository(ConnectionFactory);
+        PixivDataSyncBus = new PixivDataSyncBus();
+        PixivAuthService = new PixivAuthService(
+            onRefreshTokenRotated: rotatedToken => SettingsService.Update(s => s with { PixivRefreshToken = rotatedToken }));
+        PixivAuthService.ConfigureRefreshToken(initialSettings.PixivRefreshToken);
+        PixivApiClient = new PixivApiClient(PixivAuthService);
+        PixivImageClient = new PixivImageClient();
+        PixivRemoteImageLoader = new PixivRemoteImageLoader(PixivImageClient, DominantColorExtractor);
+
         SettingsViewModel = new SettingsViewModel(
             SettingsService,
             ThemeService,
@@ -62,7 +74,9 @@ public sealed class AppServices : IDisposable
             LibraryOrchestrator,
             CoverImageLoader,
             FolderPickerService,
-            UpdateService);
+            UpdateService,
+            PixivAuthService,
+            PixivDataSyncBus);
 
         MainWindowViewModel = new MainWindowViewModel(
             SettingsService,
@@ -73,7 +87,13 @@ public sealed class AppServices : IDisposable
             MangaSource,
             PageDecoder,
             UpdateService,
-            SettingsViewModel);
+            SettingsViewModel,
+            PixivStorageRepository,
+            PixivAuthService,
+            PixivApiClient,
+            PixivImageClient,
+            PixivRemoteImageLoader,
+            PixivDataSyncBus);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }
@@ -99,6 +119,12 @@ public sealed class AppServices : IDisposable
     public AsyncCoverImageLoader CoverImageLoader { get; }
     public AppUpdateService UpdateService { get; }
     public LibraryOrchestrator LibraryOrchestrator { get; }
+    public IPixivStorageRepository PixivStorageRepository { get; }
+    public PixivDataSyncBus PixivDataSyncBus { get; }
+    public PixivAuthService PixivAuthService { get; }
+    public PixivApiClient PixivApiClient { get; }
+    public PixivImageClient PixivImageClient { get; }
+    public PixivRemoteImageLoader PixivRemoteImageLoader { get; }
     public SettingsViewModel SettingsViewModel { get; }
     public MainWindowViewModel MainWindowViewModel { get; }
 
@@ -113,6 +139,10 @@ public sealed class AppServices : IDisposable
         MainWindowViewModel.Dispose();
         SettingsViewModel.Dispose();
         LibraryOrchestrator.Dispose();
+        PixivRemoteImageLoader.Dispose();
+        PixivImageClient.Dispose();
+        PixivApiClient.Dispose();
+        PixivAuthService.Dispose();
         CoverImageLoader.Dispose();
         SettingsService.Dispose();
     }

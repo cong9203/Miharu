@@ -1,0 +1,255 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:views="using:Miharu.Desktop.Views"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.PixivSearchView"
+             x:DataType="vm:PixivSearchViewModel">
+  <Panel>
+    <ScrollViewer x:Name="PART_ScrollViewer"
+                  HorizontalScrollBarVisibility="Disabled"
+                  ScrollChanged="OnGridScrollChanged">
+      <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+        <Border IsVisible="{Binding HasError}"
+                Padding="{StaticResource Padding.Card}"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Status.Danger}"
+                BorderThickness="{StaticResource Border.Thin}">
+          <TextBlock Text="{Binding ErrorMessage}"
+                     Foreground="{DynamicResource Brush.Status.Danger}"
+                     TextWrapping="Wrap" />
+        </Border>
+
+        <!-- Artwork Search Results -->
+        <ItemsControl ItemsSource="{Binding Artworks}"
+                      IsVisible="{Binding IsArtworkSearch}"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
+                                               MaxItemWidth="216"
+                                               ItemSpacing="{StaticResource Card.GridSpacing}"
+                                               LineSpacing="{StaticResource Card.GridSpacing}"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
+              <views:PixivArtworkCardView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Artist Search Results -->
+        <ItemsControl ItemsSource="{Binding Artists}"
+                      IsVisible="{Binding IsArtistSearch}"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel MinItemWidth="260"
+                                               MaxItemWidth="360"
+                                               ItemSpacing="{StaticResource Card.GridSpacing}"
+                                               LineSpacing="{StaticResource Card.GridSpacing}"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PixivArtistCardViewModel">
+              <Border Padding="14"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      Background="{DynamicResource Brush.Surface.Card}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      BoxShadow="{DynamicResource Shadow.Card}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                  <Button Grid.Column="0"
+                          Theme="{StaticResource MangaCardButtonTheme}"
+                          Command="{Binding OpenCommand}"
+                          VerticalAlignment="Center">
+                    <Border Width="48"
+                            Height="48"
+                            CornerRadius="{StaticResource Radius.Capsule}"
+                            Background="{DynamicResource Brush.Card.Placeholder}"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                            BorderThickness="{StaticResource Border.Thin}"
+                            ClipToBounds="True">
+                      <Panel>
+                        <controls:MiharuIcon Kind="Users"
+                                             IconSize="{StaticResource Icon.Size.Md}"
+                                             Foreground="{DynamicResource Brush.Text.Muted}"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             IsVisible="{Binding !HasAvatar}" />
+                        <Image Source="{Binding AvatarBitmap}"
+                               Stretch="UniformToFill"
+                               IsVisible="{Binding HasAvatar}" />
+                      </Panel>
+                    </Border>
+                  </Button>
+
+                  <Button Grid.Column="1"
+                          Theme="{StaticResource MangaCardButtonTheme}"
+                          Command="{Binding OpenCommand}"
+                          VerticalAlignment="Center"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Left">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Name}"
+                                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                 Foreground="{DynamicResource Brush.Text.Primary}"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding AccountHandle}"
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Grid.Column="2"
+                          Command="{Binding ToggleSaveCommand}"
+                          Padding="{StaticResource Padding.ButtonCompact}"
+                          VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SaveLabel}" FontSize="{StaticResource Font.Size.Caption}" />
+                  </Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button IsVisible="{Binding CanLoadMore}"
+                Command="{Binding LoadMoreCommand}"
+                IsEnabled="{Binding !IsLoadingMore}"
+                HorizontalAlignment="Center"
+                Margin="0,8,0,0">
+          <TextBlock Text="Load More" />
+        </Button>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Auth / Empty / Loading Overlays -->
+    <Panel Margin="24,64,24,24">
+      <Border IsVisible="{Binding RequiresAuth}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              MaxWidth="440"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+          <TextBlock Text="Connect your Pixiv account"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="Add your Pixiv OAuth Refresh Token in Settings to search artworks and artists on Pixiv."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+          <Button Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding OpenPixivSettingsCommand}"
+                  Content="Open Pixiv Settings"
+                  HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <Border IsVisible="{Binding ShowEmptyState}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              MaxWidth="420"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.2}" HorizontalAlignment="Center">
+          <controls:MiharuIcon Kind="MagnifyingGlass"
+                               IconSize="{StaticResource Icon.Size.Hero}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center" />
+          <TextBlock Text="No search results"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="Try another tag, artist, title, or switch All-age / R-18."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <Border IsVisible="{Binding IsLoading}"
+              Padding="16,10"
+              CornerRadius="{StaticResource Radius.Capsule}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <TextBlock Text="Searching Pixiv..."
+                   FontSize="{StaticResource Font.Size.Body}"
+                   Foreground="{DynamicResource Brush.Text.Secondary}" />
+      </Border>
+    </Panel>
+
+    <controls:HeaderBlurBackdrop x:Name="PART_HeaderBlur"
+                                 Height="58"
+                                 BlurRadius="20"
+                                 VerticalAlignment="Top"
+                                 Margin="0,0,12,0"
+                                 TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"
+                                 FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
+                                 IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+    <Border VerticalAlignment="Top" Height="58" Padding="18,0" Background="Transparent">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
+          <TextBlock Text="{Binding HeaderTitle}"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+          <Border Background="{DynamicResource Brush.Chip.Background}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="8,2"
+                  VerticalAlignment="Center">
+            <TextBlock Text="{Binding ScopeBadgeLabel}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </Border>
+        </StackPanel>
+
+        <!-- All-age / R-18 Filter (visible for Artwork searches) -->
+        <Border Grid.Column="1"
+                IsVisible="{Binding IsArtworkSearch}"
+                Background="{DynamicResource Brush.Surface.Secondary}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                BorderThickness="{StaticResource Border.Thin}"
+                CornerRadius="{StaticResource Radius.Capsule}"
+                Padding="3"
+                VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                    Classes.active="{Binding IsAllAgeSelected}"
+                    Command="{Binding SelectAllAgeCommand}"
+                    Content="All-age" />
+            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                    Classes.active="{Binding IsR18Selected}"
+                    Command="{Binding SelectR18Command}"
+                    Content="R-18" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

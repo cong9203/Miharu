@@ -127,6 +127,83 @@
     </Setter>
   </ControlTheme>
 
+  <!-- Oval Pill Thumb for Custom Linear Slider with Tick Marks -->
+  <ControlTheme x:Key="TickSliderThumbTheme" TargetType="Thumb">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Toggle.Thumb}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="11"
+                BoxShadow="{DynamicResource Shadow.ToggleThumb}" />
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- Custom Linear Slider with Tick Marks (Oval Thumb + Accent Active Track + Subtle Tick Dots) -->
+  <ControlTheme x:Key="TickSliderTheme" TargetType="Slider">
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Track.Inactive}" />
+    <Setter Property="IsSnapToTickEnabled" Value="True" />
+    <Setter Property="TickFrequency" Value="1" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid RowDefinitions="24,10" ClipToBounds="False">
+          <!-- Full capsule background track so left/right edges stay cleanly rounded under the oval thumb -->
+          <Border Grid.Row="0"
+                  Height="6"
+                  VerticalAlignment="Center"
+                  CornerRadius="3"
+                  Background="{TemplateBinding Background}"
+                  IsHitTestVisible="False" />
+
+          <Track x:Name="PART_Track"
+                 Grid.Row="0"
+                 Minimum="{TemplateBinding Minimum}"
+                 Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}"
+                 Orientation="{TemplateBinding Orientation}"
+                 IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+            <Track.DecreaseButton>
+              <RepeatButton x:Name="PART_DecreaseButton"
+                            Theme="{StaticResource SliderTrackButtonTheme}"
+                            Background="{TemplateBinding Foreground}"
+                            Height="6"
+                            CornerRadius="3" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton x:Name="PART_IncreaseButton"
+                            Theme="{StaticResource SliderTrackButtonTheme}"
+                            Background="Transparent"
+                            Height="6"
+                            CornerRadius="3" />
+            </Track.IncreaseButton>
+            <Thumb x:Name="thumb" Theme="{StaticResource TickSliderThumbTheme}" />
+          </Track>
+
+          <controls:TickDotsBar Grid.Row="1"
+                                Minimum="{TemplateBinding Minimum}"
+                                Maximum="{TemplateBinding Maximum}"
+                                TickFrequency="{TemplateBinding TickFrequency}"
+                                ReservedSpace="30"
+                                DotDiameter="3"
+                                Opacity="0.55"
+                                TickFill="{DynamicResource Brush.Text.Muted}"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
   <!-- ComboBoxItem -->
   <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
     <Setter Property="Background" Value="Transparent" />

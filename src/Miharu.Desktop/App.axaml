@@ -32,5 +32,26 @@
     <DataTemplate DataType="vm:ReaderViewModel">
       <views:ReaderView />
     </DataTemplate>
+    <DataTemplate DataType="vm:PixivSavedViewModel">
+      <views:PixivSavedView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PixivFollowingViewModel">
+      <views:PixivFollowingView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PixivFavoriteTagsViewModel">
+      <views:PixivFavoriteTagsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PixivRankingsViewModel">
+      <views:PixivRankingsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PixivSearchViewModel">
+      <views:PixivSearchView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PixivArtworkDetailViewModel">
+      <views:PixivArtworkDetailView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PixivArtistProfileViewModel">
+      <views:PixivArtistProfileView />
+    </DataTemplate>
   </Application.DataTemplates>
 </Application>

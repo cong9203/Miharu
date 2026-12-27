@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
+using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Reader;
@@ -30,11 +31,14 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
     private readonly IMangaSource _mangaSource;
     private readonly SkiaPageDecoder _pageDecoder;
-    private readonly LibraryOrchestrator _orchestrator;
+    private readonly Func<ReadingProgress, CancellationToken, Task>? _saveProgressAsync;
     private readonly ThemeService _themeService;
     private readonly AppSettingsService _settingsService;
     private readonly Func<Task> _onExitRequested;
     private readonly Action<bool> _onFullscreenRequested;
+    private readonly bool _isOnlinePixivStream;
+
+    private int? _forwardPreloadNextPages;
 
     private readonly ReadingSession _session;
     private readonly PageCacheCoordinator<DecodedPage> _cacheCoordinator;
@@ -133,18 +137,49 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         ReadingProgress? existingProgress,
         IMangaSource mangaSource,
         SkiaPageDecoder pageDecoder,
-        LibraryOrchestrator orchestrator,
+        LibraryOrchestrator? orchestrator,
         ThemeService themeService,
         AppSettingsService settingsService,
         Func<Task> onExitRequested,
-        Action<bool> onFullscreenRequested)
+        Action<bool> onFullscreenRequested,
+        int? forwardPreloadNextPages = null)
+        : this(
+            series,
+            chapters,
+            initialChapter,
+            initialPageIndex,
+            existingProgress,
+            mangaSource,
+            pageDecoder,
+            orchestrator is null ? null : orchestrator.SaveReadingProgressAsync,
+            themeService,
+            settingsService,
+            onExitRequested,
+            onFullscreenRequested,
+            forwardPreloadNextPages)
+    {
+    }
+
+    public ReaderViewModel(
+        Series series,
+        IReadOnlyList<Chapter> chapters,
+        Chapter initialChapter,
+        int initialPageIndex,
+        ReadingProgress? existingProgress,
+        IMangaSource mangaSource,
+        SkiaPageDecoder pageDecoder,
+        Func<ReadingProgress, CancellationToken, Task>? saveProgressAsync,
+        ThemeService themeService,
+        AppSettingsService settingsService,
+        Func<Task> onExitRequested,
+        Action<bool> onFullscreenRequested,
+        int? forwardPreloadNextPages = null)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(chapters);
         ArgumentNullException.ThrowIfNull(initialChapter);
         ArgumentNullException.ThrowIfNull(mangaSource);
         ArgumentNullException.ThrowIfNull(pageDecoder);
-        ArgumentNullException.ThrowIfNull(orchestrator);
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(onExitRequested);
@@ -155,11 +190,15 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _chaptersById = chapters.ToDictionary(static c => c.Id);
         _mangaSource = mangaSource;
         _pageDecoder = pageDecoder;
-        _orchestrator = orchestrator;
+        _saveProgressAsync = saveProgressAsync;
         _themeService = themeService;
         _settingsService = settingsService;
         _onExitRequested = onExitRequested;
         _onFullscreenRequested = onFullscreenRequested;
+        _isOnlinePixivStream = series.SourceType == SourceType.Online;
+        _forwardPreloadNextPages = forwardPreloadNextPages.HasValue
+            ? PixivPreloadWindowCalculator.ClampPreloadCount(forwardPreloadNextPages.Value)
+            : null;
 
         AppSettings settings = _settingsService.Current;
 
@@ -210,14 +249,18 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             options: sessionOptions);
 
         long cacheBudgetBytes = Math.Max(128, settings.ReaderRamCacheLimitMb) * 1024L * 1024L;
+        int maxCachedPages = _forwardPreloadNextPages.HasValue
+            ? Math.Max(12, _forwardPreloadNextPages.Value + 6)
+            : 12;
+
         _cacheCoordinator = new PageCacheCoordinator<DecodedPage>(
             LoadPageOffThreadAsync,
             new PageCacheOptions
             {
-                MaxCachedPages = 12,
+                MaxCachedPages = maxCachedPages,
                 MaxMemoryBytes = cacheBudgetBytes,
                 MaxConcurrentLoads = 3,
-                PreloadRadius = 2
+                PreloadRadius = _forwardPreloadNextPages ?? 2
             });
 
         _seriesTitle = series.Title;
@@ -430,7 +473,10 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         }
 
         int clampedFirst = Math.Clamp(firstBufferedIndex, 0, _session.CurrentChapterPageCount - 1);
-        int clampedLast = Math.Clamp(lastBufferedIndex, clampedFirst, _session.CurrentChapterPageCount - 1);
+        int effectiveLast = _forwardPreloadNextPages.HasValue
+            ? Math.Max(lastBufferedIndex, _session.PageIndex + _forwardPreloadNextPages.Value)
+            : lastBufferedIndex;
+        int clampedLast = Math.Clamp(effectiveLast, clampedFirst, _session.CurrentChapterPageCount - 1);
 
         var desired = new List<PageCacheKey>(clampedLast - clampedFirst + 1);
         for (int i = clampedFirst; i <= clampedLast; i++)
@@ -926,7 +972,26 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             ? spread.LogicalPageIndices
             : [_session.PageIndex];
 
-        _cacheCoordinator.UpdatePreloadWindow(chapter.Id, _session.PageIndex, totalPages);
+        if (_forwardPreloadNextPages.HasValue)
+        {
+            IReadOnlyList<int> forwardIndices = PixivPreloadWindowCalculator.ComputeForwardWindow(
+                _session.PageIndex,
+                totalPages,
+                _forwardPreloadNextPages.Value,
+                pageIndices);
+
+            var desiredKeys = new List<PageCacheKey>(forwardIndices.Count);
+            foreach (int idx in forwardIndices)
+            {
+                desiredKeys.Add(new PageCacheKey(chapter.Id, idx));
+            }
+
+            _cacheCoordinator.UpdatePreloadWindow(desiredKeys);
+        }
+        else
+        {
+            _cacheCoordinator.UpdatePreloadWindow(chapter.Id, _session.PageIndex, totalPages);
+        }
 
         var loadedLeases = new List<(int PageIndex, PageLease<DecodedPage> Lease)>(pageIndices.Count);
         try
@@ -1116,7 +1181,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
     private void OnSessionProgressChanged(object? sender, ReadingProgress progress)
     {
-        if (_closed || progress.TotalPages <= 0)
+        if (_closed || _saveProgressAsync is null || progress.TotalPages <= 0)
         {
             return;
         }
@@ -1156,6 +1221,12 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         debounceCts?.Cancel();
         debounceCts?.Dispose();
 
+        if (_saveProgressAsync is null)
+        {
+            Interlocked.Exchange(ref _pendingProgress, null);
+            return;
+        }
+
         ReadingProgress? toSave = Interlocked.Exchange(ref _pendingProgress, null);
         if (toSave is null && _session.CurrentChapterPageCount > 0)
         {
@@ -1169,7 +1240,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
         try
         {
-            await _orchestrator.SaveReadingProgressAsync(toSave, CancellationToken.None).ConfigureAwait(false);
+            await _saveProgressAsync(toSave, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -1187,6 +1258,10 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             }
 
             IsHudAutoHideEnabled = settings.IsHudAutoHideEnabled;
+            if (_isOnlinePixivStream)
+            {
+                _forwardPreloadNextPages = PixivPreloadWindowCalculator.ClampPreloadCount(settings.PixivPreloadNextPages);
+            }
         });
     }
 

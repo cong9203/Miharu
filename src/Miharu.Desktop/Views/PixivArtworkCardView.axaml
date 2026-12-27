@@ -1,0 +1,142 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.PixivArtworkCardView"
+             x:DataType="vm:PixivArtworkCardViewModel"
+             ClipToBounds="False">
+  <UserControl.Styles>
+    <Style Selector="Border.pixiv-card">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Card}" />
+    </Style>
+    <Style Selector="Border.pixiv-card:pointerover">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.CardHover}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="pixiv-card"
+          CornerRadius="{StaticResource Radius.Card}"
+          BorderThickness="{StaticResource Border.Thin}"
+          Padding="10"
+          HorizontalAlignment="Stretch"
+          ClipToBounds="False">
+    <StackPanel Spacing="{StaticResource Space.2}" HorizontalAlignment="Stretch">
+      <!-- 2:3 Cover Art + Top Overlays -->
+      <controls:AspectRatioBox AspectRatio="0.6666667" HorizontalAlignment="Stretch">
+        <Panel>
+          <Button Theme="{StaticResource MangaCardButtonTheme}"
+                  Command="{Binding OpenCommand}"
+                  ToolTip.Tip="{Binding Title}"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Stretch"
+                  HorizontalContentAlignment="Stretch"
+                  VerticalContentAlignment="Stretch">
+            <Border CornerRadius="{StaticResource Radius.Md}"
+                    Background="{DynamicResource Brush.Card.Placeholder}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    ClipToBounds="True">
+              <Panel>
+                <controls:MiharuIcon Kind="Palette"
+                                     IconSize="{StaticResource Icon.Size.Lg}"
+                                     Foreground="{DynamicResource Brush.Text.Muted}"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"
+                                     IsVisible="{Binding !HasCover}" />
+                <Image Source="{Binding CoverBitmap}"
+                       Stretch="UniformToFill"
+                       RenderOptions.BitmapInterpolationMode="MediumQuality"
+                       IsVisible="{Binding HasCover}" />
+              </Panel>
+            </Border>
+          </Button>
+
+          <!-- Top-Left Badges (Rank + R-18 + Multi-Page Count) -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="4"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Top"
+                      Margin="8"
+                      IsHitTestVisible="False">
+            <Border IsVisible="{Binding HasRank}"
+                    Background="{DynamicResource Brush.Card.FavoriteBackdrop}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="7,2">
+              <TextBlock Text="{Binding RankText}"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.Bold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Accent.Primary}" />
+            </Border>
+
+            <Border IsVisible="{Binding IsR18}"
+                    Background="{DynamicResource Brush.Status.Danger}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="6,2">
+              <TextBlock Text="R-18"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.Bold}"
+                         Foreground="{DynamicResource Brush.Text.OnAccent}" />
+            </Border>
+
+            <Border IsVisible="{Binding IsMultiPage}"
+                    Background="{DynamicResource Brush.Card.FavoriteBackdrop}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="6,2">
+              <StackPanel Orientation="Horizontal" Spacing="3">
+                <controls:MiharuIcon Kind="Images"
+                                     IconSize="11"
+                                     Foreground="{DynamicResource Brush.Text.Primary}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="{Binding PageCountText}"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Top-Right Quick App-Local Save / Unsave Toggle -->
+          <ToggleButton Theme="{StaticResource FavoriteToggleButtonTheme}"
+                        IsChecked="{Binding IsSaved, Mode=OneWay}"
+                        Command="{Binding ToggleSaveCommand}"
+                        ToolTip.Tip="{Binding SaveTooltip}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="8">
+            <controls:MiharuIcon Kind="BookmarkSimple"
+                                 IsFilled="{Binding IsSaved}"
+                                 IconSize="{StaticResource Icon.Size.Sm}" />
+          </ToggleButton>
+        </Panel>
+      </controls:AspectRatioBox>
+
+      <!-- Title & Artist Below Cover -->
+      <Button Theme="{StaticResource MangaCardButtonTheme}" Command="{Binding OpenCommand}">
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding Title}"
+                     FontSize="{StaticResource Font.Size.CardTitle}"
+                     FontWeight="{StaticResource Font.Weight.Medium}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     MaxLines="2"
+                     TextWrapping="Wrap"
+                     TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding ArtistName}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Text.Muted}"
+                     MaxLines="1"
+                     TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </Button>
+    </StackPanel>
+  </Border>
+</UserControl>

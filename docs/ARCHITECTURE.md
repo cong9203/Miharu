@@ -30,8 +30,8 @@ flowchart TD
 
 ### 1. `Miharu.Core`
 - Pure .NET class library (`net11.0`) with **zero external NuGet dependencies**.
-- Owns domain models (Series, Chapter, Volume, Page, ReadingProgress, LibrarySource, Metadata).
-- Owns core abstraction interfaces (`ISourceProvider`, `IPageStreamProvider`, `IImageDecoder`, `ILibraryRepository`, `IMetadataParser`, etc.).
+- Owns domain models (Series, Chapter, Volume, Page, ReadingProgress, LibrarySource, Metadata) and strictly decoupled Online Pixiv domain models/helpers (`PixivArtwork`, `PixivArtistProfile`, `PixivTagInfo`, `PixivUrlParser`, `PixivPreloadWindowCalculator`, `PixivRankingModeMapper`).
+- Owns core abstraction interfaces (`ISourceProvider`, `IPageProvider`, `IMangaSource`, `ILibraryRepository`, `IMetadataParser`, plus decoupled `IPixivAuthService`, `IPixivApiClient`, `IPixivImageClient`, and `IPixivStorageRepository`).
 - Contains no UI, SkiaSharp, SQLite, or Windows-specific types.
 
 ### 2. `Miharu.ReadingEngine`
@@ -45,7 +45,8 @@ flowchart TD
 - **Local Library Scanner:** Discovers series folders and supported archive files on disk.
 - **Archive & Metadata Pipeline:** Built-in `System.IO.Compression` (`CBZ`/`ZIP`) + `System.Xml.Linq` (`ComicInfo.xml`), strictly blocking path traversal (`../`) and enforcing decompression size limits against Zip Bombs.
 - **Image Pipeline:** Shared `SkiaSharp` (version-aligned with `Avalonia.Skia` 12.x) for off-thread decoding, thumbnailing, deterministic disposal, bounded LRU caching, and dominant cover color extraction.
-- **Persistence:** SQLite (`Microsoft.Data.Sqlite`) + `Dapper` micro-ORM for library indexing, metadata caching, and reading history.
+- **Persistence:** SQLite (`Microsoft.Data.Sqlite`) + `Dapper` micro-ORM for library indexing, metadata caching, and reading history, plus dedicated isolated Pixiv tables (`v004_PixivOnlineStorage`: `PixivSavedArtworks`, `PixivSavedArtists`, `PixivFavoriteTags`) managed by `SqlitePixivStorageRepository`.
+- **Online Pixiv Subsystem (`Miharu.Infrastructure/Pixiv/`):** Strictly decoupled from local scanning and offline library tables. Provides `PixivAuthService` (OAuth Refresh Token exchange with single-flight automatic access-token renewal), `PixivApiClient` (App API v1/v2 + public Web AJAX tag info endpoints), `PixivImageClient` (`i.pximg.net` Referer streaming), and `PixivOnlinePageProvider` / `PixivOnlineMangaSource` (`SourceType.Online`) feeding Miharu's GPU `ReaderCanvas` with zero local library writes.
 
 ### 4. `Miharu.Desktop`
 - Avalonia UI 12 desktop executable (`WinExe`) targeting Windows 10/11 (`win-x64`).
@@ -67,9 +68,10 @@ flowchart TD
 
 | Version | Capability | How It Plugs In |
 | :--- | :--- | :--- |
-| **v0.1.0** (Lean MVP) | Local folders, `CBZ`/`ZIP`, `ComicInfo.xml`, SQLite | Local filesystem `ISourceProvider` + archive reader in `Miharu.Infrastructure`. |
-| **v0.3.0** (Online Sources) | External manga source connectors, caching, downloads | Additional `ISourceProvider` implementations behind the existing `Miharu.Core` contract; `Miharu.ReadingEngine` remains unchanged. |
-| **v1.0.0** (Self-hosted Servers) | Komga / Kavita / Miharu server sync & multi-device progress | Remote `ISourceProvider` + sync adapter implementing repository/progress contracts; Desktop views reuse the same ViewModels and Reader HUD. |
+| **v0.1.0** (Lean MVP) | Local folders, `CBZ`/`ZIP`, `ComicInfo.xml`, SQLite | Local filesystem `IMangaSource` + archive reader in `Miharu.Infrastructure`. |
+| **v0.2.0** (Online Pixiv) | Decoupled Online Pixiv browsing, app-local Saved/Tags, Direct Stream Reader | Dedicated `Miharu.Core/Pixiv`, `Miharu.Infrastructure/Pixiv`, `v004_PixivOnlineStorage` tables, and `PixivOnlineMangaSource` streaming into `ReaderView` without touching local library tables; structured with an `Online` seam ready for future `Downloads`. |
+| **v0.3.0** (Additional Online Sources) | External manga source connectors, caching, downloads | Additional `IMangaSource` implementations behind `Miharu.Core` contracts; `Miharu.ReadingEngine` remains unchanged. |
+| **v1.0.0** (Self-hosted Servers) | Komga / Kavita / Miharu server sync & multi-device progress | Remote `IMangaSource` + sync adapter implementing repository/progress contracts; Desktop views reuse the same ViewModels and Reader HUD. |
 
 ## Non-Negotiable Constraints
 

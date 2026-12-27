@@ -167,36 +167,117 @@
               </Border>
             </Panel>
 
-            <!-- Primary Navigation -->
-            <ItemsControl Grid.Row="1" ItemsSource="{Binding PrimaryNavItems}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Spacing="{StaticResource Space.1}" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:NavItemViewModel">
+            <!-- Primary Navigation + Collapsible Pixiv Group -->
+            <ScrollViewer Grid.Row="1"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="{StaticResource Space.1}">
+                <ItemsControl ItemsSource="{Binding PrimaryNavItems}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="{StaticResource Space.1}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NavItemViewModel">
+                      <Button Theme="{StaticResource NavItemButtonTheme}"
+                              Classes.active="{Binding IsSelected}"
+                              Classes.collapsed="{Binding !IsExpanded}"
+                              Command="{Binding SelectCommand}"
+                              ToolTip.Tip="{Binding Title}">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="{StaticResource Space.3}"
+                                    HorizontalAlignment="Center">
+                          <controls:MiharuIcon Kind="{Binding Icon}"
+                                               IsFilled="{Binding IsSelected}"
+                                               IconSize="{StaticResource Icon.Size.Md}"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Title}"
+                                     IsVisible="{Binding IsExpanded}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Collapsible Pixiv Group (Expanded: Header + Chevron + Indented Guide Line & 4 Sub-Items) -->
+                <StackPanel IsVisible="{Binding !IsSidebarCollapsed}" Spacing="4" Margin="0,4,0,0">
                   <Button Theme="{StaticResource NavItemButtonTheme}"
-                          Classes.active="{Binding IsSelected}"
-                          Classes.collapsed="{Binding !IsExpanded}"
-                          Command="{Binding SelectCommand}"
-                          ToolTip.Tip="{Binding Title}">
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="{StaticResource Space.3}"
-                                HorizontalAlignment="Center">
-                      <controls:MiharuIcon Kind="{Binding Icon}"
-                                           IsFilled="{Binding IsSelected}"
+                          Command="{Binding TogglePixivGroupOrNavigateCommand}"
+                          HorizontalContentAlignment="Stretch"
+                          ToolTip.Tip="Pixiv Online">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                      <controls:MiharuIcon Grid.Column="0"
+                                           Kind="Palette"
+                                           IsFilled="{Binding IsPixivGroupActive}"
                                            IconSize="{StaticResource Icon.Size.Md}"
                                            VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Title}"
-                                 IsVisible="{Binding IsExpanded}"
+                      <TextBlock Grid.Column="1"
+                                 Text="Pixiv"
                                  VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
+                      <controls:MiharuIcon Grid.Column="2"
+                                           Kind="{Binding PixivGroupChevronIcon}"
+                                           IconSize="13"
+                                           Foreground="{DynamicResource Brush.Text.Muted}"
+                                           VerticalAlignment="Center" />
+                    </Grid>
                   </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+
+                  <Grid IsVisible="{Binding IsPixivGroupExpanded}"
+                        ColumnDefinitions="Auto,*"
+                        Margin="18,0,0,2">
+                    <!-- Subtle vertical guide line beside indented Pixiv sub-items -->
+                    <Border Grid.Column="0"
+                            Width="1"
+                            Margin="0,4,8,4"
+                            Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding PixivSubNavItems}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="2" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:NavItemViewModel">
+                          <Button Theme="{StaticResource NavSubItemButtonTheme}"
+                                  Classes.active="{Binding IsSelected}"
+                                  Command="{Binding SelectCommand}"
+                                  ToolTip.Tip="{Binding Title}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                              <controls:MiharuIcon Kind="{Binding Icon}"
+                                                   IsFilled="{Binding IsSelected}"
+                                                   IconSize="17"
+                                                   VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding Title}"
+                                         VerticalAlignment="Center"
+                                         TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                </StackPanel>
+
+                <!-- Collapsed Sidebar Mode: Single Pixiv Icon Jumping to Last Used Pixiv Section -->
+                <Button IsVisible="{Binding IsSidebarCollapsed}"
+                        Theme="{StaticResource NavItemButtonTheme}"
+                        Classes.active="{Binding IsPixivGroupActive}"
+                        Classes.collapsed="True"
+                        Command="{Binding TogglePixivGroupOrNavigateCommand}"
+                        ToolTip.Tip="Pixiv">
+                  <controls:MiharuIcon Kind="Palette"
+                                       IsFilled="{Binding IsPixivGroupActive}"
+                                       IconSize="{StaticResource Icon.Size.Md}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                </Button>
+              </StackPanel>
+            </ScrollViewer>
 
             <!-- Bottom Pinned Footer: Settings + Subtle Vertical Divider + Light/Dark Theme Toggle -->
             <Panel Grid.Row="2">
@@ -349,6 +430,56 @@
                           VerticalAlignment="Center" />
               </StackPanel>
 
+              <!-- Left: Pixiv Online Search & Direct Link Input (visible on Pixiv browse tabs) -->
+              <StackPanel Grid.Column="0"
+                          IsVisible="{Binding IsShowingPixivTopControls}"
+                          Orientation="Horizontal"
+                          Spacing="{StaticResource Space.2}"
+                          VerticalAlignment="Center">
+                <Grid Width="312" VerticalAlignment="Center">
+                  <TextBox Text="{Binding PixivSearchQuery, Mode=TwoWay}"
+                           PlaceholderText="Search tags, artist, title, or paste Pixiv URL..."
+                           MinHeight="36"
+                           Padding="32,6,30,6"
+                           KeyDown="OnPixivSearchKeyDown" />
+                  <controls:MiharuIcon Kind="MagnifyingGlass"
+                                       IconSize="{StaticResource Icon.Size.Sm}"
+                                       Foreground="{DynamicResource Brush.Text.Muted}"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,0,0"
+                                       IsHitTestVisible="False" />
+                  <Button Theme="{StaticResource IconButtonTheme}"
+                          Command="{Binding ClearPixivSearchCommand}"
+                          IsVisible="{Binding HasPixivSearchQuery}"
+                          ToolTip.Tip="Clear"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          MinWidth="26"
+                          MinHeight="26"
+                          Padding="4"
+                          Margin="0,0,3,0">
+                    <controls:MiharuIcon Kind="X" IconSize="14" />
+                  </Button>
+                </Grid>
+
+                <ComboBox ItemsSource="{Binding PixivSearchScopeOptions}"
+                          SelectedItem="{Binding SelectedPixivSearchScope, Mode=TwoWay}"
+                          MinWidth="104"
+                          MinHeight="36"
+                          Padding="12,6"
+                          VerticalAlignment="Center" />
+
+                <Button Theme="{StaticResource PrimaryButtonTheme}"
+                        Command="{Binding SubmitPixivSearchCommand}"
+                        MinHeight="36"
+                        Padding="12,6"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="Search Pixiv or open pasted URL">
+                  <controls:MiharuIcon Kind="MagnifyingGlass" IconSize="{StaticResource Icon.Size.Sm}" />
+                </Button>
+              </StackPanel>
+
               <!-- Far Right: Window Caption Buttons -->
               <StackPanel Grid.Column="2"
                           Orientation="Horizontal"
@@ -396,6 +527,20 @@
                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsContinueReadingTabActive}" />
             <ContentControl Content="{Binding ActiveSeriesDetails}"
                             IsVisible="{Binding IsViewingSeriesDetails}" />
+
+            <!-- Strictly Decoupled Online Pixiv Views -->
+            <views:PixivSavedView DataContext="{Binding PixivSavedSection}"
+                                  IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPixivSavedTabActive}" />
+            <views:PixivFollowingView DataContext="{Binding PixivFollowingSection}"
+                                      IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPixivFollowingTabActive}" />
+            <views:PixivFavoriteTagsView DataContext="{Binding PixivFavoriteTagsSection}"
+                                         IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPixivFavoriteTagsTabActive}" />
+            <views:PixivRankingsView DataContext="{Binding PixivRankingsSection}"
+                                     IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPixivRankingsTabActive}" />
+            <views:PixivSearchView DataContext="{Binding PixivSearchSection}"
+                                   IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPixivSearchTabActive}" />
+            <ContentControl Content="{Binding ActivePixivDetail}"
+                            IsVisible="{Binding IsViewingPixivDetail}" />
           </Panel>
         </controls:GlassSurface>
       </Panel>

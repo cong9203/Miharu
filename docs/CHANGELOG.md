@@ -9,6 +9,11 @@ All notable changes to Miharu are documented in this file.
 - Added saved metadata suggestions when editing manga details.
 - Added clickable tags, authors, characters, and series to filter the library.
 - Added chapter count, reading status, and total size badges on series details.
+- Added online Pixiv browsing for Saved, Following Artist, Favorite Tag, and Rankings.
+- Added Pixiv search and direct artwork, artist, and tag URL opening.
+- Added Pixiv artwork details, artist profiles, related artworks, and tag info.
+- Added direct online streaming of Pixiv artworks in the Reader.
+- Added Pixiv account authentication, reading quality, and page preloading settings.
 
 ### Changed
 - Tightened spacing around the main layout panels.

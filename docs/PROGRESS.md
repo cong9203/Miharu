@@ -2,9 +2,22 @@
 
 ## Current Status
 
-- **Milestone:** v0.2.0 (Part 1: UI Fixes, Shell Spacing, Window Animations, Reader HUD, Settings Canvas & Metadata Overhaul) — **Complete** (Part 2 Pixiv Online pending before `v0.2.0` tag)
-- **Active Brief:** Fix Brief #11.2 (`v0.2.0` Part 1)
-- **Overall State:** Brief #1 through Fix Brief #11.2 (`v0.2.0` Part 1) complete and verified
+- **Milestone:** v0.2.0 (Part 1 UI/Metadata Overhaul + Part 2 Online Pixiv Browser & Direct Stream Reader) — **Complete** (ready for manual `v0.2.0` tag)
+- **Active Brief:** Brief #12 (`v0.2.0` Part 2)
+- **Overall State:** Brief #1 through Brief #12 (`v0.2.0` complete) implemented and verified
+
+## Brief #12 (`v0.2.0` Part 2: Online Pixiv Integration) Checklist
+
+- [x] **Strict Architectural Decoupling (`Miharu.Core/Pixiv`, `Miharu.Infrastructure/Pixiv`, `v004_PixivOnlineStorage`):** Added pure `.NET 11` Pixiv domain models, `PixivUrlParser`, `PixivPreloadWindowCalculator`, `PixivRankingModeMapper`, and contracts; added idempotent SQLite migration `v004_PixivOnlineStorage` (`PixivSavedArtworks`, `PixivSavedArtists`, `PixivFavoriteTags`) and `SqlitePixivStorageRepository` strictly isolated from local library tables (`LibraryRoots`, `Series`, `Chapters`, `ReadingProgress`)
+- [x] **Pixiv OAuth, App API v1/v2, Public AJAX Tag Info & CDN Streaming (`PixivAuthService`, `PixivApiClient`, `PixivJsonParser`, `PixivImageClient`, `PixivOnlinePageProvider`):** Implemented single-flight OAuth Refresh Token exchange (`X-Client-Time` / `X-Client-Hash`), automatic access-token renewal with 401 retry and rotated token persistence (zero crash-log token exposure), `Referer` image streaming, strict All-age (`x_restrict == 0`) / R-18 (`R-18` query + `x_restrict > 0`) filtering, `ugoira` static preview frame fallback, and resilient public Web AJAX Tag Info parsing (`/ajax/search/tags/{tag}` + `/ajax/search/artworks/{tag}`)
+- [x] **Design System Icons, `TickDotsBar` & `TickSliderTheme` (`MiharuIconKind`, `PhosphorIconData`, `TickDotsBar`, `Inputs.axaml`, `Buttons.axaml`):** Added 12 official `@phosphor-icons/core@2.1.1` Bold & Fill icons, built custom `[GeneratedStyledProperty]` `TickDotsBar` + `TickSliderTheme` (oval thumb, accent active track, 6 aligned discrete tick dots `0`–`5`), `TextPillSegmentButtonTheme`, and `NavSubItemButtonTheme`
+- [x] **Collapsible Pixiv Sidebar Group, Pixiv Settings & Top Card Search (`MainWindow`, `MainWindowViewModel`, `SettingsView`, `SettingsViewModel`, `AppSettings`):** Added collapsible Sidebar **Pixiv** group (`Saved`, `Following Artist`, `Favorite Tag`, `Rankings`) with subtle vertical guide line and collapsed-rail smart routing to the most recently used Pixiv sub-section (defaulting to `Saved`); added **Pixiv → Online** Settings category (masked Refresh Token + reveal + **Check** button with live status, 3-way **Reading Quality** pill `Fast | Good | Original`, and `0`–`5` **Preload Next Pages** `TickSlider`) cleanly structured for future Downloads; added Pixiv Top Card search (`Tags` / `Title` / `Artist`) and direct Artwork/Artist/Tag URL opening
+- [x] **Multi-Source Pixiv Views, Detail, Artist Profile & Direct Online Stream Reader (`PixivSavedView`, `PixivFollowingView`, `PixivFavoriteTagsView`, `PixivRankingsView`, `PixivSearchView`, `PixivArtworkDetailView`, `PixivArtistProfileView`, `PixivRemoteImageLoader`, `ReaderViewModel`):** Implemented all 4 Pixiv browsing sources (with `All Saved Artists` capped at 3 concurrent artist requests to avoid `429` throttling, Rankings disabling Monthly + stepping to Weekly on R-18, and Favorite Tag Info Card), Artwork Detail (auto-hidden Top Card, adaptive cover tint, clickable Author → Artist Profile, clickable Tags + Favorite heart, Related Artworks, no Edit Metadata), Artist Profile, and Direct Online Stream Reading on Miharu's GPU `ReaderCanvas` honoring `PixivReadingQuality` and `PixivPreloadNextPages` (`0`–`5`) with zero local library/progress writes
+- [x] Added 33 new xUnit v3 tests across `PixivCoreTests` and `PixivJsonAndStorageTests` covering URL parsing, quality-to-URL mapping, `ugoira` fallback, `0`–`5` preload windows, ranking mode mapping, All-age/R-18 enforcement, Tag AJAX JSON parsing, `v004_PixivOnlineStorage` idempotency, and Saved Artworks/Artists/Favorite Tags CRUD
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (191/191 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.2.0.0`, `Title='Miharu'`, `OverlayLayer=True`, zero runtime log errors)
 
 ## Fix Brief #11.2 (`v0.2.0` Part 1) Checklist
 
