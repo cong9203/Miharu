@@ -50,7 +50,7 @@
                                      IsVisible="{Binding !HasCover}" />
                 <Image Source="{Binding CoverBitmap}"
                        Stretch="UniformToFill"
-                       RenderOptions.BitmapInterpolationMode="HighQuality"
+                       RenderOptions.BitmapInterpolationMode="MediumQuality"
                        IsVisible="{Binding HasCover}" />
               </Panel>
             </Border>

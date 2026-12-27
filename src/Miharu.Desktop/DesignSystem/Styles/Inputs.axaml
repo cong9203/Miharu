@@ -195,14 +195,16 @@
 
           <Popup x:Name="PART_Popup"
                  IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                 Placement="BottomEdgeAlignedLeft"
                  PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-                 MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
                  MaxHeight="{TemplateBinding MaxDropDownHeight}"
                  IsLightDismissEnabled="True"
+                 WindowManagerAddShadowHint="False"
                  HorizontalOffset="-18"
                  VerticalOffset="-6">
             <Border Background="Transparent" Padding="18,10,18,24">
-              <Border Background="{DynamicResource Brush.Surface.Primary}"
+              <Border MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                      Background="{DynamicResource Brush.Surface.Primary}"
                       BorderBrush="{DynamicResource Brush.Border.Strong}"
                       BorderThickness="{StaticResource Border.Thin}"
                       CornerRadius="{StaticResource Radius.Md}"
@@ -261,10 +263,11 @@
           </Border.Transitions>
 
           <Canvas x:Name="PART_SwitchKnob"
-                  Width="50"
+                  Width="20"
                   Height="20"
-                  HorizontalAlignment="Center"
-                  VerticalAlignment="Center">
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center"
+                  Margin="3,0,0,0">
             <Grid x:Name="PART_MovingKnobs"
                   Width="30"
                   Height="20">

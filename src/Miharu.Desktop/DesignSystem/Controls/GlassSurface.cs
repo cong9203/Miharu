@@ -19,7 +19,9 @@ namespace Miharu.Desktop.DesignSystem.Controls;
 public partial class GlassSurface : ContentControl
 {
     private static bool s_isStartupGlassDeferred;
+    private static bool s_isTransitionBlurPaused;
     internal static event EventHandler? StartupDeferralChanged;
+    internal static event EventHandler? TransitionBlurPausedChanged;
 
     private Border? _backdropLayer;
     private Border? _tintLayer;
@@ -29,6 +31,7 @@ public partial class GlassSurface : ContentControl
     private double _lastClipCorner = double.NaN;
     private bool _hasValidBounds;
     private bool? _appliedBlurActive;
+    private bool? _appliedLiveBackdropActive;
     private double _appliedBlurRadius = double.NaN;
     private bool _isSubscribed;
 
@@ -60,6 +63,27 @@ public partial class GlassSurface : ContentControl
 
         s_isStartupGlassDeferred = deferred;
         StartupDeferralChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Gets whether live GPU <see cref="Visual.BackdropEffect"/> passes are temporarily paused
+    /// during short shell layout transitions (such as Sidebar collapse/expand or Top Card hide/show).
+    /// </summary>
+    public static bool IsTransitionBlurPaused => s_isTransitionBlurPaused;
+
+    /// <summary>
+    /// Temporarily pauses live GPU <see cref="Visual.BackdropEffect"/> recomposition during short
+    /// shell animations while preserving translucent tint, sheen, and specular borders for zero flicker.
+    /// </summary>
+    public static void SetTransitionBlurPaused(bool paused)
+    {
+        if (s_isTransitionBlurPaused == paused)
+        {
+            return;
+        }
+
+        s_isTransitionBlurPaused = paused;
+        TransitionBlurPausedChanged?.Invoke(null, EventArgs.Empty);
     }
 
     /// <summary>
@@ -105,6 +129,7 @@ public partial class GlassSurface : ContentControl
         _lastClipHeight = double.NaN;
         _lastClipCorner = double.NaN;
         _appliedBlurActive = null;
+        _appliedLiveBackdropActive = null;
         _appliedBlurRadius = double.NaN;
         UpdateRoundedClip();
         UpdateGlassState();
@@ -117,6 +142,7 @@ public partial class GlassSurface : ContentControl
         {
             _isSubscribed = true;
             StartupDeferralChanged += OnStartupDeferralChanged;
+            TransitionBlurPausedChanged += OnTransitionBlurPausedChanged;
         }
 
         UpdateRoundedClip();
@@ -130,9 +156,11 @@ public partial class GlassSurface : ContentControl
         {
             _isSubscribed = false;
             StartupDeferralChanged -= OnStartupDeferralChanged;
+            TransitionBlurPausedChanged -= OnTransitionBlurPausedChanged;
         }
 
         _appliedBlurActive = null;
+        _appliedLiveBackdropActive = null;
         _appliedBlurRadius = double.NaN;
 
         if (_backdropLayer is not null)
@@ -144,9 +172,22 @@ public partial class GlassSurface : ContentControl
 
     private void OnStartupDeferralChanged(object? sender, EventArgs e) => UpdateGlassState();
 
+    private void OnTransitionBlurPausedChanged(object? sender, EventArgs e)
+    {
+        if (!s_isTransitionBlurPaused)
+        {
+            UpdateRoundedClip();
+        }
+
+        UpdateGlassState();
+    }
+
     private void OnBoundsChanged()
     {
-        UpdateRoundedClip();
+        if (!s_isTransitionBlurPaused)
+        {
+            UpdateRoundedClip();
+        }
 
         bool hasValidBounds =
             double.IsFinite(Bounds.Width) &&
@@ -207,15 +248,18 @@ public partial class GlassSurface : ContentControl
     private void UpdateGlassState()
     {
         bool active = IsEffectiveBlurActive;
-        double effectiveRadius = active && double.IsFinite(BlurRadius) && BlurRadius > 0.01 ? BlurRadius : 0.0;
+        bool liveBackdropActive = active && !s_isTransitionBlurPaused;
+        double effectiveRadius = liveBackdropActive && double.IsFinite(BlurRadius) && BlurRadius > 0.01 ? BlurRadius : 0.0;
 
         if (_appliedBlurActive == active &&
-            (!active || Math.Abs(_appliedBlurRadius - effectiveRadius) < 0.01))
+            _appliedLiveBackdropActive == liveBackdropActive &&
+            (!liveBackdropActive || Math.Abs(_appliedBlurRadius - effectiveRadius) < 0.01))
         {
             return;
         }
 
         _appliedBlurActive = active;
+        _appliedLiveBackdropActive = liveBackdropActive;
         _appliedBlurRadius = effectiveRadius;
 
         PseudoClasses.Set(":blur-active", active);
@@ -231,7 +275,7 @@ public partial class GlassSurface : ContentControl
             return;
         }
 
-        if (!active)
+        if (!liveBackdropActive)
         {
             _backdropLayer.BackdropEffect = null;
             _backdropLayer.IsVisible = false;

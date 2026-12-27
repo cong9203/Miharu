@@ -16,7 +16,8 @@ public partial class MainWindow : Window
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
     private bool _isClosingAfterReaderFlush;
-    private DispatcherTimer? _sidebarDeferralTimer;
+    private bool _lastTopCardVisible = true;
+    private DispatcherTimer? _shellTransitionTimer;
 
     public MainWindow()
     {
@@ -40,6 +41,7 @@ public partial class MainWindow : Window
         {
             _boundViewModel.FullscreenRequested += OnFullscreenRequested;
             _boundViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _lastTopCardVisible = _boundViewModel.IsTopCardVisible;
             _boundViewModel.UpdateSettingsModalBounds(Bounds.Width, Bounds.Height);
         }
 
@@ -98,10 +100,11 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        if (_sidebarDeferralTimer is not null)
+        if (_shellTransitionTimer is not null)
         {
-            _sidebarDeferralTimer.Stop();
-            _sidebarDeferralTimer = null;
+            _shellTransitionTimer.Stop();
+            _shellTransitionTimer = null;
+            GlassSurface.SetTransitionBlurPaused(false);
             ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(false);
         }
 
@@ -119,32 +122,44 @@ public partial class MainWindow : Window
     {
         if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsSidebarCollapsed), StringComparison.Ordinal))
         {
-            BeginSidebarLayoutDeferral();
+            BeginShellTransitionDeferral();
+        }
+        else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsTopCardVisible), StringComparison.Ordinal) &&
+                 _boundViewModel is not null)
+        {
+            bool visible = _boundViewModel.IsTopCardVisible;
+            if (visible != _lastTopCardVisible)
+            {
+                _lastTopCardVisible = visible;
+                BeginShellTransitionDeferral();
+            }
         }
     }
 
-    private void BeginSidebarLayoutDeferral()
+    private void BeginShellTransitionDeferral()
     {
+        GlassSurface.SetTransitionBlurPaused(true);
         ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(true);
 
-        if (_sidebarDeferralTimer is null)
+        if (_shellTransitionTimer is null)
         {
-            _sidebarDeferralTimer = new DispatcherTimer
+            _shellTransitionTimer = new DispatcherTimer
             {
-                Interval = TimeSpan.FromMilliseconds(220)
+                Interval = TimeSpan.FromMilliseconds(230)
             };
-            _sidebarDeferralTimer.Tick += (_, _) =>
+            _shellTransitionTimer.Tick += (_, _) =>
             {
-                _sidebarDeferralTimer?.Stop();
+                _shellTransitionTimer?.Stop();
+                GlassSurface.SetTransitionBlurPaused(false);
                 ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(false);
             };
         }
         else
         {
-            _sidebarDeferralTimer.Stop();
+            _shellTransitionTimer.Stop();
         }
 
-        _sidebarDeferralTimer.Start();
+        _shellTransitionTimer.Start();
     }
 
     private async Task FlushReaderAndCloseAsync(MainWindowViewModel viewModel)

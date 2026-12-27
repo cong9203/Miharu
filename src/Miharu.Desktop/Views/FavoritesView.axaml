@@ -65,7 +65,7 @@
       </ScrollViewer>
 
       <!-- Smooth Progressive Top Header Backdrop Blur -->
-      <controls:HeaderBlurBackdrop Height="76"
+      <controls:HeaderBlurBackdrop Height="60"
                                    VerticalAlignment="Top"
                                    Margin="0,0,12,0"
                                    TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"

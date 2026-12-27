@@ -277,7 +277,7 @@
                                  Padding="0"
                                  CornerRadius="{StaticResource Radius.GlassPanel}"
                                  ClipToBounds="False"
-                                 IsBlurEnabled="{Binding IsTopCardVisible}"
+                                 IsBlurEnabled="{Binding !IsInReaderMode}"
                                  IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
             <controls:GlassSurface.Transitions>
               <Transitions>
@@ -292,7 +292,7 @@
                                   Easing="CubicEaseOut" />
               </Transitions>
             </controls:GlassSurface.Transitions>
-            <Panel>
+            <Panel ClipToBounds="True">
               <!-- Native OS drag & double-click-maximize surface across empty Top Card space -->
               <Border Background="Transparent"
                       WindowDecorationProperties.ElementRole="TitleBar" />

@@ -5,30 +5,42 @@ using Avalonia.Media;
 namespace Miharu.Desktop.DesignSystem.Controls;
 
 /// <summary>
-/// Non-interactive smooth progressive blur backdrop positioned behind pinned floating headers
-/// inside unified <see cref="GlassSurface"/> cards. Combines overlapping feathered
-/// <see cref="Visual.BackdropEffect"/> (<see cref="BlurEffect"/>) layers with smooth
-/// <see cref="Visual.OpacityMask"/> gradients and a vertical translucent tint wash so scrolled
-/// content transitions seamlessly with zero stepped bands or hard edges.
-/// Live blur is strictly disabled whenever hidden, startup-deferred, or global glass
-/// transparency is turned off.
+/// Non-interactive slim progressive blur backdrop positioned behind pinned floating headers
+/// inside unified <see cref="GlassSurface"/> cards. Wraps each <see cref="Visual.BackdropEffect"/>
+/// (<see cref="BlurEffect"/>) layer inside a parent <see cref="Panel"/> carrying a smoothstep
+/// vertical <see cref="Visual.OpacityMask"/> gradient so Avalonia's Skia compositor masks the
+/// blurred output cleanly to 0% alpha before the bottom edge with zero hard cutoff and zero
+/// visible stepped bands.
+/// Live blur is automatically disabled whenever hidden, startup-deferred, transition-paused,
+/// or global glass transparency is turned off.
 /// </summary>
 public partial class HeaderBlurBackdrop : Panel
 {
-    private static readonly (double RadiusFactor, double SolidStop, double FadeStop)[] BlurBands =
+    private readonly record struct BlurBandSpec(
+        double RadiusFactor,
+        double Stop2,
+        byte Alpha2,
+        double Stop3,
+        byte Alpha3,
+        double Stop4,
+        byte Alpha4,
+        double ZeroStop);
+
+    private static readonly BlurBandSpec[] BlurBands =
     [
-        (1.00, 0.34, 0.68),
-        (0.60, 0.48, 0.82),
-        (0.32, 0.62, 0.94),
-        (0.14, 0.74, 1.00)
+        new(1.00, 0.22, 0xD8, 0.42, 0x6B, 0.58, 0x1A, 0.70),
+        new(0.50, 0.35, 0xC7, 0.58, 0x57, 0x76, 0x14, 0.86),
+        new(0.22, 0.48, 0xA6, 0.72, 0x3D, 0.88, 0x0D, 0.97)
     ];
 
+    private readonly Panel[] _maskHosts;
     private readonly Border[] _blurLayers;
     private readonly Border _tintLayer;
     private readonly Border _fallbackLayer;
 
     private bool _isSubscribed;
-    private bool? _appliedActive;
+    private bool? _appliedBlurActive;
+    private bool? _appliedTintActive;
     private double _appliedRadius = double.NaN;
 
     static HeaderBlurBackdrop()
@@ -46,21 +58,32 @@ public partial class HeaderBlurBackdrop : Panel
         IsHitTestVisible = false;
         ClipToBounds = true;
 
+        _maskHosts = new Panel[BlurBands.Length];
         _blurLayers = new Border[BlurBands.Length];
+
         for (int i = 0; i < BlurBands.Length; i++)
         {
-            (_, double solidStop, double fadeStop) = BlurBands[i];
-            var layer = new Border
+            var blurLayer = new Border
             {
                 IsHitTestVisible = false,
                 Background = Brushes.Transparent,
-                BackdropEffectBoundsSource = BackdropEffectBoundsSource.Layout,
-                OpacityMask = CreateVerticalFadeMask(solidStop, fadeStop),
-                IsVisible = false
+                BackdropEffectBoundsSource = BackdropEffectBoundsSource.Layout
             };
 
-            _blurLayers[i] = layer;
-            Children.Add(layer);
+            // OpacityMask MUST live on a parent container around the BackdropEffect visual
+            // so Avalonia's Skia PushOpacityMask wraps the volatile backdrop draw in a SaveLayer
+            // and feathers the blurred pixels smoothly to 0% alpha with DstIn.
+            var maskHost = new Panel
+            {
+                IsHitTestVisible = false,
+                OpacityMask = CreateSmoothVerticalFadeMask(BlurBands[i]),
+                IsVisible = false
+            };
+            maskHost.Children.Add(blurLayer);
+
+            _maskHosts[i] = maskHost;
+            _blurLayers[i] = blurLayer;
+            Children.Add(maskHost);
         }
 
         _tintLayer = new Border
@@ -81,7 +104,7 @@ public partial class HeaderBlurBackdrop : Panel
     /// <summary>
     /// Gets or sets the peak Gaussian blur radius in DIPs at the top edge when live blur is active.
     /// </summary>
-    [GeneratedStyledProperty(DefaultValue = 18.0)]
+    [GeneratedStyledProperty(DefaultValue = 14.0)]
     public partial double BlurRadius { get; set; }
 
     /// <summary>
@@ -108,7 +131,8 @@ public partial class HeaderBlurBackdrop : Panel
         if (!_isSubscribed)
         {
             _isSubscribed = true;
-            GlassSurface.StartupDeferralChanged += OnStartupDeferralChanged;
+            GlassSurface.StartupDeferralChanged += OnGlassDeferralChanged;
+            GlassSurface.TransitionBlurPausedChanged += OnGlassDeferralChanged;
         }
 
         UpdateBrushes();
@@ -121,23 +145,25 @@ public partial class HeaderBlurBackdrop : Panel
         if (_isSubscribed)
         {
             _isSubscribed = false;
-            GlassSurface.StartupDeferralChanged -= OnStartupDeferralChanged;
+            GlassSurface.StartupDeferralChanged -= OnGlassDeferralChanged;
+            GlassSurface.TransitionBlurPausedChanged -= OnGlassDeferralChanged;
         }
 
-        _appliedActive = null;
+        _appliedBlurActive = null;
+        _appliedTintActive = null;
         _appliedRadius = double.NaN;
 
-        foreach (Border layer in _blurLayers)
+        for (int i = 0; i < _blurLayers.Length; i++)
         {
-            layer.BackdropEffect = null;
-            layer.IsVisible = false;
+            _blurLayers[i].BackdropEffect = null;
+            _maskHosts[i].IsVisible = false;
         }
 
         _tintLayer.IsVisible = false;
         _fallbackLayer.IsVisible = false;
     }
 
-    private void OnStartupDeferralChanged(object? sender, EventArgs e) => UpdateBlur();
+    private void OnGlassDeferralChanged(object? sender, EventArgs e) => UpdateBlur();
 
     private void UpdateBrushes()
     {
@@ -147,51 +173,57 @@ public partial class HeaderBlurBackdrop : Panel
 
     private void UpdateBlur()
     {
-        bool active = IsGlassTransparencyEnabled &&
-                      !GlassSurface.IsStartupGlassDeferred &&
-                      IsVisible &&
-                      double.IsFinite(Bounds.Width) &&
-                      double.IsFinite(Bounds.Height) &&
-                      Bounds.Width > 0 &&
-                      Bounds.Height > 0 &&
-                      double.IsFinite(BlurRadius) &&
-                      BlurRadius > 0.01;
+        bool hasValidSurface =
+            IsVisible &&
+            double.IsFinite(Bounds.Width) &&
+            double.IsFinite(Bounds.Height) &&
+            Bounds.Width > 0 &&
+            Bounds.Height > 0;
 
-        double effectiveRadius = active ? BlurRadius : 0.0;
-        if (_appliedActive == active &&
-            (!active || Math.Abs(_appliedRadius - effectiveRadius) < 0.01))
+        bool tintActive = IsGlassTransparencyEnabled &&
+                          !GlassSurface.IsStartupGlassDeferred &&
+                          hasValidSurface;
+
+        bool liveBlurActive = tintActive &&
+                              !GlassSurface.IsTransitionBlurPaused &&
+                              double.IsFinite(BlurRadius) &&
+                              BlurRadius > 0.01;
+
+        double effectiveRadius = liveBlurActive ? BlurRadius : 0.0;
+        if (_appliedBlurActive == liveBlurActive &&
+            _appliedTintActive == tintActive &&
+            (!liveBlurActive || Math.Abs(_appliedRadius - effectiveRadius) < 0.01))
         {
             return;
         }
 
-        _appliedActive = active;
+        _appliedBlurActive = liveBlurActive;
+        _appliedTintActive = tintActive;
         _appliedRadius = effectiveRadius;
 
-        if (!active)
+        if (!liveBlurActive)
         {
-            foreach (Border layer in _blurLayers)
+            for (int i = 0; i < _blurLayers.Length; i++)
             {
-                layer.BackdropEffect = null;
-                layer.IsVisible = false;
+                _blurLayers[i].BackdropEffect = null;
+                _maskHosts[i].IsVisible = false;
             }
-
-            _tintLayer.IsVisible = false;
-            _fallbackLayer.IsVisible = IsVisible;
-            return;
         }
-
-        for (int i = 0; i < _blurLayers.Length; i++)
+        else
         {
-            double bandRadius = Math.Max(1.0, effectiveRadius * BlurBands[i].RadiusFactor);
-            _blurLayers[i].BackdropEffect = new BlurEffect { Radius = bandRadius };
-            _blurLayers[i].IsVisible = true;
+            for (int i = 0; i < _blurLayers.Length; i++)
+            {
+                double bandRadius = Math.Max(1.0, effectiveRadius * BlurBands[i].RadiusFactor);
+                _blurLayers[i].BackdropEffect = new BlurEffect { Radius = bandRadius };
+                _maskHosts[i].IsVisible = true;
+            }
         }
 
-        _tintLayer.IsVisible = true;
-        _fallbackLayer.IsVisible = false;
+        _tintLayer.IsVisible = tintActive;
+        _fallbackLayer.IsVisible = !tintActive && IsVisible;
     }
 
-    private static LinearGradientBrush CreateVerticalFadeMask(double solidStop, double fadeStop) =>
+    private static LinearGradientBrush CreateSmoothVerticalFadeMask(BlurBandSpec spec) =>
         new()
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
@@ -199,9 +231,10 @@ public partial class HeaderBlurBackdrop : Panel
             GradientStops =
             [
                 new GradientStop(Colors.Black, 0.0),
-                new GradientStop(Colors.Black, solidStop),
-                new GradientStop(Color.FromArgb(0x70, 0, 0, 0), (solidStop + fadeStop) * 0.5),
-                new GradientStop(Colors.Transparent, fadeStop),
+                new GradientStop(Color.FromArgb(spec.Alpha2, 0, 0, 0), spec.Stop2),
+                new GradientStop(Color.FromArgb(spec.Alpha3, 0, 0, 0), spec.Stop3),
+                new GradientStop(Color.FromArgb(spec.Alpha4, 0, 0, 0), spec.Stop4),
+                new GradientStop(Colors.Transparent, spec.ZeroStop),
                 new GradientStop(Colors.Transparent, 1.0)
             ]
         };

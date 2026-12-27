@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.1.3 (UI Polish, Floating Settings Modal, Adaptive 7-Color Palette, Inter Typography & Smooth Animations) — **Complete**
-- **Active Brief:** Brief #10 (`v0.1.3`)
-- **Overall State:** Brief #1 through Brief #10 (`v0.1.3`) complete and verified
+- **Active Brief:** Fix Brief #10.1 (`v0.1.3`)
+- **Overall State:** Brief #1 through Fix Brief #10.1 (`v0.1.3`) complete and verified
+
+## Fix Brief #10.1 (v0.1.3) Checklist
+
+- [x] **Smooth 60fps Sidebar & Series Details Top Card Animations:** Added zero-flicker `GlassSurface.SetTransitionBlurPaused` (pauses GPU `BackdropEffect` recomposition and `RectangleGeometry` clip mutations during the 230ms shell transition window while keeping glass tint, sheen, and borders visible), unified `MainWindow.BeginShellTransitionDeferral` across both `IsSidebarCollapsed` and `IsTopCardVisible` (coordinating `GlassSurface` blur pause + `ResponsiveAutoFitPanel.SetGlobalLayoutDeferred`), kept Top Card translucent with `ClipToBounds="True"` during collapse, and switched `MangaCardView` cover thumbnails to `MediumQuality` mipmapped bilinear filtering
+- [x] **Fix `ToggleSwitch` Thumb Overshoot Bounds (`Inputs.axaml`):** Corrected `Canvas#PART_SwitchKnob` to `Width="20" HorizontalAlignment="Left" Margin="3,0,0,0"` (matching Avalonia's `0..PART_SwitchKnob.Bounds.Width` travel contract) so the `30×20` oval thumb stops cleanly flush at `3px` inner inset on both Off (`3..33`) and On (`23..53`) ends of the `56×26` track
+- [x] **Slim True Progressive Header Blur (`HeaderBlurBackdrop` & `Colors.axaml`):** Slimmed `HeaderBlurBackdrop` from `Height="76"` to `Height="60"` across `LibraryView`, `FavoritesView`, and `ContinueReadingView` (tight around the `58px` header row), wrapped each of 3 progressive `BlurEffect` layers (`14px` / `7px` / `3px`) inside a parent `Panel` carrying a 6-stop smoothstep `OpacityMask` (so Avalonia's Skia `PushOpacityMask` feathers blurred output to `0%` alpha before the bottom edge with zero hard cutoff), refined Light/Dark `Brush.HeaderBlur.Tint` / `OpaqueFallback` curves, and hooked `HeaderBlurBackdrop` into `GlassSurface.TransitionBlurPausedChanged`
+- [x] **Fix Left-Shifted `ComboBox` Dropdown Popups (`Inputs.axaml`):** Set `Placement="BottomEdgeAlignedLeft"` and `WindowManagerAddShadowHint="False"` on `ComboBox` `PART_Popup` with `HorizontalOffset="-18"` matching the `18px` left shadow padding, and moved `MinWidth` binding onto the inner visible dropdown `Border` so all dropdowns (Library Sort, Settings, Reader Settings) align flush with the trigger button's left edge and width
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (150/150 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.1.3.0`, `OverlayLayer` active, zero stdout/stderr or runtime log errors)
 
 ## Brief #10 (v0.1.3) Checklist
 
