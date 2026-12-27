@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls">
+  <ControlTheme x:Key="{x:Type controls:SegmentPill}" TargetType="controls:SegmentPill">
+    <Setter Property="Background" Value="{DynamicResource Brush.Segment.Track}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Segment.TrackBorder}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                ClipToBounds="False">
+          <Panel ClipToBounds="False">
+            <Border x:Name="PART_SlidingThumb"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Stretch"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Background="{DynamicResource Brush.Segment.ThumbFill}"
+                    BorderBrush="{DynamicResource Brush.Segment.ThumbBorder}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    BoxShadow="{DynamicResource Shadow.SegmentThumb}"
+                    Opacity="0"
+                    IsHitTestVisible="False" />
+
+            <StackPanel x:Name="PART_ItemsHost"
+                        Orientation="Horizontal"
+                        Spacing="2" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

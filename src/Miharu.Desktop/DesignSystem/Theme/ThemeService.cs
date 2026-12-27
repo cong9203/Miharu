@@ -362,6 +362,15 @@ public sealed class ThemeService
         resources["Brush.Accent.Subtle"] = new SolidColorBrush(accentSubtle);
         resources["Brush.Surface.Selected"] = new SolidColorBrush(accentSubtle);
         resources["Brush.Text.OnAccent"] = new SolidColorBrush(textOnAccent);
+        resources["Shadow.FocusRing"] = new BoxShadows(
+            new BoxShadow
+            {
+                OffsetX = 0,
+                OffsetY = 0,
+                Blur = 0,
+                Spread = 3,
+                Color = ToAvaloniaColor(palette.AccentPrimary, isDark ? (byte)68 : (byte)56)
+            });
 
         // Normalize gradient stops so Opacity.AmbientTint directly controls peak intensity (0.20 Light / 0.40 Dark).
         var ambientBrush = new RadialGradientBrush

@@ -104,6 +104,11 @@ public sealed record SettingsOptionItem<T>(T Value, string Label)
 public sealed record KeyboardShortcutEntry(string Keys, string Action);
 
 /// <summary>
+/// Open-source library attribution displayed in the About Third-Party Licenses dialog.
+/// </summary>
+public sealed record ThirdPartyLicenseEntry(string Name, string License, string Description);
+
+/// <summary>
 /// ViewModel for the integrated Settings tab hosted inside <see cref="MainWindow"/>,
 /// with instant-apply persistence across all 5 categories and confirmation dialogs.
 /// </summary>
@@ -236,9 +241,12 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private double _pixivPreloadNextPages = 2.0;
 
-    // In-view Confirmation Overlay
+    // In-view Confirmation & Third-Party Licenses Overlays
     [ObservableProperty]
     private bool _isConfirmationOpen;
+
+    [ObservableProperty]
+    private bool _isConfirmationDestructive;
 
     [ObservableProperty]
     private string _confirmationTitle = string.Empty;
@@ -248,6 +256,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     [ObservableProperty]
     private string _confirmationConfirmLabel = "Confirm";
+
+    [ObservableProperty]
+    private bool _isLicensesDialogOpen;
 
     public SettingsViewModel(
         AppSettingsService settingsService,
@@ -382,6 +393,16 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new("Esc", "Close popover, exit fullscreen, or close reader")
         ];
 
+        ThirdPartyLicenses =
+        [
+            new("Avalonia UI", "MIT", "Cross-platform .NET UI framework powering Miharu's Zero-Theme desktop interface."),
+            new("SkiaSharp", "MIT", "2D graphics engine used for zero-copy manga page rendering and cover processing."),
+            new("Microsoft.Data.Sqlite & Dapper", "MIT / Apache-2.0", "Embedded SQLite persistence and lightweight micro-ORM mapping."),
+            new("CommunityToolkit.Mvvm", "MIT", "Source-generated MVVM observables and relay commands."),
+            new("Velopack", "MIT", "Desktop packaging and GitHub Releases auto-update framework."),
+            new("Phosphor Icons", "MIT", "Official Bold and Fill SVG icon geometry rendered via MiharuIcon.")
+        ];
+
         _selectedThemePreference = _themeService.Preference;
         _selectedDefaultSort = DefaultSortOptions[0];
         _selectedDefaultReadingMode = ReadingModeOptions[0];
@@ -416,6 +437,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public IReadOnlyList<SettingsOptionItem<int>> RamCacheLimitOptions { get; }
     public IReadOnlyList<KeyboardShortcutEntry> NavigationShortcuts { get; }
     public IReadOnlyList<KeyboardShortcutEntry> ReaderShortcuts { get; }
+    public IReadOnlyList<ThirdPartyLicenseEntry> ThirdPartyLicenses { get; }
 
     public ObservableCollection<LibraryRootItemViewModel> LibraryRoots { get; } = [];
 
@@ -1048,7 +1070,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         OpenConfirmation(
             title: "Reset Settings",
             message: "Reset appearance, library, and reader preferences to defaults? Your library folders and reading progress will not be affected.",
-            confirmLabel: "Reset Settings",
+            confirmLabel: "Reset to Defaults",
+            isDestructive: true,
             onConfirm: () =>
             {
                 AppSettings defaults = _settingsService.ResetToDefaults();
@@ -1061,6 +1084,18 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
                 return Task.CompletedTask;
             });
     }
+
+    [RelayCommand]
+    private void OpenGitHubRepo() => OpenExternalUrl(AppUpdateService.RepositoryUrl);
+
+    [RelayCommand]
+    private void OpenReleaseNotes() => OpenExternalUrl($"{AppUpdateService.RepositoryUrl}/releases");
+
+    [RelayCommand]
+    private void OpenLicensesDialog() => IsLicensesDialogOpen = true;
+
+    [RelayCommand]
+    private void CloseLicensesDialog() => IsLicensesDialogOpen = false;
 
     [RelayCommand]
     private async Task ConfirmDialogAsync()
@@ -1141,11 +1176,17 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
     }
 
-    private void OpenConfirmation(string title, string message, string confirmLabel, Func<Task> onConfirm)
+    private void OpenConfirmation(
+        string title,
+        string message,
+        string confirmLabel,
+        Func<Task> onConfirm,
+        bool isDestructive = false)
     {
         ConfirmationTitle = title;
         ConfirmationMessage = message;
         ConfirmationConfirmLabel = confirmLabel;
+        IsConfirmationDestructive = isDestructive;
         _pendingConfirmationAction = onConfirm;
         IsConfirmationOpen = true;
     }
@@ -1153,7 +1194,24 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private void CloseConfirmation()
     {
         IsConfirmationOpen = false;
+        IsConfirmationDestructive = false;
         _pendingConfirmationAction = null;
+    }
+
+    private static void OpenExternalUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsViewModel.OpenExternalUrl", ex, $"Url={url}");
+        }
     }
 
     private void OpenDirectoryInExplorer(string directoryPath)

@@ -440,6 +440,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (SettingsSection.IsLicensesDialogOpen)
+        {
+            SettingsSection.CloseLicensesDialogCommand.Execute(null);
+            return;
+        }
+
         IsSettingsOpen = false;
     }
 

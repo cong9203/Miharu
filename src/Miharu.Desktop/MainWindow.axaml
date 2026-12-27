@@ -25,6 +25,24 @@
       <Setter Property="RenderTransform" Value="translateY(-20px)" />
       <Setter Property="Opacity" Value="0" />
     </Style>
+
+    <Style Selector="controls|MiharuIcon#PART_PixivChevron">
+      <Setter Property="RenderTransform" Value="rotate(0deg)" />
+    </Style>
+    <Style Selector="controls|MiharuIcon#PART_PixivChevron.expanded">
+      <Setter Property="RenderTransform" Value="rotate(90deg)" />
+    </Style>
+
+    <Style Selector="Border#PART_PixivSubMenuClip">
+      <Setter Property="MaxHeight" Value="0" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="RenderTransform" Value="translateY(-6px)" />
+    </Style>
+    <Style Selector="Border#PART_PixivSubMenuClip.expanded">
+      <Setter Property="MaxHeight" Value="180" />
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
   </Window.Styles>
   <Panel>
     <!-- Adaptive Dynamic Color ambient wash over the neutral canvas (hidden in Reader mode) -->
@@ -97,15 +115,15 @@
                                  FontWeight="{StaticResource Font.Weight.SemiBold}"
                                  Foreground="{DynamicResource Brush.Text.Primary}"
                                  VerticalAlignment="Center" />
-                      <Border Background="{DynamicResource Brush.Chip.Background}"
+                      <Border Background="{DynamicResource Brush.Accent.Primary}"
                               CornerRadius="{StaticResource Radius.Capsule}"
-                              Padding="5,1"
+                              Padding="6,1"
                               VerticalAlignment="Center">
                         <TextBlock Text="{Binding AppVersionLabel}"
                                    FontSize="9"
                                    FontWeight="{StaticResource Font.Weight.SemiBold}"
                                    FontFeatures="+tnum"
-                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                                   Foreground="{DynamicResource Brush.Text.OnAccent}" />
                       </Border>
                     </StackPanel>
                     <TextBlock Text="by Cong Tran"
@@ -202,7 +220,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- Collapsible Pixiv Group (Expanded: Header + Chevron + Indented Guide Line & 4 Sub-Items) -->
+                <!-- Collapsible Pixiv Group (120Hz Expand/Collapse + Smooth Caret Rotation) -->
                 <StackPanel IsVisible="{Binding !IsSidebarCollapsed}" Spacing="4" Margin="0,4,0,0">
                   <Button Theme="{StaticResource NavItemButtonTheme}"
                           Command="{Binding TogglePixivGroupOrNavigateCommand}"
@@ -218,49 +236,78 @@
                                  Text="Pixiv"
                                  VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis" />
-                      <controls:MiharuIcon Grid.Column="2"
-                                           Kind="{Binding PixivGroupChevronIcon}"
+                      <controls:MiharuIcon x:Name="PART_PixivChevron"
+                                           Grid.Column="2"
+                                           Kind="CaretRight"
+                                           Classes.expanded="{Binding IsPixivGroupExpanded}"
                                            IconSize="13"
                                            Foreground="{DynamicResource Brush.Text.Muted}"
-                                           VerticalAlignment="Center" />
+                                           VerticalAlignment="Center"
+                                           RenderTransformOrigin="50%,50%">
+                        <controls:MiharuIcon.Transitions>
+                          <Transitions>
+                            <TransformOperationsTransition Property="RenderTransform"
+                                                           Duration="0:0:0.22"
+                                                           Easing="QuinticEaseOut" />
+                          </Transitions>
+                        </controls:MiharuIcon.Transitions>
+                      </controls:MiharuIcon>
                     </Grid>
                   </Button>
 
-                  <Grid IsVisible="{Binding IsPixivGroupExpanded}"
-                        ColumnDefinitions="Auto,*"
-                        Margin="18,0,0,2">
-                    <!-- Subtle vertical guide line beside indented Pixiv sub-items -->
-                    <Border Grid.Column="0"
-                            Width="1"
-                            Margin="0,4,8,4"
-                            Background="{DynamicResource Brush.Border.Subtle}" />
+                  <Border x:Name="PART_PixivSubMenuClip"
+                          Classes.expanded="{Binding IsPixivGroupExpanded}"
+                          IsHitTestVisible="{Binding IsPixivGroupExpanded}"
+                          ClipToBounds="True">
+                    <Border.Transitions>
+                      <Transitions>
+                        <DoubleTransition Property="MaxHeight"
+                                          Duration="0:0:0.22"
+                                          Easing="QuinticEaseOut" />
+                        <DoubleTransition Property="Opacity"
+                                          Duration="0:0:0.18"
+                                          Easing="CubicEaseOut" />
+                        <TransformOperationsTransition Property="RenderTransform"
+                                                       Duration="0:0:0.22"
+                                                       Easing="QuinticEaseOut" />
+                      </Transitions>
+                    </Border.Transitions>
 
-                    <ItemsControl Grid.Column="1" ItemsSource="{Binding PixivSubNavItems}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <StackPanel Spacing="2" />
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:NavItemViewModel">
-                          <Button Theme="{StaticResource NavSubItemButtonTheme}"
-                                  Classes.active="{Binding IsSelected}"
-                                  Command="{Binding SelectCommand}"
-                                  ToolTip.Tip="{Binding Title}">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-                              <controls:MiharuIcon Kind="{Binding Icon}"
-                                                   IsFilled="{Binding IsSelected}"
-                                                   IconSize="17"
-                                                   VerticalAlignment="Center" />
-                              <TextBlock Text="{Binding Title}"
-                                         VerticalAlignment="Center"
-                                         TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </Grid>
+                    <Grid ColumnDefinitions="Auto,*"
+                          Margin="18,0,0,2">
+                      <!-- Subtle vertical guide line beside indented Pixiv sub-items -->
+                      <Border Grid.Column="0"
+                              Width="1"
+                              Margin="0,4,8,4"
+                              Background="{DynamicResource Brush.Border.Subtle}" />
+
+                      <ItemsControl Grid.Column="1" ItemsSource="{Binding PixivSubNavItems}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Spacing="2" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:NavItemViewModel">
+                            <Button Theme="{StaticResource NavSubItemButtonTheme}"
+                                    Classes.active="{Binding IsSelected}"
+                                    Command="{Binding SelectCommand}"
+                                    ToolTip.Tip="{Binding Title}">
+                              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                <controls:MiharuIcon Kind="{Binding Icon}"
+                                                     IsFilled="{Binding IsSelected}"
+                                                     IconSize="17"
+                                                     VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                              </StackPanel>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Grid>
+                  </Border>
                 </StackPanel>
 
                 <!-- Collapsed Sidebar Mode: Single Pixiv Icon Jumping to Last Used Pixiv Section -->
@@ -408,17 +455,14 @@
                                        VerticalAlignment="Center"
                                        Margin="10,0,0,0"
                                        IsHitTestVisible="False" />
-                  <Button Theme="{StaticResource IconButtonTheme}"
+                  <Button Theme="{StaticResource SearchClearButtonTheme}"
                           Command="{Binding LibrarySection.ClearSearchCommand}"
                           IsVisible="{Binding LibrarySection.HasSearchQuery}"
                           ToolTip.Tip="Clear search"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center"
-                          MinWidth="26"
-                          MinHeight="26"
-                          Padding="4"
-                          Margin="0,0,3,0">
-                    <controls:MiharuIcon Kind="X" IconSize="14" />
+                          Margin="0,0,8,0">
+                    <controls:MiharuIcon Kind="X" IconSize="11" />
                   </Button>
                 </Grid>
 
@@ -449,17 +493,14 @@
                                        VerticalAlignment="Center"
                                        Margin="10,0,0,0"
                                        IsHitTestVisible="False" />
-                  <Button Theme="{StaticResource IconButtonTheme}"
+                  <Button Theme="{StaticResource SearchClearButtonTheme}"
                           Command="{Binding ClearPixivSearchCommand}"
                           IsVisible="{Binding HasPixivSearchQuery}"
                           ToolTip.Tip="Clear"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center"
-                          MinWidth="26"
-                          MinHeight="26"
-                          Padding="4"
-                          Margin="0,0,3,0">
-                    <controls:MiharuIcon Kind="X" IconSize="14" />
+                          Margin="0,0,8,0">
+                    <controls:MiharuIcon Kind="X" IconSize="11" />
                   </Button>
                 </Grid>
 
@@ -467,17 +508,8 @@
                           SelectedItem="{Binding SelectedPixivSearchScope, Mode=TwoWay}"
                           MinWidth="104"
                           MinHeight="36"
-                          Padding="12,6"
+                          Padding="12,0"
                           VerticalAlignment="Center" />
-
-                <Button Theme="{StaticResource PrimaryButtonTheme}"
-                        Command="{Binding SubmitPixivSearchCommand}"
-                        MinHeight="36"
-                        Padding="12,6"
-                        VerticalAlignment="Center"
-                        ToolTip.Tip="Search Pixiv or open pasted URL">
-                  <controls:MiharuIcon Kind="MagnifyingGlass" IconSize="{StaticResource Icon.Size.Sm}" />
-                </Button>
               </StackPanel>
 
               <!-- Far Right: Window Caption Buttons -->
@@ -549,19 +581,45 @@
       <ContentControl IsVisible="{Binding IsInReaderMode}"
                       Content="{Binding ActiveReader}" />
 
-      <!-- Centered Floating Settings Modal Overlay (~70% Window Size; 2 Floating Glass Cards over Ambient Tint) -->
-      <Panel IsVisible="{Binding IsSettingsOpen}"
+      <!-- Centered Floating Settings Modal Overlay (120Hz Fade + Scale Open/Close Animation) -->
+      <Panel x:Name="PART_SettingsOverlay"
+             IsVisible="False"
+             IsHitTestVisible="False"
              ClipToBounds="False">
-        <Border Background="{DynamicResource Brush.Modal.Scrim}"
-                IsHitTestVisible="True" />
+        <Border x:Name="PART_SettingsScrim"
+                Background="{DynamicResource Brush.Modal.Scrim}"
+                Opacity="0"
+                IsHitTestVisible="True">
+          <Border.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity"
+                                Duration="0:0:0.18"
+                                Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
+        </Border>
 
-        <Border Width="{Binding SettingsModalWidth}"
+        <Border x:Name="PART_SettingsCard"
+                Width="{Binding SettingsModalWidth}"
                 Height="{Binding SettingsModalHeight}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 CornerRadius="{StaticResource Radius.GlassPanel}"
                 BoxShadow="{DynamicResource Shadow.Popover}"
+                Opacity="0"
+                RenderTransformOrigin="50%,50%"
+                RenderTransform="scale(0.95)"
                 ClipToBounds="False">
+          <Border.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity"
+                                Duration="0:0:0.20"
+                                Easing="QuinticEaseOut" />
+              <TransformOperationsTransition Property="RenderTransform"
+                                             Duration="0:0:0.22"
+                                             Easing="QuinticEaseOut" />
+            </Transitions>
+          </Border.Transitions>
           <Border CornerRadius="{StaticResource Radius.GlassPanel}"
                   Background="{DynamicResource Brush.Canvas.Base}"
                   BorderBrush="{DynamicResource Brush.Glass.HairlineBorder}"

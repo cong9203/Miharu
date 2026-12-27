@@ -230,25 +230,18 @@
         </StackPanel>
 
         <!-- All / R-18 Filter (visible for Artwork searches) -->
-        <Border Grid.Column="1"
-                IsVisible="{Binding IsArtworkSearch}"
-                Background="{DynamicResource Brush.Surface.Secondary}"
-                BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                BorderThickness="{StaticResource Border.Thin}"
-                CornerRadius="{StaticResource Radius.Capsule}"
-                Padding="3"
-                VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Spacing="2">
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsAllSelected}"
-                    Command="{Binding SelectAllCommand}"
-                    Content="All" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsR18Selected}"
-                    Command="{Binding SelectR18Command}"
-                    Content="R-18" />
-          </StackPanel>
-        </Border>
+        <controls:SegmentPill Grid.Column="1"
+                              IsVisible="{Binding IsArtworkSearch}"
+                              VerticalAlignment="Center">
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Classes.active="{Binding IsAllSelected}"
+                  Command="{Binding SelectAllCommand}"
+                  Content="All" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Classes.active="{Binding IsR18Selected}"
+                  Command="{Binding SelectR18Command}"
+                  Content="R-18" />
+        </controls:SegmentPill>
       </Grid>
     </Border>
   </Panel>

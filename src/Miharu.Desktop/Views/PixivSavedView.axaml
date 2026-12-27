@@ -275,23 +275,16 @@
                      VerticalAlignment="Center" />
 
           <!-- Segmented Switch: Artworks | Artists -->
-          <Border Background="{DynamicResource Brush.Surface.Secondary}"
-                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                  BorderThickness="{StaticResource Border.Thin}"
-                  CornerRadius="{StaticResource Radius.Capsule}"
-                  Padding="3"
-                  VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="2">
-              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                      Classes.active="{Binding IsShowingArtworksMode}"
-                      Command="{Binding ShowArtworksCommand}"
-                      Content="Artworks" />
-              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                      Classes.active="{Binding IsShowingArtistsMode}"
-                      Command="{Binding ShowArtistsCommand}"
-                      Content="Artists" />
-            </StackPanel>
-          </Border>
+          <controls:SegmentPill VerticalAlignment="Center">
+            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                    Classes.active="{Binding IsShowingArtworksMode}"
+                    Command="{Binding ShowArtworksCommand}"
+                    Content="Artworks" />
+            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                    Classes.active="{Binding IsShowingArtistsMode}"
+                    Command="{Binding ShowArtistsCommand}"
+                    Content="Artists" />
+          </controls:SegmentPill>
 
           <TextBlock Text="{Binding ItemCountLabel}"
                      FontSize="{StaticResource Font.Size.Caption}"

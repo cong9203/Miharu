@@ -2,9 +2,19 @@
 
 ## Current Status
 
-- **Milestone:** v0.2.0 (Part 1 UI/Metadata Overhaul + Part 2 Online Pixiv Browser & Direct Stream Reader) — **Complete** (ready for manual `v0.2.0` tag)
-- **Active Brief:** Fix Brief #12.1 (`v0.2.0` Part 2)
-- **Overall State:** Brief #1 through Fix Brief #12.1 (`v0.2.0` complete) implemented and verified
+- **Milestone:** v0.2.0 (Part 1 UI/Metadata Overhaul + Part 2 Online Pixiv Browser + Part 3 UI Control Overhaul, 120Hz Animations & Startup Flash Fix) — **Complete** (ready for manual `v0.2.0` tag)
+- **Active Brief:** Implementation Brief #13 (`v0.2.0` UI Overhaul)
+- **Overall State:** Brief #1 through Brief #13 (`v0.2.0` complete) implemented and verified
+
+## Brief #13 (`v0.2.0` UI Overhaul: Control Redesign, Settings/About Polish, 120Hz Animations & Startup Flash Fix) Checklist
+
+- [x] **Design System Control Redesign & Accent/Monochrome Discipline (`Colors.axaml`, `Elevation.axaml`, `ThemeService.cs`, `Inputs.axaml`, `Buttons.axaml`, `SegmentPill.cs`, `SegmentPill.axaml`):** Added Light/Dark semantic tokens and dynamic `Shadow.FocusRing` in `ThemeService`; redesigned `ComboBox` (Accent focus ring, rotating chevron, elevated monochrome selected item + right-aligned `Check` icon), `TextBox` & Search Box (Accent focus ring, inline circular `SearchClearButtonTheme`, `.error` red validation ring wired to Pixiv Refresh Token), `Button` hierarchy (`PrimaryButtonTheme`, Secondary, `GhostButtonTheme`, `DestructiveButtonTheme`, `.size-sm`/`28px`, `.size-md`/`36px`, `.size-lg`/`42px`, `.icon-square`), and created reusable 120Hz `SegmentPill` with a monochrome sliding glass thumb (snapping cleanly on initial display without `X=0` slide-in and fixing `TextPillSegmentButtonTheme` `PART_Border` horizontal padding clipping) across Settings and all Pixiv browse views
+- [x] **Settings, About, Solid Licenses Dialog & Accent `0.2.0` Badges (`SettingsView.axaml`, `SettingsViewModel.cs`, `MainWindow.axaml`, `MainWindowViewModel.cs`, `AppUpdateService.cs`, `MiharuIconKind.cs`, `PhosphorIconData.cs`):** Tightened Settings sidebar-to-content gap to `8px`; enlarged all Settings section titles to `Font.Size.Subtitle`; stripped leading `v` from `AppUpdateService.CurrentVersionLabel` (`0.2.0`) and styled both Sidebar and About version badges with active Accent fill + WCAG `Brush.Text.OnAccent`; added 5 official `@phosphor-icons/core@2.1.1` Bold & Fill icons (`GithubLogo`, `ArrowSquareOut`, `FileText`, `Scales`, `WarningCircle`); redesigned About with tech stack badges, dedicated **Reset Settings** card (`Reset to Defaults` using `DestructiveButtonTheme`), grouped links card (**GitHub Repo**, **Release Notes**, **Acknowledgments / Third-Party Licenses**), and a solid opaque `Brush.Surface.Primary` Licenses dialog (no `GlassSurface` / blur) dismissible via `Close` or `Esc`
+- [x] **Smooth 120Hz Animations & Bug Fixes (`MainWindow.axaml`, `MainWindow.axaml.cs`, `Win32WindowAnimationHelper.cs`):** Added 120Hz fade + scale open/close animation for the Settings modal (clearing `CacheMode = null` immediately after open completes), 120Hz expand/collapse + rotating caret animation for the Sidebar Pixiv group, removed the redundant standalone Pixiv search submit button in the Top Card (keeping `Enter` submit, leading icon, and inline clear `×`), and eliminated the empty transparent startup window flash via `DWMWA_CLOAK` (`13`) uncloaked after Avalonia's first rendered frames via `RequestAnimationFrame`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.2.0.0`, `Title='Miharu'`, `DwmCloaked=0`, `OverlayLayer=True`, uncloaked via `RequestAnimationFrame`, zero runtime log errors)
 
 ## Fix Brief #12.1 (`v0.2.0` Part 2: `All | R-18` Filter for Favorite Tag & Search) Checklist
 

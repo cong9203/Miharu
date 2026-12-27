@@ -168,7 +168,7 @@ public sealed class AppUpdateService
     {
         if (_updateManager?.CurrentVersion is not null)
         {
-            return $"v{_updateManager.CurrentVersion}";
+            return _updateManager.CurrentVersion.ToString().TrimStart('v', 'V');
         }
 
         string? informational = typeof(AppUpdateService).Assembly
@@ -179,9 +179,9 @@ public sealed class AppUpdateService
         {
             int plusIndex = informational.IndexOf('+');
             string clean = plusIndex > 0 ? informational[..plusIndex] : informational;
-            return clean.StartsWith('v') ? clean : $"v{clean}";
+            return clean.TrimStart('v', 'V');
         }
 
-        return "v0.1.2";
+        return "0.2.0";
     }
 }

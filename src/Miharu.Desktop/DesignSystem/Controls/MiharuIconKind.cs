@@ -52,5 +52,10 @@ public enum MiharuIconKind
     Eye,
     EyeSlash,
     Images,
-    Plus
+    Plus,
+    GithubLogo,
+    ArrowSquareOut,
+    FileText,
+    Scales,
+    WarningCircle
 }

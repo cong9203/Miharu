@@ -13,6 +13,7 @@
     <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/Styles/Window.axaml" />
     <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/Styles/GlassSurface.axaml" />
     <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/Styles/Buttons.axaml" />
+    <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/Styles/SegmentPill.axaml" />
     <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/Styles/Inputs.axaml" />
     <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/Styles/ScrollAndOverlays.axaml" />
     <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/Styles/CardsAndProgress.axaml" />

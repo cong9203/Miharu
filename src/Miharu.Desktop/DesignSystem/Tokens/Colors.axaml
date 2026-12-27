@@ -10,6 +10,18 @@
       <SolidColorBrush x:Key="Brush.Surface.Hover" Color="#120F172A" />
       <SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#1F0F172A" />
       <SolidColorBrush x:Key="Brush.Surface.Selected" Color="#1F5B9BD5" />
+      <SolidColorBrush x:Key="Brush.Input.Fill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Input.FillFocus" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Control.Fill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryHover" Color="#F3F5F9" />
+      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Dropdown.ItemHover" Color="#0D0F172A" />
+      <SolidColorBrush x:Key="Brush.Dropdown.ItemSelected" Color="#E9EDF4" />
+      <SolidColorBrush x:Key="Brush.Segment.Track" Color="#E9EDF4" />
+      <SolidColorBrush x:Key="Brush.Segment.TrackBorder" Color="#160F172A" />
+      <SolidColorBrush x:Key="Brush.Segment.ThumbFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Segment.ThumbBorder" Color="#160F172A" />
 
       <!-- Text Hierarchy -->
       <Color x:Key="Color.Text.Primary">#111827</Color>
@@ -29,6 +41,9 @@
       <SolidColorBrush x:Key="Brush.Accent.Pressed" Color="#3476B5" />
       <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="#1F5B9BD5" />
       <SolidColorBrush x:Key="Brush.Status.Danger" Color="#DC2626" />
+      <SolidColorBrush x:Key="Brush.Status.DangerSubtle" Color="#16DC2626" />
+      <SolidColorBrush x:Key="Brush.Status.DangerSubtleHover" Color="#24DC2626" />
+      <SolidColorBrush x:Key="Brush.Status.DangerBorder" Color="#4DDC2626" />
       <SolidColorBrush x:Key="Brush.Status.Success" Color="#16A34A" />
       <SolidColorBrush x:Key="Brush.Status.SuccessSubtle" Color="#1A16A34A" />
       <SolidColorBrush x:Key="Brush.Status.Warning" Color="#D97706" />
@@ -114,6 +129,18 @@
       <SolidColorBrush x:Key="Brush.Surface.Hover" Color="#14F8FAFC" />
       <SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#24F8FAFC" />
       <SolidColorBrush x:Key="Brush.Surface.Selected" Color="#2E94C2EE" />
+      <SolidColorBrush x:Key="Brush.Input.Fill" Color="#191D26" />
+      <SolidColorBrush x:Key="Brush.Input.FillFocus" Color="#1F2430" />
+      <SolidColorBrush x:Key="Brush.Control.Fill" Color="#1F2430" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryFill" Color="#232834" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryHover" Color="#2B3140" />
+      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#181C24" />
+      <SolidColorBrush x:Key="Brush.Dropdown.ItemHover" Color="#12F8FAFC" />
+      <SolidColorBrush x:Key="Brush.Dropdown.ItemSelected" Color="#2B313F" />
+      <SolidColorBrush x:Key="Brush.Segment.Track" Color="#191D26" />
+      <SolidColorBrush x:Key="Brush.Segment.TrackBorder" Color="#1CF8FAFC" />
+      <SolidColorBrush x:Key="Brush.Segment.ThumbFill" Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Segment.ThumbBorder" Color="#38FFFFFF" />
 
       <!-- Text Hierarchy -->
       <Color x:Key="Color.Text.Primary">#F3F4F6</Color>
@@ -133,6 +160,9 @@
       <SolidColorBrush x:Key="Brush.Accent.Pressed" Color="#77B0E7" />
       <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="#2E94C2EE" />
       <SolidColorBrush x:Key="Brush.Status.Danger" Color="#F87171" />
+      <SolidColorBrush x:Key="Brush.Status.DangerSubtle" Color="#22F87171" />
+      <SolidColorBrush x:Key="Brush.Status.DangerSubtleHover" Color="#33F87171" />
+      <SolidColorBrush x:Key="Brush.Status.DangerBorder" Color="#59F87171" />
       <SolidColorBrush x:Key="Brush.Status.Success" Color="#4ADE80" />
       <SolidColorBrush x:Key="Brush.Status.SuccessSubtle" Color="#264ADE80" />
       <SolidColorBrush x:Key="Brush.Status.Warning" Color="#FBBF24" />

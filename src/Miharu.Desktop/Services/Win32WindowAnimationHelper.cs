@@ -28,6 +28,7 @@ internal static class Win32WindowAnimationHelper
     private const uint SwpFrameChanged = 0x0020;
 
     private const int DwmwaTransitionsForceDisabled = 3;
+    private const int DwmwaCloak = 13;
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaWindowCornerPreference = 33;
     private const int DwmwaBorderColor = 34;
@@ -35,6 +36,7 @@ internal static class Win32WindowAnimationHelper
     private const int DwmwcpRound = 2;
     private const uint DwmwaColorNone = 0xFFFF_FFFE;
 
+    private const uint WmShowWindow = 0x0018;
     private const uint WmNcCalcSize = 0x0083;
     private const uint WmNcHitTest = 0x0084;
     private const uint WmSysCommand = 0x0112;
@@ -94,6 +96,59 @@ internal static class Win32WindowAnimationHelper
         Hooks.Add(window, new HookState(styleCallback, wndProcCallback));
         Win32Properties.AddWindowStylesCallback(window, styleCallback);
         Win32Properties.AddWndProcHookCallback(window, wndProcCallback);
+    }
+
+    /// <summary>
+    /// Cloaks the window via <c>DWMWA_CLOAK</c> before it is shown so DWM still composes
+    /// Avalonia's first frames off-screen without flashing an empty transparent outline.
+    /// </summary>
+    public static void CloakForStartup(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        if (Hooks.TryGetValue(window, out HookState? state))
+        {
+            state.IsStartupCloaked = true;
+        }
+
+        nint hwnd = window.TryGetPlatformHandle()?.Handle ?? nint.Zero;
+        if (hwnd != nint.Zero)
+        {
+            SetCloakedCore(hwnd, cloaked: true);
+        }
+    }
+
+    /// <summary>
+    /// Uncloaks the window once Avalonia has rendered its initial frame(s).
+    /// </summary>
+    public static void UncloakAfterFirstFrame(Window window, string triggerSource)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        if (Hooks.TryGetValue(window, out HookState? state))
+        {
+            state.IsStartupCloaked = false;
+        }
+
+        nint hwnd = window.TryGetPlatformHandle()?.Handle ?? nint.Zero;
+        if (hwnd != nint.Zero)
+        {
+            SetCloakedCore(hwnd, cloaked: false);
+            CrashLogger.LogMessage(
+                "INFO",
+                "Win32WindowAnimationHelper.UncloakAfterFirstFrame",
+                $"Window uncloaked via {triggerSource}");
+        }
     }
 
     public static void Detach(Window window)
@@ -251,6 +306,14 @@ internal static class Win32WindowAnimationHelper
         nint lParam,
         ref bool handled)
     {
+        if (msg == WmShowWindow &&
+            wParam != nint.Zero &&
+            Hooks.TryGetValue(window, out HookState? hookState) &&
+            hookState.IsStartupCloaked)
+        {
+            SetCloakedCore(hWnd, cloaked: true);
+        }
+
         if (msg == WmNcCalcSize && wParam != nint.Zero && window.WindowState != WindowState.FullScreen)
         {
             if (IsZoomed(hWnd))
@@ -371,9 +434,31 @@ internal static class Win32WindowAnimationHelper
         return PostMessage(hwnd, WmSysCommand, sysCommand, nint.Zero);
     }
 
-    private sealed record HookState(
-        Win32Properties.CustomWindowStylesCallback StyleCallback,
-        Win32Properties.CustomWndProcHookCallback WndProcCallback);
+    private static void SetCloakedCore(nint hwnd, bool cloaked)
+    {
+        try
+        {
+            int cloakValue = cloaked ? 1 : 0;
+            _ = DwmSetWindowAttribute(
+                hwnd,
+                DwmwaCloak,
+                ref cloakValue,
+                sizeof(int));
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("Win32WindowAnimationHelper.SetCloakedCore", ex, $"Cloaked={cloaked}");
+        }
+    }
+
+    private sealed class HookState(
+        Win32Properties.CustomWindowStylesCallback styleCallback,
+        Win32Properties.CustomWndProcHookCallback wndProcCallback)
+    {
+        public Win32Properties.CustomWindowStylesCallback StyleCallback { get; } = styleCallback;
+        public Win32Properties.CustomWndProcHookCallback WndProcCallback { get; } = wndProcCallback;
+        public bool IsStartupCloaked { get; set; }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect

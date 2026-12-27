@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Miharu.Desktop.DesignSystem.Controls;
@@ -23,6 +24,9 @@ public partial class MainWindow : Window
 
     private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
+    private static readonly TimeSpan StartupUncloakFallbackDuration = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan SettingsOpenCacheDuration = TimeSpan.FromMilliseconds(230);
+    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(190);
 
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
@@ -30,12 +34,17 @@ public partial class MainWindow : Window
     private bool _lastSidebarCollapsed;
     private bool _lastTopCardVisible = true;
     private bool _implicitAnimationsAttached;
+    private bool _hasUncloakedStartup;
+    private int _settingsAnimationGeneration;
     private DispatcherTimer? _transitionBlurPauseTimer;
+    private DispatcherTimer? _startupUncloakFallbackTimer;
+    private DispatcherTimer? _settingsAnimationTimer;
 
     public MainWindow()
     {
         InitializeComponent();
         Win32WindowAnimationHelper.Attach(this);
+        Win32WindowAnimationHelper.CloakForStartup(this);
         UpdateWindowStateVisuals();
     }
 
@@ -68,6 +77,8 @@ public partial class MainWindow : Window
     {
         base.OnOpened(e);
         Win32WindowAnimationHelper.EnableNativeAnimations(this);
+        ScheduleStartupUncloak();
+
         bool hasWindowOverlay = OverlayLayer.GetOverlayLayer(this) is not null;
         bool hasContentOverlay = PART_RootShell is not null && OverlayLayer.GetOverlayLayer(PART_RootShell) is not null;
         CrashLogger.LogMessage(
@@ -129,6 +140,23 @@ public partial class MainWindow : Window
         {
             _transitionBlurPauseTimer.Stop();
             _transitionBlurPauseTimer = null;
+        }
+
+        if (_startupUncloakFallbackTimer is not null)
+        {
+            _startupUncloakFallbackTimer.Stop();
+            _startupUncloakFallbackTimer = null;
+        }
+
+        if (_settingsAnimationTimer is not null)
+        {
+            _settingsAnimationTimer.Stop();
+            _settingsAnimationTimer = null;
+        }
+
+        if (PART_SettingsCard is not null)
+        {
+            PART_SettingsCard.CacheMode = null;
         }
 
         EndShellTransition();
@@ -196,6 +224,141 @@ public partial class MainWindow : Window
                 UpdateBottomCardMargin();
             }
         }
+        else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsSettingsOpen), StringComparison.Ordinal))
+        {
+            AnimateSettingsOverlay(_boundViewModel.IsSettingsOpen);
+        }
+    }
+
+    private void ScheduleStartupUncloak()
+    {
+        if (_hasUncloakedStartup)
+        {
+            return;
+        }
+
+        long openedTick = Environment.TickCount64;
+
+        // Safety fallback guarantees the window can never remain stuck cloaked.
+        _startupUncloakFallbackTimer = new DispatcherTimer
+        {
+            Interval = StartupUncloakFallbackDuration
+        };
+        _startupUncloakFallbackTimer.Tick += (_, _) =>
+            CompleteStartupUncloak($"FallbackTimer ({Environment.TickCount64 - openedTick}ms)");
+        _startupUncloakFallbackTimer.Start();
+
+        // Wait for two animation frames so Avalonia completes layout and presents the first
+        // painted ANGLE/WinUIComposition swapchain frame before DWM reveals the window.
+        RequestAnimationFrame(_ =>
+        {
+            if (_hasUncloakedStartup)
+            {
+                return;
+            }
+
+            RequestAnimationFrame(_ =>
+                CompleteStartupUncloak($"RequestAnimationFrame ({Environment.TickCount64 - openedTick}ms)"));
+        });
+    }
+
+    private void CompleteStartupUncloak(string triggerSource)
+    {
+        if (_hasUncloakedStartup)
+        {
+            return;
+        }
+
+        _hasUncloakedStartup = true;
+
+        if (_startupUncloakFallbackTimer is not null)
+        {
+            _startupUncloakFallbackTimer.Stop();
+            _startupUncloakFallbackTimer = null;
+        }
+
+        Win32WindowAnimationHelper.UncloakAfterFirstFrame(this, triggerSource);
+    }
+
+    private void AnimateSettingsOverlay(bool open)
+    {
+        if (PART_SettingsOverlay is null || PART_SettingsScrim is null || PART_SettingsCard is null)
+        {
+            return;
+        }
+
+        int generation = ++_settingsAnimationGeneration;
+        _settingsAnimationTimer?.Stop();
+
+        if (open)
+        {
+            PART_SettingsOverlay.IsVisible = true;
+            PART_SettingsOverlay.IsHitTestVisible = true;
+            PART_SettingsCard.CacheMode = new BitmapCache();
+
+            // Commit starting state (Opacity=0, scale=0.95) on the frame the overlay becomes visible,
+            // then kick off the 120Hz open transition on the next render pass.
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (_settingsAnimationGeneration != generation || PART_SettingsScrim is null || PART_SettingsCard is null)
+                    {
+                        return;
+                    }
+
+                    PART_SettingsScrim.Opacity = 1.0;
+                    PART_SettingsCard.Opacity = 1.0;
+                    PART_SettingsCard.RenderTransform = TransformOperations.Parse("scale(1)");
+                },
+                DispatcherPriority.Render);
+
+            _settingsAnimationTimer = new DispatcherTimer
+            {
+                Interval = SettingsOpenCacheDuration
+            };
+            _settingsAnimationTimer.Tick += (_, _) =>
+            {
+                _settingsAnimationTimer?.Stop();
+                if (_settingsAnimationGeneration == generation && PART_SettingsCard is not null)
+                {
+                    // Clear BitmapCache immediately after open animation so text and live blur stay crisp.
+                    PART_SettingsCard.CacheMode = null;
+                }
+            };
+            _settingsAnimationTimer.Start();
+            return;
+        }
+
+        PART_SettingsOverlay.IsHitTestVisible = false;
+        PART_SettingsCard.CacheMode = new BitmapCache();
+        PART_SettingsScrim.Opacity = 0.0;
+        PART_SettingsCard.Opacity = 0.0;
+        PART_SettingsCard.RenderTransform = TransformOperations.Parse("scale(0.96)");
+
+        _settingsAnimationTimer = new DispatcherTimer
+        {
+            Interval = SettingsCloseDuration
+        };
+        _settingsAnimationTimer.Tick += (_, _) =>
+        {
+            _settingsAnimationTimer?.Stop();
+            if (_settingsAnimationGeneration != generation)
+            {
+                return;
+            }
+
+            if (PART_SettingsCard is not null)
+            {
+                PART_SettingsCard.CacheMode = null;
+                PART_SettingsCard.RenderTransform = TransformOperations.Parse("scale(0.95)");
+            }
+
+            if (PART_SettingsOverlay is not null)
+            {
+                PART_SettingsOverlay.IsVisible = false;
+            }
+        };
+        _settingsAnimationTimer.Start();
     }
 
     private void UpdateBottomCardMargin()

@@ -14,6 +14,7 @@ All notable changes to Miharu are documented in this file.
 - Added Pixiv artwork details, artist profiles, related artworks, and tag info.
 - Added direct online streaming of Pixiv artworks in the Reader.
 - Added Pixiv account authentication, reading quality, and page preloading settings.
+- Added GitHub, release notes, and third-party license links in About.
 
 ### Changed
 - Tightened spacing around the main layout panels.
@@ -22,11 +23,17 @@ All notable changes to Miharu are documented in this file.
 - Unified writer and artist fields into Author and removed Summary.
 - Updated the metadata editor to an opaque surface.
 - Moved series details actions below the metadata section.
+- Redesigned dropdowns, text inputs, buttons, and segmented controls across Light and Dark modes.
+- Added open and close animations for Settings and the Pixiv sidebar group.
+- Updated About layout and version badges in Settings and the sidebar.
 
 ### Fixed
 - Added spacing between items in dropdown menus.
 - Fixed a stray highlight artifact and improved contrast on Reader HUD bars.
 - Restored smooth Windows minimize, maximize, and restore animations.
+- Fixed an empty window flash on Windows startup.
+- Fixed clipped labels on segmented controls.
+- Removed the redundant search submit button on Pixiv tabs.
 
 ## [0.1.3] - 2026-12-27
 

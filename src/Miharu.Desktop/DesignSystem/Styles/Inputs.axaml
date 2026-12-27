@@ -3,7 +3,7 @@
                     xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls">
   <!-- TextBox -->
   <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Input.Fill}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="CaretBrush" Value="{DynamicResource Brush.Accent.Primary}" />
     <Setter Property="SelectionBrush" Value="{DynamicResource Brush.Accent.Subtle}" />
@@ -14,13 +14,21 @@
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border x:Name="PART_Border"
                 Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}"
-                CornerRadius="{TemplateBinding CornerRadius}">
+                CornerRadius="{TemplateBinding CornerRadius}"
+                ClipToBounds="False">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+              <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
           <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
                         VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
                         Padding="{TemplateBinding Padding}">
@@ -56,7 +64,25 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     </Style>
     <Style Selector="^:focus">
+      <Setter Property="Background" Value="{DynamicResource Brush.Input.FillFocus}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^:focus /template/ Border#PART_Border">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
+    </Style>
+    <Style Selector="^.error">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.DangerSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.DangerBorder}" />
+    </Style>
+    <Style Selector="^.error /template/ Border#PART_Border">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.ErrorRing}" />
+    </Style>
+    <Style Selector="^.error:focus">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.DangerSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Danger}" />
+    </Style>
+    <Style Selector="^.error:focus /template/ Border#PART_Border">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.ErrorRing}" />
     </Style>
     <Style Selector="^:disabled">
       <Setter Property="Opacity" Value="0.5" />
@@ -204,74 +230,107 @@
     </Setter>
   </ControlTheme>
 
-  <!-- ComboBoxItem -->
+  <!-- ComboBoxItem (Monochrome Elevated Selection + Right-Aligned Checkmark) -->
   <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="Padding" Value="10,7" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}"
+        <Border x:Name="PART_ItemBorder"
+                Background="{TemplateBinding Background}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
-          <ContentPresenter Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <ContentPresenter Grid.Column="0"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            <controls:MiharuIcon x:Name="PART_CheckIcon"
+                                 Grid.Column="1"
+                                 Kind="Check"
+                                 IconSize="14"
+                                 Foreground="{DynamicResource Brush.Text.Primary}"
+                                 VerticalAlignment="Center"
+                                 Opacity="0" />
+          </Grid>
         </Border>
       </ControlTemplate>
     </Setter>
 
     <Style Selector="^:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Dropdown.ItemHover}" />
     </Style>
     <Style Selector="^:selected">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Selected}" />
-      <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Dropdown.ItemSelected}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
       <Setter Property="FontWeight" Value="{StaticResource Font.Weight.SemiBold}" />
+    </Style>
+    <Style Selector="^:selected /template/ controls|MiharuIcon#PART_CheckIcon">
+      <Setter Property="Opacity" Value="1" />
     </Style>
   </ControlTheme>
 
   <!-- ComboBox -->
   <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Control.Fill}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Padding" Value="12,0" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="ItemsPanel">
       <ItemsPanelTemplate>
-        <StackPanel Spacing="{StaticResource Space.1}" />
+        <StackPanel Spacing="2" />
       </ItemsPanelTemplate>
     </Setter>
     <Setter Property="Template">
       <ControlTemplate>
-        <Panel>
+        <Panel ClipToBounds="False">
           <Border x:Name="PART_Border"
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}"
-                  Padding="{TemplateBinding Padding}">
+                  Padding="{TemplateBinding Padding}"
+                  BoxShadow="{DynamicResource Shadow.Control}"
+                  ClipToBounds="False">
+            <Border.Transitions>
+              <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+              </Transitions>
+            </Border.Transitions>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <ContentControl Grid.Column="0"
                               Content="{TemplateBinding SelectionBoxItem}"
                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-              <controls:MiharuIcon Grid.Column="1"
-                                   Kind="CaretRight"
-                                   IconSize="14"
+              <controls:MiharuIcon x:Name="PART_Chevron"
+                                   Grid.Column="1"
+                                   Kind="CaretDown"
+                                   IconSize="13"
                                    Foreground="{DynamicResource Brush.Text.Secondary}"
                                    VerticalAlignment="Center"
-                                   RenderTransform="rotate(90deg)" />
+                                   RenderTransformOrigin="50%,50%"
+                                   RenderTransform="rotate(0deg)">
+                <controls:MiharuIcon.Transitions>
+                  <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform"
+                                                   Duration="{StaticResource Duration.Fast}"
+                                                   Easing="QuinticEaseOut" />
+                  </Transitions>
+                </controls:MiharuIcon.Transitions>
+              </controls:MiharuIcon>
             </Grid>
           </Border>
 
@@ -283,15 +342,15 @@
                  IsLightDismissEnabled="True"
                  WindowManagerAddShadowHint="False"
                  HorizontalOffset="-18"
-                 VerticalOffset="-6">
+                 VerticalOffset="-4">
             <Border Background="Transparent" Padding="18,10,18,24">
               <Border MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
-                      Background="{DynamicResource Brush.Surface.Primary}"
+                      Background="{DynamicResource Brush.Dropdown.Surface}"
                       BorderBrush="{DynamicResource Brush.Border.Strong}"
                       BorderThickness="{StaticResource Border.Thin}"
-                      CornerRadius="{StaticResource Radius.Md}"
+                      CornerRadius="{StaticResource Radius.Card}"
                       BoxShadow="{DynamicResource Shadow.Popover}"
-                      Padding="5">
+                      Padding="6">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                   <ItemsPresenter x:Name="PART_ItemsPresenter"
                                   ItemsPanel="{TemplateBinding ItemsPanel}" />
@@ -306,8 +365,23 @@
     <Style Selector="^:pointerover">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     </Style>
+    <Style Selector="^:focus">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^:focus /template/ Border#PART_Border">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
+    </Style>
     <Style Selector="^:dropdownopen">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^:dropdownopen /template/ Border#PART_Border">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
+    </Style>
+    <Style Selector="^:dropdownopen /template/ controls|MiharuIcon#PART_Chevron">
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.45" />
     </Style>
   </ControlTheme>
 
