@@ -386,7 +386,17 @@
                                IsBlurEnabled="{Binding !IsInReaderMode}"
                                UseLiveBackdrop="False"
                                IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
-          <ContentControl Content="{Binding CurrentContent}" />
+          <!-- Keep primary section views mounted so Library ↔ Series Details transitions never rebuild 50+ cards -->
+          <Panel>
+            <views:LibraryView DataContext="{Binding LibrarySection}"
+                               IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLibraryTabActive}" />
+            <views:FavoritesView DataContext="{Binding FavoritesSection}"
+                                 IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsFavoritesTabActive}" />
+            <views:ContinueReadingView DataContext="{Binding ContinueReadingSection}"
+                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsContinueReadingTabActive}" />
+            <ContentControl Content="{Binding ActiveSeriesDetails}"
+                            IsVisible="{Binding IsViewingSeriesDetails}" />
+          </Panel>
         </controls:GlassSurface>
       </Panel>
 

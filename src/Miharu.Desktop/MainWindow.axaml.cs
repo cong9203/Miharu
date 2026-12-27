@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Miharu.Desktop.DesignSystem.Controls;
@@ -124,8 +125,7 @@ public partial class MainWindow : Window
             _transitionBlurPauseTimer = null;
         }
 
-        GlassSurface.SetTransitionBlurPaused(false);
-        ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(false);
+        EndShellTransition();
 
         if (_boundViewModel is not null)
         {
@@ -175,7 +175,7 @@ public partial class MainWindow : Window
             if (collapsed != _lastSidebarCollapsed)
             {
                 _lastSidebarCollapsed = collapsed;
-                PauseDynamicBackdropForTransition();
+                BeginShellTransition(cacheTopCard: false);
                 UpdateBottomCardMargin();
             }
         }
@@ -185,7 +185,7 @@ public partial class MainWindow : Window
             if (visible != _lastTopCardVisible)
             {
                 _lastTopCardVisible = visible;
-                PauseDynamicBackdropForTransition();
+                BeginShellTransition(cacheTopCard: true);
                 UpdateBottomCardMargin();
             }
         }
@@ -203,9 +203,23 @@ public partial class MainWindow : Window
         PART_BottomCard.Margin = new Thickness(left, top, 12, 12);
     }
 
-    private void PauseDynamicBackdropForTransition()
+    private void BeginShellTransition(bool cacheTopCard)
     {
+        // Defer 50+ card grid re-measures BEFORE the margin updates, pause live header blur,
+        // and promote the sliding card(s) to GPU BitmapCache textures so every 120Hz frame is a
+        // single texture blit instead of re-rasterizing 20+ card shadows and a 36px GlassPanel shadow.
+        ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(true);
         GlassSurface.SetTransitionBlurPaused(true);
+
+        if (PART_BottomCard is not null && PART_BottomCard.CacheMode is null)
+        {
+            PART_BottomCard.CacheMode = new BitmapCache();
+        }
+
+        if (cacheTopCard && PART_TopCard is not null && PART_TopCard.CacheMode is null)
+        {
+            PART_TopCard.CacheMode = new BitmapCache();
+        }
 
         if (_transitionBlurPauseTimer is null)
         {
@@ -216,7 +230,7 @@ public partial class MainWindow : Window
             _transitionBlurPauseTimer.Tick += (_, _) =>
             {
                 _transitionBlurPauseTimer?.Stop();
-                GlassSurface.SetTransitionBlurPaused(false);
+                EndShellTransition();
             };
         }
         else
@@ -225,6 +239,22 @@ public partial class MainWindow : Window
         }
 
         _transitionBlurPauseTimer.Start();
+    }
+
+    private void EndShellTransition()
+    {
+        if (PART_BottomCard is not null)
+        {
+            PART_BottomCard.CacheMode = null;
+        }
+
+        if (PART_TopCard is not null)
+        {
+            PART_TopCard.CacheMode = null;
+        }
+
+        GlassSurface.SetTransitionBlurPaused(false);
+        ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(false);
     }
 
     private async Task FlushReaderAndCloseAsync(MainWindowViewModel viewModel)

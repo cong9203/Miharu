@@ -154,6 +154,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsViewingSeriesDetails => !IsInReaderMode && CurrentContent is SeriesDetailsViewModel;
 
+    public SeriesDetailsViewModel? ActiveSeriesDetails => CurrentContent as SeriesDetailsViewModel;
+
+    public bool IsLibraryTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, LibrarySection);
+
+    public bool IsFavoritesTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, FavoritesSection);
+
+    public bool IsContinueReadingTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, ContinueReadingSection);
+
     public bool IsTopCardVisible => !IsInReaderMode && !IsViewingSeriesDetails;
 
     public Thickness TopCardOuterMargin => IsSidebarCollapsed
@@ -176,6 +184,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
         OnPropertyChanged(nameof(IsViewingSeriesDetails));
+        OnPropertyChanged(nameof(ActiveSeriesDetails));
+        OnPropertyChanged(nameof(IsLibraryTabActive));
+        OnPropertyChanged(nameof(IsFavoritesTabActive));
+        OnPropertyChanged(nameof(IsContinueReadingTabActive));
         OnPropertyChanged(nameof(IsTopCardVisible));
     }
 
@@ -183,6 +195,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
         OnPropertyChanged(nameof(IsViewingSeriesDetails));
+        OnPropertyChanged(nameof(ActiveSeriesDetails));
+        OnPropertyChanged(nameof(IsLibraryTabActive));
+        OnPropertyChanged(nameof(IsFavoritesTabActive));
+        OnPropertyChanged(nameof(IsContinueReadingTabActive));
         OnPropertyChanged(nameof(IsTopCardVisible));
     }
 
