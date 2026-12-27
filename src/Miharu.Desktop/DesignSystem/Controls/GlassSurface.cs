@@ -38,6 +38,7 @@ public partial class GlassSurface : ContentControl
     static GlassSurface()
     {
         IsBlurEnabledProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
+        UseLiveBackdropProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.OnUseLiveBackdropChanged());
         BlurRadiusProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsGlobalTransparencyEnabledProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
         IsVisibleProperty.Changed.AddClassHandler<GlassSurface>((control, _) => control.UpdateGlassState());
@@ -92,6 +93,15 @@ public partial class GlassSurface : ContentControl
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = true)]
     public partial bool IsBlurEnabled { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether this surface runs a live GPU <see cref="Visual.BackdropEffect"/> pass.
+    /// Set to <see langword="false"/> for static-background shell cards (e.g., over the flat Ambient Tint
+    /// canvas) to preserve the exact translucent glass tint, sheen, and specular borders with zero
+    /// per-frame GPU blur fill-rate cost.
+    /// </summary>
+    [GeneratedStyledProperty(DefaultValue = true)]
+    public partial bool UseLiveBackdrop { get; set; }
 
     /// <summary>
     /// Gets or sets the native <see cref="Visual.BackdropEffect"/> Gaussian blur radius in DIPs.
@@ -174,9 +184,19 @@ public partial class GlassSurface : ContentControl
 
     private void OnStartupDeferralChanged(object? sender, EventArgs e) => UpdateGlassState();
 
+    private void OnUseLiveBackdropChanged()
+    {
+        if (UseLiveBackdrop && !s_isTransitionBlurPaused)
+        {
+            UpdateRoundedClip();
+        }
+
+        UpdateGlassState();
+    }
+
     private void OnTransitionBlurPausedChanged(object? sender, EventArgs e)
     {
-        if (!s_isTransitionBlurPaused)
+        if (UseLiveBackdrop && !s_isTransitionBlurPaused)
         {
             UpdateRoundedClip();
         }
@@ -186,7 +206,7 @@ public partial class GlassSurface : ContentControl
 
     private void OnBoundsChanged()
     {
-        if (!s_isTransitionBlurPaused)
+        if (UseLiveBackdrop && !s_isTransitionBlurPaused)
         {
             UpdateRoundedClip();
         }
@@ -206,7 +226,7 @@ public partial class GlassSurface : ContentControl
 
     private void UpdateRoundedClip()
     {
-        if (_backdropLayer is null)
+        if (_backdropLayer is null || !UseLiveBackdrop)
         {
             return;
         }
@@ -250,7 +270,7 @@ public partial class GlassSurface : ContentControl
     private void UpdateGlassState()
     {
         bool active = IsEffectiveBlurActive;
-        bool liveBackdropActive = active && !s_isTransitionBlurPaused;
+        bool liveBackdropActive = active && UseLiveBackdrop && !s_isTransitionBlurPaused;
         double effectiveRadius = liveBackdropActive && double.IsFinite(BlurRadius) && BlurRadius > 0.01 ? BlurRadius : 0.0;
 
         if (_appliedBlurActive == active &&

@@ -45,6 +45,7 @@
                                Width="{Binding SidebarWidth}"
                                IsVisible="{Binding !IsInReaderMode}"
                                IsBlurEnabled="{Binding !IsInReaderMode}"
+                               UseLiveBackdrop="False"
                                ClipToBounds="False"
                                IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
                                Margin="{StaticResource Margin.Sidebar}"
@@ -53,8 +54,8 @@
           <controls:GlassSurface.Transitions>
             <Transitions>
               <DoubleTransition Property="Width"
-                                Duration="{StaticResource Duration.Normal}"
-                                Easing="CubicEaseOut" />
+                                Duration="{StaticResource Duration.Shell}"
+                                Easing="QuinticEaseOut" />
             </Transitions>
           </controls:GlassSurface.Transitions>
 
@@ -287,18 +288,19 @@
                                CornerRadius="{StaticResource Radius.GlassPanel}"
                                ClipToBounds="False"
                                IsBlurEnabled="{Binding !IsInReaderMode}"
+                               UseLiveBackdrop="False"
                                IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
           <controls:GlassSurface.Transitions>
             <Transitions>
               <ThicknessTransition Property="Margin"
-                                   Duration="{StaticResource Duration.Normal}"
-                                   Easing="CubicEaseOut" />
+                                   Duration="{StaticResource Duration.Shell}"
+                                   Easing="QuinticEaseOut" />
               <TransformOperationsTransition Property="RenderTransform"
-                                             Duration="{StaticResource Duration.Normal}"
-                                             Easing="CubicEaseOut" />
+                                             Duration="{StaticResource Duration.Shell}"
+                                             Easing="QuinticEaseOut" />
               <DoubleTransition Property="Opacity"
-                                Duration="{StaticResource Duration.Fast}"
-                                Easing="CubicEaseOut" />
+                                Duration="{StaticResource Duration.Normal}"
+                                Easing="QuinticEaseOut" />
             </Transitions>
           </controls:GlassSurface.Transitions>
           <Panel ClipToBounds="True">
@@ -374,7 +376,7 @@
           </Panel>
         </controls:GlassSurface>
 
-        <!-- Bottom Floating Glass Card: Persistent Main Section Content Host (FLIP Compositor Slide) -->
+        <!-- Bottom Floating Glass Card: Persistent Main Section Content Host (120Hz Compositor Offset Animation) -->
         <controls:GlassSurface x:Name="PART_BottomCard"
                                ZIndex="1"
                                Margin="248,80,12,12"
@@ -382,6 +384,7 @@
                                CornerRadius="{StaticResource Radius.GlassPanel}"
                                ClipToBounds="False"
                                IsBlurEnabled="{Binding !IsInReaderMode}"
+                               UseLiveBackdrop="False"
                                IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
           <ContentControl Content="{Binding CurrentContent}" />
         </controls:GlassSurface>

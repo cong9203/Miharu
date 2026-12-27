@@ -1,13 +1,12 @@
 using System.ComponentModel;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.Styling;
+using Avalonia.Rendering.Composition;
+using Avalonia.Threading;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.Services;
 using Miharu.Desktop.ViewModels;
@@ -18,30 +17,23 @@ public partial class MainWindow : Window
 {
     private const double ExpandedLeftMargin = 248.0;
     private const double CollapsedLeftMargin = 88.0;
-    private const double SidebarDelta = ExpandedLeftMargin - CollapsedLeftMargin;
     private const double TopCardVisibleMargin = 80.0;
     private const double TopCardHiddenMargin = 12.0;
-    private const double TopCardSlideDelta = 48.0;
 
-    private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(200);
-
-    private readonly TranslateTransform _bottomCardTranslate = new();
+    private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(280);
+    private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
 
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
     private bool _isClosingAfterReaderFlush;
     private bool _lastSidebarCollapsed;
     private bool _lastTopCardVisible = true;
-    private CancellationTokenSource? _shellAnimationCts;
+    private bool _implicitAnimationsAttached;
+    private DispatcherTimer? _transitionBlurPauseTimer;
 
     public MainWindow()
     {
         InitializeComponent();
-        if (PART_BottomCard is not null)
-        {
-            PART_BottomCard.RenderTransform = _bottomCardTranslate;
-        }
-
         UpdateWindowStateVisuals();
     }
 
@@ -64,7 +56,7 @@ public partial class MainWindow : Window
             _lastSidebarCollapsed = _boundViewModel.IsSidebarCollapsed;
             _lastTopCardVisible = _boundViewModel.IsTopCardVisible;
             _boundViewModel.UpdateSettingsModalBounds(Bounds.Width, Bounds.Height);
-            SyncBottomCardMarginImmediate();
+            UpdateBottomCardMargin();
         }
 
         UpdateWindowStateVisuals();
@@ -79,6 +71,10 @@ public partial class MainWindow : Window
             "INFO",
             "MainWindow.OnOpened",
             $"OverlayLayer status: Window={hasWindowOverlay}, Content={hasContentOverlay}");
+
+        // Attach 120Hz compositor-thread implicit Offset animations after initial layout
+        // so startup Frame 1 renders cleanly at its resting position with zero slide-in.
+        Dispatcher.UIThread.Post(AttachCompositorImplicitAnimations, DispatcherPriority.Loaded);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -122,7 +118,12 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        CancelShellAnimation();
+        if (_transitionBlurPauseTimer is not null)
+        {
+            _transitionBlurPauseTimer.Stop();
+            _transitionBlurPauseTimer = null;
+        }
+
         GlassSurface.SetTransitionBlurPaused(false);
         ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(false);
 
@@ -134,6 +135,31 @@ public partial class MainWindow : Window
         }
 
         base.OnClosed(e);
+    }
+
+    private void AttachCompositorImplicitAnimations()
+    {
+        if (_implicitAnimationsAttached || PART_BottomCard is null)
+        {
+            return;
+        }
+
+        CompositionVisual? bottomVisual = ElementComposition.GetElementVisual(PART_BottomCard);
+        if (bottomVisual is null)
+        {
+            return;
+        }
+
+        Compositor compositor = bottomVisual.Compositor;
+        var offsetAnimation = compositor.CreateVector3KeyFrameAnimation();
+        offsetAnimation.Target = "Offset";
+        offsetAnimation.Duration = ShellAnimationDuration;
+        offsetAnimation.InsertExpressionKeyFrame(1.0f, "this.FinalValue", new QuinticEaseOut());
+
+        var implicitAnimations = compositor.CreateImplicitAnimationCollection();
+        implicitAnimations["Offset"] = offsetAnimation;
+        bottomVisual.ImplicitAnimations = implicitAnimations;
+        _implicitAnimationsAttached = true;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -149,7 +175,8 @@ public partial class MainWindow : Window
             if (collapsed != _lastSidebarCollapsed)
             {
                 _lastSidebarCollapsed = collapsed;
-                _ = AnimateSidebarFlipAsync(collapsed);
+                PauseDynamicBackdropForTransition();
+                UpdateBottomCardMargin();
             }
         }
         else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsTopCardVisible), StringComparison.Ordinal))
@@ -158,12 +185,13 @@ public partial class MainWindow : Window
             if (visible != _lastTopCardVisible)
             {
                 _lastTopCardVisible = visible;
-                _ = AnimateTopCardFlipAsync(visible);
+                PauseDynamicBackdropForTransition();
+                UpdateBottomCardMargin();
             }
         }
     }
 
-    private void SyncBottomCardMarginImmediate()
+    private void UpdateBottomCardMargin()
     {
         if (PART_BottomCard is null || _boundViewModel is null)
         {
@@ -173,133 +201,30 @@ public partial class MainWindow : Window
         double left = _boundViewModel.IsSidebarCollapsed ? CollapsedLeftMargin : ExpandedLeftMargin;
         double top = _boundViewModel.IsTopCardVisible ? TopCardVisibleMargin : TopCardHiddenMargin;
         PART_BottomCard.Margin = new Thickness(left, top, 12, 12);
-        _bottomCardTranslate.X = 0;
-        _bottomCardTranslate.Y = 0;
     }
 
-    private async Task AnimateSidebarFlipAsync(bool collapsing)
+    private void PauseDynamicBackdropForTransition()
     {
-        if (PART_BottomCard is null || _boundViewModel is null)
-        {
-            return;
-        }
-
-        CancellationToken token = ResetShellAnimationToken();
-        double top = _boundViewModel.IsTopCardVisible ? TopCardVisibleMargin : TopCardHiddenMargin;
-
         GlassSurface.SetTransitionBlurPaused(true);
-        try
+
+        if (_transitionBlurPauseTimer is null)
         {
-            if (collapsing)
+            _transitionBlurPauseTimer = new DispatcherTimer
             {
-                // Single layout pass to final wider bounds, then GPU-only slide from old left edge (+160 -> 0).
-                PART_BottomCard.Margin = new Thickness(CollapsedLeftMargin, top, 12, 12);
-                await RunTranslateAnimationAsync(TranslateTransform.XProperty, SidebarDelta, 0.0, token).ConfigureAwait(true);
-            }
-            else
+                Interval = TransitionBlurPauseDuration
+            };
+            _transitionBlurPauseTimer.Tick += (_, _) =>
             {
-                // GPU-only slide right (0 -> +160) with zero per-frame reflow, then single atomic snap to final bounds.
-                await RunTranslateAnimationAsync(TranslateTransform.XProperty, 0.0, SidebarDelta, token).ConfigureAwait(true);
-                if (!token.IsCancellationRequested)
-                {
-                    PART_BottomCard.Margin = new Thickness(ExpandedLeftMargin, top, 12, 12);
-                    _bottomCardTranslate.X = 0.0;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded by a newer transition; SyncBottomCardMarginImmediate runs on final settle.
-        }
-        finally
-        {
-            if (!token.IsCancellationRequested)
-            {
-                SyncBottomCardMarginImmediate();
+                _transitionBlurPauseTimer?.Stop();
                 GlassSurface.SetTransitionBlurPaused(false);
-            }
+            };
         }
-    }
-
-    private async Task AnimateTopCardFlipAsync(bool showingTopCard)
-    {
-        if (PART_BottomCard is null || _boundViewModel is null)
+        else
         {
-            return;
+            _transitionBlurPauseTimer.Stop();
         }
 
-        CancellationToken token = ResetShellAnimationToken();
-        double left = _boundViewModel.IsSidebarCollapsed ? CollapsedLeftMargin : ExpandedLeftMargin;
-        double targetTop = showingTopCard ? TopCardVisibleMargin : TopCardHiddenMargin;
-
-        GlassSurface.SetTransitionBlurPaused(true);
-        try
-        {
-            // Single layout pass to target top edge, then GPU-only vertical slide into place.
-            PART_BottomCard.Margin = new Thickness(left, targetTop, 12, 12);
-            double fromY = showingTopCard ? -TopCardSlideDelta : TopCardSlideDelta;
-            await RunTranslateAnimationAsync(TranslateTransform.YProperty, fromY, 0.0, token).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded by a newer transition.
-        }
-        finally
-        {
-            if (!token.IsCancellationRequested)
-            {
-                SyncBottomCardMarginImmediate();
-                GlassSurface.SetTransitionBlurPaused(false);
-            }
-        }
-    }
-
-    private Task RunTranslateAnimationAsync(
-        AvaloniaProperty property,
-        double from,
-        double to,
-        CancellationToken cancellationToken)
-    {
-        var animation = new Animation
-        {
-            Duration = ShellAnimationDuration,
-            Easing = new CubicEaseOut(),
-            FillMode = FillMode.None,
-            Children =
-            {
-                new KeyFrame
-                {
-                    Cue = new Cue(0.0),
-                    Setters = { new Setter(property, from) }
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1.0),
-                    Setters = { new Setter(property, to) }
-                }
-            }
-        };
-
-        return animation.RunAsync(_bottomCardTranslate, cancellationToken);
-    }
-
-    private CancellationToken ResetShellAnimationToken()
-    {
-        CancelShellAnimation();
-        _shellAnimationCts = new CancellationTokenSource();
-        return _shellAnimationCts.Token;
-    }
-
-    private void CancelShellAnimation()
-    {
-        if (_shellAnimationCts is null)
-        {
-            return;
-        }
-
-        _shellAnimationCts.Cancel();
-        _shellAnimationCts.Dispose();
-        _shellAnimationCts = null;
+        _transitionBlurPauseTimer.Start();
     }
 
     private async Task FlushReaderAndCloseAsync(MainWindowViewModel viewModel)

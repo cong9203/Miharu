@@ -3,8 +3,18 @@
 ## Current Status
 
 - **Milestone:** v0.1.3 (UI Polish, Floating Settings Modal, Adaptive 7-Color Palette, Inter Typography & Smooth Animations) — **Complete**
-- **Active Brief:** Fix Brief #10.2 (`v0.1.3`)
-- **Overall State:** Brief #1 through Fix Brief #10.2 (`v0.1.3`) complete and verified
+- **Active Brief:** Fix Brief #10.3 (`v0.1.3`)
+- **Overall State:** Brief #1 through Fix Brief #10.3 (`v0.1.3`) complete and verified
+
+## Fix Brief #10.3 (v0.1.3) Checklist
+
+- [x] **120Hz Windows Compositor Pacing (`Program.cs`):** Configured explicit `Win32PlatformOptions` prioritizing `Win32RenderingMode.AngleEgl` + `Win32CompositionMode.WinUIComposition` (with `DirectComposition` and `RedirectionSurface` fallbacks) and `PerMonitorDpiAware` for native 120Hz display VSync
+- [x] **Static-Background Glass Fill-Rate Optimization (`GlassSurface.cs`, `MainWindow.axaml`, `SettingsView.axaml`):** Added `GlassSurface.UseLiveBackdrop` (`bool`, default `true`) and set `UseLiveBackdrop="False"` on the static-background shell cards (`PART_Sidebar`, `PART_TopCard`, `PART_BottomCard`, and Settings Modal's 2 cards over the flat Ambient Tint canvas), preserving identical Light/Dark translucent tint, sheen, and specular/hairline borders with zero per-frame GPU `BackdropEffect` blur cost while keeping live `BackdropEffect` active on dynamic overlays (`HeaderBlurBackdrop`, Reader HUD, Confirmation/Metadata modals)
+- [x] **Deliberate Fluid `280ms` 120Hz Compositor-Thread Animations (`Motion.axaml`, `MainWindow.axaml` / `.cs`):** Added `Duration.Shell` (`280ms`) with `QuinticEaseOut` across Sidebar (`Width`), Top Card (`Margin`, `RenderTransform`, `Opacity`), and `PART_BottomCard`'s native compositor-thread `CompositionVisual.ImplicitAnimations["Offset"]` (attached post-initial-layout via `ElementComposition.GetElementVisual` so Bottom Card transitions run on the 120Hz compositor thread with a single layout pass and zero per-frame grid relayout)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (150/150 passed)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.1.3.0`, `OverlayLayer` active, zero stdout/stderr or runtime log errors)
 
 ## Fix Brief #10.2 (v0.1.3) Checklist
 

@@ -15,6 +15,7 @@
                              Padding="10,16,10,14"
                              ClipToBounds="False"
                              IsBlurEnabled="{Binding IsModalOpen}"
+                             UseLiveBackdrop="False"
                              IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
         <StackPanel Spacing="{StaticResource Space.4}">
           <TextBlock Text="Settings"
@@ -56,6 +57,7 @@
                              Padding="0"
                              ClipToBounds="False"
                              IsBlurEnabled="{Binding IsModalOpen}"
+                             UseLiveBackdrop="False"
                              IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
         <Grid RowDefinitions="Auto,*">
           <!-- Category Header + Modal Close Button -->
