@@ -8,11 +8,11 @@
 
 ## Fix Brief #11.2 (`v0.2.0` Part 1) Checklist
 
-- [x] **Hide Exposed Win32/DWM Outer Window Border (`Win32WindowAnimationHelper.cs`, `MainWindow.axaml.cs`):** Applied `DWMWA_BORDER_COLOR (34) = DWMWA_COLOR_NONE (0xFFFFFFFE)` and synced `DWMWA_USE_IMMERSIVE_DARK_MODE (20)` on open, state changes, and theme changes so Windows 11 suppresses the visible 1px outer border line while preserving `DWMWCP_ROUND` rounded corners, native drop shadow, 8px shell spacing, and smooth Minimize/Restore/Maximize DWM animations
+- [x] **Eliminate Exposed 8px Win32/DWM Non-Client Window Frame (`Win32WindowAnimationHelper.cs`, `MainWindow.axaml.cs`):** Hooked `WM_NCCALCSIZE` (zeroing all 4 non-client frame sides in Normal state and insetting by DPI-scaled `SM_CXSIZEFRAME + SM_CXPADDEDBORDER` in Maximized state) + `WM_NCHITTEST` (6px outer edge resize handles) via `Win32Properties.AddWndProcHookCallback`, alongside `DWMWA_BORDER_COLOR (34) = DWMWA_COLOR_NONE (0xFFFFFFFE)` and `DWMWA_USE_IMMERSIVE_DARK_MODE (20)`, eliminating the 8px translucent border around the left/right/bottom edges (`WinRectDelta(L=0 T=0 R=0 B=0)`, `DwmExtDelta(L=0 T=0 R=0 B=0)`) while keeping Windows 11 `DWMWCP_ROUND` rounded corners, 8px shell spacing, and smooth Minimize/Restore/Maximize DWM animations
 - [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
 - [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
 - [x] `dotnet test --solution Miharu.slnx -c Release` passes (158/158 passed)
-- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.2.0.0`, `CornerPref=2`, `Style=0x16CF0000`/`0x17CF0000`, `TopDelta=0` in Normal/Restored)
+- [x] Release `Miharu.Desktop.exe` smoke test passed (`Responding=True`, `FileVersion=0.2.0.0`, `Corner=2`, `WinRectDelta(L=0 T=0 R=0 B=0)`, `DwmExtDelta(L=0 T=0 R=0 B=0)` in Normal/Restored, `(8,8,8,8)` in Maximized)
 
 ## Fix Brief #11.1 (`v0.2.0` Part 1) Checklist
 

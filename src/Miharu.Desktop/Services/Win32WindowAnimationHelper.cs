@@ -6,9 +6,10 @@ using Avalonia.Styling;
 namespace Miharu.Desktop.Services;
 
 /// <summary>
-/// Preserves native Windows 11 rounded corners and smooth DWM minimize, maximize, and restore
-/// animations on borderless <c>ExtendClientAreaToDecorationsHint</c> windows by hooking Avalonia's
-/// Win32 window style callback, configuring DWM attributes, and dispatching <c>WM_SYSCOMMAND</c>.
+/// Preserves native Windows 11 rounded corners, edge resizing, and smooth DWM minimize, maximize,
+/// and restore animations on borderless <c>ExtendClientAreaToDecorationsHint</c> windows while
+/// eliminating the 8px Win32 non-client frame on the left, right, and bottom edges via
+/// <c>WM_NCCALCSIZE</c>.
 /// </summary>
 internal static class Win32WindowAnimationHelper
 {
@@ -34,17 +35,34 @@ internal static class Win32WindowAnimationHelper
     private const int DwmwcpRound = 2;
     private const uint DwmwaColorNone = 0xFFFF_FFFE;
 
+    private const uint WmNcCalcSize = 0x0083;
+    private const uint WmNcHitTest = 0x0084;
     private const uint WmSysCommand = 0x0112;
     private const nint ScMinimize = 0xF020;
     private const nint ScMaximize = 0xF030;
     private const nint ScRestore = 0xF120;
 
-    private static readonly ConditionalWeakTable<Window, Win32Properties.CustomWindowStylesCallback> StyleCallbacks = [];
+    private const int SmCxSizeFrame = 32;
+    private const int SmCySizeFrame = 33;
+    private const int SmCxPaddedBorder = 92;
+
+    private const nint HtLeft = 10;
+    private const nint HtRight = 11;
+    private const nint HtTop = 12;
+    private const nint HtTopLeft = 13;
+    private const nint HtTopRight = 14;
+    private const nint HtBottom = 15;
+    private const nint HtBottomLeft = 16;
+    private const nint HtBottomRight = 17;
+
+    private const int ResizeBorderDip = 6;
+
+    private static readonly ConditionalWeakTable<Window, HookState> Hooks = [];
 
     /// <summary>
-    /// Registers an Avalonia <see cref="Win32Properties.AddWindowStylesCallback"/> so Avalonia never strips
-    /// <c>WS_CAPTION</c>, <c>WS_SYSMENU</c>, <c>WS_THICKFRAME</c>, <c>WS_MINIMIZEBOX</c>, or <c>WS_MAXIMIZEBOX</c>
-    /// during window state or property updates (except in Fullscreen mode).
+    /// Registers Avalonia's Win32 style and WndProc hooks so <c>WS_CAPTION | WS_SYSMENU</c> are preserved
+    /// for native DWM animations and rounded corners while <c>WM_NCCALCSIZE</c> eliminates the 8px
+    /// non-client frame around the left, right, and bottom edges.
     /// </summary>
     public static void Attach(Window window)
     {
@@ -55,12 +73,12 @@ internal static class Win32WindowAnimationHelper
             return;
         }
 
-        if (StyleCallbacks.TryGetValue(window, out _))
+        if (Hooks.TryGetValue(window, out _))
         {
             return;
         }
 
-        Win32Properties.CustomWindowStylesCallback callback = (style, exStyle) =>
+        Win32Properties.CustomWindowStylesCallback styleCallback = (style, exStyle) =>
         {
             if (window.WindowState == WindowState.FullScreen)
             {
@@ -70,8 +88,12 @@ internal static class Win32WindowAnimationHelper
             return (style | RequiredAnimationStyles, exStyle);
         };
 
-        StyleCallbacks.Add(window, callback);
-        Win32Properties.AddWindowStylesCallback(window, callback);
+        Win32Properties.CustomWndProcHookCallback wndProcCallback = (nint hWnd, uint msg, nint wParam, nint lParam, ref bool handled) =>
+            HandleWndProc(window, hWnd, msg, wParam, lParam, ref handled);
+
+        Hooks.Add(window, new HookState(styleCallback, wndProcCallback));
+        Win32Properties.AddWindowStylesCallback(window, styleCallback);
+        Win32Properties.AddWndProcHookCallback(window, wndProcCallback);
     }
 
     public static void Detach(Window window)
@@ -83,10 +105,11 @@ internal static class Win32WindowAnimationHelper
             return;
         }
 
-        if (StyleCallbacks.TryGetValue(window, out Win32Properties.CustomWindowStylesCallback? callback))
+        if (Hooks.TryGetValue(window, out HookState? state))
         {
-            Win32Properties.RemoveWindowStylesCallback(window, callback);
-            StyleCallbacks.Remove(window);
+            Win32Properties.RemoveWindowStylesCallback(window, state.StyleCallback);
+            Win32Properties.RemoveWndProcHookCallback(window, state.WndProcCallback);
+            Hooks.Remove(window);
         }
     }
 
@@ -115,15 +138,17 @@ internal static class Win32WindowAnimationHelper
             if (desiredStyle != currentStyle)
             {
                 _ = SetWindowLongPtr(hwnd, GwlStyle, desiredStyle);
-                _ = SetWindowPos(
-                    hwnd,
-                    nint.Zero,
-                    0,
-                    0,
-                    0,
-                    0,
-                    SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
             }
+
+            // Trigger WM_NCCALCSIZE so the 8px non-client border is removed immediately on open.
+            _ = SetWindowPos(
+                hwnd,
+                nint.Zero,
+                0,
+                0,
+                0,
+                0,
+                SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
 
             RefreshDwmAttributes(window);
 
@@ -218,6 +243,108 @@ internal static class Win32WindowAnimationHelper
         }
     }
 
+    private static nint HandleWndProc(
+        Window window,
+        nint hWnd,
+        uint msg,
+        nint wParam,
+        nint lParam,
+        ref bool handled)
+    {
+        if (msg == WmNcCalcSize && wParam != nint.Zero && window.WindowState != WindowState.FullScreen)
+        {
+            if (IsZoomed(hWnd))
+            {
+                uint dpi = GetDpiForWindow(hWnd);
+                if (dpi == 0)
+                {
+                    dpi = 96;
+                }
+
+                int paddedBorder = GetSystemMetricsForDpi(SmCxPaddedBorder, dpi);
+                int frameX = GetSystemMetricsForDpi(SmCxSizeFrame, dpi) + paddedBorder;
+                int frameY = GetSystemMetricsForDpi(SmCySizeFrame, dpi) + paddedBorder;
+
+                NativeRect rect = Marshal.PtrToStructure<NativeRect>(lParam);
+                rect.Left += frameX;
+                rect.Top += frameY;
+                rect.Right -= frameX;
+                rect.Bottom -= frameY;
+                Marshal.StructureToPtr(rect, lParam, fDeleteOld: false);
+            }
+
+            handled = true;
+            return nint.Zero;
+        }
+
+        if (msg == WmNcHitTest && window.WindowState == WindowState.Normal && !IsZoomed(hWnd))
+        {
+            if (GetWindowRect(hWnd, out NativeRect windowRect))
+            {
+                int x = unchecked((short)(lParam.ToInt64() & 0xFFFF));
+                int y = unchecked((short)((lParam.ToInt64() >> 16) & 0xFFFF));
+
+                uint dpi = GetDpiForWindow(hWnd);
+                int border = Math.Max(4, (int)Math.Round(ResizeBorderDip * (dpi > 0 ? dpi / 96.0 : 1.0)));
+
+                bool onLeft = x >= windowRect.Left && x < windowRect.Left + border;
+                bool onRight = x <= windowRect.Right && x > windowRect.Right - border;
+                bool onTop = y >= windowRect.Top && y < windowRect.Top + border;
+                bool onBottom = y <= windowRect.Bottom && y > windowRect.Bottom - border;
+
+                if (onTop && onLeft)
+                {
+                    handled = true;
+                    return HtTopLeft;
+                }
+
+                if (onTop && onRight)
+                {
+                    handled = true;
+                    return HtTopRight;
+                }
+
+                if (onBottom && onLeft)
+                {
+                    handled = true;
+                    return HtBottomLeft;
+                }
+
+                if (onBottom && onRight)
+                {
+                    handled = true;
+                    return HtBottomRight;
+                }
+
+                if (onLeft)
+                {
+                    handled = true;
+                    return HtLeft;
+                }
+
+                if (onRight)
+                {
+                    handled = true;
+                    return HtRight;
+                }
+
+                if (onTop)
+                {
+                    handled = true;
+                    return HtTop;
+                }
+
+                if (onBottom)
+                {
+                    handled = true;
+                    return HtBottom;
+                }
+            }
+        }
+
+        return nint.Zero;
+    }
+
     private static bool TryPostSysCommand(Window window, nint sysCommand)
     {
         if (!OperatingSystem.IsWindows())
@@ -231,7 +358,6 @@ internal static class Win32WindowAnimationHelper
             return false;
         }
 
-        // Ensure animation styles are still present immediately before dispatching WM_SYSCOMMAND.
         if (window.WindowState != WindowState.FullScreen)
         {
             nint currentStyle = GetWindowLongPtr(hwnd, GwlStyle);
@@ -243,6 +369,19 @@ internal static class Win32WindowAnimationHelper
         }
 
         return PostMessage(hwnd, WmSysCommand, sysCommand, nint.Zero);
+    }
+
+    private sealed record HookState(
+        Win32Properties.CustomWindowStylesCallback StyleCallback,
+        Win32Properties.CustomWndProcHookCallback WndProcCallback);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
     }
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
@@ -264,6 +403,24 @@ internal static class Win32WindowAnimationHelper
         int cx,
         int cy,
         uint uFlags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(nint hWnd, out NativeRect lpRect);
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsZoomed(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint GetDpiForWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int GetSystemMetricsForDpi(int nIndex, uint dpi);
 
     [DllImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
