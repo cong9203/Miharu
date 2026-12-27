@@ -4,15 +4,11 @@ All notable changes to Miharu are documented in this file.
 
 ## [0.1.3] - 2026-12-27
 
-### Added
-- **7-color adaptive accent palette:** Added seven accent presets (Sky default, Sage, Mint, Lavender, Blush, Peach, and Butter) with separate Light and Dark variants and a double-ring indicator on the active swatch.
-- **Icon-only theme switcher:** Replaced the theme dropdown in Settings with a three-way segmented pill (Auto, Light, and Dark) using Monitor, Sun, and Moon icons.
-
 ### Changed
 - **Floating 2-card Settings modal:** Changed Settings from an integrated tab to a centered floating modal (about 70% of the window size) with two separate cards over the ambient tint backdrop — categories on the left, content and a close button on the right. Closes only via the header close button or `Esc`.
 - **Auto-hiding top bar on Series Details:** Entering a series hides the top toolbar so the detail view expands upward, and places a draggable titlebar and Minimize, Maximize, and Close buttons beside the Back button.
 - **Scroll-triggered header blur:** Changed the Library, Favorites, and Continue Reading top header bar to stay transparent at the top of the page and turn on a 20px backdrop blur only after content scrolls underneath.
-- **Minor UI polish:** Switched to the Inter font family with tabular numerals for numeric readouts, and updated icons to larger Bold and Fill weights.
+- **Minor UI polish:** Replaced the accent presets with 7 Light/Dark adaptive colors (Sky default), replaced the theme mode dropdown with an icon-only segmented pill, switched to the Inter font with tabular numerals, and updated icons to larger Bold and Fill weights.
 
 ### Fixed
 - **Toggle switch thumb position and slide:** Fixed toggle switches in Settings so the thumb slides between Off and On states and stops flush inside the track edges instead of clipping outside.
