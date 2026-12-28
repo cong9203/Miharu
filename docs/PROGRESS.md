@@ -3,8 +3,18 @@
 ## Current Status
 
 - **Milestone:** v0.2.5 (Motion/Startup Bug Fixes, Virtualized 120Hz Smooth Scrolling, Corner Radius Unification & Icon/Layout Polish) — **Complete** (ready for manual `v0.2.5` tag)
-- **Active Brief:** Fix Brief #15.2 (`v0.2.5` Performance & Motion Fix: Virtualized Grids, Scroll Optimization & Pure Fade Settings Modal)
-- **Overall State:** Brief #1 through Fix Brief #15.2 (`v0.2.5` complete) implemented and verified
+- **Active Brief:** Fix Brief #15.3 (`v0.2.5` Hotfix: Zero-Flash Settings Fade In/Out & Restore Live `HeaderBlurBackdrop`)
+- **Overall State:** Brief #1 through Fix Brief #15.3 (`v0.2.5` complete) implemented and verified
+
+## Fix Brief #15.3 (`v0.2.5` Hotfix: Zero-Flash Settings Fade In/Out & Restore Live `HeaderBlurBackdrop`) Checklist
+
+- [x] **Eliminate 100%-Opacity Flash on Settings Modal Open (`MainWindow.axaml`, `MainWindow.axaml.cs`):** Kept `PART_SettingsOverlay` at `Opacity="0"` by default (including off-screen pre-warm) and drove pure Fade In / Fade Out with Avalonia's deterministic UI-synchronized `DoubleTransition` on `Opacity` — clearing `Transitions = null` and setting `Opacity = 0`, `IsHitTestVisible = true`, `IsVisible = true` before deferring `160ms` `CubicEaseOut` Fade In (`Opacity = 1`) to the next `RequestAnimationFrame` tick (generation-guarded), and fading out (`140ms` `CubicEaseIn`) before clearing `Transitions = null`, keeping `Opacity = 0`, hiding `PART_SettingsOverlay`, and calling `NotifySettingsCloseAnimationCompleted()` after `155ms`
+- [x] **Restore Real Live Blur in `HeaderBlurBackdrop` (`HeaderBlurBackdrop.cs`):** Restored native `Visual.BackdropEffect` (`BlurEffect`, `BackdropEffectBoundsSource.Layout`, `ClipToBounds = true`) across all manga and Pixiv list headers, reusing a single cached `BlurEffect` instance and shared `Transitions` (zero per-frame allocations), respecting `IsGlassTransparencyEnabled` in Light and Dark modes, and disabling live blur at `VerticalOffset <= 0`, during startup deferral, and during shell transitions
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors)
+- [x] Published Native AOT `Miharu.Desktop.exe` smoke test passed (`Ready=True`, `Responding=True`, `FileVersion=0.2.5.0`, `Title='Miharu'`, `DwmCloaked=0`, `CompositorCommit (296ms)`, `OverlayLayer=True`, zero runtime log errors; temporary `artifacts/` deleted)
 
 ## Fix Brief #15.2 (`v0.2.5` Performance & Motion Fix: Virtualized Grids, Scroll Optimization & Pure Fade Settings Modal) Checklist
 

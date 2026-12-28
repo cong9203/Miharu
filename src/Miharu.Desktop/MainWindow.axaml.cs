@@ -26,8 +26,8 @@ public partial class MainWindow : Window
     private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
     private static readonly TimeSpan StartupUncloakFallbackDuration = TimeSpan.FromMilliseconds(450);
     private static readonly TimeSpan SettingsOpenDuration = TimeSpan.FromMilliseconds(160);
-    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(120);
-    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(135);
+    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(140);
+    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(155);
 
     private static readonly Transitions SettingsOpenTransitions =
     [
@@ -409,8 +409,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        // If already visible (reopened mid-close), smoothly reverse Opacity back to 1.0.
-        if (PART_SettingsOverlay.IsVisible)
+        // If already visible and mid-fade (reopened during close), smoothly reverse Opacity back to 1.0.
+        if (PART_SettingsOverlay.IsVisible && PART_SettingsOverlay.Opacity > 0.001)
         {
             PART_SettingsOverlay.IsHitTestVisible = true;
             PART_SettingsOverlay.Transitions = SettingsOpenTransitions;
@@ -418,25 +418,23 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Show at Opacity=0 with no transition first, then trigger the 120Hz DoubleTransition
-        // on the next render tick so Avalonia never flashes 100% opacity on Frame 0.
+        // Ensure Frame 0 is guaranteed invisible (Opacity=0 with no transition) before IsVisible=true,
+        // then start the UI-synchronized DoubleTransition on the next RequestAnimationFrame tick.
         PART_SettingsOverlay.Transitions = null;
         PART_SettingsOverlay.Opacity = 0.0;
-        PART_SettingsOverlay.IsVisible = true;
         PART_SettingsOverlay.IsHitTestVisible = true;
+        PART_SettingsOverlay.IsVisible = true;
 
-        Dispatcher.UIThread.Post(
-            () =>
+        RequestAnimationFrame(_ =>
+        {
+            if (_settingsAnimationGeneration != generation || PART_SettingsOverlay is null)
             {
-                if (_settingsAnimationGeneration != generation || PART_SettingsOverlay is null)
-                {
-                    return;
-                }
+                return;
+            }
 
-                PART_SettingsOverlay.Transitions = SettingsOpenTransitions;
-                PART_SettingsOverlay.Opacity = 1.0;
-            },
-            DispatcherPriority.Render);
+            PART_SettingsOverlay.Transitions = SettingsOpenTransitions;
+            PART_SettingsOverlay.Opacity = 1.0;
+        });
     }
 
     private void CloseSettingsOverlay(int generation)
@@ -465,6 +463,7 @@ public partial class MainWindow : Window
             if (PART_SettingsOverlay is not null)
             {
                 PART_SettingsOverlay.Transitions = null;
+                PART_SettingsOverlay.Opacity = 0.0;
                 PART_SettingsOverlay.IsVisible = false;
             }
 
