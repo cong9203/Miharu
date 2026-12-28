@@ -53,7 +53,8 @@
 
     <Panel x:Name="PART_RootShell" ClipToBounds="False">
       <!-- Normal Shell Mode: Decoupled Full-Height Sidebar + Compositor-Animated Right Cards -->
-      <Panel IsVisible="{Binding !IsInReaderMode}"
+      <Panel x:Name="PART_NormalShellHost"
+             IsVisible="{Binding !IsInReaderMode}"
              ClipToBounds="False">
         <!-- Left Full-Height Collapsible Floating Glass Sidebar -->
         <controls:GlassSurface x:Name="PART_Sidebar"

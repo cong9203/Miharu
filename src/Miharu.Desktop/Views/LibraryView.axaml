@@ -42,7 +42,7 @@
                     HorizontalAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
                 <controls:MiharuIcon Kind="FolderPlus"
-                                     IsFilled="True"
+                                     IsFilled="False"
                                      IconSize="{StaticResource Icon.Size.Md}"
                                      VerticalAlignment="Center" />
                 <TextBlock Text="Add Manga Folder" VerticalAlignment="Center" />
@@ -380,7 +380,7 @@
                     Height="34"
                     VerticalAlignment="Center">
               <controls:MiharuIcon Kind="FolderPlus"
-                                   IsFilled="True"
+                                   IsFilled="False"
                                    IconSize="{StaticResource Icon.Size.Md}" />
             </Button>
           </StackPanel>

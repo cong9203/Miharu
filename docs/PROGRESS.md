@@ -3,8 +3,19 @@
 ## Current Status
 
 - **Milestone:** v0.2.5 (Motion/Startup Bug Fixes, 120Hz Smooth Scrolling, Corner Radius Unification & Icon/Layout Polish) — **Complete** (ready for manual `v0.2.5` tag)
-- **Active Brief:** Brief #15 (`v0.2.5` Polish, Smooth Scroll, Corner Radius Unification & Critical Motion/Startup Fixes)
-- **Overall State:** Brief #1 through Brief #15 (`v0.2.5` complete) implemented and verified
+- **Active Brief:** Fix Brief #15.1 (`v0.2.5` Hotfix: Smooth Scroll Fix, True 120Hz Settings Animation & Bold Add Folder Icon)
+- **Overall State:** Brief #1 through Fix Brief #15.1 (`v0.2.5` complete) implemented and verified
+
+## Fix Brief #15.1 (`v0.2.5` Hotfix: Smooth Scroll Fix, True 120Hz Settings Animation & Bold Add Folder Icon) Checklist
+
+- [x] **Fix Crawling / Self-Cancelling Smooth Scroll (`SmoothScrollBehavior.cs`):** Replaced the synchronous `_isApplyingOffset` flag with `_lastAppliedY` tolerance checking (`> 2.5px`) so asynchronous pixel-snapped `ScrollChanged` callbacks never cancel in-flight wheel glides; added explicit `ScrollBar` `PointerPressed` and keyboard (`PageUp`/`PageDown`/`Home`/`End`/`Up`/`Down`) cancellation; increased per-notch wheel distance to `132px` with gentle rapid-scroll acceleration (`< 120ms` window, up to `1.44x`), responsive exponential damping (`lambda = 17.0`), and scaled non-integer Windows mouse-wheel delta support (`>= 0.25`) while still passing through horizontal and micro-delta precision-touchpad gestures
+- [x] **True 120Hz Settings Modal Open / Close Animation (`MainWindow.axaml`, `MainWindow.axaml.cs`, `MainWindowViewModel.cs`):** Named the background shell container `PART_NormalShellHost`, applied temporary GPU `BitmapCache` to `PART_NormalShellHost` and `PART_SettingsCard` alongside `GlassSurface.SetTransitionBlurPaused(true)` during the ~180ms open and ~145ms close transitions (strictly cleared and guarded by `_settingsAnimationGeneration`), and deferred `SettingsSection.OnActivated()` to `DispatcherPriority.Background` so zero background re-rasterization or I/O runs on open/close frames
+- [x] **Bold `FolderPlus` Icon Everywhere (`LibraryView.axaml`, `SettingsView.axaml`):** Switched all 3 `MiharuIconKind.FolderPlus` usages (Library empty state, Library header, and Settings → Library) to `IsFilled="False"` (Bold outline)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors)
+- [x] Published Native AOT `Miharu.Desktop.exe` smoke test passed (`Ready=True`, `Responding=True`, `FileVersion=0.2.5.0`, `Title='Miharu'`, `DwmCloaked=0`, `CompositorCommit (310ms)`, `OverlayLayer=True`, zero runtime log errors; temporary `artifacts/` deleted)
 
 ## Brief #15 (`v0.2.5` Polish, Smooth Scroll, Corner Radius Unification & Critical Motion/Startup Fixes) Checklist
 

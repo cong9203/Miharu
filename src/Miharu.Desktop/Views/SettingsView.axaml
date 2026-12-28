@@ -285,7 +285,7 @@
                               Command="{Binding AddFolderCommand}"
                               Padding="{StaticResource Padding.ButtonCompact}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                          <controls:MiharuIcon Kind="FolderPlus" IsFilled="True" IconSize="{StaticResource Icon.Size.Sm}" />
+                          <controls:MiharuIcon Kind="FolderPlus" IsFilled="False" IconSize="{StaticResource Icon.Size.Sm}" />
                           <TextBlock Text="Add Folder" />
                         </StackPanel>
                       </Button>

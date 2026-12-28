@@ -26,8 +26,9 @@ public partial class MainWindow : Window
     private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
     private static readonly TimeSpan StartupUncloakFallbackDuration = TimeSpan.FromMilliseconds(450);
     private static readonly TimeSpan SettingsOpenDuration = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan SettingsOpenCleanupDelay = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(130);
-    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(140);
+    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(145);
 
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
@@ -157,6 +158,7 @@ public partial class MainWindow : Window
             _settingsAnimationTimer = null;
         }
 
+        EndSettingsTransitionCache();
         EndShellTransition();
         Win32WindowAnimationHelper.Detach(this);
 
@@ -395,6 +397,11 @@ public partial class MainWindow : Window
         PART_SettingsOverlay.IsVisible = true;
         PART_SettingsOverlay.IsHitTestVisible = true;
 
+        // Cache the static background shell and Settings card as GPU textures during the
+        // short ~180ms transition so the scrim fade never re-rasterizes 30+ artwork cards
+        // or live backdrop blur layers on every 120Hz frame.
+        BeginSettingsTransitionCache();
+
         if (ElementComposition.GetElementVisual(PART_SettingsScrim) is { } preScrim)
         {
             preScrim.Opacity = 0f;
@@ -427,6 +434,7 @@ public partial class MainWindow : Window
         CompositionVisual? cardVisual = ElementComposition.GetElementVisual(PART_SettingsCard);
         if (scrimVisual is null || cardVisual is null)
         {
+            EndSettingsTransitionCache();
             return;
         }
 
@@ -457,6 +465,22 @@ public partial class MainWindow : Window
         cardOffset.InsertKeyFrame(1f, restVec, easeOut);
         cardVisual.Offset = restOffset;
         cardVisual.StartAnimation("Offset", cardOffset);
+
+        _settingsAnimationTimer = new DispatcherTimer
+        {
+            Interval = SettingsOpenCleanupDelay
+        };
+        _settingsAnimationTimer.Tick += (_, _) =>
+        {
+            _settingsAnimationTimer?.Stop();
+            if (_settingsAnimationGeneration != generation)
+            {
+                return;
+            }
+
+            EndSettingsTransitionCache();
+        };
+        _settingsAnimationTimer.Start();
     }
 
     private void CloseSettingsOverlay(int generation)
@@ -467,6 +491,7 @@ public partial class MainWindow : Window
         }
 
         PART_SettingsOverlay.IsHitTestVisible = false;
+        BeginSettingsTransitionCache();
 
         CompositionVisual? closeScrimVisual = ElementComposition.GetElementVisual(PART_SettingsScrim);
         CompositionVisual? closeCardVisual = ElementComposition.GetElementVisual(PART_SettingsCard);
@@ -535,9 +560,44 @@ public partial class MainWindow : Window
             }
 
             _settingsRestOffset = null;
+            EndSettingsTransitionCache();
             _boundViewModel?.NotifySettingsCloseAnimationCompleted();
         };
         _settingsAnimationTimer.Start();
+    }
+
+    private void BeginSettingsTransitionCache()
+    {
+        GlassSurface.SetTransitionBlurPaused(true);
+
+        if (PART_NormalShellHost is not null && PART_NormalShellHost.CacheMode is null)
+        {
+            PART_NormalShellHost.CacheMode = new BitmapCache();
+        }
+
+        if (PART_SettingsCard is not null && PART_SettingsCard.CacheMode is null)
+        {
+            PART_SettingsCard.CacheMode = new BitmapCache();
+        }
+    }
+
+    private void EndSettingsTransitionCache()
+    {
+        if (PART_NormalShellHost is not null)
+        {
+            PART_NormalShellHost.CacheMode = null;
+        }
+
+        if (PART_SettingsCard is not null)
+        {
+            PART_SettingsCard.CacheMode = null;
+        }
+
+        // Only unpause blur if no shell width/top-card transition timer is currently running.
+        if (_transitionBlurPauseTimer is not { IsEnabled: true })
+        {
+            GlassSurface.SetTransitionBlurPaused(false);
+        }
     }
 
     private void UpdateBottomCardMargin()

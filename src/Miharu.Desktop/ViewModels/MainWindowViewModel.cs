@@ -434,7 +434,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         IsSettingsOpen = true;
-        SettingsSection.OnActivated();
+        Dispatcher.UIThread.Post(SettingsSection.OnActivated, DispatcherPriority.Background);
     }
 
     [RelayCommand]
