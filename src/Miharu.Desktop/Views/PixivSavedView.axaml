@@ -10,6 +10,7 @@
     <ScrollViewer x:Name="PART_ArtworksScrollViewer"
                   IsVisible="{Binding IsShowingArtworksMode}"
                   HorizontalScrollBarVisibility="Disabled"
+                  controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
       <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
         <ItemsControl ItemsSource="{Binding SavedArtworks}"
@@ -37,6 +38,7 @@
     <ScrollViewer x:Name="PART_ArtistsScrollViewer"
                   IsVisible="{Binding IsShowingArtistsMode}"
                   HorizontalScrollBarVisibility="Disabled"
+                  controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
       <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
         <!-- Saved Artist Filter Bar (All Saved Artists + Individual Artists) -->
@@ -154,7 +156,7 @@
     <Panel Margin="24,64,24,24" IsHitTestVisible="True">
       <Border IsVisible="{Binding ShowEmptySavedArtworks}"
               Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
+              CornerRadius="{StaticResource Radius.Card}"
               Background="{DynamicResource Brush.Surface.Card}"
               BorderBrush="{DynamicResource Brush.Border.Subtle}"
               BorderThickness="{StaticResource Border.Thin}"
@@ -182,7 +184,7 @@
 
       <Border IsVisible="{Binding ShowEmptySavedArtists}"
               Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
+              CornerRadius="{StaticResource Radius.Card}"
               Background="{DynamicResource Brush.Surface.Card}"
               BorderBrush="{DynamicResource Brush.Border.Subtle}"
               BorderThickness="{StaticResource Border.Thin}"
@@ -210,7 +212,7 @@
 
       <Border IsVisible="{Binding ShowArtistFeedAuthPrompt}"
               Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
+              CornerRadius="{StaticResource Radius.Card}"
               Background="{DynamicResource Brush.Surface.Card}"
               BorderBrush="{DynamicResource Brush.Border.Subtle}"
               BorderThickness="{StaticResource Border.Thin}"

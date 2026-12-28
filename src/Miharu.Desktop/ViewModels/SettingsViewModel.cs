@@ -311,7 +311,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new SettingsCategoryItemViewModel(SettingsCategory.Pixiv, "Pixiv", MiharuIconKind.Palette, new RelayCommand(() => SelectCategory(SettingsCategory.Pixiv))),
             new SettingsCategoryItemViewModel(SettingsCategory.StorageAndBackup, "Storage & Backup", MiharuIconKind.Folder, new RelayCommand(() => SelectCategory(SettingsCategory.StorageAndBackup))),
             new SettingsCategoryItemViewModel(SettingsCategory.KeyboardShortcuts, "Keyboard Shortcuts", MiharuIconKind.List, new RelayCommand(() => SelectCategory(SettingsCategory.KeyboardShortcuts))),
-            new SettingsCategoryItemViewModel(SettingsCategory.About, "About", MiharuIconKind.Sparkle, new RelayCommand(() => SelectCategory(SettingsCategory.About)))
+            new SettingsCategoryItemViewModel(SettingsCategory.About, "About", MiharuIconKind.Info, new RelayCommand(() => SelectCategory(SettingsCategory.About)))
         ];
 
         bool isDark = _themeService.IsDarkTheme;

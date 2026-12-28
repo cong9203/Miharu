@@ -24,10 +24,10 @@ public partial class MainWindow : Window
 
     private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
-    private static readonly TimeSpan StartupUncloakFallbackDuration = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan SettingsOpenDuration = TimeSpan.FromMilliseconds(160);
-    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(120);
-    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(130);
+    private static readonly TimeSpan StartupUncloakFallbackDuration = TimeSpan.FromMilliseconds(450);
+    private static readonly TimeSpan SettingsOpenDuration = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(130);
+    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(140);
 
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
@@ -36,7 +36,9 @@ public partial class MainWindow : Window
     private bool _lastTopCardVisible = true;
     private bool _implicitAnimationsAttached;
     private bool _hasUncloakedStartup;
+    private bool _hasPrewarmedSettings;
     private int _settingsAnimationGeneration;
+    private Vector3D? _settingsRestOffset;
     private DispatcherTimer? _transitionBlurPauseTimer;
     private DispatcherTimer? _startupUncloakFallbackTimer;
     private DispatcherTimer? _settingsAnimationTimer;
@@ -244,18 +246,54 @@ public partial class MainWindow : Window
             CompleteStartupUncloak($"FallbackTimer ({Environment.TickCount64 - openedTick}ms)");
         _startupUncloakFallbackTimer.Start();
 
-        // Wait for two animation frames so Avalonia completes layout and presents the first
-        // painted ANGLE/WinUIComposition swapchain frame before DWM reveals the window.
-        RequestAnimationFrame(_ =>
+        _ = RunStartupUncloakAsync(openedTick);
+    }
+
+    private async Task RunStartupUncloakAsync(long openedTick)
+    {
+        try
         {
+            // Wait for Avalonia to finish initial layout and schedule render passes.
+            await AwaitAnimationFrameAsync().ConfigureAwait(true);
             if (_hasUncloakedStartup)
             {
                 return;
             }
 
-            RequestAnimationFrame(_ =>
-                CompleteStartupUncloak($"RequestAnimationFrame ({Environment.TickCount64 - openedTick}ms)"));
-        });
+            await AwaitAnimationFrameAsync().ConfigureAwait(true);
+            if (_hasUncloakedStartup)
+            {
+                return;
+            }
+
+            if (ElementComposition.GetElementVisual(this) is { } rootVisual)
+            {
+                // Wait until the serialized scene graph is processed and rendered on the render thread.
+                await rootVisual.Compositor.RequestCompositionBatchCommitAsync().Rendered.ConfigureAwait(true);
+            }
+
+            if (_hasUncloakedStartup)
+            {
+                return;
+            }
+
+            // Wait one more animation frame so the committed ANGLE/WinUIComposition swapchain
+            // frame is latched before DwmFlush() + uncloak reveals the window.
+            await AwaitAnimationFrameAsync().ConfigureAwait(true);
+            CompleteStartupUncloak($"CompositorCommit ({Environment.TickCount64 - openedTick}ms)");
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindow.RunStartupUncloakAsync", ex);
+            CompleteStartupUncloak($"ErrorFallback ({Environment.TickCount64 - openedTick}ms)");
+        }
+    }
+
+    private Task AwaitAnimationFrameAsync()
+    {
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        RequestAnimationFrame(_ => tcs.TrySetResult());
+        return tcs.Task;
     }
 
     private void CompleteStartupUncloak(string triggerSource)
@@ -274,6 +312,57 @@ public partial class MainWindow : Window
         }
 
         Win32WindowAnimationHelper.UncloakAfterFirstFrame(this, triggerSource);
+
+        // Pre-warm Settings modal layout off-screen once after startup uncloak completes
+        // so the first Settings click glides immediately at 120Hz with zero layout stall.
+        Dispatcher.UIThread.Post(
+            () => _ = PrewarmSettingsModalAsync(),
+            DispatcherPriority.Background);
+    }
+
+    private async Task PrewarmSettingsModalAsync()
+    {
+        if (_hasPrewarmedSettings ||
+            _boundViewModel is { IsSettingsOpen: true } ||
+            PART_SettingsOverlay is null)
+        {
+            return;
+        }
+
+        _hasPrewarmedSettings = true;
+
+        try
+        {
+            PART_SettingsOverlay.Opacity = 0.0;
+            PART_SettingsOverlay.IsHitTestVisible = false;
+            PART_SettingsOverlay.IsVisible = true;
+            PART_SettingsOverlay.UpdateLayout();
+
+            if (ElementComposition.GetElementVisual(PART_SettingsOverlay) is { } overlayVisual)
+            {
+                await overlayVisual.Compositor.RequestCompositionBatchCommitAsync().Rendered.ConfigureAwait(true);
+            }
+            else
+            {
+                await AwaitAnimationFrameAsync().ConfigureAwait(true);
+            }
+
+            // Only re-hide if the user has not opened Settings during the pre-warm frame.
+            if (_boundViewModel is not { IsSettingsOpen: true } && PART_SettingsOverlay is not null)
+            {
+                PART_SettingsOverlay.IsVisible = false;
+                PART_SettingsOverlay.Opacity = 1.0;
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindow.PrewarmSettingsModalAsync", ex);
+            if (_boundViewModel is not { IsSettingsOpen: true } && PART_SettingsOverlay is not null)
+            {
+                PART_SettingsOverlay.IsVisible = false;
+                PART_SettingsOverlay.Opacity = 1.0;
+            }
+        }
     }
 
     private void AnimateSettingsOverlay(bool open)
@@ -288,64 +377,92 @@ public partial class MainWindow : Window
 
         if (open)
         {
-            PART_SettingsOverlay.IsVisible = true;
-            PART_SettingsOverlay.IsHitTestVisible = true;
+            _ = OpenSettingsOverlayAsync(generation);
+            return;
+        }
 
-            if (ElementComposition.GetElementVisual(PART_SettingsScrim) is { } preScrim)
+        CloseSettingsOverlay(generation);
+    }
+
+    private async Task OpenSettingsOverlayAsync(int generation)
+    {
+        if (PART_SettingsOverlay is null || PART_SettingsScrim is null || PART_SettingsCard is null)
+        {
+            return;
+        }
+
+        PART_SettingsOverlay.Opacity = 1.0;
+        PART_SettingsOverlay.IsVisible = true;
+        PART_SettingsOverlay.IsHitTestVisible = true;
+
+        if (ElementComposition.GetElementVisual(PART_SettingsScrim) is { } preScrim)
+        {
+            preScrim.Opacity = 0f;
+        }
+
+        if (ElementComposition.GetElementVisual(PART_SettingsCard) is { } preCard)
+        {
+            preCard.Opacity = 0f;
+            if (_settingsRestOffset is { } savedRest)
             {
-                preScrim.Opacity = 0f;
+                preCard.Offset = savedRest;
             }
+        }
 
-            if (ElementComposition.GetElementVisual(PART_SettingsCard) is { } preCard)
-            {
-                preCard.Opacity = 0f;
-            }
+        PART_SettingsOverlay.UpdateLayout();
 
-            // Start pure Compositor Opacity + subtle Offset.Y slide on the first render pass
-            // after layout arranges the centered modal (zero BitmapCache, zero Scale, 120Hz).
-            Dispatcher.UIThread.Post(
-                () =>
-                {
-                    if (_settingsAnimationGeneration != generation || PART_SettingsScrim is null || PART_SettingsCard is null)
-                    {
-                        return;
-                    }
+        // Commit the Opacity=0 layout frame before launching the 120Hz open animation
+        // so first-time or resized layout work never eats into the transition duration.
+        if (ElementComposition.GetElementVisual(PART_SettingsCard) is { } commitVisual)
+        {
+            await commitVisual.Compositor.RequestCompositionBatchCommitAsync().Rendered.ConfigureAwait(true);
+        }
 
-                    CompositionVisual? scrimVisual = ElementComposition.GetElementVisual(PART_SettingsScrim);
-                    CompositionVisual? cardVisual = ElementComposition.GetElementVisual(PART_SettingsCard);
-                    if (scrimVisual is null || cardVisual is null)
-                    {
-                        return;
-                    }
+        if (_settingsAnimationGeneration != generation || PART_SettingsScrim is null || PART_SettingsCard is null)
+        {
+            return;
+        }
 
-                    Compositor compositor = cardVisual.Compositor;
-                    var easeOut = new CubicEaseOut();
+        CompositionVisual? scrimVisual = ElementComposition.GetElementVisual(PART_SettingsScrim);
+        CompositionVisual? cardVisual = ElementComposition.GetElementVisual(PART_SettingsCard);
+        if (scrimVisual is null || cardVisual is null)
+        {
+            return;
+        }
 
-                    var scrimOpacity = compositor.CreateScalarKeyFrameAnimation();
-                    scrimOpacity.Duration = SettingsOpenDuration;
-                    scrimOpacity.InsertKeyFrame(0f, 0f);
-                    scrimOpacity.InsertKeyFrame(1f, 1f, easeOut);
-                    scrimVisual.Opacity = 1f;
-                    scrimVisual.StartAnimation("Opacity", scrimOpacity);
+        Compositor compositor = cardVisual.Compositor;
+        var easeOut = new CubicEaseOut();
 
-                    var cardOpacity = compositor.CreateScalarKeyFrameAnimation();
-                    cardOpacity.Duration = SettingsOpenDuration;
-                    cardOpacity.InsertKeyFrame(0f, 0f);
-                    cardOpacity.InsertKeyFrame(1f, 1f, easeOut);
-                    cardVisual.Opacity = 1f;
-                    cardVisual.StartAnimation("Opacity", cardOpacity);
+        var scrimOpacity = compositor.CreateScalarKeyFrameAnimation();
+        scrimOpacity.Duration = SettingsOpenDuration;
+        scrimOpacity.InsertKeyFrame(0f, 0f);
+        scrimOpacity.InsertKeyFrame(1f, 1f, easeOut);
+        scrimVisual.Opacity = 1f;
+        scrimVisual.StartAnimation("Opacity", scrimOpacity);
 
-                    Vector3D restOffset = cardVisual.Offset;
-                    var restVec = new Vector3((float)restOffset.X, (float)restOffset.Y, (float)restOffset.Z);
-                    var startVec = new Vector3(restVec.X, restVec.Y + 10f, restVec.Z);
-                    var cardOffset = compositor.CreateVector3KeyFrameAnimation();
-                    cardOffset.Duration = SettingsOpenDuration;
-                    cardOffset.InsertKeyFrame(0f, startVec);
-                    cardOffset.InsertKeyFrame(1f, restVec, easeOut);
-                    cardVisual.StartAnimation("Offset", cardOffset);
-                },
-                DispatcherPriority.Render);
+        var cardOpacity = compositor.CreateScalarKeyFrameAnimation();
+        cardOpacity.Duration = SettingsOpenDuration;
+        cardOpacity.InsertKeyFrame(0f, 0f);
+        cardOpacity.InsertKeyFrame(1f, 1f, easeOut);
+        cardVisual.Opacity = 1f;
+        cardVisual.StartAnimation("Opacity", cardOpacity);
 
+        Vector3D restOffset = _settingsRestOffset ?? cardVisual.Offset;
+        _settingsRestOffset = restOffset;
+        var restVec = new Vector3((float)restOffset.X, (float)restOffset.Y, (float)restOffset.Z);
+        var startVec = new Vector3(restVec.X, restVec.Y + 10f, restVec.Z);
+        var cardOffset = compositor.CreateVector3KeyFrameAnimation();
+        cardOffset.Duration = SettingsOpenDuration;
+        cardOffset.InsertKeyFrame(0f, startVec);
+        cardOffset.InsertKeyFrame(1f, restVec, easeOut);
+        cardVisual.Offset = restOffset;
+        cardVisual.StartAnimation("Offset", cardOffset);
+    }
+
+    private void CloseSettingsOverlay(int generation)
+    {
+        if (PART_SettingsOverlay is null || PART_SettingsScrim is null || PART_SettingsCard is null)
+        {
             return;
         }
 
@@ -353,7 +470,7 @@ public partial class MainWindow : Window
 
         CompositionVisual? closeScrimVisual = ElementComposition.GetElementVisual(PART_SettingsScrim);
         CompositionVisual? closeCardVisual = ElementComposition.GetElementVisual(PART_SettingsCard);
-        Vector3D? restoreOffset = null;
+        Vector3D? restoreOffset = _settingsRestOffset;
 
         if (closeScrimVisual is not null && closeCardVisual is not null)
         {
@@ -375,13 +492,17 @@ public partial class MainWindow : Window
             closeCardVisual.StartAnimation("Opacity", cardFadeOut);
 
             Vector3D currentOffset = closeCardVisual.Offset;
-            restoreOffset = currentOffset;
+            restoreOffset ??= currentOffset;
+            _settingsRestOffset = restoreOffset;
             var currentVec = new Vector3((float)currentOffset.X, (float)currentOffset.Y, (float)currentOffset.Z);
             var endVec = new Vector3(currentVec.X, currentVec.Y + 8f, currentVec.Z);
             var cardSlideOut = compositor.CreateVector3KeyFrameAnimation();
             cardSlideOut.Duration = SettingsCloseDuration;
             cardSlideOut.InsertKeyFrame(0f, currentVec);
             cardSlideOut.InsertKeyFrame(1f, endVec, easeIn);
+            // Persist endVec as the resting Offset during fade-out so the card never snaps back
+            // in the milliseconds between animation completion and timer hide.
+            closeCardVisual.Offset = new Vector3D(endVec.X, endVec.Y, endVec.Z);
             closeCardVisual.StartAnimation("Offset", cardSlideOut);
         }
 
@@ -397,15 +518,24 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (restoreOffset is { } offset && PART_SettingsCard is not null && ElementComposition.GetElementVisual(PART_SettingsCard) is { } v)
-            {
-                v.Offset = offset;
-            }
-
             if (PART_SettingsOverlay is not null)
             {
                 PART_SettingsOverlay.IsVisible = false;
             }
+
+            if (restoreOffset is { } offset && PART_SettingsCard is not null && ElementComposition.GetElementVisual(PART_SettingsCard) is { } v)
+            {
+                v.Offset = offset;
+                v.Opacity = 1f;
+            }
+
+            if (PART_SettingsScrim is not null && ElementComposition.GetElementVisual(PART_SettingsScrim) is { } sv)
+            {
+                sv.Opacity = 1f;
+            }
+
+            _settingsRestOffset = null;
+            _boundViewModel?.NotifySettingsCloseAnimationCompleted();
         };
         _settingsAnimationTimer.Start();
     }

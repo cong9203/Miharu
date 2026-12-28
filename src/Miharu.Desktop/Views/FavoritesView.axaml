@@ -9,7 +9,7 @@
       <!-- Empty State -->
       <Border IsVisible="{Binding IsEmpty}"
               Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
+              CornerRadius="{StaticResource Radius.Card}"
               Background="{DynamicResource Brush.Surface.Card}"
               BorderBrush="{DynamicResource Brush.Border.Subtle}"
               BorderThickness="{StaticResource Border.Thin}"
@@ -45,6 +45,7 @@
       <ScrollViewer x:Name="PART_ScrollViewer"
                     IsVisible="{Binding HasFavorites}"
                     HorizontalScrollBarVisibility="Disabled"
+                    controls:SmoothScrollBehavior.IsEnabled="True"
                     ScrollChanged="OnGridScrollChanged">
         <ItemsControl ItemsSource="{Binding FavoriteCards}"
                       Margin="20,70,20,20"

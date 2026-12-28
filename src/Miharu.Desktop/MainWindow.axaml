@@ -274,12 +274,15 @@
                     </Border.Transitions>
 
                     <Grid ColumnDefinitions="Auto,*"
-                          Margin="18,0,0,2">
-                      <!-- Subtle vertical guide line beside indented Pixiv sub-items -->
+                          Margin="19,0,0,2">
+                      <!-- Vertical guide line ending in a rounded L-curve pointing to the last sub-item -->
                       <Border Grid.Column="0"
-                              Width="1"
-                              Margin="0,4,8,4"
-                              Background="{DynamicResource Brush.Border.Subtle}" />
+                              Width="11"
+                              Margin="0,2,4,17"
+                              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                              BorderThickness="1.25,0,0,1.25"
+                              CornerRadius="0,0,0,8"
+                              IsHitTestVisible="False" />
 
                       <ItemsControl Grid.Column="1" ItemsSource="{Binding PixivSubNavItems}">
                         <ItemsControl.ItemsPanel>

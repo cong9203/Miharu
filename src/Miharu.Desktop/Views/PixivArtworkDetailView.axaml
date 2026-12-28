@@ -54,7 +54,8 @@
 
       <ScrollViewer Grid.Row="1"
                     HorizontalScrollBarVisibility="Disabled"
-                    VerticalScrollBarVisibility="Auto">
+                    VerticalScrollBarVisibility="Auto"
+                    controls:SmoothScrollBehavior.IsEnabled="True">
         <StackPanel Margin="24,6,24,28"
                     Spacing="{StaticResource Space.6}"
                     MaxWidth="1060"
@@ -62,7 +63,7 @@
           <!-- Auth Required -->
           <Border IsVisible="{Binding RequiresAuth}"
                   Padding="{StaticResource Padding.EmptyCard}"
-                  CornerRadius="{StaticResource Radius.Lg}"
+                  CornerRadius="{StaticResource Radius.Card}"
                   Background="{DynamicResource Brush.Surface.Card}"
                   BorderBrush="{DynamicResource Brush.Border.Subtle}"
                   BorderThickness="{StaticResource Border.Thin}"

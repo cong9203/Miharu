@@ -11,7 +11,7 @@
         <!-- Empty State: No Library Folders Configured -->
         <Border IsVisible="{Binding ShowEmptyLibraryState}"
                 Padding="{StaticResource Padding.EmptyCard}"
-                CornerRadius="{StaticResource Radius.Lg}"
+                CornerRadius="{StaticResource Radius.Card}"
                 Background="{DynamicResource Brush.Surface.Card}"
                 BorderBrush="{DynamicResource Brush.Border.Subtle}"
                 BorderThickness="{StaticResource Border.Thin}"
@@ -54,7 +54,7 @@
         <!-- Empty State: Folders Configured, Zero Series Found -->
         <Border IsVisible="{Binding ShowEmptyRootsState}"
                 Padding="{StaticResource Padding.EmptyCard}"
-                CornerRadius="{StaticResource Radius.Lg}"
+                CornerRadius="{StaticResource Radius.Card}"
                 Background="{DynamicResource Brush.Surface.Card}"
                 BorderBrush="{DynamicResource Brush.Border.Subtle}"
                 BorderThickness="{StaticResource Border.Thin}"
@@ -89,7 +89,7 @@
         <!-- Empty State: Active Search Returned Zero Matches -->
         <Border IsVisible="{Binding IsEmptySearch}"
                 Padding="{StaticResource Padding.EmptyCard}"
-                CornerRadius="{StaticResource Radius.Lg}"
+                CornerRadius="{StaticResource Radius.Card}"
                 Background="{DynamicResource Brush.Surface.Card}"
                 BorderBrush="{DynamicResource Brush.Border.Subtle}"
                 BorderThickness="{StaticResource Border.Thin}"
@@ -132,6 +132,7 @@
       <ScrollViewer x:Name="PART_FolderScrollViewer"
                     IsVisible="{Binding IsShowingFolderGrid}"
                     HorizontalScrollBarVisibility="Disabled"
+                    controls:SmoothScrollBehavior.IsEnabled="True"
                     ScrollChanged="OnGridScrollChanged">
         <ItemsControl ItemsSource="{Binding SubFolderCategories}"
                       Margin="20,70,20,24"
@@ -198,6 +199,7 @@
       <ScrollViewer x:Name="PART_SeriesScrollViewer"
                     IsVisible="{Binding IsShowingSeriesGrid}"
                     HorizontalScrollBarVisibility="Disabled"
+                    controls:SmoothScrollBehavior.IsEnabled="True"
                     ScrollChanged="OnGridScrollChanged">
         <ItemsControl ItemsSource="{Binding SeriesCards}"
                       Margin="20,70,20,20"
@@ -253,8 +255,7 @@
                         IsVisible="{Binding HasActiveMetadataFilter}"
                         VerticalAlignment="Center">
               <Button Command="{Binding NavigateBackFromMetadataFilterCommand}"
-                      CornerRadius="{StaticResource Radius.Capsule}"
-                      Padding="10,5"
+                      Padding="{StaticResource Padding.ButtonCompact}"
                       VerticalAlignment="Center"
                       ToolTip.Tip="Return to previous view">
                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -300,8 +301,7 @@
                         IsVisible="{Binding IsShowingBackToFolders}"
                         VerticalAlignment="Center">
               <Button Command="{Binding BackToFoldersCommand}"
-                      CornerRadius="{StaticResource Radius.Capsule}"
-                      Padding="10,5"
+                      Padding="{StaticResource Padding.ButtonCompact}"
                       VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <controls:MiharuIcon Kind="ArrowLeft"

@@ -8,7 +8,7 @@
       <!-- Empty State -->
       <Border IsVisible="{Binding IsEmpty}"
               Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
+              CornerRadius="{StaticResource Radius.Card}"
               Background="{DynamicResource Brush.Surface.Card}"
               BorderBrush="{DynamicResource Brush.Border.Subtle}"
               BorderThickness="{StaticResource Border.Thin}"
@@ -44,6 +44,7 @@
       <ScrollViewer x:Name="PART_ScrollViewer"
                     IsVisible="{Binding HasItems}"
                     HorizontalScrollBarVisibility="Disabled"
+                    controls:SmoothScrollBehavior.IsEnabled="True"
                     ScrollChanged="OnGridScrollChanged">
         <ItemsControl ItemsSource="{Binding Items}"
                       Margin="20,70,20,20"
@@ -68,7 +69,7 @@
                   <Border Grid.Column="0"
                           Width="{StaticResource Card.ContinueCoverWidth}"
                           Height="{StaticResource Card.ContinueCoverHeight}"
-                          CornerRadius="{StaticResource Radius.Md}"
+                          CornerRadius="{StaticResource Radius.Card}"
                           Background="{DynamicResource Brush.Card.Placeholder}"
                           BorderBrush="{DynamicResource Brush.Border.Subtle}"
                           BorderThickness="{StaticResource Border.Thin}"
@@ -82,7 +83,7 @@
                                            IsVisible="{Binding !HasCover}" />
                       <Image Source="{Binding CoverBitmap}"
                              Stretch="UniformToFill"
-                             RenderOptions.BitmapInterpolationMode="HighQuality"
+                             RenderOptions.BitmapInterpolationMode="MediumQuality"
                              IsVisible="{Binding HasCover}" />
                     </Panel>
                   </Border>

@@ -26,6 +26,7 @@ internal static class Win32WindowAnimationHelper
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpFrameChanged = 0x0020;
+    private const uint SwpShowWindow = 0x0040;
 
     private const int DwmwaTransitionsForceDisabled = 3;
     private const int DwmwaCloak = 13;
@@ -37,6 +38,7 @@ internal static class Win32WindowAnimationHelper
     private const uint DwmwaColorNone = 0xFFFF_FFFE;
 
     private const uint WmShowWindow = 0x0018;
+    private const uint WmWindowPosChanging = 0x0046;
     private const uint WmNcCalcSize = 0x0083;
     private const uint WmNcHitTest = 0x0084;
     private const uint WmSysCommand = 0x0112;
@@ -143,6 +145,16 @@ internal static class Win32WindowAnimationHelper
         nint hwnd = window.TryGetPlatformHandle()?.Handle ?? nint.Zero;
         if (hwnd != nint.Zero)
         {
+            try
+            {
+                // Ensure DWM has sampled the committed ANGLE/WinUIComposition surface before revealing the HWND.
+                _ = DwmFlush();
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.LogException("Win32WindowAnimationHelper.DwmFlush", ex);
+            }
+
             SetCloakedCore(hwnd, cloaked: false);
             CrashLogger.LogMessage(
                 "INFO",
@@ -306,12 +318,20 @@ internal static class Win32WindowAnimationHelper
         nint lParam,
         ref bool handled)
     {
-        if (msg == WmShowWindow &&
-            wParam != nint.Zero &&
-            Hooks.TryGetValue(window, out HookState? hookState) &&
-            hookState.IsStartupCloaked)
+        if (Hooks.TryGetValue(window, out HookState? hookState) && hookState.IsStartupCloaked)
         {
-            SetCloakedCore(hWnd, cloaked: true);
+            if (msg == WmShowWindow && wParam != nint.Zero)
+            {
+                SetCloakedCore(hWnd, cloaked: true);
+            }
+            else if (msg == WmWindowPosChanging && lParam != nint.Zero)
+            {
+                WindowPos pos = Marshal.PtrToStructure<WindowPos>(lParam);
+                if ((pos.Flags & SwpShowWindow) != 0)
+                {
+                    SetCloakedCore(hWnd, cloaked: true);
+                }
+            }
         }
 
         if (msg == WmNcCalcSize && wParam != nint.Zero && window.WindowState != WindowState.FullScreen)
@@ -469,6 +489,18 @@ internal static class Win32WindowAnimationHelper
         public int Bottom;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowPos
+    {
+        public nint Hwnd;
+        public nint HwndInsertAfter;
+        public int X;
+        public int Y;
+        public int Cx;
+        public int Cy;
+        public uint Flags;
+    }
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern nint GetWindowLongPtr(nint hWnd, int nIndex);
@@ -519,4 +551,8 @@ internal static class Win32WindowAnimationHelper
         int dwAttribute,
         ref int pvAttribute,
         int cbAttribute);
+
+    [DllImport("dwmapi.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int DwmFlush();
 }

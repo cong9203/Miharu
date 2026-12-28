@@ -2,6 +2,21 @@
 
 All notable changes to Miharu are documented in this file.
 
+## [0.2.5] - Unreleased
+
+### Added
+- Added smooth mouse-wheel scrolling across library and Pixiv grids.
+
+### Changed
+- Aligned Series Details action buttons with the bottom of the cover art.
+- Unified corner rounding across panels, cards, controls, and navigation items.
+- Updated Settings, About, and Add Folder icons and sidebar submenu styling.
+
+### Fixed
+- Fixed startup window flash before the initial frame renders.
+- Fixed Settings modal open stutter and close flicker.
+- Fixed sliding switch animations on Pixiv views.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

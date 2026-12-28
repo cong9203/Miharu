@@ -9,7 +9,7 @@ public enum MiharuIconKind
     Books,
     ClockCounterClockwise,
     Heart,
-    Gear,
+    GearSix,
     SidebarSimple,
     FolderPlus,
     ArrowsClockwise,
@@ -57,5 +57,6 @@ public enum MiharuIconKind
     ArrowSquareOut,
     FileText,
     Scales,
-    WarningCircle
+    WarningCircle,
+    Info
 }

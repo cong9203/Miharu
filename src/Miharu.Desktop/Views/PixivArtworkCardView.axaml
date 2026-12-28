@@ -34,7 +34,7 @@
                   VerticalAlignment="Stretch"
                   HorizontalContentAlignment="Stretch"
                   VerticalContentAlignment="Stretch">
-            <Border CornerRadius="{StaticResource Radius.Md}"
+            <Border CornerRadius="{StaticResource Radius.Card}"
                     Background="{DynamicResource Brush.Card.Placeholder}"
                     BorderBrush="{DynamicResource Brush.Border.Subtle}"
                     BorderThickness="{StaticResource Border.Thin}"

@@ -147,7 +147,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibraryNavItem = new NavItemViewModel(NavSection.Library, "Library", MiharuIconKind.Books, new RelayCommand(() => SelectSection(NavSection.Library))) { IsSelected = true };
         ContinueReadingNavItem = new NavItemViewModel(NavSection.ContinueReading, "Continue Reading", MiharuIconKind.ClockCounterClockwise, new RelayCommand(() => SelectSection(NavSection.ContinueReading)));
         FavoritesNavItem = new NavItemViewModel(NavSection.Favorites, "Favorites", MiharuIconKind.Heart, new RelayCommand(() => SelectSection(NavSection.Favorites)));
-        SettingsNavItem = new NavItemViewModel(NavSection.Settings, "Settings", MiharuIconKind.Gear, new RelayCommand(OpenSettings));
+        SettingsNavItem = new NavItemViewModel(NavSection.Settings, "Settings", MiharuIconKind.GearSix, new RelayCommand(OpenSettings));
 
         PixivSavedNavItem = new NavItemViewModel(NavSection.PixivSaved, "Saved", MiharuIconKind.BookmarkSimple, new RelayCommand(() => SelectSection(NavSection.PixivSaved)));
         PixivFollowingNavItem = new NavItemViewModel(NavSection.PixivFollowing, "Following Artist", MiharuIconKind.Users, new RelayCommand(() => SelectSection(NavSection.PixivFollowing)));
@@ -337,7 +337,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnIsSettingsOpenChanged(bool value)
     {
         SettingsNavItem.IsSelected = value;
-        SettingsSection.IsModalOpen = value;
+        if (value)
+        {
+            SettingsSection.IsModalOpen = true;
+        }
+    }
+
+    public void NotifySettingsCloseAnimationCompleted()
+    {
+        if (!IsSettingsOpen)
+        {
+            SettingsSection.IsModalOpen = false;
+        }
     }
 
     partial void OnIsSidebarCollapsedChanged(bool value)

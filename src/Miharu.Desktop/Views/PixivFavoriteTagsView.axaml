@@ -8,6 +8,7 @@
   <Panel>
     <ScrollViewer x:Name="PART_ScrollViewer"
                   HorizontalScrollBarVisibility="Disabled"
+                  controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
       <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
         <!-- Add Tag Bar (accepts raw tag name or pasted pixiv.net/tags/... URL) -->
@@ -78,7 +79,7 @@
             <Border Grid.Column="0"
                     Width="76"
                     Height="76"
-                    CornerRadius="{StaticResource Radius.Md}"
+                    CornerRadius="{StaticResource Radius.Card}"
                     Background="{DynamicResource Brush.Card.Placeholder}"
                     BorderBrush="{DynamicResource Brush.Border.Subtle}"
                     BorderThickness="{StaticResource Border.Thin}"
@@ -167,7 +168,7 @@
         <!-- Auth Prompt when Tag Selected but No Token -->
         <Border IsVisible="{Binding RequiresAuth}"
                 Padding="{StaticResource Padding.EmptyCard}"
-                CornerRadius="{StaticResource Radius.Lg}"
+                CornerRadius="{StaticResource Radius.Card}"
                 Background="{DynamicResource Brush.Surface.Card}"
                 BorderBrush="{DynamicResource Brush.Border.Subtle}"
                 BorderThickness="{StaticResource Border.Thin}"
@@ -222,7 +223,7 @@
         <!-- Empty Tags State -->
         <Border IsVisible="{Binding ShowEmptyTagsState}"
                 Padding="{StaticResource Padding.EmptyCard}"
-                CornerRadius="{StaticResource Radius.Lg}"
+                CornerRadius="{StaticResource Radius.Card}"
                 Background="{DynamicResource Brush.Surface.Card}"
                 BorderBrush="{DynamicResource Brush.Border.Subtle}"
                 BorderThickness="{StaticResource Border.Thin}"
@@ -250,7 +251,7 @@
         <!-- Empty Results for Selected Tag -->
         <Border IsVisible="{Binding ShowEmptyResultsState}"
                 Padding="{StaticResource Padding.EmptyCard}"
-                CornerRadius="{StaticResource Radius.Lg}"
+                CornerRadius="{StaticResource Radius.Card}"
                 Background="{DynamicResource Brush.Surface.Card}"
                 BorderBrush="{DynamicResource Brush.Border.Subtle}"
                 BorderThickness="{StaticResource Border.Thin}"

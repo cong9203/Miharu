@@ -2,9 +2,24 @@
 
 ## Current Status
 
-- **Milestone:** v0.2.0 (Part 1 UI/Metadata Overhaul + Part 2 Online Pixiv Browser + Part 3 UI Control Overhaul, 120Hz Animations, Startup Flash Fix & Full Native AOT Packaging) — **Complete** (ready for manual `v0.2.0` tag)
-- **Active Brief:** Brief #14 (`v0.2.0` Full Native AOT Migration & CI/Release Workflow Update)
-- **Overall State:** Brief #1 through Brief #14 (`v0.2.0` complete) implemented and verified
+- **Milestone:** v0.2.5 (Motion/Startup Bug Fixes, 120Hz Smooth Scrolling, Corner Radius Unification & Icon/Layout Polish) — **Complete** (ready for manual `v0.2.5` tag)
+- **Active Brief:** Brief #15 (`v0.2.5` Polish, Smooth Scroll, Corner Radius Unification & Critical Motion/Startup Fixes)
+- **Overall State:** Brief #1 through Brief #15 (`v0.2.5` complete) implemented and verified
+
+## Brief #15 (`v0.2.5` Polish, Smooth Scroll, Corner Radius Unification & Critical Motion/Startup Fixes) Checklist
+
+- [x] **Version Bump (`0.2.5`):** Updated `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` in `Directory.Build.props` to `0.2.5` / `0.2.5.0`, `AppUpdateService` fallback label to `"0.2.5"`, and `.github/workflows/release.yml` default `workflow_dispatch` version to `'0.2.5'`
+- [x] **Fix Settings Modal Open Stall & Close Ghost Flicker (`MainWindow.axaml.cs`, `MainWindowViewModel.cs`, `SettingsView.axaml`):** Added one-time post-uncloak background layout pre-warm for `PART_SettingsOverlay` (at `Opacity=0` with zero ViewModel side-effects), awaited `CompositionBatch.Rendered` before launching synchronized 120Hz `Opacity` + `Offset.Y` open transitions, kept Settings sidebar `GlassSurface` (`UseLiveBackdrop="False"`) visually stable during close, persisted close `Offset` until hide, and guarded the hide timer + deferred `SettingsSection.IsModalOpen = false` with an incrementing animation generation counter
+- [x] **Fix Cold-Startup Hollow Transparent Window Flash (`Win32WindowAnimationHelper.cs`, `MainWindow.axaml.cs`):** Reinforced `DWMWA_CLOAK` on `WM_WINDOWPOSCHANGING` (`SWP_SHOWWINDOW`) in addition to constructor + `WM_SHOWWINDOW`, waited for layout + `Compositor.RequestCompositionBatchCommitAsync().Rendered` + post-commit animation frame, and invoked `DwmFlush()` immediately before uncloaking (with safe `450ms` fallback guard)
+- [x] **Fix `SegmentPill` Sliding Animation on Pixiv Views (`SegmentPill.cs`):** Guarded initial snap on non-zero `Bounds.Width > 0.5 && Bounds.Height > 0.5` and kept `_thumbTransitions` attached after the initial snap so `Bounds` changes from active `FontWeight` shifts on `TextPillSegmentButtonTheme` never cancel in-flight 120Hz thumb glides
+- [x] **120Hz Smooth Mouse-Wheel Scrolling & Scroll Optimization (`SmoothScrollBehavior.cs`, Library/Favorites/ContinueReading/SeriesDetails/Settings/Pixiv views):** Added AOT-safe `SmoothScrollBehavior` (`TopLevel.RequestAnimationFrame` exponential-decay interpolation for discrete mouse-wheel input while passing through precision-touchpad, horizontal wheel, `Ctrl+wheel`, non-scrollable regions, and manual scrollbar drag), switched `ContinueReadingView` card covers to `MediumQuality`, and verified zero per-frame `HeaderBlurBackdrop` invalidations during scrolling
+- [x] **Series Details Alignment, Pixiv L-Curve Guide & Phosphor Icon Swaps (`SeriesDetailsView.axaml`, `MainWindow.axaml`, `MiharuIconKind.cs`, `PhosphorIconData.cs`, `MainWindowViewModel.cs`, `SettingsViewModel.cs`):** Bottom-aligned Series Details action buttons flush with the `276px` cover thumbnail via a `RowDefinitions="*,Auto"` hero metadata grid; replaced the straight Pixiv submenu guide with a rounded L-curve (`╰`) aligned under the parent Pixiv icon; updated official `@phosphor-icons/core@2.1.1` Bold & Fill paths for `Info` (About), `GearSix` (Settings), and verified `FolderPlus` (Add Folder)
+- [x] **Global 4-Tier Corner Radius Unification (`Buttons.axaml`, `CardsAndProgress.axaml`, `ScrollAndOverlays.axaml`, all Library/Pixiv views):** Enforced `16px` outer shell/modals, `12px` inner cards/popups/cover thumbnails/empty cards, `10px` standard interactive controls (`NavSubItemButtonTheme`, `Back to Folders`, `Back`, `IconButtonTheme`, `TopCardCaptionButtonTheme`, `.size-lg`) with `8px` compact controls/rows (`SettingsLinkRowButtonTheme`, `SegmentedToggleTheme`, `ToolTip`), and `999px` strictly restricted to capsules/badges/chips (unifying `SeriesDetailsView` Character chips to `Radius.Capsule`)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors)
+- [x] Published Native AOT `Miharu.Desktop.exe` smoke test passed (`Ready=True`, `Responding=True`, `FileVersion=0.2.5.0`, `Title='Miharu'`, `DwmCloaked=0`, uncloaked via `CompositorCommit (309ms)` + `DwmFlush()`, `OverlayLayer=True`, zero runtime log errors; temporary `artifacts/` deleted)
 
 ## Brief #14 (`v0.2.0` Full Native AOT Migration & CI/Release Workflow Update) Checklist
 

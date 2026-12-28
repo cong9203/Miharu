@@ -226,18 +226,23 @@ public sealed class SegmentPill : TemplatedControl
         }
 
         Rect bounds = activeSegment.Bounds;
-        if (!double.IsFinite(bounds.Width) || bounds.Width <= 0.5 || !double.IsFinite(bounds.X))
+        if (!double.IsFinite(bounds.Width) ||
+            !double.IsFinite(bounds.Height) ||
+            !double.IsFinite(bounds.X) ||
+            bounds.Width <= 0.5 ||
+            bounds.Height <= 0.5)
         {
             _hasSnappedInitialThumb = false;
             return;
         }
 
-        bool animate = allowAnimation &&
-                       _hasSnappedInitialThumb &&
-                       _lastActiveSegment is not null &&
-                       !ReferenceEquals(activeSegment, _lastActiveSegment);
+        // Once the initial non-zero snap has completed, keep transitions attached on all
+        // subsequent updates (including Bounds changes triggered by active FontWeight shifts)
+        // so an in-flight 120Hz slide is never cancelled mid-animation.
+        bool useTransitions = _hasSnappedInitialThumb &&
+                              (allowAnimation || ReferenceEquals(activeSegment, _lastActiveSegment));
 
-        ApplyThumbGeometry(bounds.X, bounds.Y, bounds.Width, bounds.Height, animate);
+        ApplyThumbGeometry(bounds.X, bounds.Y, bounds.Width, bounds.Height, useTransitions);
 
         _lastActiveSegment = activeSegment;
         _hasSnappedInitialThumb = true;

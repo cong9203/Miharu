@@ -116,7 +116,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+    <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Padding" Value="10,6" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="Template">

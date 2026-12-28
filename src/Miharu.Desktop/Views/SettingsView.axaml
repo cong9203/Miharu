@@ -14,7 +14,7 @@
                              CornerRadius="{StaticResource Radius.GlassPanel}"
                              Padding="10,16,10,14"
                              ClipToBounds="False"
-                             IsBlurEnabled="{Binding IsModalOpen}"
+                             IsBlurEnabled="True"
                              UseLiveBackdrop="False"
                              IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}">
         <StackPanel Spacing="{StaticResource Space.4}">
@@ -76,7 +76,9 @@
         </Border>
 
         <!-- Category Scrollable Body -->
-        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Grid.Row="1"
+                      HorizontalScrollBarVisibility="Disabled"
+                      controls:SmoothScrollBehavior.IsEnabled="True">
           <Panel Margin="14,4,14,16">
             <!-- 1. GENERAL -->
             <StackPanel IsVisible="{Binding IsGeneralSelected}" Spacing="{StaticResource Space.4}">
@@ -1196,7 +1198,8 @@
 
           <ScrollViewer Grid.Row="1"
                         HorizontalScrollBarVisibility="Disabled"
-                        VerticalScrollBarVisibility="Auto">
+                        VerticalScrollBarVisibility="Auto"
+                        controls:SmoothScrollBehavior.IsEnabled="True">
             <ItemsControl ItemsSource="{Binding ThirdPartyLicenses}" Margin="0,0,6,0">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

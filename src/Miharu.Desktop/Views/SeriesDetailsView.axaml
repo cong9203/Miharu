@@ -54,7 +54,8 @@
 
       <ScrollViewer Grid.Row="1"
                     HorizontalScrollBarVisibility="Disabled"
-                    VerticalScrollBarVisibility="Auto">
+                    VerticalScrollBarVisibility="Auto"
+                    controls:SmoothScrollBehavior.IsEnabled="True">
         <StackPanel Margin="24,6,24,24"
                     Spacing="{StaticResource Space.6}"
                     MaxWidth="1040"
@@ -89,9 +90,13 @@
         </Border>
 
         <!-- Metadata & Primary Actions -->
-        <StackPanel Grid.Column="1"
-                    Spacing="{StaticResource Space.3}"
-                    VerticalAlignment="Top">
+        <Grid Grid.Column="1"
+              RowDefinitions="*,Auto"
+              MinHeight="276"
+              VerticalAlignment="Stretch">
+          <StackPanel Grid.Row="0"
+                      Spacing="{StaticResource Space.3}"
+                      VerticalAlignment="Top">
           <!-- Title + Compact Status Badges Row -->
           <StackPanel Spacing="{StaticResource Space.2}">
             <TextBlock Text="{Binding Title}"
@@ -264,7 +269,6 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
                   <Button Theme="{StaticResource ClickableChipButtonTheme}"
-                          CornerRadius="{StaticResource Radius.Sm}"
                           Padding="9,3"
                           Command="{Binding $parent[UserControl].((vm:SeriesDetailsViewModel)DataContext).FilterByCharacterCommand}"
                           CommandParameter="{Binding}"
@@ -276,11 +280,14 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
+          </StackPanel>
 
-          <!-- Action Row (Below Metadata & Chips Block) -->
-          <StackPanel Orientation="Horizontal"
+          <!-- Action Row (Bottom-Aligned Flush With Cover Thumbnail) -->
+          <StackPanel Grid.Row="1"
+                      Orientation="Horizontal"
                       Spacing="{StaticResource Space.3}"
-                      Margin="0,6,0,0">
+                      Margin="0,12,0,0"
+                      VerticalAlignment="Bottom">
             <Button Theme="{StaticResource PrimaryButtonTheme}"
                     Command="{Binding PrimaryActionCommand}"
                     Padding="18,10">
@@ -320,7 +327,7 @@
               </StackPanel>
             </Button>
           </StackPanel>
-        </StackPanel>
+        </Grid>
       </Grid>
 
       <!-- Chapters Section Header -->

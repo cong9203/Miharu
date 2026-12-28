@@ -8,6 +8,7 @@
   <Panel>
     <ScrollViewer x:Name="PART_ScrollViewer"
                   HorizontalScrollBarVisibility="Disabled"
+                  controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
       <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
         <Border IsVisible="{Binding HasError}"
@@ -54,7 +55,7 @@
     <Panel Margin="24,64,24,24">
       <Border IsVisible="{Binding RequiresAuth}"
               Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
+              CornerRadius="{StaticResource Radius.Card}"
               Background="{DynamicResource Brush.Surface.Card}"
               BorderBrush="{DynamicResource Brush.Border.Subtle}"
               BorderThickness="{StaticResource Border.Thin}"
@@ -86,7 +87,7 @@
 
       <Border IsVisible="{Binding ShowEmptyState}"
               Padding="{StaticResource Padding.EmptyCard}"
-              CornerRadius="{StaticResource Radius.Lg}"
+              CornerRadius="{StaticResource Radius.Card}"
               Background="{DynamicResource Brush.Surface.Card}"
               BorderBrush="{DynamicResource Brush.Border.Subtle}"
               BorderThickness="{StaticResource Border.Thin}"
