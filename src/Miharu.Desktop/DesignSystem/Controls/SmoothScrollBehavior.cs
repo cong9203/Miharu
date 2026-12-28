@@ -66,9 +66,9 @@ public static class SmoothScrollBehavior
 
     private sealed class SmoothScrollState(ScrollViewer scrollViewer)
     {
-        private const double WheelStepDip = 132.0;
-        private const double DecayRate = 17.0;
-        private const double SnapThreshold = 0.4;
+        private const double WheelStepDip = 104.0;
+        private const double DecayRate = 11.5;
+        private const double SnapThreshold = 0.25;
         private const double ExternalScrollTolerance = 2.5;
         private const double TrackpadMicroDeltaThreshold = 0.25;
         private const long RapidWheelWindowMs = 120;
@@ -167,7 +167,7 @@ public static class SmoothScrollBehavior
             _lastWheelTickMs = nowMs;
             _lastWheelDirection = direction;
 
-            double acceleration = 1.0 + (_rapidWheelStreak * 0.11);
+            double acceleration = 1.0 + (_rapidWheelStreak * 0.08);
             double step = e.Delta.Y * WheelStepDip * acceleration;
             double desiredTarget = Math.Clamp(_targetY - step, 0.0, maxY);
 

@@ -2,9 +2,20 @@
 
 ## Current Status
 
-- **Milestone:** v0.2.5 (Motion/Startup Bug Fixes, 120Hz Smooth Scrolling, Corner Radius Unification & Icon/Layout Polish) — **Complete** (ready for manual `v0.2.5` tag)
-- **Active Brief:** Fix Brief #15.1 (`v0.2.5` Hotfix: Smooth Scroll Fix, True 120Hz Settings Animation & Bold Add Folder Icon)
-- **Overall State:** Brief #1 through Fix Brief #15.1 (`v0.2.5` complete) implemented and verified
+- **Milestone:** v0.2.5 (Motion/Startup Bug Fixes, Virtualized 120Hz Smooth Scrolling, Corner Radius Unification & Icon/Layout Polish) — **Complete** (ready for manual `v0.2.5` tag)
+- **Active Brief:** Fix Brief #15.2 (`v0.2.5` Performance & Motion Fix: Virtualized Grids, Scroll Optimization & Pure Fade Settings Modal)
+- **Overall State:** Brief #1 through Fix Brief #15.2 (`v0.2.5` complete) implemented and verified
+
+## Fix Brief #15.2 (`v0.2.5` Performance & Motion Fix: Virtualized Grids, Scroll Optimization & Pure Fade Settings Modal) Checklist
+
+- [x] **Virtualize All Manga & Pixiv Card Grids (`ResponsiveAutoFitPanel.cs`):** Upgraded `ResponsiveAutoFitPanel` from `Panel` to Avalonia 12's native zero-dependency `VirtualizingPanel` with container recycling (`ItemContainerGenerator` + `_recyclePool`), `EffectiveViewportChanged` buffered row windowing (`BufferRows = 1`), zero intra-row layout invalidation, and tail-append preservation for Pixiv infinite scroll — automatically virtualizing all 10+ Library, Favorites, Continue Reading, and Pixiv grids with 100% Native AOT compatibility
+- [x] **Eliminate Scroll Blur & Per-Card Shadow Overhead (`HeaderBlurBackdrop.cs`, `MangaCardView.axaml`, `PixivArtworkCardView.axaml`, `CardsAndProgress.axaml`, `SmoothScrollBehavior.cs`):** Replaced per-frame live `BlurEffect` in `HeaderBlurBackdrop` with a lightweight frosted translucent tint surface, removed resting `BoxShadow` from grid cards (keeping crisp `1px` borders + lightweight hover surface highlight), and tuned `SmoothScrollBehavior` to browser-like `104px` wheel steps with mild acceleration (`+8%`/notch) and `lambda = 11.5` exponential damping (`0.25px` snap)
+- [x] **Pure Fade In / Fade Out Settings Modal (`MainWindow.axaml`, `MainWindow.axaml.cs`):** Removed on-click `BitmapCache` toggling (eliminating the ~100ms Frame-0 stall) and removed vertical `Offset.Y` sliding; animated `Opacity` only on the single top-level `PART_SettingsOverlay` compositor visual (`0 -> 1` in `150ms` `CubicEaseOut`, `1 -> 0` in `110ms` `CubicEaseIn`) with generation-guarded close cleanup
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors)
+- [x] Published Native AOT `Miharu.Desktop.exe` smoke test passed (`Ready=True`, `Responding=True`, `FileVersion=0.2.5.0`, `Title='Miharu'`, `DwmCloaked=0`, `CompositorCommit (319ms)`, `OverlayLayer=True`, zero runtime log errors; temporary `artifacts/` deleted)
 
 ## Fix Brief #15.1 (`v0.2.5` Hotfix: Smooth Scroll Fix, True 120Hz Settings Animation & Bold Add Folder Icon) Checklist
 

@@ -585,7 +585,7 @@
       <ContentControl IsVisible="{Binding IsInReaderMode}"
                       Content="{Binding ActiveReader}" />
 
-      <!-- Centered Floating Settings Modal Overlay (Pure 120Hz Compositor Opacity + Subtle Offset.Y) -->
+      <!-- Centered Floating Settings Modal Overlay (Pure 120Hz Compositor Fade In / Fade Out) -->
       <Panel x:Name="PART_SettingsOverlay"
              IsVisible="False"
              IsHitTestVisible="False"

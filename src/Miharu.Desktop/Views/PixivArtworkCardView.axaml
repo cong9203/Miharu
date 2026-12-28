@@ -9,11 +9,10 @@
     <Style Selector="Border.pixiv-card">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Card}" />
     </Style>
     <Style Selector="Border.pixiv-card:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.CardHover}" />
     </Style>
   </UserControl.Styles>
 

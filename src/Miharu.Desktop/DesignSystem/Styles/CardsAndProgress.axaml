@@ -62,8 +62,7 @@
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}"
-                ClipToBounds="False"
-                BoxShadow="{DynamicResource Shadow.Card}">
+                ClipToBounds="False">
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -74,8 +73,8 @@
     </Setter>
 
     <Style Selector="^:pointerover /template/ Border#PART_Border">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.CardHover}" />
     </Style>
     <Style Selector="^:pressed /template/ Border#PART_Border">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Secondary}" />
@@ -101,8 +100,7 @@
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}"
-                ClipToBounds="False"
-                BoxShadow="{DynamicResource Shadow.Card}">
+                ClipToBounds="False">
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -113,8 +111,8 @@
     </Setter>
 
     <Style Selector="^:pointerover /template/ Border#PART_Border">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.CardHover}" />
     </Style>
     <Style Selector="^:pressed /template/ Border#PART_Border">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Secondary}" />

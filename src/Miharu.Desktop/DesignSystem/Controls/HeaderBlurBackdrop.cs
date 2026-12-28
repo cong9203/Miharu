@@ -7,36 +7,31 @@ using Avalonia.Media;
 namespace Miharu.Desktop.DesignSystem.Controls;
 
 /// <summary>
-/// Non-interactive single-layer 20px <see cref="Visual.BackdropEffect"/> (<see cref="BlurEffect"/>)
-/// backdrop positioned behind pinned floating headers inside unified <see cref="GlassSurface"/> cards.
-/// Remains completely transparent with zero live GPU blur (<see cref="Visual.BackdropEffect"/> =
-/// <see langword="null"/>) when scrolled at the top (<see cref="IsScrolled"/> is <see langword="false"/>),
-/// and fades in smoothly only when content scrolls underneath the header.
+/// Non-interactive lightweight frosted translucent header backdrop positioned behind pinned
+/// floating headers inside unified <see cref="GlassSurface"/> cards.
+/// Remains completely transparent when scrolled at the top (<see cref="IsScrolled"/> is
+/// <see langword="false"/>), and fades in smoothly with zero per-frame live GPU blur overhead
+/// when content scrolls underneath so large manga/Pixiv grids stay locked at 120Hz.
 /// </summary>
 public partial class HeaderBlurBackdrop : Border
 {
-    private bool _isSubscribed;
-    private bool? _appliedBlurActive;
     private bool? _appliedScrolled;
     private bool? _appliedGlassEnabled;
-    private double _appliedRadius = double.NaN;
 
     static HeaderBlurBackdrop()
     {
-        BlurRadiusProperty.Changed.AddClassHandler<HeaderBlurBackdrop>((c, _) => c.UpdateBackdrop());
         IsScrolledProperty.Changed.AddClassHandler<HeaderBlurBackdrop>((c, _) => c.UpdateBackdrop());
         IsGlassTransparencyEnabledProperty.Changed.AddClassHandler<HeaderBlurBackdrop>((c, _) => c.UpdateBackdrop());
         TintBrushProperty.Changed.AddClassHandler<HeaderBlurBackdrop>((c, _) => c.UpdateBackdrop(forceBrushRefresh: true));
         FallbackBrushProperty.Changed.AddClassHandler<HeaderBlurBackdrop>((c, _) => c.UpdateBackdrop(forceBrushRefresh: true));
         IsVisibleProperty.Changed.AddClassHandler<HeaderBlurBackdrop>((c, _) => c.UpdateBackdrop());
-        BoundsProperty.Changed.AddClassHandler<HeaderBlurBackdrop>((c, _) => c.UpdateBackdrop());
     }
 
     public HeaderBlurBackdrop()
     {
         IsHitTestVisible = false;
         ClipToBounds = true;
-        BackdropEffectBoundsSource = BackdropEffectBoundsSource.Layout;
+        BackdropEffect = null;
         Background = Brushes.Transparent;
         Opacity = 0.0;
         Transitions =
@@ -51,26 +46,26 @@ public partial class HeaderBlurBackdrop : Border
     }
 
     /// <summary>
-    /// Gets or sets the Gaussian blur radius in DIPs when scrolled and live blur is active.
+    /// Retained for XAML compatibility; live per-frame blur is disabled to keep 120Hz scrolling fast.
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = 20.0)]
     public partial double BlurRadius { get; set; }
 
     /// <summary>
     /// Gets or sets whether the underlying <see cref="ScrollViewer"/> has scrolled past the top edge.
-    /// When <see langword="false"/>, the header backdrop is completely transparent and live blur is disabled.
+    /// When <see langword="false"/>, the header backdrop is completely transparent.
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = false)]
     public partial bool IsScrolled { get; set; }
 
     /// <summary>
-    /// Controls whether live backdrop blur is active (tracks global glass transparency).
+    /// Controls whether translucent frosted tint is active (tracks global glass transparency).
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = true)]
     public partial bool IsGlassTransparencyEnabled { get; set; }
 
     /// <summary>
-    /// Gets or sets the light translucent tint brush layered over the 20px backdrop blur.
+    /// Gets or sets the light translucent tint brush layered behind the pinned header.
     /// </summary>
     [GeneratedStyledProperty]
     public partial IBrush? TintBrush { get; set; }
@@ -84,85 +79,44 @@ public partial class HeaderBlurBackdrop : Border
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (!_isSubscribed)
-        {
-            _isSubscribed = true;
-            GlassSurface.StartupDeferralChanged += OnGlassDeferralChanged;
-            GlassSurface.TransitionBlurPausedChanged += OnGlassDeferralChanged;
-        }
-
         UpdateBackdrop(forceBrushRefresh: true);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (_isSubscribed)
-        {
-            _isSubscribed = false;
-            GlassSurface.StartupDeferralChanged -= OnGlassDeferralChanged;
-            GlassSurface.TransitionBlurPausedChanged -= OnGlassDeferralChanged;
-        }
-
-        _appliedBlurActive = null;
         _appliedScrolled = null;
         _appliedGlassEnabled = null;
-        _appliedRadius = double.NaN;
         BackdropEffect = null;
         Background = Brushes.Transparent;
         Opacity = 0.0;
     }
 
-    private void OnGlassDeferralChanged(object? sender, EventArgs e) => UpdateBackdrop();
-
     private void UpdateBackdrop(bool forceBrushRefresh = false)
     {
-        bool hasValidBounds =
-            IsVisible &&
-            double.IsFinite(Bounds.Width) &&
-            double.IsFinite(Bounds.Height) &&
-            Bounds.Width > 0 &&
-            Bounds.Height > 0;
-
-        bool scrolled = IsScrolled && hasValidBounds;
-        bool glassEnabled = IsGlassTransparencyEnabled && !GlassSurface.IsStartupGlassDeferred;
-        bool liveBlurActive = scrolled &&
-                              glassEnabled &&
-                              !GlassSurface.IsTransitionBlurPaused &&
-                              double.IsFinite(BlurRadius) &&
-                              BlurRadius > 0.01;
-
-        double effectiveRadius = liveBlurActive ? BlurRadius : 0.0;
+        bool scrolled = IsScrolled && IsVisible;
+        bool glassEnabled = IsGlassTransparencyEnabled;
 
         if (!forceBrushRefresh &&
-            _appliedBlurActive == liveBlurActive &&
             _appliedScrolled == scrolled &&
-            _appliedGlassEnabled == glassEnabled &&
-            (!liveBlurActive || Math.Abs(_appliedRadius - effectiveRadius) < 0.01))
+            _appliedGlassEnabled == glassEnabled)
         {
             return;
         }
 
-        _appliedBlurActive = liveBlurActive;
         _appliedScrolled = scrolled;
         _appliedGlassEnabled = glassEnabled;
-        _appliedRadius = effectiveRadius;
 
         if (!scrolled)
         {
             Opacity = 0.0;
-            BackdropEffect = null;
             Background = Brushes.Transparent;
             return;
         }
 
         Opacity = 1.0;
         Background = glassEnabled
-            ? (TintBrush ?? Brushes.Transparent)
+            ? (TintBrush ?? FallbackBrush ?? Brushes.Transparent)
             : (FallbackBrush ?? TintBrush ?? Brushes.Transparent);
-
-        BackdropEffect = liveBlurActive
-            ? new BlurEffect { Radius = effectiveRadius }
-            : null;
     }
 }
