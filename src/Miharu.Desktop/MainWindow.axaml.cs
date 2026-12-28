@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -24,9 +25,29 @@ public partial class MainWindow : Window
     private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
     private static readonly TimeSpan StartupUncloakFallbackDuration = TimeSpan.FromMilliseconds(450);
-    private static readonly TimeSpan SettingsOpenDuration = TimeSpan.FromMilliseconds(150);
-    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(110);
-    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan SettingsOpenDuration = TimeSpan.FromMilliseconds(160);
+    private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan SettingsCloseHideDelay = TimeSpan.FromMilliseconds(135);
+
+    private static readonly Transitions SettingsOpenTransitions =
+    [
+        new DoubleTransition
+        {
+            Property = OpacityProperty,
+            Duration = SettingsOpenDuration,
+            Easing = new CubicEaseOut()
+        }
+    ];
+
+    private static readonly Transitions SettingsCloseTransitions =
+    [
+        new DoubleTransition
+        {
+            Property = OpacityProperty,
+            Duration = SettingsCloseDuration,
+            Easing = new CubicEaseIn()
+        }
+    ];
 
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
@@ -331,6 +352,7 @@ public partial class MainWindow : Window
 
         try
         {
+            PART_SettingsOverlay.Transitions = null;
             PART_SettingsOverlay.Opacity = 0.0;
             PART_SettingsOverlay.IsHitTestVisible = false;
             PART_SettingsOverlay.IsVisible = true;
@@ -349,7 +371,6 @@ public partial class MainWindow : Window
             if (_boundViewModel is not { IsSettingsOpen: true } && PART_SettingsOverlay is not null)
             {
                 PART_SettingsOverlay.IsVisible = false;
-                PART_SettingsOverlay.Opacity = 1.0;
             }
         }
         catch (Exception ex)
@@ -358,7 +379,6 @@ public partial class MainWindow : Window
             if (_boundViewModel is not { IsSettingsOpen: true } && PART_SettingsOverlay is not null)
             {
                 PART_SettingsOverlay.IsVisible = false;
-                PART_SettingsOverlay.Opacity = 1.0;
             }
         }
     }
@@ -375,56 +395,48 @@ public partial class MainWindow : Window
 
         if (open)
         {
-            _ = OpenSettingsOverlayAsync(generation);
+            OpenSettingsOverlay(generation);
             return;
         }
 
         CloseSettingsOverlay(generation);
     }
 
-    private async Task OpenSettingsOverlayAsync(int generation)
+    private void OpenSettingsOverlay(int generation)
     {
         if (PART_SettingsOverlay is null)
         {
             return;
         }
 
-        PART_SettingsOverlay.Opacity = 1.0;
+        // If already visible (reopened mid-close), smoothly reverse Opacity back to 1.0.
+        if (PART_SettingsOverlay.IsVisible)
+        {
+            PART_SettingsOverlay.IsHitTestVisible = true;
+            PART_SettingsOverlay.Transitions = SettingsOpenTransitions;
+            PART_SettingsOverlay.Opacity = 1.0;
+            return;
+        }
+
+        // Show at Opacity=0 with no transition first, then trigger the 120Hz DoubleTransition
+        // on the next render tick so Avalonia never flashes 100% opacity on Frame 0.
+        PART_SettingsOverlay.Transitions = null;
+        PART_SettingsOverlay.Opacity = 0.0;
         PART_SettingsOverlay.IsVisible = true;
         PART_SettingsOverlay.IsHitTestVisible = true;
 
-        if (ElementComposition.GetElementVisual(PART_SettingsOverlay) is { } preVisual)
-        {
-            preVisual.Opacity = 0f;
-        }
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_settingsAnimationGeneration != generation || PART_SettingsOverlay is null)
+                {
+                    return;
+                }
 
-        PART_SettingsOverlay.UpdateLayout();
-
-        // Commit the Opacity=0 frame before starting the 120Hz pure fade-in so layout work
-        // never consumes the transition duration.
-        if (ElementComposition.GetElementVisual(PART_SettingsOverlay) is { } commitVisual)
-        {
-            await commitVisual.Compositor.RequestCompositionBatchCommitAsync().Rendered.ConfigureAwait(true);
-        }
-
-        if (_settingsAnimationGeneration != generation || PART_SettingsOverlay is null)
-        {
-            return;
-        }
-
-        CompositionVisual? overlayVisual = ElementComposition.GetElementVisual(PART_SettingsOverlay);
-        if (overlayVisual is null)
-        {
-            return;
-        }
-
-        Compositor compositor = overlayVisual.Compositor;
-        var fadeIn = compositor.CreateScalarKeyFrameAnimation();
-        fadeIn.Duration = SettingsOpenDuration;
-        fadeIn.InsertKeyFrame(0f, 0f);
-        fadeIn.InsertKeyFrame(1f, 1f, new CubicEaseOut());
-        overlayVisual.Opacity = 1f;
-        overlayVisual.StartAnimation("Opacity", fadeIn);
+                PART_SettingsOverlay.Transitions = SettingsOpenTransitions;
+                PART_SettingsOverlay.Opacity = 1.0;
+            },
+            DispatcherPriority.Render);
     }
 
     private void CloseSettingsOverlay(int generation)
@@ -435,17 +447,8 @@ public partial class MainWindow : Window
         }
 
         PART_SettingsOverlay.IsHitTestVisible = false;
-
-        if (ElementComposition.GetElementVisual(PART_SettingsOverlay) is { } overlayVisual)
-        {
-            Compositor compositor = overlayVisual.Compositor;
-            var fadeOut = compositor.CreateScalarKeyFrameAnimation();
-            fadeOut.Duration = SettingsCloseDuration;
-            fadeOut.InsertKeyFrame(0f, overlayVisual.Opacity);
-            fadeOut.InsertKeyFrame(1f, 0f, new CubicEaseIn());
-            overlayVisual.Opacity = 0f;
-            overlayVisual.StartAnimation("Opacity", fadeOut);
-        }
+        PART_SettingsOverlay.Transitions = SettingsCloseTransitions;
+        PART_SettingsOverlay.Opacity = 0.0;
 
         _settingsAnimationTimer = new DispatcherTimer
         {
@@ -461,12 +464,8 @@ public partial class MainWindow : Window
 
             if (PART_SettingsOverlay is not null)
             {
+                PART_SettingsOverlay.Transitions = null;
                 PART_SettingsOverlay.IsVisible = false;
-
-                if (ElementComposition.GetElementVisual(PART_SettingsOverlay) is { } visual)
-                {
-                    visual.Opacity = 1f;
-                }
             }
 
             _boundViewModel?.NotifySettingsCloseAnimationCompleted();

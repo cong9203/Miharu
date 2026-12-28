@@ -427,15 +427,16 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
             pool.Count > 0)
         {
             container = pool.Pop();
+            generator.PrepareItemContainer(container, item, index);
             container.IsVisible = true;
         }
         else
         {
             container = generator.CreateContainer(item, index, recycleKey);
+            generator.PrepareItemContainer(container, item, index);
             AddInternalChild(container);
         }
 
-        generator.PrepareItemContainer(container, item, index);
         generator.ItemContainerPrepared(container, item, index);
         _realized[index] = new RealizedEntry(container, recycleKey, IsGenerated: true);
         return container;

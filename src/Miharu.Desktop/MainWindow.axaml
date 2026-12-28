@@ -585,10 +585,11 @@
       <ContentControl IsVisible="{Binding IsInReaderMode}"
                       Content="{Binding ActiveReader}" />
 
-      <!-- Centered Floating Settings Modal Overlay (Pure 120Hz Compositor Fade In / Fade Out) -->
+      <!-- Centered Floating Settings Modal Overlay (Pure 120Hz Opacity Fade In / Fade Out) -->
       <Panel x:Name="PART_SettingsOverlay"
              IsVisible="False"
              IsHitTestVisible="False"
+             Opacity="0"
              ClipToBounds="False">
         <Border x:Name="PART_SettingsScrim"
                 Background="{DynamicResource Brush.Modal.Scrim}"
