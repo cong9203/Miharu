@@ -2,7 +2,7 @@
 
 All notable changes to Miharu are documented in this file.
 
-## [0.2.5] - Unreleased
+## [0.2.5] - 2026-12-28
 
 ### Added
 - Added smooth mouse-wheel scrolling across library and Pixiv grids.
