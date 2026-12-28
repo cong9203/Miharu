@@ -53,6 +53,10 @@ internal static class Program
                 ],
                 DpiAwareness = Win32DpiAwareness.PerMonitorDpiAware
             })
+            .With(new SkiaOptions
+            {
+                MaxGpuResourceSizeBytes = 256L * 1024 * 1024
+            })
             .WithInterFont()
             .LogToTrace();
 }

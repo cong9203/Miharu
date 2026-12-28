@@ -3,8 +3,22 @@
 ## Current Status
 
 - **Milestone:** v0.2.5 (Motion/Startup Bug Fixes, Virtualized 120Hz Smooth Scrolling, Corner Radius Unification & Icon/Layout Polish) — **Complete** (ready for manual `v0.2.5` tag)
-- **Active Brief:** Fix Brief #15.3 (`v0.2.5` Hotfix: Zero-Flash Settings Fade In/Out & Restore Live `HeaderBlurBackdrop`)
-- **Overall State:** Brief #1 through Fix Brief #15.3 (`v0.2.5` complete) implemented and verified
+- **Active Brief:** Fix Brief #15.4 (`v0.2.5` Performance Fix: 256 MB Skia GPU Cache, Opaque Swapchain & Lightweight Shadows)
+- **Overall State:** Brief #1 through Fix Brief #15.4 (`v0.2.5` complete) implemented and verified
+
+## Fix Brief #15.4 (`v0.2.5` Performance Fix: 256 MB Skia GPU Cache, Opaque Swapchain & Lightweight Shadows) Checklist
+
+- [x] **Diagnose 10–15 FPS Lag (Glass OFF):** Verified GPU hardware rendering was active (`GPU (OpenGL)` via ANGLE `av_libGLESv2.dll` / `d3d11.DLL` / `dcomp.dll`), virtualization (`ResponsiveAutoFitPanel`) was healthy (`25–35` realized containers), and decoded covers were compact (`400x400` local, `540x540` Pixiv max). Isolated 3 real bottlenecks: default `28.1 MB` Skia GPU resource cache (`29,491,200` bytes), unnecessary `ActualTransparencyLevel=Transparent` swapchain on an opaque `MainWindow`, and expensive double-pass `36px`/`18px` `BoxShadow` blurs on `Shadow.GlassPanel` and `Shadow.Popover`
+- [x] **Raise Skia GPU Resource Cache (`Program.cs`):** Configured `.With(new SkiaOptions { MaxGpuResourceSizeBytes = 256L * 1024 * 1024 })` (`268,435,456` bytes) to eliminate texture, mipmap, and render-target eviction thrashing
+- [x] **Force Opaque Swapchain (`MainWindow.axaml`):** Set `TransparencyLevelHint="None"` so `ActualTransparencyLevel` resolves to `None` while preserving Windows 11 `DWMWCP_ROUND` (`CornerPref=2`) outer corners
+- [x] **Replace Double-Blur Elevation Shadows (`Elevation.axaml`):** Replaced double-pass `Shadow.GlassPanel` (`36px`) and `Shadow.Popover` (`18px`) with lightweight single-pass `12–14px` shadows in Light and Dark themes while keeping live `HeaderBlurBackdrop` blur, `GlassSurface.axaml`, `SmoothScrollBehavior`, and virtualization intact
+- [x] **Verified Before vs. After (Zero-I/O Profiler, Then Stripped):** Library scroll jumped to `58.5 FPS` (`P50=16.7ms`), Pixiv scroll to `57.5–59.8 FPS` (`P50=16.7ms`, even with Glass ON + live `HeaderBlurBackdrop`), Settings Open to `56.4–62.7 FPS` (`P50=16.6–16.7ms`), and Settings Close to `66.6–67.2 FPS` (`P50=16.6ms`); noted active display is `120 Hz` (`Intel Iris Xe Graphics`, `1920x1080`) while `P50` sits at `16.6–16.7ms` (60Hz render pacing) — no risky timer hacks added
+- [x] **Stripped All Temporary Diagnostic Probes:** Reverted `RendererDiagnostics.DebugOverlays`, `SkiaBackendProbeControl`, and all `[DIAG]` / in-memory frame loggers cleanly across `MainWindow.axaml.cs`, `ResponsiveAutoFitPanel.cs`, `SmoothScrollBehavior.cs`, `AsyncCoverImageLoader.cs`, and `PixivRemoteImageLoader.cs`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (192/192 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors)
+- [x] Published Native AOT `Miharu.Desktop.exe` smoke test passed (`Ready=True`, `Responding=True`, `FileVersion=0.2.5.0`, `Title='Miharu'`, `DwmCloaked=0`, `CornerPref=2`, `CompositorCommit (510ms)`, `OverlayLayer=True`, zero runtime log errors; temporary `artifacts/` deleted)
 
 ## Fix Brief #15.3 (`v0.2.5` Hotfix: Zero-Flash Settings Fade In/Out & Restore Live `HeaderBlurBackdrop`) Checklist
 

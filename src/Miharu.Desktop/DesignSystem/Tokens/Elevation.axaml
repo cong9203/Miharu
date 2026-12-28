@@ -4,8 +4,8 @@
     <ResourceDictionary x:Key="Light">
       <BoxShadows x:Key="Shadow.Card">0 2 8 0 #120F172A</BoxShadows>
       <BoxShadows x:Key="Shadow.CardHover">0 6 18 -2 #1E0F172A</BoxShadows>
-      <BoxShadows x:Key="Shadow.GlassPanel">0 2 6 0 #140F172A, 0 12 32 -4 #1E0F172A</BoxShadows>
-      <BoxShadows x:Key="Shadow.Popover">0 6 16 -2 #1E0F172A, 0 2 6 0 #100F172A</BoxShadows>
+      <BoxShadows x:Key="Shadow.GlassPanel">0 4 12 -2 #160F172A</BoxShadows>
+      <BoxShadows x:Key="Shadow.Popover">0 6 14 -2 #1C0F172A</BoxShadows>
       <BoxShadows x:Key="Shadow.Tooltip">0 4 12 -2 #1C0F172A, 0 1 3 0 #0F0F172A</BoxShadows>
       <BoxShadows x:Key="Shadow.Pill">0 8 24 -4 #1E0F172A</BoxShadows>
       <BoxShadows x:Key="Shadow.ToggleThumb">0 1 3 0 #26000000</BoxShadows>
@@ -17,8 +17,8 @@
     <ResourceDictionary x:Key="Dark">
       <BoxShadows x:Key="Shadow.Card">0 3 12 0 #3A000000</BoxShadows>
       <BoxShadows x:Key="Shadow.CardHover">0 8 22 -2 #5C000000</BoxShadows>
-      <BoxShadows x:Key="Shadow.GlassPanel">0 2 8 0 #48000000, 0 14 36 -4 #66000000</BoxShadows>
-      <BoxShadows x:Key="Shadow.Popover">0 8 18 -2 #5A000000, 0 2 6 0 #38000000</BoxShadows>
+      <BoxShadows x:Key="Shadow.GlassPanel">0 4 14 -2 #44000000</BoxShadows>
+      <BoxShadows x:Key="Shadow.Popover">0 6 14 -2 #4E000000</BoxShadows>
       <BoxShadows x:Key="Shadow.Tooltip">0 4 14 -2 #52000000, 0 1 4 0 #30000000</BoxShadows>
       <BoxShadows x:Key="Shadow.Pill">0 10 28 -4 #6E000000</BoxShadows>
       <BoxShadows x:Key="Shadow.ToggleThumb">0 1 4 0 #4D000000</BoxShadows>

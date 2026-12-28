@@ -16,6 +16,7 @@ All notable changes to Miharu are documented in this file.
 - Fixed startup window flash before the initial frame renders.
 - Fixed Settings modal open stutter and close flicker.
 - Fixed sliding switch animations on Pixiv views.
+- Fixed scrolling and Settings animation lag.
 
 ## [0.2.0] - 2026-12-28
 

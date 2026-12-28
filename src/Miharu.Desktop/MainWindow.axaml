@@ -15,6 +15,7 @@
         WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"
+        TransparencyLevelHint="None"
         Background="{DynamicResource Brush.Canvas.Base}">
   <Window.Styles>
     <Style Selector="controls|GlassSurface#PART_TopCard">
