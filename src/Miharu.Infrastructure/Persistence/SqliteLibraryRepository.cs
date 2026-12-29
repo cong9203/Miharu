@@ -380,9 +380,16 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
 
     public async Task DeleteSeriesAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        string formattedId = FormatGuid(id);
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var deleteSettings = connection.CreateCommand(
+            "DELETE FROM ReaderItemSettings WHERE SourceKind = @SourceKind AND ItemKey = @ItemKey;");
+        deleteSettings.AddParam("@SourceKind", (int)ReaderItemSourceKind.LocalSeries);
+        deleteSettings.AddParam("@ItemKey", formattedId);
+        await deleteSettings.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
         await using var command = connection.CreateCommand("DELETE FROM Series WHERE Id = @Id;");
-        command.AddParam("@Id", FormatGuid(id));
+        command.AddParam("@Id", formattedId);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 

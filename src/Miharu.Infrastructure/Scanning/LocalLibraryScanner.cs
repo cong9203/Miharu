@@ -133,7 +133,7 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
                 fallbackChapterMetadata ??= inspected.Metadata;
 
                 var metadata = inspected.Metadata;
-                var displayName = candidate.StorageType == ChapterStorageType.Archive
+                var displayName = candidate.StorageType is ChapterStorageType.Archive or ChapterStorageType.Pdf
                     ? Path.GetFileNameWithoutExtension(candidate.SourcePath)
                     : new DirectoryInfo(candidate.SourcePath).Name;
 
@@ -380,10 +380,10 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
 
     private static bool IsCategorySubFolder(DirectoryInfo dir)
     {
-        // A folder with direct archives, direct loose images, or a series-level ComicInfo.xml is itself a series.
+        // A folder with direct archives/PDFs, direct loose images, or a series-level ComicInfo.xml is itself a series.
         if (dir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
             .Any(static f =>
-                LocalArchiveReader.IsSupportedArchive(f.FullName) ||
+                LocalArchiveReader.IsSupportedChapterFile(f.FullName) ||
                 LocalArchiveReader.IsSupportedImage(f.FullName) ||
                 string.Equals(f.Name, "ComicInfo.xml", StringComparison.OrdinalIgnoreCase)))
         {
@@ -407,14 +407,14 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
             }
 
             bool childHasDirectArchives = child.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
-                .Any(static f => LocalArchiveReader.IsSupportedArchive(f.FullName));
+                .Any(static f => LocalArchiveReader.IsSupportedChapterFile(f.FullName));
 
             bool childHasGrandchildContent = false;
             foreach (var grandChild in child.EnumerateDirectories("*", SearchOption.TopDirectoryOnly))
             {
                 if (grandChild.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
                     .Any(static f =>
-                        LocalArchiveReader.IsSupportedArchive(f.FullName) ||
+                        LocalArchiveReader.IsSupportedChapterFile(f.FullName) ||
                         LocalArchiveReader.IsSupportedImage(f.FullName)))
                 {
                     childHasGrandchildContent = true;
@@ -444,15 +444,17 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
     {
         var candidates = new List<ChapterCandidate>();
 
-        // 2-tier archives directly under the series folder: Root > Series > Chapter.cbz
+        // 2-tier archives/PDFs directly under the series folder: Root > Series > Chapter.{cbz,zip,cbr,cb7,pdf}
         foreach (var archiveFile in seriesDir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
-            .Where(static f => LocalArchiveReader.IsSupportedArchive(f.FullName))
+            .Where(static f => LocalArchiveReader.IsSupportedChapterFile(f.FullName))
             .OrderBy(static f => f.Name, NaturalStringComparer.OrdinalIgnoreCase))
         {
             candidates.Add(new ChapterCandidate(
                 ExternalId: NormalizeRelativeExternalId(seriesDir.FullName, archiveFile.FullName),
                 SourcePath: archiveFile.FullName,
-                StorageType: ChapterStorageType.Archive,
+                StorageType: LocalArchiveReader.IsSupportedPdf(archiveFile.FullName)
+                    ? ChapterStorageType.Pdf
+                    : ChapterStorageType.Archive,
                 VolumeName: null,
                 VolumeNumber: null,
                 FileSizeBytes: archiveFile.Length,
@@ -484,13 +486,15 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
             var volumeNumber = TryParseVolumeNumber(volumeName);
 
             foreach (var archiveFile in childDir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
-                .Where(static f => LocalArchiveReader.IsSupportedArchive(f.FullName))
+                .Where(static f => LocalArchiveReader.IsSupportedChapterFile(f.FullName))
                 .OrderBy(static f => f.Name, NaturalStringComparer.OrdinalIgnoreCase))
             {
                 candidates.Add(new ChapterCandidate(
                     ExternalId: NormalizeRelativeExternalId(seriesDir.FullName, archiveFile.FullName),
                     SourcePath: archiveFile.FullName,
-                    StorageType: ChapterStorageType.Archive,
+                    StorageType: LocalArchiveReader.IsSupportedPdf(archiveFile.FullName)
+                        ? ChapterStorageType.Pdf
+                        : ChapterStorageType.Archive,
                     VolumeName: volumeName,
                     VolumeNumber: volumeNumber,
                     FileSizeBytes: archiveFile.Length,
@@ -544,16 +548,16 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
 
     private InspectedCandidate? InspectCandidate(ChapterCandidate candidate, List<string> warnings)
     {
-        if (candidate.StorageType == ChapterStorageType.Archive)
+        if (candidate.StorageType is ChapterStorageType.Archive or ChapterStorageType.Pdf)
         {
             try
             {
                 var inspection = _archiveReader.Inspect(candidate.SourcePath, _metadataParser);
                 return new InspectedCandidate(inspection.Pages.Count, inspection.Metadata);
             }
-            catch (Exception ex) when (ex is ArchiveSecurityException or InvalidDataException or IOException)
+            catch (Exception ex) when (ex is ArchiveSecurityException or InvalidDataException or IOException or NotSupportedException)
             {
-                warnings.Add($"Failed to inspect archive '{candidate.SourcePath}': {ex.Message}");
+                warnings.Add($"Failed to inspect '{candidate.SourcePath}': {ex.Message}");
                 return null;
             }
         }

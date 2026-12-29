@@ -65,5 +65,9 @@ public enum MiharuIconKind
     SquaresFour,
     DotsNine,
     Play,
-    DownloadSimple
+    DownloadSimple,
+    Broom,
+    FolderOpen,
+    Eyedropper,
+    ArrowCounterClockwise
 }

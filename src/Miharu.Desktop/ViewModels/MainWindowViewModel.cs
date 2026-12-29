@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -35,6 +36,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly SkiaPageDecoder _pageDecoder;
     private readonly AppUpdateService _updateService;
     private readonly SettingsViewModel _settingsViewModel;
+    private readonly IReaderSettingsRepository _readerSettingsRepository;
     private readonly IPixivStorageRepository _pixivStorage;
     private readonly IPixivAuthService _pixivAuthService;
     private readonly IPixivApiClient _pixivApiClient;
@@ -105,20 +107,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _isSettingsOpen;
 
     [ObservableProperty]
-    private double _settingsModalWidth = 826.0;
+    private double _settingsModalWidth = 950.0;
 
     [ObservableProperty]
-    private double _settingsModalHeight = 518.0;
+    private double _settingsModalHeight = 596.0;
 
     // Collapsible Pixiv Sidebar Group & Top Card Search State
     [ObservableProperty]
     private bool _isPixivGroupExpanded;
 
     [ObservableProperty]
-    private string _pixivSearchQuery = string.Empty;
+    private bool _isPixivParentHighlighted;
 
     [ObservableProperty]
-    private SettingsOptionItem<PixivSearchScope> _selectedPixivSearchScope;
+    private string _pixivSearchQuery = string.Empty;
 
     // Unified Pill Toolbar Popups, View Mode & Dynamic Filter Draft State
     [ObservableProperty]
@@ -152,6 +154,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SkiaPageDecoder pageDecoder,
         AppUpdateService updateService,
         SettingsViewModel settingsViewModel,
+        IReaderSettingsRepository readerSettingsRepository,
         IPixivStorageRepository pixivStorage,
         IPixivAuthService pixivAuthService,
         IPixivApiClient pixivApiClient,
@@ -168,6 +171,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(pageDecoder);
         ArgumentNullException.ThrowIfNull(updateService);
         ArgumentNullException.ThrowIfNull(settingsViewModel);
+        ArgumentNullException.ThrowIfNull(readerSettingsRepository);
         ArgumentNullException.ThrowIfNull(pixivStorage);
         ArgumentNullException.ThrowIfNull(pixivAuthService);
         ArgumentNullException.ThrowIfNull(pixivApiClient);
@@ -183,6 +187,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _pageDecoder = pageDecoder;
         _updateService = updateService;
         _settingsViewModel = settingsViewModel;
+        _readerSettingsRepository = readerSettingsRepository;
         _pixivStorage = pixivStorage;
         _pixivAuthService = pixivAuthService;
         _pixivApiClient = pixivApiClient;
@@ -202,14 +207,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         PrimaryNavItems = [LibraryNavItem, ContinueReadingNavItem, FavoritesNavItem];
         PixivSubNavItems = [PixivSavedNavItem, PixivFollowingNavItem, PixivFavoriteTagsNavItem, PixivRankingsNavItem];
-
-        PixivSearchScopeOptions =
-        [
-            new SettingsOptionItem<PixivSearchScope>(PixivSearchScope.Tags, "Tags"),
-            new SettingsOptionItem<PixivSearchScope>(PixivSearchScope.Title, "Title"),
-            new SettingsOptionItem<PixivSearchScope>(PixivSearchScope.Artist, "Artist")
-        ];
-        _selectedPixivSearchScope = PixivSearchScopeOptions[0];
 
         ReadingStatusFilterOptions =
         [
@@ -233,16 +230,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, initialViewMode);
         PixivFollowingSection = new PixivFollowingViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, BrowseViewMode.Large);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
         PixivFavoriteTagsSection = new PixivFavoriteTagsViewModel(
             pixivStorage, pixivApiClient, pixivAuthService, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, BrowseViewMode.Large);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
         PixivRankingsSection = new PixivRankingsViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, BrowseViewMode.Large);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
         PixivSearchSection = new PixivSearchViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, BrowseViewMode.Large);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, initialViewMode);
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
@@ -295,7 +292,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public IReadOnlyList<NavItemViewModel> PrimaryNavItems { get; }
     public ObservableCollection<ShelfNavItemViewModel> CustomShelves { get; } = [];
     public IReadOnlyList<NavItemViewModel> PixivSubNavItems { get; }
-    public IReadOnlyList<SettingsOptionItem<PixivSearchScope>> PixivSearchScopeOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ReadingStatusFilter>> ReadingStatusFilterOptions { get; }
     public ObservableCollection<string> FilterAuthorOptions { get; } = [AllLibraryAuthorsLabel];
     public ObservableCollection<string> FilterTagOptions { get; } = [AllTagsLabel];
@@ -369,7 +365,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsShowingPixivTopControls => !IsInReaderMode && IsOnPixivBrowseSection;
 
-    public bool IsShowingBrowseToolbarRightControls =>
+    public bool IsShowingBrowseFilterAndSort =>
         !IsInReaderMode &&
         (ReferenceEquals(CurrentContent, FavoritesSection)
          || (ReferenceEquals(CurrentContent, LibrarySection)
@@ -377,6 +373,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
              && !LibrarySection.ShowEmptyLibraryState
              && !LibrarySection.ShowEmptyRootsState)
          || IsPixivSavedTabActive);
+
+    public bool IsShowingBrowseViewSwitcher =>
+        !IsInReaderMode &&
+        (IsShowingBrowseFilterAndSort || IsOnPixivBrowseSection);
+
+    public bool IsShowingBrowseToolbarDivider =>
+        IsShowingBrowseFilterAndSort || IsShowingBrowseViewSwitcher;
+
+    public bool IsShowingBrowseToolbarRightControls => IsShowingBrowseFilterAndSort;
 
     public bool IsShowingReadingStatusFilter => IsShowingLibraryTopControls;
 
@@ -532,6 +537,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SetViewMode(value);
         FavoritesSection.SetViewMode(value);
         PixivSavedSection.SetViewMode(value);
+        PixivFollowingSection.SetViewMode(value);
+        PixivFavoriteTagsSection.SetViewMode(value);
+        PixivRankingsSection.SetViewMode(value);
+        PixivSearchSection.SetViewMode(value);
 
         OnPropertyChanged(nameof(ActiveViewModeLabel));
         OnPropertyChanged(nameof(ActiveViewModeIcon));
@@ -558,6 +567,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
         OnPropertyChanged(nameof(IsShowingPixivTopControls));
+        OnPropertyChanged(nameof(IsShowingBrowseFilterAndSort));
+        OnPropertyChanged(nameof(IsShowingBrowseViewSwitcher));
+        OnPropertyChanged(nameof(IsShowingBrowseToolbarDivider));
         OnPropertyChanged(nameof(IsShowingBrowseToolbarRightControls));
         OnPropertyChanged(nameof(IsShowingReadingStatusFilter));
         OnPropertyChanged(nameof(IsPixivSortContext));
@@ -871,8 +883,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             or nameof(LibraryViewModel.ShowEmptyLibraryState)
             or nameof(LibraryViewModel.ShowEmptyRootsState))
         {
+            OnPropertyChanged(nameof(IsShowingBrowseFilterAndSort));
+            OnPropertyChanged(nameof(IsShowingBrowseViewSwitcher));
+            OnPropertyChanged(nameof(IsShowingBrowseToolbarDivider));
             OnPropertyChanged(nameof(IsShowingBrowseToolbarRightControls));
-            if (!IsShowingBrowseToolbarRightControls)
+            if (!IsShowingBrowseToolbarDivider)
             {
                 CloseAllToolbarPopups();
             }
@@ -966,8 +981,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Updates the centered floating Settings modal dimensions to ~70% of the host window bounds,
-    /// clamped within comfortable min/max limits (<c>660×460</c>–<c>1120×820</c>).
+    /// Updates the centered floating Settings modal dimensions (+15% over v0.3.0: ~80.5% of host bounds,
+    /// clamped within comfortable min/max limits <c>760×530</c>–<c>1288×943</c> and host viewport margin).
     /// </summary>
     public void UpdateSettingsModalBounds(double windowWidth, double windowHeight)
     {
@@ -979,8 +994,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         double maxAvailableWidth = Math.Max(320.0, windowWidth - 48.0);
         double maxAvailableHeight = Math.Max(280.0, windowHeight - 48.0);
 
-        double targetWidth = Math.Clamp(windowWidth * 0.70, 660.0, 1120.0);
-        double targetHeight = Math.Clamp(windowHeight * 0.70, 460.0, 820.0);
+        double targetWidth = Math.Clamp(windowWidth * 0.805, 760.0, 1288.0);
+        double targetHeight = Math.Clamp(windowHeight * 0.805, 530.0, 943.0);
 
         SettingsModalWidth = Math.Min(targetWidth, maxAvailableWidth);
         SettingsModalHeight = Math.Min(targetHeight, maxAvailableHeight);
@@ -1029,11 +1044,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (IsSidebarCollapsed)
         {
+            IsPixivParentHighlighted = false;
             SelectSection(_lastPixivSection);
             return;
         }
 
-        IsPixivGroupExpanded = !IsPixivGroupExpanded;
+        bool expanding = !IsPixivGroupExpanded;
+        IsPixivGroupExpanded = expanding;
+        IsPixivParentHighlighted = expanding;
     }
 
     [RelayCommand]
@@ -1061,8 +1079,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
         }
 
-        PixivSearchScope scope = SelectedPixivSearchScope?.Value ?? PixivSearchScope.Tags;
-        NavigateToPixivSearch(query, scope);
+        NavigateToPixivSearch(query, PixivSearchScope.Tags);
     }
 
     [RelayCommand]
@@ -1463,6 +1480,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _startupTasksTriggered = true;
         AppSettings settings = _settingsService.Current;
 
+        if (settings.StartDirectlyInLastReading)
+        {
+            await TryOpenLastReadingOnStartupAsync(settings).ConfigureAwait(false);
+        }
+
         if (settings.AutoScanOnStartup)
         {
             try
@@ -1721,6 +1743,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _readerReturnToPixivDetail = false;
             _themeService.SetDynamicOverride(null);
 
+            string seriesKey = series.Id.ToString("D");
+            ReaderItemSettings? savedItemSettings = null;
+            try
+            {
+                savedItemSettings = await _readerSettingsRepository
+                    .GetReaderItemSettingsAsync(ReaderItemSourceKind.LocalSeries, seriesKey)
+                    .ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.LogException("MainWindowViewModel.LoadLocalReaderSettings", ex, $"SeriesId={series.Id}");
+            }
+
+            if (_disposed)
+            {
+                return;
+            }
+
             ActiveReader = new ReaderViewModel(
                 series,
                 orderedChapters,
@@ -1733,14 +1773,126 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 _themeService,
                 _settingsService,
                 ExitReaderAsync,
-                requested => FullscreenRequested?.Invoke(this, requested));
+                requested => FullscreenRequested?.Invoke(this, requested),
+                initialItemSettings: savedItemSettings,
+                persistenceSourceKind: ReaderItemSourceKind.LocalSeries,
+                persistenceItemKey: seriesKey,
+                saveItemSettingsAsync: _readerSettingsRepository.UpsertReaderItemSettingsAsync,
+                lastReadSourceType: LastReadSourceType.Library,
+                lastReadItemKey: seriesKey,
+                saveLastReadStateAsync: _readerSettingsRepository.UpsertLastReadStateAsync);
 
             ActiveReader.SyncFullscreenState(IsFullscreen);
             IsInReaderMode = true;
+
+            if (_settingsService.Current.StartReadingInFullscreen && !IsFullscreen)
+            {
+                FullscreenRequested?.Invoke(this, true);
+            }
         }
         catch (Exception ex)
         {
             CrashLogger.LogException("MainWindowViewModel.OpenReaderInternalAsync", ex, $"SeriesId={series.Id}");
+        }
+    }
+
+    private async Task TryOpenLastReadingOnStartupAsync(AppSettings settings)
+    {
+        try
+        {
+            LastReadState? lastRead = await _readerSettingsRepository.GetLastReadStateAsync().ConfigureAwait(false);
+            if (_disposed || lastRead is null || string.IsNullOrWhiteSpace(lastRead.ItemKey))
+            {
+                return;
+            }
+
+            if (lastRead.SourceType == LastReadSourceType.Library)
+            {
+                if (!Guid.TryParse(lastRead.ItemKey, out Guid seriesId))
+                {
+                    return;
+                }
+
+                SeriesDetailsSnapshot? snapshot = await _orchestrator.LoadSeriesDetailsAsync(seriesId).ConfigureAwait(false);
+                if (_disposed || snapshot is null || snapshot.Chapters.Count == 0)
+                {
+                    return;
+                }
+
+                List<Chapter> orderedChapters = SeriesDetailsViewModel.SortChaptersNaturally(snapshot.Chapters);
+                Chapter? targetChapter = Guid.TryParse(lastRead.ChapterKey, out Guid chapterId)
+                    ? orderedChapters.FirstOrDefault(c => c.Id == chapterId)
+                    : null;
+                targetChapter ??= orderedChapters[0];
+
+                // Verify local source still exists on disk before launching Reader; otherwise fall back silently to Library.
+                if (!File.Exists(targetChapter.SourcePath) && !Directory.Exists(targetChapter.SourcePath))
+                {
+                    return;
+                }
+
+                ReadingProgress? existingProgress = snapshot.ProgressByChapter.TryGetValue(targetChapter.Id, out ReadingProgress? prog)
+                    ? prog
+                    : null;
+                int totalPages = Math.Max(targetChapter.PageCount, existingProgress?.TotalPages ?? 0);
+                int startPageIndex = totalPages > 0
+                    ? Math.Clamp(lastRead.PageIndex, 0, totalPages - 1)
+                    : Math.Max(0, lastRead.PageIndex);
+
+                await Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    if (!_disposed && !IsInReaderMode)
+                    {
+                        await OpenReaderInternalAsync(
+                            snapshot.Series,
+                            orderedChapters,
+                            targetChapter,
+                            startPageIndex,
+                            existingProgress,
+                            returnToSeriesDetails: false).ConfigureAwait(true);
+                    }
+                });
+
+                return;
+            }
+
+            if (lastRead.SourceType == LastReadSourceType.Pixiv)
+            {
+                if (settings.StartInLastReadingLibraryOnly ||
+                    string.IsNullOrWhiteSpace(settings.PixivRefreshToken) ||
+                    !long.TryParse(lastRead.ItemKey, NumberStyles.Integer, CultureInfo.InvariantCulture, out long artworkId) ||
+                    artworkId <= 0)
+                {
+                    return;
+                }
+
+                using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                PixivArtwork artwork = await _pixivApiClient
+                    .GetArtworkDetailAsync(artworkId, timeoutCts.Token)
+                    .ConfigureAwait(false);
+
+                if (_disposed || artwork.Pages.Count == 0)
+                {
+                    return;
+                }
+
+                int startPageIndex = Math.Clamp(lastRead.PageIndex, 0, artwork.Pages.Count - 1);
+                await Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    if (!_disposed && !IsInReaderMode)
+                    {
+                        await OpenPixivOnlineReaderInternalAsync(
+                            artwork,
+                            returnToPixivDetail: false,
+                            initialPageIndex: startPageIndex).ConfigureAwait(true);
+                    }
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            // Safeguard #4: silently fall back to Library if the last-read item was deleted/moved or Pixiv is offline.
+            CrashLogger.LogMessage("INFO", "MainWindowViewModel.TryOpenLastReadingOnStartupAsync", $"Skipped startup resume: {ex.Message}");
         }
     }
 
@@ -1858,7 +2010,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void SearchPixivByTag(string tagName)
     {
         PixivSearchQuery = tagName;
-        SelectedPixivSearchScope = PixivSearchScopeOptions[0];
         NavigateToPixivSearch(tagName, PixivSearchScope.Tags);
     }
 
@@ -2042,7 +2193,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task OpenPixivOnlineReaderInternalAsync(PixivArtwork artwork, bool returnToPixivDetail)
+    private async Task OpenPixivOnlineReaderInternalAsync(
+        PixivArtwork artwork,
+        bool returnToPixivDetail,
+        int initialPageIndex = 0)
     {
         try
         {
@@ -2058,6 +2212,31 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Guid ephemeralSeriesId = Guid.NewGuid();
             Guid ephemeralChapterId = Guid.NewGuid();
             int pageCount = Math.Max(1, artwork.Pages.Count);
+            int clampedStartPage = Math.Clamp(initialPageIndex, 0, Math.Max(0, pageCount - 1));
+            string artworkKey = artwork.Id.ToString(CultureInfo.InvariantCulture);
+
+            // Only Saved Pixiv artworks persist per-item Reader settings; unsaved artworks use Global Settings only.
+            bool isSavedArtwork = false;
+            ReaderItemSettings? savedItemSettings = null;
+            try
+            {
+                isSavedArtwork = await _pixivStorage.IsArtworkSavedAsync(artwork.Id).ConfigureAwait(true);
+                if (isSavedArtwork)
+                {
+                    savedItemSettings = await _readerSettingsRepository
+                        .GetReaderItemSettingsAsync(ReaderItemSourceKind.PixivSavedArtwork, artworkKey)
+                        .ConfigureAwait(true);
+                }
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.LogException("MainWindowViewModel.LoadPixivReaderSettings", ex, $"ArtworkId={artwork.Id}");
+            }
+
+            if (_disposed)
+            {
+                return;
+            }
 
             DateTimeOffset now = DateTimeOffset.UtcNow;
             var ephemeralSeries = new Series(
@@ -2107,7 +2286,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 series: ephemeralSeries,
                 chapters: [ephemeralChapter],
                 initialChapter: ephemeralChapter,
-                initialPageIndex: 0,
+                initialPageIndex: clampedStartPage,
                 existingProgress: null,
                 mangaSource: onlineSource,
                 pageDecoder: _pageDecoder,
@@ -2116,10 +2295,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 settingsService: _settingsService,
                 onExitRequested: ExitReaderAsync,
                 onFullscreenRequested: requested => FullscreenRequested?.Invoke(this, requested),
-                forwardPreloadNextPages: settings.PixivPreloadNextPages);
+                forwardPreloadNextPages: settings.PixivPreloadNextPages,
+                initialItemSettings: isSavedArtwork ? savedItemSettings : null,
+                persistenceSourceKind: isSavedArtwork ? ReaderItemSourceKind.PixivSavedArtwork : null,
+                persistenceItemKey: isSavedArtwork ? artworkKey : null,
+                saveItemSettingsAsync: isSavedArtwork ? _readerSettingsRepository.UpsertReaderItemSettingsAsync : null,
+                lastReadSourceType: LastReadSourceType.Pixiv,
+                lastReadItemKey: artworkKey,
+                saveLastReadStateAsync: _readerSettingsRepository.UpsertLastReadStateAsync);
 
             ActiveReader.SyncFullscreenState(IsFullscreen);
             IsInReaderMode = true;
+
+            if (settings.StartReadingInFullscreen && !IsFullscreen)
+            {
+                FullscreenRequested?.Invoke(this, true);
+            }
         }
         catch (Exception ex)
         {
@@ -2141,6 +2332,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void UpdateNavSelection(NavSection section)
     {
+        // Clicking any child Pixiv item or non-Pixiv nav item clears the Pixiv parent highlight.
+        IsPixivParentHighlighted = false;
+
         foreach (NavItemViewModel item in PrimaryNavItems)
         {
             item.IsSelected = item.Section == NavSection.Library

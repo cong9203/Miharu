@@ -41,7 +41,7 @@
               VerticalAlignment="Center"
               HorizontalContentAlignment="Stretch"
               VerticalContentAlignment="Center">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
           <!-- Compact 2:3 Cover Thumbnail -->
           <Border Grid.Column="0"
                   Width="48"
@@ -75,61 +75,13 @@
 
           <!-- Metadata & Progress -->
           <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBlock Grid.Column="0"
-                         Text="{Binding Title}"
-                         ToolTip.Tip="{Binding Title}"
-                         FontSize="{StaticResource Font.Size.CardTitle}"
-                         FontWeight="{StaticResource Font.Weight.SemiBold}"
-                         Foreground="{DynamicResource Brush.Text.Primary}"
-                         MaxLines="1"
-                         TextTrimming="CharacterEllipsis"
-                         VerticalAlignment="Center" />
-
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Border IsVisible="{Binding IsStatusUnread}"
-                        Background="{DynamicResource Brush.Chip.Background}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                        BorderThickness="{StaticResource Border.Thin}"
-                        CornerRadius="{StaticResource Radius.Capsule}"
-                        Padding="8,2">
-                  <TextBlock Text="Unread"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.SemiBold}"
-                             Foreground="{DynamicResource Brush.Text.Secondary}" />
-                </Border>
-                <Border IsVisible="{Binding IsStatusReading}"
-                        Background="{DynamicResource Brush.Card.StatusReading}"
-                        CornerRadius="{StaticResource Radius.Capsule}"
-                        Padding="8,2">
-                  <TextBlock Text="Reading"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.SemiBold}"
-                             Foreground="{DynamicResource Brush.Card.BadgeText}" />
-                </Border>
-                <Border IsVisible="{Binding IsStatusCompleted}"
-                        Background="{DynamicResource Brush.Card.StatusCompleted}"
-                        CornerRadius="{StaticResource Radius.Capsule}"
-                        Padding="8,2">
-                  <TextBlock Text="Completed"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.SemiBold}"
-                             Foreground="{DynamicResource Brush.Card.BadgeText}" />
-                </Border>
-                <Border IsVisible="{Binding HasTotalPages}"
-                        Background="{DynamicResource Brush.Chip.Background}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                        BorderThickness="{StaticResource Border.Thin}"
-                        CornerRadius="{StaticResource Radius.Capsule}"
-                        Padding="8,2">
-                  <TextBlock Text="{Binding TotalPagesText}"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.SemiBold}"
-                             FontFeatures="+tnum"
-                             Foreground="{DynamicResource Brush.Text.Secondary}" />
-                </Border>
-              </StackPanel>
-            </Grid>
+            <TextBlock Text="{Binding Title}"
+                       ToolTip.Tip="{Binding Title}"
+                       FontSize="{StaticResource Font.Size.CardTitle}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       MaxLines="1"
+                       TextTrimming="CharacterEllipsis" />
 
             <TextBlock Text="{Binding MetadataSubtitle}"
                        FontSize="{StaticResource Font.Size.Caption}"
@@ -145,6 +97,54 @@
                          MaxWidth="240"
                          HorizontalAlignment="Left"
                          Margin="0,2,0,0" />
+          </StackPanel>
+
+          <!-- Status & Page Count Pills (Vertically Centered Inline with Right Actions) -->
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      Spacing="6"
+                      VerticalAlignment="Center">
+            <Border IsVisible="{Binding IsStatusUnread}"
+                    Background="{DynamicResource Brush.Chip.Background}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Text="Unread"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+            </Border>
+            <Border IsVisible="{Binding IsStatusReading}"
+                    Background="{DynamicResource Brush.Card.StatusReading}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Text="Reading"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Card.BadgeText}" />
+            </Border>
+            <Border IsVisible="{Binding IsStatusCompleted}"
+                    Background="{DynamicResource Brush.Card.StatusCompleted}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Text="Completed"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Card.BadgeText}" />
+            </Border>
+            <Border IsVisible="{Binding HasTotalPages}"
+                    Background="{DynamicResource Brush.Chip.Background}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Text="{Binding TotalPagesText}"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+            </Border>
           </StackPanel>
         </Grid>
       </Button>

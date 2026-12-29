@@ -157,6 +157,37 @@ public sealed class SqliteDatabaseInitializer
 
                 CREATE INDEX IF NOT EXISTS IX_Shelves_SortOrder ON Shelves(SortOrder ASC, CreatedAt ASC);
                 CREATE INDEX IF NOT EXISTS IX_ShelfSeries_SeriesId ON ShelfSeries(SeriesId);
+                """),
+        new(
+            Version: 6,
+            Name: "v006_ReaderItemSettings",
+            Sql: """
+                CREATE TABLE IF NOT EXISTS ReaderItemSettings (
+                    SourceKind INTEGER NOT NULL,
+                    ItemKey TEXT NOT NULL,
+                    ReadingMode INTEGER NOT NULL,
+                    ReadingDirection INTEGER NOT NULL,
+                    FitMode INTEGER NOT NULL,
+                    OffsetFirstPage INTEGER NOT NULL DEFAULT 1,
+                    AutoCropWhiteMargins INTEGER NOT NULL DEFAULT 0,
+                    IsGrayscale INTEGER NOT NULL DEFAULT 0,
+                    Brightness REAL NOT NULL DEFAULT 0,
+                    Saturation REAL NOT NULL DEFAULT 0,
+                    Contrast REAL NOT NULL DEFAULT 0,
+                    Sepia REAL NOT NULL DEFAULT 0,
+                    Hue REAL NOT NULL DEFAULT 0,
+                    UpdatedAtUtc TEXT NOT NULL,
+                    PRIMARY KEY (SourceKind, ItemKey)
+                );
+
+                CREATE TABLE IF NOT EXISTS ReaderLastReadState (
+                    Id INTEGER PRIMARY KEY CHECK (Id = 1),
+                    SourceType INTEGER NOT NULL,
+                    ItemKey TEXT NOT NULL,
+                    ChapterKey TEXT NULL,
+                    PageIndex INTEGER NOT NULL DEFAULT 0,
+                    UpdatedAtUtc TEXT NOT NULL
+                );
                 """)
     ];
 

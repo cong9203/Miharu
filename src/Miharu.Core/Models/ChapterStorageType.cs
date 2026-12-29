@@ -7,5 +7,6 @@ public enum ChapterStorageType
 {
     Archive = 0,
     Directory = 1,
-    Remote = 2
+    Remote = 2,
+    Pdf = 3
 }

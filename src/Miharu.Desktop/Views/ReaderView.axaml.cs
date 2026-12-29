@@ -32,8 +32,8 @@ public partial class ReaderView : UserControl
         PART_TopHud.PointerExited += OnHudPointerExited;
         PART_BottomHud.PointerEntered += OnHudPointerEntered;
         PART_BottomHud.PointerExited += OnHudPointerExited;
-        PART_SettingsPopover.PointerEntered += OnHudPointerEntered;
-        PART_SettingsPopover.PointerExited += OnHudPointerExited;
+        PART_SettingsDrawer.PointerEntered += OnHudPointerEntered;
+        PART_SettingsDrawer.PointerExited += OnHudPointerExited;
 
         AddHandler(KeyDownEvent, OnReaderKeyDown, RoutingStrategies.Tunnel);
     }

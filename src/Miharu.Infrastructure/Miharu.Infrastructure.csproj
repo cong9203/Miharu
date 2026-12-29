@@ -2,6 +2,7 @@
   <PropertyGroup>
     <RootNamespace>Miharu.Infrastructure</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,5 +12,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SharpCompress" />
+    <PackageReference Include="bblanchon.PDFium.Win32" />
   </ItemGroup>
 </Project>

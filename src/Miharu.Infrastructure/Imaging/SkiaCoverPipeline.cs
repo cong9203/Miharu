@@ -98,11 +98,21 @@ public sealed class SkiaCoverPipeline : ICoverCacheService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var provider = _mangaSource.CreatePageProvider(chapter);
+            IPageProvider provider = _mangaSource.CreatePageProvider(chapter);
+            using var disposableProvider = provider as IDisposable;
+
             var pages = await provider.GetPagesAsync(cancellationToken).ConfigureAwait(false);
             if (pages.Count == 0)
             {
                 continue;
+            }
+
+            if (provider is IDirectSkiaPageProvider directProvider)
+            {
+                using SKBitmap bitmap = await directProvider
+                    .RenderPageBitmapAsync(pages[0], _options.MaxWidth, _options.MaxHeight, cancellationToken)
+                    .ConfigureAwait(false);
+                return await GenerateCoverFromBitmapAsync(series.Id, bitmap, cancellationToken).ConfigureAwait(false);
             }
 
             await using var pageStream = await provider.OpenPageStreamAsync(pages[0], cancellationToken).ConfigureAwait(false);
@@ -121,9 +131,17 @@ public sealed class SkiaCoverPipeline : ICoverCacheService
         ArgumentNullException.ThrowIfNull(imageStream);
         cancellationToken.ThrowIfCancellationRequested();
 
+        using var bitmap = _pageDecoder.DecodeScaledBitmap(imageStream, _options.MaxWidth, _options.MaxHeight);
+        return await GenerateCoverFromBitmapAsync(seriesId, bitmap, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<CoverMetadataResult> GenerateCoverFromBitmapAsync(
+        Guid seriesId,
+        SKBitmap bitmap,
+        CancellationToken cancellationToken)
+    {
         Directory.CreateDirectory(_cachePathProvider.CoverCacheDirectory);
 
-        using var bitmap = _pageDecoder.DecodeScaledBitmap(imageStream, _options.MaxWidth, _options.MaxHeight);
         var dominantHex = _colorExtractor.ExtractDominantColorHex(bitmap);
 
         using var image = SKImage.FromBitmap(bitmap)

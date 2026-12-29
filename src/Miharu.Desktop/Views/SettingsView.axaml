@@ -247,6 +247,101 @@
                   </Grid>
                 </StackPanel>
               </Border>
+
+              <!-- App Behavior Section -->
+              <TextBlock Text="App Behavior"
+                         FontSize="{StaticResource Font.Size.Subtitle}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         Margin="2,8,0,0" />
+
+              <Border Padding="{StaticResource Padding.Card}"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      Background="{DynamicResource Brush.Surface.Card}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                      BorderThickness="{StaticResource Border.Thin}">
+                <StackPanel Spacing="{StaticResource Space.4}">
+                  <!-- Start Miharu at Full Screen (Maximized) -->
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Text="Start Miharu at Full Screen"
+                                 FontWeight="{StaticResource Font.Weight.Medium}"
+                                 Foreground="{DynamicResource Brush.Text.Primary}" />
+                      <TextBlock Text="Launch the window maximized when Miharu starts."
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1"
+                                  IsChecked="{Binding StartMaximized, Mode=TwoWay}"
+                                  VerticalAlignment="Center" />
+                  </Grid>
+
+                  <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                  <!-- Start Directly in Last Reading + Nested Sub-Toggle -->
+                  <StackPanel Spacing="{StaticResource Space.3}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Start Directly in Last Reading"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Automatically reopen your most recently read manga or artwork on startup."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding StartDirectlyInLastReading, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border IsVisible="{Binding StartDirectlyInLastReading}"
+                            Margin="12,0,0,0"
+                            Padding="14,10,0,2"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                            BorderThickness="2,0,0,0">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                          <TextBlock Text="Only if last reading is from Library"
+                                     FontWeight="{StaticResource Font.Weight.Medium}"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" />
+                          <TextBlock Text="Skip auto-opening if your most recent reading session was on Pixiv."
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     Foreground="{DynamicResource Brush.Text.Muted}" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1"
+                                      IsEnabled="{Binding StartDirectlyInLastReading}"
+                                      IsChecked="{Binding StartInLastReadingLibraryOnly, Mode=TwoWay}"
+                                      VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Reset Settings Card (Moved from About) -->
+              <Border Padding="{StaticResource Padding.Card}"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      Background="{DynamicResource Brush.Surface.Card}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      Margin="0,4,0,0">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                  <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Reset Settings"
+                               FontWeight="{StaticResource Font.Weight.Medium}"
+                               Foreground="{DynamicResource Brush.Text.Primary}" />
+                    <TextBlock Text="Restores preferences to defaults without removing library folders or reading progress."
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1"
+                          Theme="{StaticResource DestructiveButtonTheme}"
+                          Command="{Binding RequestResetSettingsCommand}"
+                          Content="Reset to Defaults"
+                          VerticalAlignment="Center" />
+                </Grid>
+              </Border>
             </StackPanel>
 
             <!-- 2. LIBRARY & READER -->
@@ -415,23 +510,6 @@
 
                     <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
-                    <!-- Cover Offset -->
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
-                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="Cover Offset"
-                                   FontWeight="{StaticResource Font.Weight.Medium}"
-                                   Foreground="{DynamicResource Brush.Text.Primary}" />
-                        <TextBlock Text="Display the first page solo before pairing spreads in Double-Page mode."
-                                   FontSize="{StaticResource Font.Size.Caption}"
-                                   Foreground="{DynamicResource Brush.Text.Muted}" />
-                      </StackPanel>
-                      <ToggleSwitch Grid.Column="1"
-                                    IsChecked="{Binding DefaultOffsetFirstPage, Mode=TwoWay}"
-                                    VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
-
                     <!-- Default Fit Mode -->
                     <Grid ColumnDefinitions="*,180" ColumnSpacing="{StaticResource Space.4}">
                       <TextBlock Grid.Column="0"
@@ -480,6 +558,23 @@
 
                     <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
+                    <!-- Cover Offset (Directly above HUD Auto-Hide) -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Cover Offset"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Display the first page solo before pairing spreads in Double-Page mode."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding DefaultOffsetFirstPage, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
                     <!-- HUD Auto-hide -->
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
                       <TextBlock Grid.Column="0"
@@ -489,6 +584,40 @@
                                  VerticalAlignment="Center" />
                       <ToggleSwitch Grid.Column="1"
                                     IsChecked="{Binding IsHudAutoHideEnabled, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Auto-Crop White Margins (Global Default) -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Auto-Crop White Margins"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Automatically trim uniform near-white page borders while reading."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding DefaultAutoCropWhiteMargins, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Start Reading in Fullscreen -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Start Reading in Fullscreen"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Enter fullscreen automatically whenever you open a manga or artwork."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding StartReadingInFullscreen, Mode=TwoWay}"
                                     VerticalAlignment="Center" />
                     </Grid>
                   </StackPanel>
@@ -512,25 +641,44 @@
                         BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <StackPanel Spacing="{StaticResource Space.4}">
-                    <!-- Reader RAM Cache Limit -->
-                    <Grid ColumnDefinitions="*,160" ColumnSpacing="{StaticResource Space.4}">
-                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="Reader RAM Cache Limit"
-                                   FontWeight="{StaticResource Font.Weight.Medium}"
-                                   Foreground="{DynamicResource Brush.Text.Primary}" />
-                        <TextBlock Text="Maximum memory budget for decoded pages while reading."
-                                   FontSize="{StaticResource Font.Size.Caption}"
-                                   Foreground="{DynamicResource Brush.Text.Muted}" />
-                      </StackPanel>
-                      <ComboBox Grid.Column="1"
-                                ItemsSource="{Binding RamCacheLimitOptions}"
-                                SelectedItem="{Binding SelectedRamCacheLimit, Mode=TwoWay}"
-                                VerticalAlignment="Center" />
-                    </Grid>
+                    <!-- Reader RAM Cache Limit (4-Stop Tick Slider: 128 / 256 / 512 / 1024 MB) -->
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                          <TextBlock Text="Reader RAM Cache Limit"
+                                     FontWeight="{StaticResource Font.Weight.Medium}"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" />
+                          <TextBlock Text="Maximum memory budget for decoded pages while reading."
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     Foreground="{DynamicResource Brush.Text.Muted}" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="{DynamicResource Brush.Chip.Background}"
+                                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                                BorderThickness="{StaticResource Border.Thin}"
+                                CornerRadius="{StaticResource Radius.Capsule}"
+                                Padding="10,4"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="{Binding RamCacheLimitLabel}"
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                     FontFeatures="+tnum"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" />
+                        </Border>
+                      </Grid>
+
+                      <Slider Theme="{StaticResource TickSliderTheme}"
+                              Minimum="0"
+                              Maximum="3"
+                              TickFrequency="1"
+                              IsSnapToTickEnabled="True"
+                              Value="{Binding RamCacheLimitIndex, Mode=TwoWay}" />
+                    </StackPanel>
 
                     <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
-                    <!-- Clear Cover Cache -->
+                    <!-- Clear Cover Cache (Equal Width with Open Data Folder + Phosphor Bold Icon) -->
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
                       <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
                         <TextBlock Text="Cover Cache"
@@ -542,14 +690,19 @@
                                    Foreground="{DynamicResource Brush.Text.Muted}" />
                       </StackPanel>
                       <Button Grid.Column="1"
+                              Width="190"
                               Command="{Binding ClearCoverCacheCommand}"
-                              Content="Clear Cover Cache"
-                              VerticalAlignment="Center" />
+                              VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <controls:MiharuIcon Kind="Broom" IsFilled="False" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                          <TextBlock Text="Clear Cover Cache" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
                     </Grid>
 
                     <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
-                    <!-- Open Data Folder -->
+                    <!-- Open Data Folder (Equal Width with Clear Cover Cache + Phosphor Bold Icon) -->
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
                       <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
                         <TextBlock Text="Data Folder"
@@ -560,9 +713,14 @@
                                    Foreground="{DynamicResource Brush.Text.Muted}" />
                       </StackPanel>
                       <Button Grid.Column="1"
+                              Width="190"
                               Command="{Binding OpenDataFolderCommand}"
-                              Content="Open Data Folder"
-                              VerticalAlignment="Center" />
+                              VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <controls:MiharuIcon Kind="FolderOpen" IsFilled="False" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                          <TextBlock Text="Open Data Folder" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
                     </Grid>
                   </StackPanel>
                 </Border>
@@ -1013,30 +1171,6 @@
                                   VerticalAlignment="Center" />
                   </Grid>
                 </StackPanel>
-              </Border>
-
-              <!-- Dedicated Reset Settings Card -->
-              <Border Padding="{StaticResource Padding.Card}"
-                      CornerRadius="{StaticResource Radius.Card}"
-                      Background="{DynamicResource Brush.Surface.Card}"
-                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
-                      BorderThickness="{StaticResource Border.Thin}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
-                  <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="Reset Settings"
-                               FontWeight="{StaticResource Font.Weight.Medium}"
-                               Foreground="{DynamicResource Brush.Text.Primary}" />
-                    <TextBlock Text="Restores preferences to defaults without removing library folders or reading progress."
-                               FontSize="{StaticResource Font.Size.Caption}"
-                               Foreground="{DynamicResource Brush.Text.Muted}"
-                               TextWrapping="Wrap" />
-                  </StackPanel>
-                  <Button Grid.Column="1"
-                          Theme="{StaticResource DestructiveButtonTheme}"
-                          Command="{Binding RequestResetSettingsCommand}"
-                          Content="Reset to Defaults"
-                          VerticalAlignment="Center" />
-                </Grid>
               </Border>
 
               <!-- Grouped Links Card (GitHub Repo, Release Notes, Acknowledgments / Third-Party Licenses) -->

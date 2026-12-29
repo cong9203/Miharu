@@ -144,7 +144,7 @@ public sealed class ReaderCanvas : Control
 
         if (_viewModel is null)
         {
-            context.Custom(new ReaderDrawOperation(bounds, background, placeholder, []));
+            context.Custom(new ReaderDrawOperation(bounds, background, placeholder, [], colorMatrix: null));
             return;
         }
 
@@ -152,7 +152,7 @@ public sealed class ReaderCanvas : Control
             ? BuildWebtoonCommands(_viewModel, bounds)
             : BuildPagedCommands(_viewModel, bounds);
 
-        context.Custom(new ReaderDrawOperation(bounds, background, placeholder, commands));
+        context.Custom(new ReaderDrawOperation(bounds, background, placeholder, commands, _viewModel.ColorFilterMatrix));
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -238,7 +238,12 @@ public sealed class ReaderCanvas : Control
             return;
         }
 
-        if (e.ClickCount >= 2)
+        double ratioX = Bounds.Width > 0 ? point.Position.X / Bounds.Width : 0.5;
+        bool isCenterZone = ratioX is >= 0.30 and <= 0.70;
+
+        // Restrict double-click zoom reset strictly to the center zone so rapid consecutive clicks
+        // on the left/right page-turn zones are never swallowed as double-clicks.
+        if (e.ClickCount >= 2 && isCenterZone)
         {
             _suppressNextClick = true;
             _isPointerPressed = false;
@@ -257,6 +262,13 @@ public sealed class ReaderCanvas : Control
         _lastDragPosition = point.Position;
         e.Pointer.Capture(this);
         e.Handled = true;
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _isPointerPressed = false;
+        _isDragging = false;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -394,11 +406,13 @@ public sealed class ReaderCanvas : Control
             return [];
         }
 
+        bool autoCrop = vm.AutoCropWhiteMargins;
+
         if (spread.DisplayPageIndices.Count == 1)
         {
             int pageIndex = spread.DisplayPageIndices[0];
             PageLease<DecodedPage>? lease = vm.TryAcquireRenderLease(pageIndex);
-            (double naturalW, double naturalH) = ResolvePageDimensions(vm, pageIndex, lease);
+            (double naturalW, double naturalH) = ResolvePageDimensions(vm, pageIndex, lease, autoCrop);
 
             FittedDimensions fitted = ViewportCalculator.CalculateFit(
                 naturalW,
@@ -418,7 +432,7 @@ public sealed class ReaderCanvas : Control
 
             if (lease is not null)
             {
-                SKRect src = new(0, 0, lease.Page.Width, lease.Page.Height);
+                SKRect src = GetEffectiveSourceRect(lease.Page, autoCrop);
                 return [new PageDrawCommand(lease, src, dest)];
             }
 
@@ -432,8 +446,8 @@ public sealed class ReaderCanvas : Control
         PageLease<DecodedPage>? leftLease = vm.TryAcquireRenderLease(leftIndex);
         PageLease<DecodedPage>? rightLease = vm.TryAcquireRenderLease(rightIndex);
 
-        (double leftW, double leftH) = ResolvePageDimensions(vm, leftIndex, leftLease);
-        (double rightW, double rightH) = ResolvePageDimensions(vm, rightIndex, rightLease);
+        (double leftW, double leftH) = ResolvePageDimensions(vm, leftIndex, leftLease, autoCrop);
+        (double rightW, double rightH) = ResolvePageDimensions(vm, rightIndex, rightLease, autoCrop);
 
         double referenceH = Math.Max(leftH, rightH);
         double normLeftW = leftW * (referenceH / leftH);
@@ -468,10 +482,10 @@ public sealed class ReaderCanvas : Control
         var commands = new List<PageDrawCommand>(2)
         {
             leftLease is not null
-                ? new PageDrawCommand(leftLease, new SKRect(0, 0, leftLease.Page.Width, leftLease.Page.Height), leftDest)
+                ? new PageDrawCommand(leftLease, GetEffectiveSourceRect(leftLease.Page, autoCrop), leftDest)
                 : new PageDrawCommand(null, SKRect.Empty, leftDest),
             rightLease is not null
-                ? new PageDrawCommand(rightLease, new SKRect(0, 0, rightLease.Page.Width, rightLease.Page.Height), rightDest)
+                ? new PageDrawCommand(rightLease, GetEffectiveSourceRect(rightLease.Page, autoCrop), rightDest)
                 : new PageDrawCommand(null, SKRect.Empty, rightDest)
         };
 
@@ -480,6 +494,7 @@ public sealed class ReaderCanvas : Control
 
     private List<PageDrawCommand> BuildWebtoonCommands(ReaderViewModel vm, Rect bounds)
     {
+        bool autoCrop = vm.AutoCropWhiteMargins;
         IReadOnlyList<PageDimensions> dimensions = vm.GetAllPageDimensions();
         if (dimensions.Count == 0)
         {
@@ -533,20 +548,22 @@ public sealed class ReaderCanvas : Control
                 continue;
             }
 
+            SKRect effectiveSrc = GetEffectiveSourceRect(lease.Page, autoCrop);
+
             if (pageMetric.Tiles.Count <= 1)
             {
-                SKRect src = new(0, 0, lease.Page.Width, lease.Page.Height);
                 SKRect dest = new(
                     (float)pageX,
                     (float)pageTop,
                     (float)(pageX + pageMetric.Width),
                     (float)(pageTop + pageMetric.Height));
-                commands.Add(new PageDrawCommand(lease, src, dest));
+                commands.Add(new PageDrawCommand(lease, effectiveSrc, dest));
                 continue;
             }
 
-            // GPU-safe tiled rendering for very tall webtoon strips (> 4096px).
+            // GPU-safe tiled rendering for very tall webtoon strips (> 4096px), respecting Auto-Crop bounds.
             bool consumedPrimaryLease = false;
+            float srcScaleY = effectiveSrc.Height / Math.Max(1f, lease.Page.Height);
             foreach (ImageTileSlice tile in pageMetric.Tiles)
             {
                 double tileTop = pageTop + tile.DisplayOffsetY;
@@ -561,7 +578,9 @@ public sealed class ReaderCanvas : Control
                     : lease;
                 consumedPrimaryLease = true;
 
-                SKRect src = new(0, tile.SourceY, tileLease.Page.Width, tile.SourceY + tile.SourceHeight);
+                float tileSrcTop = effectiveSrc.Top + (tile.SourceY * srcScaleY);
+                float tileSrcBottom = Math.Min(effectiveSrc.Bottom, tileSrcTop + (tile.SourceHeight * srcScaleY));
+                SKRect src = new(effectiveSrc.Left, tileSrcTop, effectiveSrc.Right, Math.Max(tileSrcTop + 1f, tileSrcBottom));
                 SKRect dest = new(
                     (float)pageX,
                     (float)tileTop,
@@ -592,14 +611,19 @@ public sealed class ReaderCanvas : Control
         return Math.Max(120.0, baseWidth * zoomFactor);
     }
 
+    private static SKRect GetEffectiveSourceRect(DecodedPage page, bool autoCrop) =>
+        autoCrop ? page.ContentCropRect : new SKRect(0, 0, page.Width, page.Height);
+
     private static (double Width, double Height) ResolvePageDimensions(
         ReaderViewModel vm,
         int pageIndex,
-        PageLease<DecodedPage>? lease)
+        PageLease<DecodedPage>? lease,
+        bool autoCrop)
     {
         if (lease is not null)
         {
-            return (lease.Page.Width, lease.Page.Height);
+            SKRect src = GetEffectiveSourceRect(lease.Page, autoCrop);
+            return (Math.Max(1.0, src.Width), Math.Max(1.0, src.Height));
         }
 
         PageDimensions known = vm.GetKnownPageDimensions(pageIndex);
@@ -658,18 +682,21 @@ public sealed class ReaderCanvas : Control
         private readonly SKColor _backgroundColor;
         private readonly SKColor _placeholderColor;
         private readonly List<PageDrawCommand> _commands;
+        private readonly float[]? _colorMatrix;
         private int _disposed;
 
         public ReaderDrawOperation(
             Rect bounds,
             SKColor backgroundColor,
             SKColor placeholderColor,
-            List<PageDrawCommand> commands)
+            List<PageDrawCommand> commands,
+            float[]? colorMatrix)
         {
             Bounds = bounds;
             _backgroundColor = backgroundColor;
             _placeholderColor = placeholderColor;
             _commands = commands;
+            _colorMatrix = colorMatrix;
         }
 
         public Rect Bounds { get; }
@@ -701,6 +728,13 @@ public sealed class ReaderCanvas : Control
                 }
 
                 SKPaint? placeholderPaint = null;
+                SKColorFilter? colorFilter = _colorMatrix is not null
+                    ? SKColorFilter.CreateColorMatrix(_colorMatrix)
+                    : null;
+                SKPaint? imagePaint = colorFilter is not null
+                    ? new SKPaint { ColorFilter = colorFilter }
+                    : null;
+
                 try
                 {
                     foreach (PageDrawCommand command in _commands)
@@ -721,11 +755,14 @@ public sealed class ReaderCanvas : Control
                             command.Lease.Page.Image,
                             command.SourceRect,
                             command.DestRect,
-                            HighQualitySampling);
+                            HighQualitySampling,
+                            imagePaint);
                     }
                 }
                 finally
                 {
+                    imagePaint?.Dispose();
+                    colorFilter?.Dispose();
                     placeholderPaint?.Dispose();
                 }
             }

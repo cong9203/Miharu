@@ -95,9 +95,29 @@
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#0F0F172A" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.Tint" Color="#9EFAFBFD" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.OpaqueFallback" Color="#F2F4F6FA" />
-      <SolidColorBrush x:Key="Brush.ReaderHud.Fill" Color="#D9FAFBFD" />
-      <SolidColorBrush x:Key="Brush.ReaderHud.Border" Color="#260F172A" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.Fill" Color="#A8FAFBFD" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.Border" Color="#300F172A" />
       <SolidColorBrush x:Key="Brush.ReaderHud.TextSecondary" Color="#374151" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.ButtonHover" Color="#1A0F172A" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.ButtonPressed" Color="#2B0F172A" />
+      <x:Double x:Key="Blur.ReaderHud.Radius">20</x:Double>
+
+      <!-- Card Hover Read CTA Tactile Specular & Tonal Layers (Zero Blur Shadow) -->
+      <LinearGradientBrush x:Key="Brush.CardRead.SpecularBorder" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#99FFFFFF" />
+        <GradientStop Offset="0.45" Color="#33FFFFFF" />
+        <GradientStop Offset="1.0" Color="#44000000" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Brush.CardRead.SpecularBorderHover" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#CCFFFFFF" />
+        <GradientStop Offset="0.45" Color="#4DFFFFFF" />
+        <GradientStop Offset="1.0" Color="#4D000000" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Brush.CardRead.HighlightSheen" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#38FFFFFF" />
+        <GradientStop Offset="0.52" Color="#08FFFFFF" />
+        <GradientStop Offset="1.0" Color="#18000000" />
+      </LinearGradientBrush>
 
       <!-- iOS/macOS 26 Oval ToggleSwitch (On-state uses Brush.Accent.Primary) -->
       <SolidColorBrush x:Key="Brush.Toggle.TrackOff" Color="#D8DCE4" />
@@ -233,9 +253,29 @@
       <SolidColorBrush x:Key="Brush.Glass.InnerShadow" Color="#40000000" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.Tint" Color="#A61A1E27" />
       <SolidColorBrush x:Key="Brush.HeaderBlur.OpaqueFallback" Color="#F21A1E27" />
-      <SolidColorBrush x:Key="Brush.ReaderHud.Fill" Color="#D1161922" />
-      <SolidColorBrush x:Key="Brush.ReaderHud.Border" Color="#2BF8FAFC" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.Fill" Color="#9E161922" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.Border" Color="#33F8FAFC" />
       <SolidColorBrush x:Key="Brush.ReaderHud.TextSecondary" Color="#CBD5E1" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.ButtonHover" Color="#22F8FAFC" />
+      <SolidColorBrush x:Key="Brush.ReaderHud.ButtonPressed" Color="#36F8FAFC" />
+      <x:Double x:Key="Blur.ReaderHud.Radius">20</x:Double>
+
+      <!-- Card Hover Read CTA Tactile Specular & Tonal Layers (Zero Blur Shadow) -->
+      <LinearGradientBrush x:Key="Brush.CardRead.SpecularBorder" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#88FFFFFF" />
+        <GradientStop Offset="0.45" Color="#26FFFFFF" />
+        <GradientStop Offset="1.0" Color="#55000000" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Brush.CardRead.SpecularBorderHover" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#B8FFFFFF" />
+        <GradientStop Offset="0.45" Color="#3DFFFFFF" />
+        <GradientStop Offset="1.0" Color="#66000000" />
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="Brush.CardRead.HighlightSheen" StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0.0" Color="#30FFFFFF" />
+        <GradientStop Offset="0.52" Color="#05FFFFFF" />
+        <GradientStop Offset="1.0" Color="#22000000" />
+      </LinearGradientBrush>
 
       <!-- iOS/macOS 26 Oval ToggleSwitch (On-state uses Brush.Accent.Primary) -->
       <SolidColorBrush x:Key="Brush.Toggle.TrackOff" Color="#333A48" />

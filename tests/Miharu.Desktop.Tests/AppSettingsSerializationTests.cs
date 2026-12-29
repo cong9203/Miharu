@@ -56,4 +56,51 @@ public sealed class AppSettingsSerializationTests
         AppSettings invalid = AppSettings.CreateDefault() with { BrowseViewMode = (BrowseViewMode)999 };
         Assert.Equal(BrowseViewMode.Large, invalid.Sanitize().BrowseViewMode);
     }
+
+    [Fact]
+    public void AppSettingsJsonContext_RoundTripsBrief18GeneralReaderAndRamCacheSettings()
+    {
+        AppSettings original = AppSettings.CreateDefault() with
+        {
+            StartMaximized = true,
+            StartDirectlyInLastReading = true,
+            StartInLastReadingLibraryOnly = true,
+            DefaultAutoCropWhiteMargins = true,
+            StartReadingInFullscreen = true,
+            ReaderRamCacheLimitMb = 1024
+        };
+
+        string json = JsonSerializer.Serialize(original, AppSettingsJsonContext.Default.AppSettings);
+        AppSettings? deserialized = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
+        Assert.NotNull(deserialized);
+
+        AppSettings sanitized = deserialized.Sanitize();
+        Assert.True(sanitized.StartMaximized);
+        Assert.True(sanitized.StartDirectlyInLastReading);
+        Assert.True(sanitized.StartInLastReadingLibraryOnly);
+        Assert.True(sanitized.DefaultAutoCropWhiteMargins);
+        Assert.True(sanitized.StartReadingInFullscreen);
+        Assert.Equal(1024, sanitized.ReaderRamCacheLimitMb);
+    }
+
+    [Fact]
+    public void AppSettings_SanitizeAndReset_HandlesSupportedRamLimitsAndResetsNewDefaults()
+    {
+        foreach (int validLimit in new[] { 128, 256, 512, 1024 })
+        {
+            AppSettings s = AppSettings.CreateDefault() with { ReaderRamCacheLimitMb = validLimit };
+            Assert.Equal(validLimit, s.Sanitize().ReaderRamCacheLimitMb);
+        }
+
+        AppSettings unsupported = AppSettings.CreateDefault() with { ReaderRamCacheLimitMb = 999 };
+        Assert.Equal(256, unsupported.Sanitize().ReaderRamCacheLimitMb);
+
+        AppSettings defaults = AppSettings.CreateDefault();
+        Assert.False(defaults.StartMaximized);
+        Assert.False(defaults.StartDirectlyInLastReading);
+        Assert.False(defaults.StartInLastReadingLibraryOnly);
+        Assert.False(defaults.DefaultAutoCropWhiteMargins);
+        Assert.False(defaults.StartReadingInFullscreen);
+        Assert.Equal(256, defaults.ReaderRamCacheLimitMb);
+    }
 }

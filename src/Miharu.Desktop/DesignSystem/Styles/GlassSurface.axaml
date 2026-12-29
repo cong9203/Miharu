@@ -101,7 +101,10 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
 
-    <!-- High-legibility floating Reader HUD pills over bright and dark manga pages -->
+    <!-- High-legibility translucent 20px-blurred floating Reader HUD pills -->
+    <Style Selector="^.reader-hud">
+      <Setter Property="BlurRadius" Value="{DynamicResource Blur.ReaderHud.Radius}" />
+    </Style>
     <Style Selector="^.reader-hud /template/ Border#PART_TintLayer">
       <Setter Property="Background" Value="{DynamicResource Brush.ReaderHud.Fill}" />
     </Style>

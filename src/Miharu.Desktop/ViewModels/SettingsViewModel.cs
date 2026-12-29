@@ -149,6 +149,16 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private bool _isAmbientTintEnabled = true;
 
+    // General / App Behavior
+    [ObservableProperty]
+    private bool _startMaximized;
+
+    [ObservableProperty]
+    private bool _startDirectlyInLastReading;
+
+    [ObservableProperty]
+    private bool _startInLastReadingLibraryOnly;
+
     // Library
     [ObservableProperty]
     private bool _autoScanOnStartup = true;
@@ -184,9 +194,15 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private bool _isHudAutoHideEnabled = true;
 
+    [ObservableProperty]
+    private bool _defaultAutoCropWhiteMargins;
+
+    [ObservableProperty]
+    private bool _startReadingInFullscreen;
+
     // Storage & Backup
     [ObservableProperty]
-    private SettingsOptionItem<int> _selectedRamCacheLimit;
+    private double _ramCacheLimitIndex = 1.0;
 
     [ObservableProperty]
     private string _coverCacheSizeLabel = "Calculating...";
@@ -366,13 +382,6 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Seamless, "Direct")
         ];
 
-        RamCacheLimitOptions =
-        [
-            new SettingsOptionItem<int>(128, "128 MB"),
-            new SettingsOptionItem<int>(256, "256 MB"),
-            new SettingsOptionItem<int>(512, "512 MB")
-        ];
-
         NavigationShortcuts =
         [
             new("← / →", "Previous / Next page (respects reading direction)"),
@@ -400,6 +409,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new("Microsoft.Data.Sqlite", "MIT", "Embedded SQLite persistence for local library and Pixiv storage."),
             new("CommunityToolkit.Mvvm", "MIT", "Source-generated MVVM observables and relay commands."),
             new("Velopack", "MIT", "Desktop packaging and GitHub Releases auto-update framework."),
+            new("SharpCompress", "MIT", "Pure C# decompression engine for CBR (RAR/RAR5) and CB7 (7-Zip) comic archives."),
+            new("PDFium", "Apache-2.0", "Open-source PDF rendering engine (via bblanchon/pdfium-binaries) for high-DPI PDF pages."),
             new("Phosphor Icons", "MIT", "Official Bold and Fill SVG icon geometry rendered via MiharuIcon.")
         ];
 
@@ -410,7 +421,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _selectedDefaultFitMode = FitModeOptions[0];
         _selectedDefaultReaderBackground = ReaderBackgroundOptions[1];
         _selectedDefaultChapterTransition = ChapterTransitionOptions[0];
-        _selectedRamCacheLimit = RamCacheLimitOptions[1];
+        _ramCacheLimitIndex = 1.0;
 
         SyncFromServices();
         _themeService.ThemeChanged += OnThemeChanged;
@@ -434,10 +445,18 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public IReadOnlyList<SettingsOptionItem<FitMode>> FitModeOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ReaderBackgroundTone>> ReaderBackgroundOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ChapterTransitionMode>> ChapterTransitionOptions { get; }
-    public IReadOnlyList<SettingsOptionItem<int>> RamCacheLimitOptions { get; }
     public IReadOnlyList<KeyboardShortcutEntry> NavigationShortcuts { get; }
     public IReadOnlyList<KeyboardShortcutEntry> ReaderShortcuts { get; }
     public IReadOnlyList<ThirdPartyLicenseEntry> ThirdPartyLicenses { get; }
+
+    public string RamCacheLimitLabel
+    {
+        get
+        {
+            int idx = Math.Clamp((int)Math.Round(RamCacheLimitIndex), 0, AppSettings.SupportedRamCacheLimitsMb.Length - 1);
+            return $"{AppSettings.SupportedRamCacheLimitsMb[idx]} MB";
+        }
+    }
 
     public ObservableCollection<LibraryRootItemViewModel> LibraryRoots { get; } = [];
 
@@ -601,6 +620,36 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _settingsService.Update(s => s with { IsAmbientTintEnabled = value });
     }
 
+    partial void OnStartMaximizedChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { StartMaximized = value });
+    }
+
+    partial void OnStartDirectlyInLastReadingChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { StartDirectlyInLastReading = value });
+    }
+
+    partial void OnStartInLastReadingLibraryOnlyChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { StartInLastReadingLibraryOnly = value });
+    }
+
     partial void OnAutoScanOnStartupChanged(bool value)
     {
         if (_isSyncing)
@@ -691,14 +740,38 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _settingsService.Update(s => s with { IsHudAutoHideEnabled = value });
     }
 
-    partial void OnSelectedRamCacheLimitChanged(SettingsOptionItem<int> value)
+    partial void OnDefaultAutoCropWhiteMarginsChanged(bool value)
     {
-        if (_isSyncing || value is null)
+        if (_isSyncing)
         {
             return;
         }
 
-        _settingsService.Update(s => s with { ReaderRamCacheLimitMb = value.Value });
+        _settingsService.Update(s => s with { DefaultAutoCropWhiteMargins = value });
+    }
+
+    partial void OnStartReadingInFullscreenChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { StartReadingInFullscreen = value });
+    }
+
+    partial void OnRamCacheLimitIndexChanged(double value)
+    {
+        OnPropertyChanged(nameof(RamCacheLimitLabel));
+
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        int idx = Math.Clamp((int)Math.Round(value), 0, AppSettings.SupportedRamCacheLimitsMb.Length - 1);
+        int mb = AppSettings.SupportedRamCacheLimitsMb[idx];
+        _settingsService.Update(s => s with { ReaderRamCacheLimitMb = mb });
     }
 
     partial void OnAutoCheckUpdatesOnStartupChanged(bool value)
@@ -1256,6 +1329,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             IsAdaptiveCoverTintEnabled = _themeService.IsAdaptiveCoverTintEnabled;
             IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
             IsAmbientTintEnabled = _themeService.IsAmbientTintEnabled;
+            StartMaximized = s.StartMaximized;
+            StartDirectlyInLastReading = s.StartDirectlyInLastReading;
+            StartInLastReadingLibraryOnly = s.StartInLastReadingLibraryOnly;
 
             bool isDark = _themeService.IsDarkTheme;
             foreach (AccentSwatchViewModel swatch in AccentSwatches)
@@ -1277,8 +1353,12 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             SelectedDefaultReaderBackground = FindOption(ReaderBackgroundOptions, s.DefaultReaderBackground);
             SelectedDefaultChapterTransition = FindOption(ChapterTransitionOptions, s.DefaultChapterTransition);
             IsHudAutoHideEnabled = s.IsHudAutoHideEnabled;
+            DefaultAutoCropWhiteMargins = s.DefaultAutoCropWhiteMargins;
+            StartReadingInFullscreen = s.StartReadingInFullscreen;
 
-            SelectedRamCacheLimit = FindOption(RamCacheLimitOptions, s.ReaderRamCacheLimitMb);
+            int ramIdx = Array.IndexOf(AppSettings.SupportedRamCacheLimitsMb, s.ReaderRamCacheLimitMb);
+            RamCacheLimitIndex = ramIdx >= 0 ? ramIdx : 1;
+            OnPropertyChanged(nameof(RamCacheLimitLabel));
             AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
 
             PixivRefreshToken = s.PixivRefreshToken;

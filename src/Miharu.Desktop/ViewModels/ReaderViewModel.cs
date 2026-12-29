@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Abstractions;
+using Miharu.Core.Imaging;
 using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Controls;
@@ -28,10 +29,17 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     private const int MaxDecodedPageWidth = 4096;
     private const int MaxDecodedPageHeight = 16384;
     private const int ProgressDebounceMs = 600;
+    private const int ItemSettingsDebounceMs = 350;
 
     private readonly IMangaSource _mangaSource;
     private readonly SkiaPageDecoder _pageDecoder;
     private readonly Func<ReadingProgress, CancellationToken, Task>? _saveProgressAsync;
+    private readonly ReaderItemSourceKind? _persistenceSourceKind;
+    private readonly string? _persistenceItemKey;
+    private readonly Func<ReaderItemSettings, CancellationToken, Task>? _saveItemSettingsAsync;
+    private readonly LastReadSourceType? _lastReadSourceType;
+    private readonly string? _lastReadItemKey;
+    private readonly Func<LastReadState, CancellationToken, Task>? _saveLastReadStateAsync;
     private readonly ThemeService _themeService;
     private readonly AppSettingsService _settingsService;
     private readonly Func<Task> _onExitRequested;
@@ -49,9 +57,15 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     private PageDimensions[] _currentChapterDimensions = [];
     private CancellationTokenSource? _activeLoadCts;
     private CancellationTokenSource? _progressDebounceCts;
+    private CancellationTokenSource? _itemSettingsDebounceCts;
+    private CancellationTokenSource? _lastReadDebounceCts;
     private ReadingProgress? _pendingProgress;
+    private ReaderItemSettings? _pendingItemSettings;
+    private LastReadState? _pendingLastReadState;
     private bool _isSyncingScrubber;
     private bool _isSyncingChapterPicker;
+    private bool _isInitializingSettings = true;
+    private int _isSwitchingChapter;
     private bool _closed;
 
     [ObservableProperty]
@@ -129,6 +143,33 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     private Chapter? _selectedChapter;
 
+    [ObservableProperty]
+    private int _selectedSettingsTabIndex;
+
+    [ObservableProperty]
+    private bool _autoCropWhiteMargins;
+
+    // Color Filter state (real-time GPU SKColorFilter.CreateColorMatrix)
+    [ObservableProperty]
+    private bool _isGrayscaleFilter;
+
+    [ObservableProperty]
+    private double _brightnessFilter;
+
+    [ObservableProperty]
+    private double _saturationFilter;
+
+    [ObservableProperty]
+    private double _contrastFilter;
+
+    [ObservableProperty]
+    private double _sepiaFilter;
+
+    [ObservableProperty]
+    private double _hueFilter;
+
+    private float[]? _colorFilterMatrix;
+
     public ReaderViewModel(
         Series series,
         IReadOnlyList<Chapter> chapters,
@@ -142,7 +183,14 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         AppSettingsService settingsService,
         Func<Task> onExitRequested,
         Action<bool> onFullscreenRequested,
-        int? forwardPreloadNextPages = null)
+        int? forwardPreloadNextPages = null,
+        ReaderItemSettings? initialItemSettings = null,
+        ReaderItemSourceKind? persistenceSourceKind = null,
+        string? persistenceItemKey = null,
+        Func<ReaderItemSettings, CancellationToken, Task>? saveItemSettingsAsync = null,
+        LastReadSourceType? lastReadSourceType = null,
+        string? lastReadItemKey = null,
+        Func<LastReadState, CancellationToken, Task>? saveLastReadStateAsync = null)
         : this(
             series,
             chapters,
@@ -156,7 +204,14 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             settingsService,
             onExitRequested,
             onFullscreenRequested,
-            forwardPreloadNextPages)
+            forwardPreloadNextPages,
+            initialItemSettings,
+            persistenceSourceKind,
+            persistenceItemKey,
+            saveItemSettingsAsync,
+            lastReadSourceType,
+            lastReadItemKey,
+            saveLastReadStateAsync)
     {
     }
 
@@ -173,7 +228,14 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         AppSettingsService settingsService,
         Func<Task> onExitRequested,
         Action<bool> onFullscreenRequested,
-        int? forwardPreloadNextPages = null)
+        int? forwardPreloadNextPages = null,
+        ReaderItemSettings? initialItemSettings = null,
+        ReaderItemSourceKind? persistenceSourceKind = null,
+        string? persistenceItemKey = null,
+        Func<ReaderItemSettings, CancellationToken, Task>? saveItemSettingsAsync = null,
+        LastReadSourceType? lastReadSourceType = null,
+        string? lastReadItemKey = null,
+        Func<LastReadState, CancellationToken, Task>? saveLastReadStateAsync = null)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(chapters);
@@ -191,6 +253,12 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _mangaSource = mangaSource;
         _pageDecoder = pageDecoder;
         _saveProgressAsync = saveProgressAsync;
+        _persistenceSourceKind = persistenceSourceKind;
+        _persistenceItemKey = persistenceItemKey;
+        _saveItemSettingsAsync = saveItemSettingsAsync;
+        _lastReadSourceType = lastReadSourceType;
+        _lastReadItemKey = lastReadItemKey;
+        _saveLastReadStateAsync = saveLastReadStateAsync;
         _themeService = themeService;
         _settingsService = settingsService;
         _onExitRequested = onExitRequested;
@@ -201,6 +269,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             : null;
 
         AppSettings settings = _settingsService.Current;
+        ReaderItemSettings? cleanItemSettings = initialItemSettings?.Sanitize();
 
         int initialChapterIndex = 0;
         for (int i = 0; i < chapters.Count; i++)
@@ -212,11 +281,13 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             }
         }
 
-        ReadingMode initialMode = existingProgress?.ReadingMode
+        ReadingMode initialMode = cleanItemSettings?.ReadingMode
+            ?? existingProgress?.ReadingMode
             ?? series.PreferredReadingMode
             ?? settings.DefaultReadingMode;
 
-        ReadingDirection initialDirection = existingProgress?.ReadingDirection
+        ReadingDirection initialDirection = cleanItemSettings?.ReadingDirection
+            ?? existingProgress?.ReadingDirection
             ?? series.PreferredReadingDirection
             ?? settings.DefaultReadingDirection;
 
@@ -225,15 +296,21 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             initialDirection = ReadingDirection.RightToLeft;
         }
 
-        FitMode initialFitMode = initialMode == ReadingMode.Webtoon
-            ? FitMode.FitWidth
-            : settings.DefaultFitMode;
+        FitMode initialFitMode = cleanItemSettings is not null
+            ? ToLayoutFitMode(cleanItemSettings.FitMode)
+            : initialMode == ReadingMode.Webtoon
+                ? FitMode.FitWidth
+                : settings.DefaultFitMode;
+
+        bool initialOffsetFirstPage = cleanItemSettings?.OffsetFirstPage ?? settings.DefaultOffsetFirstPage;
+        bool initialAutoCrop = cleanItemSettings?.AutoCropWhiteMargins ?? settings.DefaultAutoCropWhiteMargins;
+        ReaderColorFilterSettings initialColor = cleanItemSettings?.ColorFilter ?? ReaderColorFilterSettings.Default;
 
         var sessionOptions = new ReadingSessionOptions
         {
             ReadingMode = initialMode,
             ReadingDirection = initialDirection,
-            OffsetFirstPage = settings.DefaultOffsetFirstPage,
+            OffsetFirstPage = initialOffsetFirstPage,
             FitMode = initialFitMode,
             ZoomFactor = 1.0,
             MinZoomFactor = 0.5,
@@ -272,12 +349,22 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _isHudAutoHideEnabled = settings.IsHudAutoHideEnabled;
         _zoomFactor = _session.ZoomFactor;
         _isGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
+        _autoCropWhiteMargins = initialAutoCrop;
+        _isGrayscaleFilter = initialColor.IsGrayscale;
+        _brightnessFilter = initialColor.Brightness;
+        _saturationFilter = initialColor.Saturation;
+        _contrastFilter = initialColor.Contrast;
+        _sepiaFilter = initialColor.Sepia;
+        _hueFilter = initialColor.Hue;
+        _colorFilterMatrix = ColorFilterMatrixBuilder.BuildMatrix(initialColor);
+        _isInitializingSettings = false;
 
         _session.ProgressChanged += OnSessionProgressChanged;
         _themeService.ThemeChanged += OnThemeChanged;
         _settingsService.SettingsChanged += OnSettingsChanged;
 
         SyncSessionProperties();
+        QueueLastReadStateSave();
         _ = LoadActiveChapterAsync(scrollWebtoonToCurrent: true);
     }
 
@@ -312,6 +399,26 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     public bool IsZoomed => Math.Abs(ZoomFactor - 1.0) > 0.01;
 
     public string ZoomPercentText => $"{Math.Round(ZoomFactor * 100.0).ToString("0", CultureInfo.InvariantCulture)}%";
+
+    public bool HasMultipleChapters => Chapters.Count > 1;
+
+    public bool IsReaderSettingsTabSelected => SelectedSettingsTabIndex == 0;
+
+    public bool IsColorFilterTabSelected => SelectedSettingsTabIndex == 1;
+
+    public float[]? ColorFilterMatrix => _colorFilterMatrix;
+
+    public bool HasActiveColorFilter => !BuildColorFilterSettings().IsIdentity;
+
+    public string BrightnessReadout => FormatSignedPercent(BrightnessFilter);
+
+    public string SaturationReadout => FormatSignedPercent(SaturationFilter);
+
+    public string ContrastReadout => FormatSignedPercent(ContrastFilter);
+
+    public string SepiaReadout => $"{Math.Round(SepiaFilter).ToString("0", CultureInfo.InvariantCulture)}%";
+
+    public string HueReadout => $"{Math.Round(HueFilter).ToString("+#;-#;0", CultureInfo.InvariantCulture)}°";
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
@@ -411,6 +518,56 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         }
 
         _ = SwitchToChapterAsync(value.Id, initialPageIndex: 0);
+    }
+
+    partial void OnSelectedSettingsTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsReaderSettingsTabSelected));
+        OnPropertyChanged(nameof(IsColorFilterTabSelected));
+    }
+
+    partial void OnAutoCropWhiteMarginsChanged(bool value)
+    {
+        if (_isInitializingSettings || _closed)
+        {
+            return;
+        }
+
+        RenderInvalidated?.Invoke(this, EventArgs.Empty);
+        QueueItemSettingsSave();
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnIsGrayscaleFilterChanged(bool value) => OnColorFilterValueChanged();
+
+    partial void OnBrightnessFilterChanged(double value)
+    {
+        OnPropertyChanged(nameof(BrightnessReadout));
+        OnColorFilterValueChanged();
+    }
+
+    partial void OnSaturationFilterChanged(double value)
+    {
+        OnPropertyChanged(nameof(SaturationReadout));
+        OnColorFilterValueChanged();
+    }
+
+    partial void OnContrastFilterChanged(double value)
+    {
+        OnPropertyChanged(nameof(ContrastReadout));
+        OnColorFilterValueChanged();
+    }
+
+    partial void OnSepiaFilterChanged(double value)
+    {
+        OnPropertyChanged(nameof(SepiaReadout));
+        OnColorFilterValueChanged();
+    }
+
+    partial void OnHueFilterChanged(double value)
+    {
+        OnPropertyChanged(nameof(HueReadout));
+        OnColorFilterValueChanged();
     }
 
     /// <summary>
@@ -640,27 +797,64 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     }
 
     [RelayCommand(CanExecute = nameof(HasPreviousChapter))]
-    private Task PreviousChapterAsync()
+    private void PreviousChapter()
     {
-        if (!HasPreviousChapter)
+        if (!HasPreviousChapter || _closed)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         Chapter target = Chapters[_session.ChapterIndex - 1];
-        return SwitchToChapterAsync(target.Id, initialPageIndex: 0);
+        _ = SwitchToChapterGuardedAsync(target.Id, initialPageIndex: 0);
     }
 
     [RelayCommand(CanExecute = nameof(HasNextChapter))]
-    private Task NextChapterAsync()
+    private void NextChapter()
     {
-        if (!HasNextChapter)
+        if (!HasNextChapter || _closed)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         Chapter target = Chapters[_session.ChapterIndex + 1];
-        return SwitchToChapterAsync(target.Id, initialPageIndex: 0);
+        _ = SwitchToChapterGuardedAsync(target.Id, initialPageIndex: 0);
+    }
+
+    [RelayCommand]
+    private void SelectReaderSettingsTab() => SelectedSettingsTabIndex = 0;
+
+    [RelayCommand]
+    private void SelectColorFilterTab() => SelectedSettingsTabIndex = 1;
+
+    [RelayCommand]
+    private void ResetColorFilters()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _isInitializingSettings = true;
+        try
+        {
+            IsGrayscaleFilter = false;
+            BrightnessFilter = 0.0;
+            SaturationFilter = 0.0;
+            ContrastFilter = 0.0;
+            SepiaFilter = 0.0;
+            HueFilter = 0.0;
+        }
+        finally
+        {
+            _isInitializingSettings = false;
+        }
+
+        OnPropertyChanged(nameof(BrightnessReadout));
+        OnPropertyChanged(nameof(SaturationReadout));
+        OnPropertyChanged(nameof(ContrastReadout));
+        OnPropertyChanged(nameof(SepiaReadout));
+        OnPropertyChanged(nameof(HueReadout));
+        OnColorFilterValueChanged();
     }
 
     [RelayCommand]
@@ -713,6 +907,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             WebtoonScrollToPageRequested?.Invoke(this, _session.PageIndex);
         }
 
+        QueueItemSettingsSave();
         HudActivityDetected?.Invoke(this, EventArgs.Empty);
     }
 
@@ -728,6 +923,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         ReadingDirection = _session.ReadingDirection;
         SyncSessionProperties();
         RenderInvalidated?.Invoke(this, EventArgs.Empty);
+        QueueItemSettingsSave();
         HudActivityDetected?.Invoke(this, EventArgs.Empty);
     }
 
@@ -743,6 +939,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         OffsetFirstPage = _session.OffsetFirstPage;
         SyncSessionProperties();
         _ = LoadVisiblePagesAsync();
+        QueueItemSettingsSave();
         HudActivityDetected?.Invoke(this, EventArgs.Empty);
     }
 
@@ -757,6 +954,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _session.SetFitMode(fitMode);
         FitMode = _session.FitMode;
         NavigationResetRequested?.Invoke(this, EventArgs.Empty);
+        QueueItemSettingsSave();
         HudActivityDetected?.Invoke(this, EventArgs.Empty);
     }
 
@@ -808,9 +1006,29 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
         CancelActiveLoad();
         await FlushPendingProgressAsync().ConfigureAwait(false);
+        await FlushPendingItemSettingsAsync().ConfigureAwait(false);
+        await FlushPendingLastReadStateAsync().ConfigureAwait(false);
 
         ReleaseActiveLeases();
         await _cacheCoordinator.DisposeAsync().ConfigureAwait(false);
+        await DisposeChapterProvidersAsync().ConfigureAwait(false);
+    }
+
+    private async Task SwitchToChapterGuardedAsync(Guid chapterId, int initialPageIndex)
+    {
+        if (Interlocked.Exchange(ref _isSwitchingChapter, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await SwitchToChapterAsync(chapterId, initialPageIndex).ConfigureAwait(true);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isSwitchingChapter, 0);
+        }
     }
 
     private async Task SwitchToChapterAsync(Guid chapterId, int initialPageIndex)
@@ -833,11 +1051,13 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         {
             case NavigationOutcome.ChangedChapter:
                 _ = FlushPendingProgressAsync();
+                QueueLastReadStateSave();
                 NavigationResetRequested?.Invoke(this, EventArgs.Empty);
                 _ = LoadActiveChapterAsync(scrollWebtoonToCurrent: true);
                 break;
 
             case NavigationOutcome.Moved:
+                QueueLastReadStateSave();
                 NavigationResetRequested?.Invoke(this, EventArgs.Empty);
                 _ = LoadVisiblePagesAsync();
                 if (scrollWebtoon && ReadingMode == ReadingMode.Webtoon)
@@ -1126,19 +1346,39 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             }
 
             PageEntry entry = context.Pages[key.PageIndex];
-            await using Stream stream = await context.Provider.OpenPageStreamAsync(entry, cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
+            SKBitmap bitmap;
+            if (context.Provider is IDirectSkiaPageProvider directProvider)
+            {
+                bitmap = await directProvider
+                    .RenderPageBitmapAsync(entry, MaxDecodedPageWidth, MaxDecodedPageHeight, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await using Stream stream = await context.Provider.OpenPageStreamAsync(entry, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                bitmap = _pageDecoder.DecodeScaledBitmap(stream, MaxDecodedPageWidth, MaxDecodedPageHeight);
+            }
 
-            SKImage image = _pageDecoder.DecodeImage(stream, MaxDecodedPageWidth, MaxDecodedPageHeight);
+            SKImage? image = null;
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var decoded = new DecodedPage(image);
+                SKRect cropRect = WhiteMarginCropDetector.DetectContentRect(bitmap);
+                bitmap.SetImmutable();
+                image = SKImage.FromBitmap(bitmap)
+                    ?? throw new InvalidOperationException("Failed to create SKImage from decoded page bitmap.");
+                bitmap.Dispose();
+                bitmap = null!;
+
+                var decoded = new DecodedPage(image, cropRect);
+                image = null;
                 return new LoadedPage<DecodedPage>(decoded, decoded.EstimatedSizeBytes);
             }
             catch
             {
-                image.Dispose();
+                image?.Dispose();
+                bitmap?.Dispose();
                 throw;
             }
         }, cancellationToken);
@@ -1292,6 +1532,228 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         }
 
         _activeLeases.Clear();
+    }
+
+    private void OnColorFilterValueChanged()
+    {
+        if (_isInitializingSettings || _closed)
+        {
+            return;
+        }
+
+        _colorFilterMatrix = ColorFilterMatrixBuilder.BuildMatrix(BuildColorFilterSettings());
+        OnPropertyChanged(nameof(HasActiveColorFilter));
+        RenderInvalidated?.Invoke(this, EventArgs.Empty);
+        QueueItemSettingsSave();
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
+    }
+
+    private ReaderColorFilterSettings BuildColorFilterSettings() => new(
+        IsGrayscale: IsGrayscaleFilter,
+        Brightness: BrightnessFilter,
+        Saturation: SaturationFilter,
+        Contrast: ContrastFilter,
+        Sepia: SepiaFilter,
+        Hue: HueFilter);
+
+    private void QueueItemSettingsSave()
+    {
+        if (_closed || _isInitializingSettings || _saveItemSettingsAsync is null ||
+            _persistenceSourceKind is null || string.IsNullOrWhiteSpace(_persistenceItemKey))
+        {
+            return;
+        }
+
+        _pendingItemSettings = new ReaderItemSettings(
+            SourceKind: _persistenceSourceKind.Value,
+            ItemKey: _persistenceItemKey,
+            ReadingMode: _session.ReadingMode,
+            ReadingDirection: _session.ReadingDirection,
+            FitMode: FromLayoutFitMode(_session.FitMode),
+            OffsetFirstPage: _session.OffsetFirstPage,
+            AutoCropWhiteMargins: AutoCropWhiteMargins,
+            ColorFilter: BuildColorFilterSettings(),
+            UpdatedAtUtc: DateTimeOffset.UtcNow);
+
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _itemSettingsDebounceCts, new CancellationTokenSource());
+        previous?.Cancel();
+        previous?.Dispose();
+
+        CancellationToken ct = _itemSettingsDebounceCts?.Token ?? CancellationToken.None;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(ItemSettingsDebounceMs, ct).ConfigureAwait(false);
+                if (ct.IsCancellationRequested || _closed)
+                {
+                    return;
+                }
+
+                await FlushPendingItemSettingsAsync().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, CancellationToken.None);
+    }
+
+    private async Task FlushPendingItemSettingsAsync()
+    {
+        CancellationTokenSource? cts = Interlocked.Exchange(ref _itemSettingsDebounceCts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+
+        if (_saveItemSettingsAsync is null)
+        {
+            Interlocked.Exchange(ref _pendingItemSettings, null);
+            return;
+        }
+
+        ReaderItemSettings? toSave = Interlocked.Exchange(ref _pendingItemSettings, null);
+        if (toSave is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _saveItemSettingsAsync(toSave, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Avoid crashing UI on transient shutdown/DB race.
+        }
+    }
+
+    private void QueueLastReadStateSave()
+    {
+        if (_closed || _saveLastReadStateAsync is null ||
+            _lastReadSourceType is null || string.IsNullOrWhiteSpace(_lastReadItemKey))
+        {
+            return;
+        }
+
+        string? chapterKey = _lastReadSourceType == LastReadSourceType.Library
+            ? _session.CurrentChapter.Id.ToString("D")
+            : null;
+
+        _pendingLastReadState = new LastReadState(
+            SourceType: _lastReadSourceType.Value,
+            ItemKey: _lastReadItemKey,
+            ChapterKey: chapterKey,
+            PageIndex: Math.Max(0, _session.PageIndex),
+            UpdatedAtUtc: DateTimeOffset.UtcNow);
+
+        CancellationTokenSource? previous = Interlocked.Exchange(ref _lastReadDebounceCts, new CancellationTokenSource());
+        previous?.Cancel();
+        previous?.Dispose();
+
+        CancellationToken ct = _lastReadDebounceCts?.Token ?? CancellationToken.None;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(ProgressDebounceMs, ct).ConfigureAwait(false);
+                if (ct.IsCancellationRequested || _closed)
+                {
+                    return;
+                }
+
+                await FlushPendingLastReadStateAsync().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, CancellationToken.None);
+    }
+
+    private async Task FlushPendingLastReadStateAsync()
+    {
+        CancellationTokenSource? cts = Interlocked.Exchange(ref _lastReadDebounceCts, null);
+        cts?.Cancel();
+        cts?.Dispose();
+
+        if (_saveLastReadStateAsync is null)
+        {
+            Interlocked.Exchange(ref _pendingLastReadState, null);
+            return;
+        }
+
+        LastReadState? toSave = Interlocked.Exchange(ref _pendingLastReadState, null);
+        if (toSave is null && _lastReadSourceType is not null && !string.IsNullOrWhiteSpace(_lastReadItemKey))
+        {
+            toSave = new LastReadState(
+                SourceType: _lastReadSourceType.Value,
+                ItemKey: _lastReadItemKey,
+                ChapterKey: _lastReadSourceType == LastReadSourceType.Library ? _session.CurrentChapter.Id.ToString("D") : null,
+                PageIndex: Math.Max(0, _session.PageIndex),
+                UpdatedAtUtc: DateTimeOffset.UtcNow);
+        }
+
+        if (toSave is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _saveLastReadStateAsync(toSave, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Avoid crashing UI on transient shutdown/DB race.
+        }
+    }
+
+    private async Task DisposeChapterProvidersAsync()
+    {
+        foreach (Lazy<Task<ChapterPageContext>> lazy in _chapterContexts.Values)
+        {
+            if (!lazy.IsValueCreated)
+            {
+                continue;
+            }
+
+            try
+            {
+                ChapterPageContext ctx = await lazy.Value.ConfigureAwait(false);
+                if (ctx.Provider is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
+            }
+            catch
+            {
+                // Ignore failed chapter contexts during teardown.
+            }
+        }
+
+        _chapterContexts.Clear();
+    }
+
+    private static FitMode ToLayoutFitMode(ReaderFitPreference pref) => pref switch
+    {
+        ReaderFitPreference.FitWidth => FitMode.FitWidth,
+        ReaderFitPreference.FitPage => FitMode.FitPage,
+        ReaderFitPreference.Original => FitMode.Original,
+        _ => FitMode.FitHeight
+    };
+
+    private static ReaderFitPreference FromLayoutFitMode(FitMode mode) => mode switch
+    {
+        FitMode.FitWidth => ReaderFitPreference.FitWidth,
+        FitMode.FitPage => ReaderFitPreference.FitPage,
+        FitMode.Original => ReaderFitPreference.Original,
+        _ => ReaderFitPreference.FitHeight
+    };
+
+    private static string FormatSignedPercent(double value)
+    {
+        int rounded = (int)Math.Round(value);
+        return rounded > 0
+            ? $"+{rounded.ToString(CultureInfo.InvariantCulture)}%"
+            : $"{rounded.ToString(CultureInfo.InvariantCulture)}%";
     }
 
     private sealed record ChapterPageContext(IPageProvider Provider, IReadOnlyList<PageEntry> Pages);

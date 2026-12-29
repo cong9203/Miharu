@@ -26,10 +26,13 @@ public sealed class AppServices : IDisposable
         DatabaseInitializer = new SqliteDatabaseInitializer(ConnectionFactory);
         DatabaseBackupService = new SqliteDatabaseBackupService(ConnectionFactory, DatabaseInitializer);
         LibraryRepository = new SqliteLibraryRepository(ConnectionFactory);
+        ReaderSettingsRepository = new SqliteReaderSettingsRepository(ConnectionFactory);
+
+        SettingsService = new AppSettingsService(DatabasePathProvider);
 
         ArchiveReader = new LocalArchiveReader();
         MetadataParser = new ComicInfoXmlParser();
-        MangaSource = new LocalMangaSource(ArchiveReader);
+        MangaSource = new LocalMangaSource(ArchiveReader, () => SettingsService.Current.ReaderRamCacheLimitMb);
         LibraryScanner = new LocalLibraryScanner(LibraryRepository, ArchiveReader, MetadataParser);
 
         PageDecoder = new SkiaPageDecoder();
@@ -37,7 +40,6 @@ public sealed class AppServices : IDisposable
         CoverCacheService = new SkiaCoverPipeline(CachePathProvider, MangaSource, PageDecoder, DominantColorExtractor);
         CoverSyncService = new CoverSyncService(LibraryRepository, CoverCacheService);
 
-        SettingsService = new AppSettingsService(DatabasePathProvider);
         ThemeService = new ThemeService();
         AppSettings initialSettings = SettingsService.Current;
         ThemeService.ApplyAppearance(
@@ -88,6 +90,7 @@ public sealed class AppServices : IDisposable
             PageDecoder,
             UpdateService,
             SettingsViewModel,
+            ReaderSettingsRepository,
             PixivStorageRepository,
             PixivAuthService,
             PixivApiClient,
@@ -102,6 +105,7 @@ public sealed class AppServices : IDisposable
     public SqliteDatabaseInitializer DatabaseInitializer { get; }
     public SqliteDatabaseBackupService DatabaseBackupService { get; }
     public ILibraryRepository LibraryRepository { get; }
+    public IReaderSettingsRepository ReaderSettingsRepository { get; }
 
     public LocalArchiveReader ArchiveReader { get; }
     public IMetadataParser MetadataParser { get; }

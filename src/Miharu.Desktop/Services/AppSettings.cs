@@ -14,7 +14,7 @@ namespace Miharu.Desktop.Services;
 /// </summary>
 public sealed record AppSettings
 {
-    public static readonly int[] SupportedRamCacheLimitsMb = [128, 256, 512];
+    public static readonly int[] SupportedRamCacheLimitsMb = [128, 256, 512, 1024];
 
     // General / Appearance
     public ThemePreference ThemeMode { get; init; } = ThemePreference.System;
@@ -22,6 +22,11 @@ public sealed record AppSettings
     public bool IsAdaptiveCoverTintEnabled { get; init; } = true;
     public bool IsGlassTransparencyEnabled { get; init; } = true;
     public bool IsAmbientTintEnabled { get; init; } = true;
+
+    // General / App Behavior
+    public bool StartMaximized { get; init; }
+    public bool StartDirectlyInLastReading { get; init; }
+    public bool StartInLastReadingLibraryOnly { get; init; }
 
     // Library
     public bool AutoScanOnStartup { get; init; } = true;
@@ -36,6 +41,8 @@ public sealed record AppSettings
     public ReaderBackgroundTone DefaultReaderBackground { get; init; } = ReaderBackgroundTone.Dark;
     public ChapterTransitionMode DefaultChapterTransition { get; init; } = ChapterTransitionMode.Interstitial;
     public bool IsHudAutoHideEnabled { get; init; } = true;
+    public bool DefaultAutoCropWhiteMargins { get; init; }
+    public bool StartReadingInFullscreen { get; init; }
 
     // Storage & Cache
     public int ReaderRamCacheLimitMb { get; init; } = 256;

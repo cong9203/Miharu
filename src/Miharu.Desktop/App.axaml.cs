@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -31,6 +32,11 @@ public partial class App : Application
             {
                 DataContext = Services.MainWindowViewModel
             };
+
+            if (Services.SettingsService.Current.StartMaximized)
+            {
+                mainWindow.WindowState = WindowState.Maximized;
+            }
 
             mainWindow.Opened += (_, _) =>
                 Dispatcher.UIThread.Post(

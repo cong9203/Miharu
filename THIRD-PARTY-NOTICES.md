@@ -13,6 +13,8 @@ The components listed in Miharu's in-app **Settings → About → Acknowledgment
 | Microsoft.Data.Sqlite (`Microsoft.Data.Sqlite`, `Microsoft.Data.Sqlite.Core`) | `11.0.1` | MIT | https://github.com/dotnet/dotnet |
 | CommunityToolkit.Mvvm (`CommunityToolkit.Mvvm`) | `8.4.2` | MIT | https://github.com/CommunityToolkit/dotnet |
 | Velopack (`Velopack`) | `1.2.161` | MIT | https://github.com/velopack/velopack |
+| SharpCompress (`SharpCompress`) | `0.50.12` | MIT | https://github.com/adamhathcock/sharpcompress |
+| PDFium (`bblanchon.PDFium.Win32` / `pdfium-binaries`) | `162.0.8244` | Apache-2.0 / BSD-3-Clause | https://github.com/bblanchon/pdfium-binaries |
 | Phosphor Icons (`@phosphor-icons/core`) | `2.1.1` | MIT | https://github.com/phosphor-icons/core |
 | Inter Font (bundled via `Avalonia.Fonts.Inter`) | `12.2.2` | SIL OFL 1.1 | https://github.com/rsms/inter |
 | ANGLE (`Avalonia.Angle.Windows.Natives`) | `2.1.27548.20260419` | BSD-3-Clause | https://github.com/AvaloniaUI/angle |
@@ -100,6 +102,26 @@ THE SOFTWARE IS PROVIDED *AS IS*, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - **Repository:** https://github.com/velopack/velopack
 - **Copyright:** Copyright © Velopack Ltd. All rights reserved.
 - **License:** MIT (`https://licenses.nuget.org/MIT`)
+
+---
+
+### SharpCompress
+
+- **Version:** `0.50.12`
+- **Repository:** https://github.com/adamhathcock/sharpcompress
+- **Copyright:** Copyright © 2014–2026 Adam Hathcock and contributors
+- **License:** MIT (`https://licenses.nuget.org/MIT`)
+
+---
+
+### PDFium (`bblanchon.PDFium.Win32` / `pdfium-binaries`)
+
+- **Version:** `162.0.8244`
+- **Binary Packaging Repository:** https://github.com/bblanchon/pdfium-binaries (Apache-2.0)
+- **Upstream Project:** https://pdfium.googlesource.com/pdfium/ (BSD-3-Clause / Apache-2.0)
+- **License:** Apache-2.0 (`https://www.apache.org/licenses/LICENSE-2.0`) and PDFium BSD-3-Clause
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this component except in compliance with the License. Upstream PDFium source code is copyright The PDFium Authors and licensed under the BSD-3-Clause License.
 
 ---
 

@@ -10,9 +10,11 @@
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
 
-    <!-- Imaging & Data -->
+    <!-- Imaging, Archives & Data -->
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageVersion Include="SharpCompress" Version="0.50.12" />
+    <PackageVersion Include="bblanchon.PDFium.Win32" Version="162.0.8244" />
 
     <!-- Testing (xUnit v3 + Microsoft.Testing.Platform) -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />

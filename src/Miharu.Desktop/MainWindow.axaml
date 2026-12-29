@@ -322,13 +322,14 @@
                 <!-- Collapsible Pixiv Group (120Hz Expand/Collapse + Smooth Caret Rotation) -->
                 <StackPanel IsVisible="{Binding !IsSidebarCollapsed}" Spacing="4">
                   <Button Theme="{StaticResource NavItemButtonTheme}"
+                          Classes.active="{Binding IsPixivParentHighlighted}"
                           Command="{Binding TogglePixivGroupOrNavigateCommand}"
                           HorizontalContentAlignment="Stretch"
                           ToolTip.Tip="Pixiv Online">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
                       <controls:MiharuIcon Grid.Column="0"
                                            Kind="Palette"
-                                           IsFilled="{Binding IsPixivGroupActive}"
+                                           IsFilled="{Binding IsPixivParentHighlighted}"
                                            IconSize="{StaticResource Icon.Size.Md}"
                                            VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1"
@@ -573,49 +574,37 @@
                   </Button>
                 </Grid>
 
-                <!-- Pixiv Online Pill Search & Scope Selector -->
+                <!-- Pixiv Online Pill Search (Defaults to Tags + Direct Pixiv URL Paste) -->
                 <Grid IsVisible="{Binding IsShowingPixivTopControls}"
-                      ColumnDefinitions="*,Auto"
-                      ColumnSpacing="{StaticResource Space.2}"
-                      MaxWidth="420"
+                      MaxWidth="320"
+                      MinWidth="140"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Center">
-                  <Grid Grid.Column="0" MinWidth="130" MaxWidth="312" VerticalAlignment="Center">
-                    <TextBox Classes="pill toolbar-pill search-pill"
-                             Classes.has-clear="{Binding HasPixivSearchQuery}"
-                             Text="{Binding PixivSearchQuery, Mode=TwoWay}"
-                             PlaceholderText="Search tags, artist, title, or paste Pixiv URL..."
-                             MinWidth="130"
-                             Width="296"
-                             MaxWidth="312"
-                             MinHeight="36"
-                             KeyDown="OnPixivSearchKeyDown" />
-                    <controls:MiharuIcon Kind="MagnifyingGlass"
-                                         IconSize="{StaticResource Icon.Size.Sm}"
-                                         Foreground="{DynamicResource Brush.Text.Muted}"
-                                         HorizontalAlignment="Left"
-                                         VerticalAlignment="Center"
-                                         Margin="14,0,0,0"
-                                         IsHitTestVisible="False" />
-                    <Button Theme="{StaticResource SearchClearButtonTheme}"
-                            Command="{Binding ClearPixivSearchCommand}"
-                            IsVisible="{Binding HasPixivSearchQuery}"
-                            ToolTip.Tip="Clear"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            Margin="0,0,8,0">
-                      <controls:MiharuIcon Kind="X" IconSize="11" />
-                    </Button>
-                  </Grid>
-
-                  <ComboBox Grid.Column="1"
-                            Classes="pill toolbar-pill"
-                            ItemsSource="{Binding PixivSearchScopeOptions}"
-                            SelectedItem="{Binding SelectedPixivSearchScope, Mode=TwoWay}"
-                            MinWidth="96"
-                            MinHeight="36"
-                            Padding="14,0"
-                            VerticalAlignment="Center" />
+                  <TextBox Classes="pill toolbar-pill search-pill"
+                           Classes.has-clear="{Binding HasPixivSearchQuery}"
+                           Text="{Binding PixivSearchQuery, Mode=TwoWay}"
+                           PlaceholderText="Search Pixiv tags or paste URL..."
+                           MinWidth="140"
+                           Width="300"
+                           MaxWidth="320"
+                           MinHeight="36"
+                           KeyDown="OnPixivSearchKeyDown" />
+                  <controls:MiharuIcon Kind="MagnifyingGlass"
+                                       IconSize="{StaticResource Icon.Size.Sm}"
+                                       Foreground="{DynamicResource Brush.Text.Muted}"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       Margin="14,0,0,0"
+                                       IsHitTestVisible="False" />
+                  <Button Theme="{StaticResource SearchClearButtonTheme}"
+                          Command="{Binding ClearPixivSearchCommand}"
+                          IsVisible="{Binding HasPixivSearchQuery}"
+                          ToolTip.Tip="Clear"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          Margin="0,0,8,0">
+                    <controls:MiharuIcon Kind="X" IconSize="11" />
+                  </Button>
                 </Grid>
               </Panel>
 
@@ -624,13 +613,13 @@
                           Orientation="Horizontal"
                           Spacing="6"
                           VerticalAlignment="Center">
-                <!-- Right-Aligned Browse Toolbar Controls (Library / Custom Shelves / Favorites / Pixiv) -->
-                <StackPanel IsVisible="{Binding IsShowingBrowseToolbarRightControls}"
+                <!-- Right-Aligned Browse Toolbar Controls (View across all Pixiv tabs; Filter & Sort scoped to Library/Favorites/Pixiv Saved) -->
+                <StackPanel IsVisible="{Binding IsShowingBrowseToolbarDivider}"
                             Orientation="Horizontal"
                             Spacing="6"
                             VerticalAlignment="Center">
                   <!-- 1. Filter Pill Icon Button + Dynamic Filter Popup -->
-                  <Panel>
+                  <Panel IsVisible="{Binding IsShowingBrowseFilterAndSort}">
                     <Button x:Name="PART_FilterButton"
                             Theme="{StaticResource ToolbarPillButtonTheme}"
                             Classes.active="{Binding HasActiveToolbarFilters}"
@@ -735,7 +724,7 @@
                   </Panel>
 
                   <!-- 2. View Mode Pill Dropdown (Large / Small / List) -->
-                  <Panel>
+                  <Panel IsVisible="{Binding IsShowingBrowseViewSwitcher}">
                     <Button x:Name="PART_ViewButton"
                             Theme="{StaticResource ToolbarPillButtonTheme}"
                             Classes.open="{Binding IsViewPopupOpen}"
@@ -845,7 +834,7 @@
                   </Panel>
 
                   <!-- 3. Sort Pill Dropdown (Stable 164px Width + Exact-Width 2-Section Popup) -->
-                  <Panel>
+                  <Panel IsVisible="{Binding IsShowingBrowseFilterAndSort}">
                     <Button x:Name="PART_SortButton"
                             Theme="{StaticResource ToolbarPillButtonTheme}"
                             Classes.open="{Binding IsSortPopupOpen}"
@@ -1017,8 +1006,8 @@
                   </Panel>
                 </StackPanel>
 
-                <!-- 4. Thin 1px Vertical Divider separating Sort from Window Caption Buttons -->
-                <Border IsVisible="{Binding IsShowingBrowseToolbarRightControls}"
+                <!-- 4. Thin 1px Vertical Divider separating Browse Controls from Window Caption Buttons -->
+                <Border IsVisible="{Binding IsShowingBrowseToolbarDivider}"
                         Width="1"
                         Height="20"
                         Margin="4,0"

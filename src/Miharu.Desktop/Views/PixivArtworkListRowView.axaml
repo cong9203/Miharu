@@ -41,7 +41,7 @@
               VerticalAlignment="Center"
               HorizontalContentAlignment="Stretch"
               VerticalContentAlignment="Center">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
           <!-- Compact 2:3 Cover Thumbnail -->
           <Border Grid.Column="0"
                   Width="48"
@@ -73,54 +73,15 @@
             </Panel>
           </Border>
 
-          <!-- Title, Badges & Artist -->
+          <!-- Title & Artist -->
           <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBlock Grid.Column="0"
-                         Text="{Binding Title}"
-                         ToolTip.Tip="{Binding Title}"
-                         FontSize="{StaticResource Font.Size.CardTitle}"
-                         FontWeight="{StaticResource Font.Weight.SemiBold}"
-                         Foreground="{DynamicResource Brush.Text.Primary}"
-                         MaxLines="1"
-                         TextTrimming="CharacterEllipsis"
-                         VerticalAlignment="Center" />
-
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Border IsVisible="{Binding HasRank}"
-                        Background="{DynamicResource Brush.Chip.Background}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                        BorderThickness="{StaticResource Border.Thin}"
-                        CornerRadius="{StaticResource Radius.Capsule}"
-                        Padding="8,2">
-                  <TextBlock Text="{Binding RankText}"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.Bold}"
-                             FontFeatures="+tnum"
-                             Foreground="{DynamicResource Brush.Accent.Primary}" />
-                </Border>
-                <Border IsVisible="{Binding IsR18}"
-                        Background="{DynamicResource Brush.Status.Danger}"
-                        CornerRadius="{StaticResource Radius.Capsule}"
-                        Padding="8,2">
-                  <TextBlock Text="R-18"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.Bold}"
-                             Foreground="{DynamicResource Brush.Card.BadgeText}" />
-                </Border>
-                <Border Background="{DynamicResource Brush.Chip.Background}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                        BorderThickness="{StaticResource Border.Thin}"
-                        CornerRadius="{StaticResource Radius.Capsule}"
-                        Padding="8,2">
-                  <TextBlock Text="{Binding PageCountBadgeText}"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.SemiBold}"
-                             FontFeatures="+tnum"
-                             Foreground="{DynamicResource Brush.Text.Secondary}" />
-                </Border>
-              </StackPanel>
-            </Grid>
+            <TextBlock Text="{Binding Title}"
+                       ToolTip.Tip="{Binding Title}"
+                       FontSize="{StaticResource Font.Size.CardTitle}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       MaxLines="1"
+                       TextTrimming="CharacterEllipsis" />
 
             <TextBlock Text="{Binding ArtistName}"
                        FontSize="{StaticResource Font.Size.Caption}"
@@ -135,6 +96,45 @@
                          MaxWidth="240"
                          HorizontalAlignment="Left"
                          Margin="0,2,0,0" />
+          </StackPanel>
+
+          <!-- Rank, R-18 & Page Count Pills (Vertically Centered Inline with Right Actions) -->
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      Spacing="6"
+                      VerticalAlignment="Center">
+            <Border IsVisible="{Binding HasRank}"
+                    Background="{DynamicResource Brush.Chip.Background}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Text="{Binding RankText}"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.Bold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Accent.Primary}" />
+            </Border>
+            <Border IsVisible="{Binding IsR18}"
+                    Background="{DynamicResource Brush.Status.Danger}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Text="R-18"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.Bold}"
+                         Foreground="{DynamicResource Brush.Card.BadgeText}" />
+            </Border>
+            <Border Background="{DynamicResource Brush.Chip.Background}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Text="{Binding PageCountBadgeText}"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+            </Border>
           </StackPanel>
         </Grid>
       </Button>
@@ -168,15 +168,15 @@
           </StackPanel>
         </Button>
 
-        <!-- Safeguard #2: Transparent wrapper guarantees "Coming in v0.3.5" tooltip on disabled button -->
+        <!-- Transparent wrapper guarantees "Coming in v0.4.0" tooltip on disabled button -->
         <Border Background="Transparent"
-                ToolTip.Tip="Coming in v0.3.5">
+                ToolTip.Tip="Coming in v0.4.0">
           <Button Theme="{StaticResource CardActionButtonTheme}"
                   IsEnabled="False"
                   MinWidth="96"
                   Padding="10,0"
                   ToolTip.ShowOnDisabled="True"
-                  ToolTip.Tip="Coming in v0.3.5">
+                  ToolTip.Tip="Coming in v0.4.0">
             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
               <controls:MiharuIcon Kind="DownloadSimple" IconSize="13" VerticalAlignment="Center" />
               <TextBlock Text="Download" VerticalAlignment="Center" />

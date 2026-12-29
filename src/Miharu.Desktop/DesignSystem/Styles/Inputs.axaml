@@ -129,96 +129,72 @@
   </ControlTheme>
 
   <ControlTheme x:Key="SliderThumbTheme" TargetType="Thumb">
-    <Setter Property="Width" Value="16" />
-    <Setter Property="Height" Value="16" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.Primary}" />
-    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Toggle.Thumb}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+    <Setter Property="BorderThickness" Value="1.25" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="RenderTransform" Value="scale(1)" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}"
+        <Border x:Name="PART_ThumbBorder"
+                Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{StaticResource Radius.Capsule}"
-                BoxShadow="{DynamicResource Shadow.Card}" />
+                BoxShadow="{DynamicResource Shadow.ToggleThumb}">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
+        </Border>
       </ControlTemplate>
     </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+
+    <Style Selector="^:pointerover">
+      <Setter Property="RenderTransform" Value="scale(1.12)" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="BorderThickness" Value="1.75" />
+    </Style>
+    <Style Selector="^:pointerover /template/ Border#PART_ThumbBorder">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="RenderTransform" Value="scale(1.12)" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="^:pressed /template/ Border#PART_ThumbBorder">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
+    </Style>
   </ControlTheme>
 
-  <!-- Slider -->
+  <!-- Slider (Shared across Reader Scrubber & Color Filter Sliders) -->
   <ControlTheme x:Key="{x:Type Slider}" TargetType="Slider">
     <Setter Property="MinHeight" Value="24" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
     <Setter Property="Background" Value="{DynamicResource Brush.Track.Inactive}" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Track x:Name="PART_Track"
-               Minimum="{TemplateBinding Minimum}"
-               Maximum="{TemplateBinding Maximum}"
-               Value="{TemplateBinding Value, Mode=TwoWay}"
-               Orientation="{TemplateBinding Orientation}"
-               IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
-          <Track.DecreaseButton>
-            <RepeatButton x:Name="PART_DecreaseButton"
-                          Theme="{StaticResource SliderTrackButtonTheme}"
-                          Background="{TemplateBinding Foreground}"
-                          Height="4"
-                          CornerRadius="{StaticResource Radius.Capsule}" />
-          </Track.DecreaseButton>
-          <Track.IncreaseButton>
-            <RepeatButton x:Name="PART_IncreaseButton"
-                          Theme="{StaticResource SliderTrackButtonTheme}"
-                          Background="{TemplateBinding Background}"
-                          Height="4"
-                          CornerRadius="{StaticResource Radius.Capsule}" />
-          </Track.IncreaseButton>
-          <Thumb x:Name="thumb" Theme="{StaticResource SliderThumbTheme}" />
-        </Track>
-      </ControlTemplate>
-    </Setter>
-  </ControlTheme>
-
-  <!-- Oval Pill Thumb for Custom Linear Slider with Tick Marks -->
-  <ControlTheme x:Key="TickSliderThumbTheme" TargetType="Thumb">
-    <Setter Property="Width" Value="30" />
-    <Setter Property="Height" Value="22" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Toggle.Thumb}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                CornerRadius="11"
-                BoxShadow="{DynamicResource Shadow.ToggleThumb}" />
-      </ControlTemplate>
-    </Setter>
-  </ControlTheme>
-
-  <!-- Custom Linear Slider with Tick Marks (Oval Thumb + Accent Active Track + Subtle Tick Dots) -->
-  <ControlTheme x:Key="TickSliderTheme" TargetType="Slider">
-    <Setter Property="MinHeight" Value="34" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Track.Inactive}" />
-    <Setter Property="IsSnapToTickEnabled" Value="True" />
-    <Setter Property="TickFrequency" Value="1" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Grid RowDefinitions="24,10" ClipToBounds="False">
-          <!-- Full capsule background track so left/right edges stay cleanly rounded under the oval thumb -->
-          <Border Grid.Row="0"
-                  Height="6"
+        <Grid ClipToBounds="False">
+          <Border Height="4"
                   VerticalAlignment="Center"
-                  CornerRadius="3"
+                  CornerRadius="2"
                   Background="{TemplateBinding Background}"
                   IsHitTestVisible="False" />
-
           <Track x:Name="PART_Track"
-                 Grid.Row="0"
+                 ClipToBounds="False"
                  Minimum="{TemplateBinding Minimum}"
                  Maximum="{TemplateBinding Maximum}"
                  Value="{TemplateBinding Value, Mode=TwoWay}"
@@ -228,15 +204,115 @@
               <RepeatButton x:Name="PART_DecreaseButton"
                             Theme="{StaticResource SliderTrackButtonTheme}"
                             Background="{TemplateBinding Foreground}"
-                            Height="6"
-                            CornerRadius="3" />
+                            Height="4"
+                            CornerRadius="{StaticResource Radius.Capsule}" />
             </Track.DecreaseButton>
             <Track.IncreaseButton>
               <RepeatButton x:Name="PART_IncreaseButton"
                             Theme="{StaticResource SliderTrackButtonTheme}"
                             Background="Transparent"
-                            Height="6"
-                            CornerRadius="3" />
+                            Height="4"
+                            CornerRadius="{StaticResource Radius.Capsule}" />
+            </Track.IncreaseButton>
+            <Thumb x:Name="thumb" Theme="{StaticResource SliderThumbTheme}" />
+          </Track>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- Refined Oval Pill Thumb for Custom Linear Slider with Tick Marks -->
+  <ControlTheme x:Key="TickSliderThumbTheme" TargetType="Thumb">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Toggle.Thumb}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderThickness" Value="1.25" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+    <Setter Property="RenderTransform" Value="scale(1)" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="PART_ThumbBorder"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="8"
+                BoxShadow="{DynamicResource Shadow.ToggleThumb}">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+
+    <Style Selector="^:pointerover">
+      <Setter Property="RenderTransform" Value="scale(1.12)" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+    <Style Selector="^:pointerover /template/ Border#PART_ThumbBorder">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="RenderTransform" Value="scale(1.12)" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="^:pressed /template/ Border#PART_ThumbBorder">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- Custom Linear Slider with Tick Marks (Refined Oval Thumb + Hover Feedback + Subtle Tick Dots) -->
+  <ControlTheme x:Key="TickSliderTheme" TargetType="Slider">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Track.Inactive}" />
+    <Setter Property="IsSnapToTickEnabled" Value="True" />
+    <Setter Property="TickFrequency" Value="1" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid RowDefinitions="22,10" ClipToBounds="False">
+          <!-- Full capsule background track so left/right edges stay cleanly rounded under the oval thumb -->
+          <Border Grid.Row="0"
+                  Height="5"
+                  VerticalAlignment="Center"
+                  CornerRadius="2.5"
+                  Background="{TemplateBinding Background}"
+                  IsHitTestVisible="False" />
+
+          <Track x:Name="PART_Track"
+                 Grid.Row="0"
+                 ClipToBounds="False"
+                 Minimum="{TemplateBinding Minimum}"
+                 Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}"
+                 Orientation="{TemplateBinding Orientation}"
+                 IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+            <Track.DecreaseButton>
+              <RepeatButton x:Name="PART_DecreaseButton"
+                            Theme="{StaticResource SliderTrackButtonTheme}"
+                            Background="{TemplateBinding Foreground}"
+                            Height="5"
+                            CornerRadius="2.5" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton x:Name="PART_IncreaseButton"
+                            Theme="{StaticResource SliderTrackButtonTheme}"
+                            Background="Transparent"
+                            Height="5"
+                            CornerRadius="2.5" />
             </Track.IncreaseButton>
             <Thumb x:Name="thumb" Theme="{StaticResource TickSliderThumbTheme}" />
           </Track>
@@ -245,7 +321,7 @@
                                 Minimum="{TemplateBinding Minimum}"
                                 Maximum="{TemplateBinding Maximum}"
                                 TickFrequency="{TemplateBinding TickFrequency}"
-                                ReservedSpace="30"
+                                ReservedSpace="24"
                                 DotDiameter="3"
                                 Opacity="0.55"
                                 TickFill="{DynamicResource Brush.Text.Muted}"
