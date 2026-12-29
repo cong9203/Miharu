@@ -37,4 +37,15 @@ public interface ILibraryRepository
 
     Task<IReadOnlyList<ContinueReadingItem>> GetContinueReadingAsync(int limit = 20, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SeriesProgressSummary>> GetSeriesProgressSummariesAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Shelf>> GetShelvesAsync(CancellationToken cancellationToken = default);
+    Task<Shelf> CreateShelfAsync(string name, CancellationToken cancellationToken = default);
+    Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, CancellationToken cancellationToken = default);
+    Task ReorderShelvesAsync(IReadOnlyList<Guid> orderedShelfIds, CancellationToken cancellationToken = default);
+    Task DeleteShelfAsync(Guid shelfId, CancellationToken cancellationToken = default);
+    Task AddSeriesToShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default);
+    Task RemoveSeriesFromShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Guid>> GetSeriesIdsInShelfAsync(Guid shelfId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Guid>> GetShelfIdsForSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> GetAllShelfSeriesMapAsync(CancellationToken cancellationToken = default);
 }

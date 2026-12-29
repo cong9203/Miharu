@@ -14,7 +14,9 @@ public sealed record LibrarySnapshot(
     IReadOnlyList<LibraryRoot> Roots,
     IReadOnlyList<Series> Series,
     IReadOnlyDictionary<Guid, SeriesProgressSummary> ProgressBySeries,
-    IReadOnlyList<ContinueReadingItem> ContinueReading);
+    IReadOnlyList<ContinueReadingItem> ContinueReading,
+    IReadOnlyList<Shelf> Shelves,
+    IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> SeriesIdsByShelf);
 
 /// <summary>
 /// Immutable snapshot of a single series, its chapters, and per-chapter reading progress
@@ -114,9 +116,11 @@ public sealed class LibraryOrchestrator : IDisposable
             IReadOnlyList<Series> series = await _repository.GetAllSeriesAsync(ct).ConfigureAwait(false);
             IReadOnlyList<SeriesProgressSummary> summaries = await _repository.GetSeriesProgressSummariesAsync(ct).ConfigureAwait(false);
             IReadOnlyList<ContinueReadingItem> continueReading = await _repository.GetContinueReadingAsync(limit: 24, ct).ConfigureAwait(false);
+            IReadOnlyList<Shelf> shelves = await _repository.GetShelvesAsync(ct).ConfigureAwait(false);
+            IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> seriesIdsByShelf = await _repository.GetAllShelfSeriesMapAsync(ct).ConfigureAwait(false);
 
             Dictionary<Guid, SeriesProgressSummary> progressMap = summaries.ToDictionary(static s => s.SeriesId);
-            return new LibrarySnapshot(roots, series, progressMap, continueReading);
+            return new LibrarySnapshot(roots, series, progressMap, continueReading, shelves, seriesIdsByShelf);
         }, cancellationToken);
 
     /// <summary>
@@ -234,6 +238,126 @@ public sealed class LibraryOrchestrator : IDisposable
 
             await _repository.SetSeriesFavoriteAsync(seriesId, isFavorite, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
             SeriesFavoriteChanged?.Invoke(this, new SeriesFavoriteChangedEventArgs(seriesId, isFavorite));
+        }, cancellationToken);
+
+    /// <summary>
+    /// Returns all custom shelves ordered by <see cref="Shelf.SortOrder"/> off the UI thread.
+    /// </summary>
+    public Task<IReadOnlyList<Shelf>> GetShelvesAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            return await _repository.GetShelvesAsync(linkedCts.Token).ConfigureAwait(false);
+        }, cancellationToken);
+
+    /// <summary>
+    /// Creates a new custom shelf off the UI thread (enforcing the max-4 limit) and refreshes views.
+    /// </summary>
+    public Task<Shelf> CreateShelfAsync(string name, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            Shelf created = await _repository.CreateShelfAsync(name, linkedCts.Token).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+            return created;
+        }, cancellationToken);
+
+    /// <summary>
+    /// Renames an existing custom shelf off the UI thread and refreshes views.
+    /// </summary>
+    public Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            Shelf? renamed = await _repository.RenameShelfAsync(shelfId, newName, linkedCts.Token).ConfigureAwait(false);
+            if (renamed is not null)
+            {
+                RaiseLibraryDataChanged();
+            }
+
+            return renamed;
+        }, cancellationToken);
+
+    /// <summary>
+    /// Persists a new display order for custom shelves off the UI thread and refreshes views.
+    /// </summary>
+    public Task ReorderShelvesAsync(IReadOnlyList<Guid> orderedShelfIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(orderedShelfIds);
+
+        return Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            await _repository.ReorderShelvesAsync(orderedShelfIds, linkedCts.Token).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Deletes a custom shelf and its virtual membership links only (never deleting series or disk files).
+    /// </summary>
+    public Task DeleteShelfAsync(Guid shelfId, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            await _repository.DeleteShelfAsync(shelfId, linkedCts.Token).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+
+    /// <summary>
+    /// Adds a series to a custom shelf off the UI thread and refreshes views.
+    /// </summary>
+    public Task AddSeriesToShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            await _repository.AddSeriesToShelfAsync(shelfId, seriesId, linkedCts.Token).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+
+    /// <summary>
+    /// Removes a series from a custom shelf off the UI thread and refreshes views.
+    /// </summary>
+    public Task RemoveSeriesFromShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            await _repository.RemoveSeriesFromShelfAsync(shelfId, seriesId, linkedCts.Token).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+
+    /// <summary>
+    /// Toggles membership of a series in a custom shelf off the UI thread and returns the resulting state.
+    /// </summary>
+    public Task<bool> ToggleSeriesInShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            CancellationToken ct = linkedCts.Token;
+
+            IReadOnlyList<Guid> currentShelfIds = await _repository.GetShelfIdsForSeriesAsync(seriesId, ct).ConfigureAwait(false);
+            bool isCurrentlyInShelf = currentShelfIds.Contains(shelfId);
+            if (isCurrentlyInShelf)
+            {
+                await _repository.RemoveSeriesFromShelfAsync(shelfId, seriesId, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await _repository.AddSeriesToShelfAsync(shelfId, seriesId, ct).ConfigureAwait(false);
+            }
+
+            RaiseLibraryDataChanged();
+            return !isCurrentlyInShelf;
+        }, cancellationToken);
+
+    /// <summary>
+    /// Returns the ordered list of custom shelf IDs currently containing the specified series.
+    /// </summary>
+    public Task<IReadOnlyList<Guid>> GetShelfIdsForSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            return await _repository.GetShelfIdsForSeriesAsync(seriesId, linkedCts.Token).ConfigureAwait(false);
         }, cancellationToken);
 
     /// <summary>

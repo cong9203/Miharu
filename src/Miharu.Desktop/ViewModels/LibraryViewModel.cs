@@ -25,6 +25,8 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private readonly ThemeService _themeService;
     private readonly AppSettingsService _settingsService;
     private readonly List<SeriesCardViewModel> _allCards = [];
+    private IReadOnlyList<Shelf> _shelves = [];
+    private IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> _seriesIdsByShelf = new Dictionary<Guid, IReadOnlySet<Guid>>();
     private CancellationTokenSource? _coverLoadCts;
     private Action? _metadataFilterReturnAction;
 
@@ -33,6 +35,9 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     [ObservableProperty]
     private MetadataFilter? _activeMetadataFilter;
+
+    [ObservableProperty]
+    private Shelf? _activeShelf;
 
     [ObservableProperty]
     private string? _selectedCategoryFolder;
@@ -120,21 +125,31 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     public string ActiveMetadataFilterLabel => ActiveMetadataFilter?.DisplayLabel ?? string.Empty;
 
+    public bool HasActiveShelf => ActiveShelf is not null;
+
+    public string ActiveShelfName => ActiveShelf?.Name ?? string.Empty;
+
+    public string EmptyShelfHeading => HasActiveShelf ? $"{ActiveShelfName} is empty" : "This shelf is empty";
+
     public bool HasCategoryFolders => SubFolderCategories.Count > 1;
 
-    public bool ShowEmptyLibraryState => !HasRoots && !IsScanning;
+    public bool ShowEmptyLibraryState => !HasActiveShelf && !HasRoots && !IsScanning;
 
-    public bool ShowEmptyRootsState => HasRoots && !HasAnySeries && !IsScanning;
+    public bool ShowEmptyRootsState => !HasActiveShelf && HasRoots && !HasAnySeries && !IsScanning;
 
-    public bool IsShowingFolderGrid => !HasActiveMetadataFilter && ComputeVisibilityState().IsShowingFolderGrid;
+    public bool ShowEmptyShelfState => HasActiveShelf && !IsScanning && SeriesCards.Count == 0 && !HasSearchQuery;
 
-    public bool IsShowingSeriesGrid => HasActiveMetadataFilter
-        ? HasAnySeries && SeriesCards.Count > 0
-        : ComputeVisibilityState().IsShowingSeriesGrid;
+    public bool IsShowingFolderGrid => !HasActiveMetadataFilter && !HasActiveShelf && ComputeVisibilityState().IsShowingFolderGrid;
 
-    public bool IsShowingBackToFolders => !HasActiveMetadataFilter && ComputeVisibilityState().IsShowingBackToFolders;
+    public bool IsShowingSeriesGrid => HasActiveShelf
+        ? SeriesCards.Count > 0
+        : HasActiveMetadataFilter
+            ? HasAnySeries && SeriesCards.Count > 0
+            : ComputeVisibilityState().IsShowingSeriesGrid;
 
-    public bool IsShowingDefaultHeaderTitle => !HasActiveMetadataFilter && !IsShowingBackToFolders;
+    public bool IsShowingBackToFolders => !HasActiveMetadataFilter && !HasActiveShelf && ComputeVisibilityState().IsShowingBackToFolders;
+
+    public bool IsShowingDefaultHeaderTitle => !HasActiveMetadataFilter && !HasActiveShelf && !IsShowingBackToFolders;
 
     public string ActiveCategoryTitle =>
         SelectedCategoryFolder == AllSeriesCategoryKey
@@ -151,6 +166,14 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     {
         OnPropertyChanged(nameof(HasActiveMetadataFilter));
         OnPropertyChanged(nameof(ActiveMetadataFilterLabel));
+        ApplyFilterAndSort();
+    }
+
+    partial void OnActiveShelfChanged(Shelf? value)
+    {
+        OnPropertyChanged(nameof(HasActiveShelf));
+        OnPropertyChanged(nameof(ActiveShelfName));
+        OnPropertyChanged(nameof(EmptyShelfHeading));
         ApplyFilterAndSort();
     }
 
@@ -240,6 +263,15 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
         RebuildSubFolderCategories(rootsById, coverCt);
 
+        _shelves = snapshot.Shelves;
+        _seriesIdsByShelf = snapshot.SeriesIdsByShelf;
+
+        if (ActiveShelf is not null)
+        {
+            Shelf? refreshedShelf = _shelves.FirstOrDefault(s => s.Id == ActiveShelf.Id);
+            ActiveShelf = refreshedShelf;
+        }
+
         HasAnySeries = _allCards.Count > 0;
         ApplyFilterAndSort();
     }
@@ -282,12 +314,69 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private void BackToFolders() => SelectedCategoryFolder = null;
 
     /// <summary>
+    /// Filters the Library view strictly to series assigned to the selected custom shelf.
+    /// </summary>
+    public void SelectShelf(Shelf shelf)
+    {
+        ArgumentNullException.ThrowIfNull(shelf);
+        _metadataFilterReturnAction = null;
+        if (ActiveMetadataFilter is not null)
+        {
+            ActiveMetadataFilter = null;
+        }
+
+        SelectedCategoryFolder = null;
+        ActiveShelf = shelf;
+    }
+
+    /// <summary>
+    /// Clears the active custom shelf filter and returns to the full local Library view.
+    /// </summary>
+    public void ClearShelfSelection()
+    {
+        if (ActiveShelf is not null)
+        {
+            ActiveShelf = null;
+        }
+    }
+
+    /// <summary>
+    /// Returns all custom shelves that currently contain the specified series (ready for card actions in Brief #17).
+    /// </summary>
+    public IReadOnlyList<Shelf> GetShelvesForSeries(Guid seriesId)
+    {
+        if (_shelves.Count == 0 || _seriesIdsByShelf.Count == 0)
+        {
+            return [];
+        }
+
+        var result = new List<Shelf>();
+        foreach (Shelf shelf in _shelves)
+        {
+            if (_seriesIdsByShelf.TryGetValue(shelf.Id, out IReadOnlySet<Guid>? memberIds) &&
+                memberIds.Contains(seriesId))
+            {
+                result.Add(shelf);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Toggles membership of a series in a custom shelf off the UI thread (ready for card actions in Brief #17).
+    /// </summary>
+    public Task<bool> ToggleSeriesInShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) =>
+        _orchestrator.ToggleSeriesInShelfAsync(shelfId, seriesId, cancellationToken);
+
+    /// <summary>
     /// Applies an active metadata filter clicked from Series Details and displays all matching local titles.
     /// </summary>
     public void ApplyMetadataFilter(MetadataFilter filter, Action? returnAction)
     {
         ArgumentNullException.ThrowIfNull(filter);
         _metadataFilterReturnAction = returnAction;
+        ActiveShelf = null;
         SearchQuery = string.Empty;
         ActiveMetadataFilter = filter;
     }
@@ -344,9 +433,23 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     {
         string query = (SearchQuery ?? string.Empty).Trim();
         MetadataFilter? activeFilter = ActiveMetadataFilter;
+        Shelf? activeShelf = ActiveShelf;
 
         IEnumerable<SeriesCardViewModel> filtered;
-        if (activeFilter is not null)
+        if (activeShelf is not null)
+        {
+            if (_seriesIdsByShelf.TryGetValue(activeShelf.Id, out IReadOnlySet<Guid>? memberIds) && memberIds.Count > 0)
+            {
+                filtered = _allCards.Where(card =>
+                    memberIds.Contains(card.SeriesId) &&
+                    (string.IsNullOrEmpty(query) || MatchesSearch(card, query)));
+            }
+            else
+            {
+                filtered = [];
+            }
+        }
+        else if (activeFilter is not null)
         {
             filtered = _allCards.Where(card =>
                 activeFilter.Matches(card.Series) &&
@@ -381,7 +484,9 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             SeriesCards.Add(card);
         }
 
-        IsEmptySearch = HasAnySeries && (!string.IsNullOrEmpty(query) || activeFilter is not null) && SeriesCards.Count == 0;
+        IsEmptySearch = activeShelf is not null
+            ? !string.IsNullOrEmpty(query) && SeriesCards.Count == 0
+            : HasAnySeries && (!string.IsNullOrEmpty(query) || activeFilter is not null) && SeriesCards.Count == 0;
         NotifyVisibilityPropertiesChanged();
         UpdateSeriesCountLabel(query);
     }
@@ -462,6 +567,9 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private void NotifyVisibilityPropertiesChanged()
     {
         OnPropertyChanged(nameof(HasCategoryFolders));
+        OnPropertyChanged(nameof(ShowEmptyLibraryState));
+        OnPropertyChanged(nameof(ShowEmptyRootsState));
+        OnPropertyChanged(nameof(ShowEmptyShelfState));
         OnPropertyChanged(nameof(IsShowingFolderGrid));
         OnPropertyChanged(nameof(IsShowingSeriesGrid));
         OnPropertyChanged(nameof(IsShowingBackToFolders));
@@ -476,6 +584,17 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     private void UpdateSeriesCountLabel(string query)
     {
+        if (ActiveShelf is not null)
+        {
+            int shelfTotal = _seriesIdsByShelf.TryGetValue(ActiveShelf.Id, out IReadOnlySet<Guid>? members)
+                ? _allCards.Count(c => members.Contains(c.SeriesId))
+                : 0;
+            SeriesCountLabel = !string.IsNullOrEmpty(query)
+                ? $"{SeriesCards.Count} of {shelfTotal} series"
+                : $"{shelfTotal} series";
+            return;
+        }
+
         if (!HasRoots)
         {
             SeriesCountLabel = "No folders added";

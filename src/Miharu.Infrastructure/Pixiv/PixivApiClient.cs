@@ -123,7 +123,7 @@ public sealed class PixivApiClient : IPixivApiClient, IDisposable
     {
         string url = !string.IsNullOrWhiteSpace(nextUrl)
             ? nextUrl
-            : $"{PixivApiConstants.AppApiBaseUrl}/v1/illust/related?illust_id={artworkId.ToString(CultureInfo.InvariantCulture)}&filter=for_ios";
+            : $"{PixivApiConstants.AppApiBaseUrl}/v2/illust/related?illust_id={artworkId.ToString(CultureInfo.InvariantCulture)}&filter=for_ios";
 
         string json = await GetAuthenticatedAppJsonAsync(url, cancellationToken).ConfigureAwait(false);
         return PixivJsonParser.ParseArtworkListResponse(json);

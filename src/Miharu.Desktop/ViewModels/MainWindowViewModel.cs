@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -49,9 +50,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _readerReturnToPixivDetail;
     private bool _startupTasksTriggered;
     private bool _disposed;
+    private Guid? _editingShelfId;
 
     [ObservableProperty]
     private NavSection _selectedSection = NavSection.Library;
+
+    [ObservableProperty]
+    private Guid? _activeShelfId;
+
+    [ObservableProperty]
+    private bool _isShelfDialogOpen;
+
+    [ObservableProperty]
+    private string _shelfDialogTitle = "Add Shelf";
+
+    [ObservableProperty]
+    private string _shelfDialogConfirmLabel = "Create";
+
+    [ObservableProperty]
+    private string _shelfNameInput = string.Empty;
+
+    [ObservableProperty]
+    private string? _shelfDialogError;
 
     [ObservableProperty]
     private ObservableObject _currentContent;
@@ -224,8 +244,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public NavItemViewModel PixivRankingsNavItem { get; }
 
     public IReadOnlyList<NavItemViewModel> PrimaryNavItems { get; }
+    public ObservableCollection<ShelfNavItemViewModel> CustomShelves { get; } = [];
     public IReadOnlyList<NavItemViewModel> PixivSubNavItems { get; }
     public IReadOnlyList<SettingsOptionItem<PixivSearchScope>> PixivSearchScopeOptions { get; }
+
+    public bool HasCustomShelves => CustomShelves.Count > 0;
+
+    public bool CanAddShelf => CustomShelves.Count < Shelf.MaxCustomShelves;
+
+    public bool HasShelfDialogError => !string.IsNullOrWhiteSpace(ShelfDialogError);
 
     public LibraryViewModel LibrarySection { get; }
     public ContinueReadingViewModel ContinueReadingSection { get; }
@@ -313,6 +340,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnPixivSearchQueryChanged(string value) => OnPropertyChanged(nameof(HasPixivSearchQuery));
 
+    partial void OnShelfDialogErrorChanged(string? value) => OnPropertyChanged(nameof(HasShelfDialogError));
+
+    partial void OnShelfNameInputChanged(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(ShelfDialogError) && !string.IsNullOrWhiteSpace(value))
+        {
+            ShelfDialogError = null;
+        }
+    }
+
     private void NotifyContentVisibilityProperties()
     {
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
@@ -360,6 +397,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (NavItemViewModel item in PrimaryNavItems)
         {
             item.IsExpanded = expanded;
+        }
+
+        foreach (ShelfNavItemViewModel shelf in CustomShelves)
+        {
+            shelf.IsExpanded = expanded;
         }
 
         foreach (NavItemViewModel item in PixivSubNavItems)
@@ -533,6 +575,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         IsSettingsOpen = false;
+        ActiveShelfId = null;
+        LibrarySection.ClearShelfSelection();
         _metadataFilterReturnSeries = null;
         LibrarySection.ClearMetadataFilterSilent();
         DisposeActiveSeriesDetails();
@@ -552,6 +596,219 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         CurrentContent = _sections[section];
         UpdateNavSelection(section);
         ActivatePixivSectionIfNeeded(section);
+    }
+
+    [RelayCommand]
+    private void OpenCreateShelfDialog()
+    {
+        if (!CanAddShelf || IsInReaderMode)
+        {
+            return;
+        }
+
+        _editingShelfId = null;
+        ShelfDialogTitle = "Add Shelf";
+        ShelfDialogConfirmLabel = "Create";
+        ShelfNameInput = string.Empty;
+        ShelfDialogError = null;
+        IsShelfDialogOpen = true;
+    }
+
+    [RelayCommand]
+    private void CancelShelfDialog()
+    {
+        IsShelfDialogOpen = false;
+        ShelfDialogError = null;
+        _editingShelfId = null;
+    }
+
+    [RelayCommand]
+    private async Task SubmitShelfDialogAsync()
+    {
+        string trimmed = ShelfNameInput?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            ShelfDialogError = "Please enter a shelf name.";
+            return;
+        }
+
+        try
+        {
+            if (_editingShelfId is { } renameId)
+            {
+                await _orchestrator.RenameShelfAsync(renameId, trimmed).ConfigureAwait(true);
+            }
+            else
+            {
+                if (!CanAddShelf)
+                {
+                    ShelfDialogError = $"You can create at most {Shelf.MaxCustomShelves} custom shelves.";
+                    return;
+                }
+
+                await _orchestrator.CreateShelfAsync(trimmed).ConfigureAwait(true);
+            }
+
+            IsShelfDialogOpen = false;
+            ShelfDialogError = null;
+            _editingShelfId = null;
+        }
+        catch (Exception ex)
+        {
+            ShelfDialogError = ex.Message;
+        }
+    }
+
+    private void SelectCustomShelf(Shelf shelf)
+    {
+        if (IsInReaderMode)
+        {
+            _ = ExitReaderToShelfAsync(shelf);
+            return;
+        }
+
+        IsSettingsOpen = false;
+        _metadataFilterReturnSeries = null;
+        LibrarySection.ClearMetadataFilterSilent();
+        DisposeActiveSeriesDetails();
+        ClearPixivDetailStack();
+        _themeService.SetDynamicOverride(null);
+
+        ActiveShelfId = shelf.Id;
+        LibrarySection.SelectShelf(shelf);
+        SelectedSection = NavSection.Library;
+        CurrentContent = LibrarySection;
+        UpdateNavSelection(NavSection.Library);
+    }
+
+    private void OpenRenameShelfDialog(Shelf shelf)
+    {
+        if (IsInReaderMode)
+        {
+            return;
+        }
+
+        _editingShelfId = shelf.Id;
+        ShelfDialogTitle = "Rename Shelf";
+        ShelfDialogConfirmLabel = "Save";
+        ShelfNameInput = shelf.Name;
+        ShelfDialogError = null;
+        IsShelfDialogOpen = true;
+    }
+
+    private async Task MoveShelfAsync(Guid shelfId, int delta)
+    {
+        int currentIndex = -1;
+        for (int i = 0; i < CustomShelves.Count; i++)
+        {
+            if (CustomShelves[i].ShelfId == shelfId)
+            {
+                currentIndex = i;
+                break;
+            }
+        }
+
+        int targetIndex = currentIndex + delta;
+        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= CustomShelves.Count)
+        {
+            return;
+        }
+
+        List<Guid> orderedIds = CustomShelves.Select(static s => s.ShelfId).ToList();
+        (orderedIds[currentIndex], orderedIds[targetIndex]) = (orderedIds[targetIndex], orderedIds[currentIndex]);
+
+        try
+        {
+            await _orchestrator.ReorderShelvesAsync(orderedIds).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.MoveShelfAsync", ex, $"ShelfId={shelfId}, Delta={delta}");
+        }
+    }
+
+    private async Task DeleteShelfAsync(Guid shelfId)
+    {
+        if (ActiveShelfId == shelfId)
+        {
+            ActiveShelfId = null;
+            LibrarySection.ClearShelfSelection();
+            if (!IsInReaderMode && !IsViewingSeriesDetails)
+            {
+                SelectedSection = NavSection.Library;
+                CurrentContent = LibrarySection;
+            }
+
+            UpdateNavSelection(SelectedSection);
+        }
+
+        try
+        {
+            await _orchestrator.DeleteShelfAsync(shelfId).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.DeleteShelfAsync", ex, $"ShelfId={shelfId}");
+        }
+    }
+
+    private async Task ExitReaderToShelfAsync(Shelf shelf)
+    {
+        try
+        {
+            if (IsFullscreen)
+            {
+                FullscreenRequested?.Invoke(this, false);
+            }
+
+            await CloseActiveReaderAsync().ConfigureAwait(true);
+            IsInReaderMode = false;
+            SelectCustomShelf(shelf);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.ExitReaderToShelfAsync", ex, $"ShelfId={shelf.Id}");
+        }
+    }
+
+    private void SyncCustomShelves(IReadOnlyList<Shelf> shelves)
+    {
+        if (ActiveShelfId is { } activeId && !shelves.Any(s => s.Id == activeId))
+        {
+            ActiveShelfId = null;
+            LibrarySection.ClearShelfSelection();
+            if (!IsInReaderMode && !IsViewingSeriesDetails && SelectedSection == NavSection.Library)
+            {
+                CurrentContent = LibrarySection;
+            }
+        }
+
+        bool expanded = !IsSidebarCollapsed;
+        CustomShelves.Clear();
+        for (int i = 0; i < shelves.Count; i++)
+        {
+            Shelf shelf = shelves[i];
+            Guid capturedId = shelf.Id;
+            bool isSelected = SelectedSection == NavSection.Library && ActiveShelfId == capturedId;
+            bool canMoveUp = i > 0;
+            bool canMoveDown = i < shelves.Count - 1;
+
+            CustomShelves.Add(new ShelfNavItemViewModel(
+                shelf: shelf,
+                isSelected: isSelected,
+                isExpanded: expanded,
+                canMoveUp: canMoveUp,
+                canMoveDown: canMoveDown,
+                selectCommand: new RelayCommand(() => SelectCustomShelf(shelf)),
+                renameCommand: new RelayCommand(() => OpenRenameShelfDialog(shelf)),
+                moveUpCommand: new AsyncRelayCommand(() => MoveShelfAsync(capturedId, -1)),
+                moveDownCommand: new AsyncRelayCommand(() => MoveShelfAsync(capturedId, +1)),
+                deleteCommand: new AsyncRelayCommand(() => DeleteShelfAsync(capturedId))));
+        }
+
+        UpdateNavSelection(SelectedSection);
+        OnPropertyChanged(nameof(HasCustomShelves));
+        OnPropertyChanged(nameof(CanAddShelf));
     }
 
     [RelayCommand]
@@ -608,6 +865,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 ContinueReadingSection.ApplySnapshot(snapshot);
                 FavoritesSection.ApplySnapshot(snapshot);
                 _settingsViewModel.ApplySnapshot(snapshot);
+                SyncCustomShelves(snapshot.Shelves);
             });
         }
         catch (OperationCanceledException)
@@ -703,8 +961,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnLibrarySeriesOpenRequested(object? sender, Series series) =>
-        OpenSeriesDetails(series, NavSection.Library);
+    private void OnLibrarySeriesOpenRequested(object? sender, Series series)
+    {
+        string? backOverride = LibrarySection.ActiveShelf is { } activeShelf
+            ? $"Back to {activeShelf.Name}"
+            : null;
+        OpenSeriesDetails(series, NavSection.Library, backOverride);
+    }
 
     private void OnFavoritesSeriesOpenRequested(object? sender, Series series) =>
         OpenSeriesDetails(series, NavSection.Favorites);
@@ -712,7 +975,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void OnContinueReadingResumeRequested(object? sender, ContinueReadingItem item) =>
         _ = OpenReaderFromContinueReadingAsync(item);
 
-    private void OpenSeriesDetails(Series series, NavSection returnSection)
+    private void OpenSeriesDetails(Series series, NavSection returnSection, string? backLabelOverride = null)
     {
         DisposeActiveSeriesDetails();
 
@@ -724,7 +987,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _themeService,
             CloseSeriesDetails,
             OpenReaderFromSeriesDetails,
-            OpenMetadataFilterFromSeriesDetails);
+            OpenMetadataFilterFromSeriesDetails,
+            backLabelOverride);
 
         SelectedSection = returnSection;
         UpdateNavSelection(returnSection);
@@ -743,6 +1007,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         DisposeActiveSeriesDetails();
         _themeService.SetDynamicOverride(null);
 
+        ActiveShelfId = null;
         LibrarySection.ApplyMetadataFilter(filter, ReturnFromMetadataFilter);
         SelectedSection = NavSection.Library;
         UpdateNavSelection(NavSection.Library);
@@ -1221,7 +1486,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         foreach (NavItemViewModel item in PrimaryNavItems)
         {
-            item.IsSelected = item.Section == section;
+            item.IsSelected = item.Section == NavSection.Library
+                ? section == NavSection.Library && ActiveShelfId is null
+                : item.Section == section;
+        }
+
+        foreach (ShelfNavItemViewModel shelf in CustomShelves)
+        {
+            shelf.IsSelected = section == NavSection.Library && ActiveShelfId == shelf.ShelfId;
         }
 
         foreach (NavItemViewModel item in PixivSubNavItems)

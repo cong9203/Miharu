@@ -222,8 +222,102 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <!-- Custom Shelves (Virtual Local Collections Directly Beneath Favorites) -->
+                <ItemsControl ItemsSource="{Binding CustomShelves}"
+                              IsVisible="{Binding HasCustomShelves}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="{StaticResource Space.1}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ShelfNavItemViewModel">
+                      <Button Theme="{StaticResource NavItemButtonTheme}"
+                              Classes.active="{Binding IsSelected}"
+                              Classes.collapsed="{Binding !IsExpanded}"
+                              Command="{Binding SelectCommand}"
+                              ToolTip.Tip="{Binding Name}">
+                        <Button.ContextMenu>
+                          <ContextMenu>
+                            <MenuItem Header="Rename Shelf"
+                                      Command="{Binding RenameCommand}">
+                              <MenuItem.Icon>
+                                <controls:MiharuIcon Kind="PencilSimple" IconSize="15" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Move Up"
+                                      Command="{Binding MoveUpCommand}"
+                                      IsEnabled="{Binding CanMoveUp}">
+                              <MenuItem.Icon>
+                                <controls:MiharuIcon Kind="ArrowUp" IconSize="15" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Move Down"
+                                      Command="{Binding MoveDownCommand}"
+                                      IsEnabled="{Binding CanMoveDown}">
+                              <MenuItem.Icon>
+                                <controls:MiharuIcon Kind="ArrowDown" IconSize="15" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <Separator />
+                            <MenuItem Header="Delete Shelf"
+                                      Classes="danger"
+                                      Command="{Binding DeleteCommand}">
+                              <MenuItem.Icon>
+                                <controls:MiharuIcon Kind="Trash"
+                                                     IconSize="15"
+                                                     Foreground="{DynamicResource Brush.Status.Danger}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                          </ContextMenu>
+                        </Button.ContextMenu>
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="{StaticResource Space.3}"
+                                    HorizontalAlignment="Center">
+                          <controls:MiharuIcon Kind="BookOpen"
+                                               IsFilled="{Binding IsSelected}"
+                                               IconSize="{StaticResource Icon.Size.Md}"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}"
+                                     IsVisible="{Binding IsExpanded}"
+                                     VerticalAlignment="Center"
+                                     TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- "+ Add Shelf" Dashed Accent Button (Automatically Hidden at 4 Shelves) -->
+                <Button Theme="{StaticResource AddShelfButtonTheme}"
+                        IsVisible="{Binding CanAddShelf}"
+                        Classes.collapsed="{Binding IsSidebarCollapsed}"
+                        Command="{Binding OpenCreateShelfDialogCommand}"
+                        ToolTip.Tip="Add Shelf"
+                        Margin="0,2,0,0">
+                  <StackPanel Orientation="Horizontal"
+                              Spacing="{StaticResource Space.3}"
+                              HorizontalAlignment="Center">
+                    <controls:MiharuIcon Kind="Plus"
+                                         IsFilled="False"
+                                         IconSize="{StaticResource Icon.Size.Md}"
+                                         Foreground="{DynamicResource Brush.Accent.Primary}"
+                                         VerticalAlignment="Center" />
+                    <TextBlock Text="Add Shelf"
+                               IsVisible="{Binding !IsSidebarCollapsed}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+
+                <!-- Thin Horizontal Divider Separating Library/Shelves Block from Pixiv -->
+                <Border Height="1"
+                        Margin="6,6"
+                        Background="{DynamicResource Brush.Border.Subtle}"
+                        IsHitTestVisible="False" />
+
                 <!-- Collapsible Pixiv Group (120Hz Expand/Collapse + Smooth Caret Rotation) -->
-                <StackPanel IsVisible="{Binding !IsSidebarCollapsed}" Spacing="4" Margin="0,4,0,0">
+                <StackPanel IsVisible="{Binding !IsSidebarCollapsed}" Spacing="4">
                   <Button Theme="{StaticResource NavItemButtonTheme}"
                           Command="{Binding TogglePixivGroupOrNavigateCommand}"
                           HorizontalContentAlignment="Stretch"
@@ -618,6 +712,69 @@
           </Border>
         </Border>
       </Panel>
+
+      <!-- Lightweight Solid Modal Overlay: Create / Rename Custom Shelf -->
+      <Border x:Name="PART_ShelfDialogOverlay"
+              IsVisible="{Binding IsShelfDialogOpen}"
+              Background="{DynamicResource Brush.Modal.Scrim}"
+              Padding="24">
+        <Border Background="{DynamicResource Brush.Surface.Primary}"
+                BorderBrush="{DynamicResource Brush.Border.Strong}"
+                BorderThickness="{StaticResource Border.Thin}"
+                CornerRadius="{StaticResource Radius.Lg}"
+                BoxShadow="{DynamicResource Shadow.Popover}"
+                Padding="22"
+                Width="380"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+          <StackPanel Spacing="{StaticResource Space.4}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0"
+                         Text="{Binding ShelfDialogTitle}"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         VerticalAlignment="Center" />
+              <Button Grid.Column="1"
+                      Theme="{StaticResource IconButtonTheme}"
+                      Command="{Binding CancelShelfDialogCommand}"
+                      ToolTip.Tip="Close"
+                      MinWidth="28"
+                      MinHeight="28"
+                      Padding="4">
+                <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+              </Button>
+            </Grid>
+
+            <StackPanel Spacing="{StaticResource Space.2}">
+              <TextBlock Text="Shelf Name"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+              <TextBox x:Name="PART_ShelfNameTextBox"
+                       Text="{Binding ShelfNameInput, Mode=TwoWay}"
+                       PlaceholderText="e.g. Reading List, Classics..."
+                       MaxLength="40"
+                       KeyDown="OnShelfNameKeyDown" />
+              <TextBlock Text="{Binding ShelfDialogError}"
+                         IsVisible="{Binding HasShelfDialogError}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Status.Danger}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="{StaticResource Space.2}">
+              <Button Command="{Binding CancelShelfDialogCommand}"
+                      Content="Cancel" />
+              <Button Theme="{StaticResource PrimaryButtonTheme}"
+                      Command="{Binding SubmitShelfDialogCommand}"
+                      Content="{Binding ShelfDialogConfirmLabel}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Border>
     </Panel>
   </Panel>
 </Window>

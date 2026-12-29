@@ -134,6 +134,29 @@ public sealed class SqliteDatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_PixivSavedArtworks_SavedAtUtc ON PixivSavedArtworks(SavedAtUtc DESC);
                 CREATE INDEX IF NOT EXISTS IX_PixivSavedArtists_SavedAtUtc ON PixivSavedArtists(SavedAtUtc DESC);
                 CREATE INDEX IF NOT EXISTS IX_PixivFavoriteTags_AddedAtUtc ON PixivFavoriteTags(AddedAtUtc DESC);
+                """),
+        new(
+            Version: 5,
+            Name: "v005_CustomShelves",
+            Sql: """
+                CREATE TABLE IF NOT EXISTS Shelves (
+                    Id TEXT PRIMARY KEY,
+                    Name TEXT NOT NULL,
+                    SortOrder INTEGER NOT NULL,
+                    CreatedAt TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS ShelfSeries (
+                    ShelfId TEXT NOT NULL,
+                    SeriesId TEXT NOT NULL,
+                    AddedAt TEXT NOT NULL,
+                    PRIMARY KEY (ShelfId, SeriesId),
+                    FOREIGN KEY (ShelfId) REFERENCES Shelves(Id) ON DELETE CASCADE,
+                    FOREIGN KEY (SeriesId) REFERENCES Series(Id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS IX_Shelves_SortOrder ON Shelves(SortOrder ASC, CreatedAt ASC);
+                CREATE INDEX IF NOT EXISTS IX_ShelfSeries_SeriesId ON ShelfSeries(SeriesId);
                 """)
     ];
 

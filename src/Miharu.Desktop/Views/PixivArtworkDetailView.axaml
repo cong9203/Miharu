@@ -363,6 +363,32 @@
                        FontSize="{StaticResource Font.Size.Caption}"
                        Foreground="{DynamicResource Brush.Text.Muted}" />
 
+            <Border IsVisible="{Binding HasRelatedError}"
+                    Padding="14,10"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    Background="{DynamicResource Brush.Surface.Card}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding RelatedErrorMessage}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Classes="size-sm"
+                        Command="{Binding RetryRelatedArtworksCommand}"
+                        Content="Retry"
+                        VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <TextBlock IsVisible="{Binding ShowEmptyRelated}"
+                       Text="No related artworks found."
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Muted}" />
+
             <ItemsControl ItemsSource="{Binding RelatedArtworks}"
                           IsVisible="{Binding HasRelatedArtworks}"
                           ClipToBounds="False">

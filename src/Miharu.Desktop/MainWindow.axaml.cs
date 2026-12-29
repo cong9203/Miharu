@@ -65,6 +65,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FocusDismissHelper.Attach(this);
         Win32WindowAnimationHelper.Attach(this);
         Win32WindowAnimationHelper.CloakForStartup(this);
         UpdateWindowStateVisuals();
@@ -133,6 +134,13 @@ public partial class MainWindow : Window
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && _boundViewModel is { IsShelfDialogOpen: true } shelfVm)
+        {
+            shelfVm.CancelShelfDialogCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && _boundViewModel is { IsSettingsOpen: true } vm)
         {
             vm.CloseSettingsCommand.Execute(null);
@@ -177,6 +185,7 @@ public partial class MainWindow : Window
         }
 
         EndShellTransition();
+        FocusDismissHelper.Detach(this);
         Win32WindowAnimationHelper.Detach(this);
 
         if (_boundViewModel is not null)
@@ -244,6 +253,18 @@ public partial class MainWindow : Window
         else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsSettingsOpen), StringComparison.Ordinal))
         {
             AnimateSettingsOverlay(_boundViewModel.IsSettingsOpen);
+        }
+        else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsShelfDialogOpen), StringComparison.Ordinal) &&
+                 _boundViewModel.IsShelfDialogOpen)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (PART_ShelfNameTextBox is not null)
+                {
+                    PART_ShelfNameTextBox.Focus();
+                    PART_ShelfNameTextBox.SelectAll();
+                }
+            }, DispatcherPriority.Input);
         }
     }
 
@@ -592,6 +613,15 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter && _boundViewModel is not null)
         {
             _boundViewModel.SubmitPixivSearch();
+            e.Handled = true;
+        }
+    }
+
+    private void OnShelfNameKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _boundViewModel is not null)
+        {
+            _boundViewModel.SubmitShelfDialogCommand.Execute(null);
             e.Handled = true;
         }
     }

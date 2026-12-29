@@ -2,9 +2,24 @@
 
 ## Current Status
 
-- **Milestone:** v0.2.5 (Motion/Startup Bug Fixes, Virtualized 120Hz Smooth Scrolling, Corner Radius Unification & Icon/Layout Polish) — **Complete** (ready for manual `v0.2.5` tag)
-- **Active Brief:** Fix Brief #15.4 (`v0.2.5` Performance Fix: 256 MB Skia GPU Cache, Opaque Swapchain & Lightweight Shadows)
-- **Overall State:** Brief #1 through Fix Brief #15.4 (`v0.2.5` complete) implemented and verified
+- **Milestone:** v0.3.0 Part 1 (Version Bump, 3 Core Bug Fixes & Custom Shelves) — **Complete** (unreleased; `git tag v0.3.0` manual)
+- **Active Brief:** Brief #16 (`v0.3.0` Part 1: Version Bump, 3 Core Bug Fixes & Custom Shelves)
+- **Overall State:** Brief #1 through Brief #16 (`v0.3.0` Part 1 complete) implemented and verified
+
+## Brief #16 (`v0.3.0` Part 1: Version Bump, 3 Core Bug Fixes & Custom Shelves) Checklist
+
+- [x] **Version Bump (`0.3.0`):** Updated `<Version>`, `<AssemblyVersion>`, and `<FileVersion>` in `Directory.Build.props` to `0.3.0` / `0.3.0.0`, `AppUpdateService` fallback label to `"0.3.0"`, and `.github/workflows/release.yml` default `workflow_dispatch` version to `'0.3.0'`
+- [x] **Bug Fix 1 — Series Details Responsive Width on Maximize (`SeriesDetailsView.axaml`):** Removed the narrow `MaxWidth="1040"` cap on the content `StackPanel` inside `ScrollViewer` so the hero header, metadata column, action row, and `Chapters` list smoothly expand across full window widths up to maximized 1080p/2K+ monitors
+- [x] **Bug Fix 2 — Pixiv Related Artworks (`PixivApiClient.cs`, `PixivArtworkDetailViewModel.cs`, `PixivArtworkDetailView.axaml`):** Switched `GetRelatedArtworksAsync` from the deprecated `/v1/illust/related` endpoint to `/v2/illust/related?illust_id={id}&filter=for_ios`, replaced silent exception swallowing with `CrashLogger` logging plus `RelatedErrorMessage` / `RetryRelatedArtworksCommand` and graceful `ShowEmptyRelated` empty-state UI
+- [x] **Bug Fix 3 — Outside-Click Focus Ring Dismissal (`FocusDismissHelper.cs`, `MainWindow.axaml.cs`, `SettingsView.axaml.cs`):** Added window-level tunnel `PointerPressed` focus dismissal (`IFocusManager.Focus(null)`) for `TextBox` and `ComboBox` controls (preserving text selection, button clicks, scrollbar drags, open popups/menus, and keyboard `:focus-visible` navigation) plus a `ComboBox.IsDropDownOpenProperty` hook so both outside-click light-dismiss and pointer selection clear stuck accent focus rings on the very first click
+- [x] **Custom Shelves Persistence (`Shelf.cs`, `ILibraryRepository.cs`, `SqliteDatabaseInitializer.cs`, `SqliteLibraryRepository.cs`, `LibraryOrchestrator.cs`):** Added pure `.NET 11` `Shelf` model (`MaxCustomShelves = 4`), idempotent SQLite migration `v005_CustomShelves` (`Shelves` + `ShelfSeries` with composite PK and non-destructive `ON DELETE CASCADE` links), direct AOT-safe `Microsoft.Data.Sqlite` CRUD/ordering/membership methods, and off-thread `LibraryOrchestrator` APIs (`CreateShelfAsync`, `RenameShelfAsync`, `ReorderShelvesAsync`, `DeleteShelfAsync`, `ToggleSeriesInShelfAsync`, `GetShelfIdsForSeriesAsync`)
+- [x] **Sidebar Custom Shelves, Zero-Theme ContextMenu, Library Filtering & Series Details Shelves Picker (`Buttons.axaml`, `ScrollAndOverlays.axaml`, `MiharuIconKind.cs`, `PhosphorIconData.cs`, `ShelfNavItemViewModel.cs`, `MainWindow.axaml` / `.cs`, `MainWindowViewModel.cs`, `LibraryViewModel.cs`, `LibraryView.axaml`, `SeriesDetailsViewModel.cs`, `SeriesDetailsView.axaml`):** Added Zero-Theme Light/Dark `ContextMenu` (`12px` outer radius) / `MenuItem` (`8px` row radius + `.danger`) / `Separator` templates, dashed accent `AddShelfButtonTheme` (`+ Add Shelf`, automatically hidden at 4 shelves), thin horizontal divider separating Library/Shelves from Pixiv, lightweight solid Shelf Name modal (`Enter` submit, `Esc` dismiss), right-click management (`Rename Shelf`, `Move Up`, `Move Down`, `Delete Shelf` returning safely to `Library` when active), Library shelf filtering + empty-shelf state + Brief #17-ready `GetShelvesForSeries`/`ToggleSeriesInShelfAsync` methods, and a responsive wrapping action row with a concentric `12px`/`8px` `Shelves` checklist popup on `SeriesDetailsView`
+- [x] Added 5 new xUnit v3 tests across `SqliteLibraryRepositoryTests` (shelf CRUD/reordering/membership, max-4 limit & blank-name validation, non-destructive shelf deletion preserving series and disk files, cascade on series delete) and `PixivJsonAndStorageTests` (`/v2/illust/related` endpoint, `next_url` pagination, invisible filtering, multi-page & `ugoira` parsing)
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (197/197 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors)
+- [x] Published Native AOT `Miharu.Desktop.exe` smoke test passed (`Ready=True`, `Responding=True`, `FileVersion=0.3.0.0`, `Title='Miharu'`, `DwmCloaked=0`, `CornerPref=2`, `CompositorCommit (269ms)`, `OverlayLayer=True`, zero runtime log errors; temporary `artifacts/` deleted)
 
 ## Fix Brief #15.4 (`v0.2.5` Performance Fix: 256 MB Skia GPU Cache, Opaque Swapchain & Lightweight Shadows) Checklist
 

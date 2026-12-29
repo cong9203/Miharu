@@ -420,6 +420,115 @@ public sealed class PixivJsonAndStorageTests : IAsyncLifetime
         Assert.Contains(requestedUrls, static u => u.Contains("/ajax/search/artworks/landscape?", StringComparison.Ordinal) && u.Contains("mode=r18", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async ValueTask GetRelatedArtworksAsync_UsesV2EndpointFollowsNextUrlAndParsesRelatedPayload()
+    {
+        const string relatedPage1Json = """
+            {
+              "illusts": [
+                {
+                  "id": 9001,
+                  "title": "Related Visible Multi",
+                  "type": "illust",
+                  "visible": true,
+                  "x_restrict": 0,
+                  "page_count": 2,
+                  "user": { "id": 51, "name": "Artist One", "account": "artist_one" },
+                  "image_urls": {
+                    "square_medium": "https://i.pximg.net/sq9001.jpg",
+                    "medium": "https://i.pximg.net/med9001.jpg",
+                    "large": "https://i.pximg.net/lg9001.jpg"
+                  },
+                  "meta_single_page": {},
+                  "meta_pages": [
+                    { "image_urls": { "square_medium": "sq0", "medium": "med0", "large": "lg0", "original": "orig0" } },
+                    { "image_urls": { "square_medium": "sq1", "medium": "med1", "large": "lg1", "original": "orig1" } }
+                  ],
+                  "tags": [{ "name": "Original", "translated_name": "Original" }]
+                },
+                {
+                  "id": 9002,
+                  "title": "Hidden Related",
+                  "type": "illust",
+                  "visible": false,
+                  "x_restrict": 0,
+                  "page_count": 1,
+                  "user": { "id": 52, "name": "Artist Two", "account": "artist_two" },
+                  "image_urls": { "medium": "https://i.pximg.net/med9002.jpg" },
+                  "meta_single_page": {},
+                  "meta_pages": [],
+                  "tags": []
+                },
+                {
+                  "id": 9003,
+                  "title": "Related Ugoira",
+                  "type": "ugoira",
+                  "visible": true,
+                  "x_restrict": 0,
+                  "page_count": 1,
+                  "user": { "id": 53, "name": "Artist Three", "account": "artist_three" },
+                  "image_urls": {
+                    "medium": "https://i.pximg.net/med9003.jpg",
+                    "large": "https://i.pximg.net/lg9003.jpg"
+                  },
+                  "meta_single_page": {},
+                  "meta_pages": [],
+                  "tags": []
+                }
+              ],
+              "next_url": "https://app-api.pixiv.net/v2/illust/related?filter=for_ios&illust_id=123456&offset=30"
+            }
+            """;
+
+        const string relatedPage2Json = """
+            {
+              "illusts": [
+                {
+                  "id": 9004,
+                  "title": "Related Page Two",
+                  "type": "illust",
+                  "visible": true,
+                  "x_restrict": 0,
+                  "page_count": 1,
+                  "user": { "id": 54, "name": "Artist Four", "account": "artist_four" },
+                  "image_urls": { "medium": "https://i.pximg.net/med9004.jpg" },
+                  "meta_single_page": { "original_image_url": "https://i.pximg.net/orig9004.png" },
+                  "meta_pages": [],
+                  "tags": []
+                }
+              ],
+              "next_url": null
+            }
+            """;
+
+        var requestedUrls = new List<string>();
+        using var appClient = new HttpClient(new StubHttpMessageHandler(req =>
+        {
+            string url = req.RequestUri!.AbsoluteUri;
+            requestedUrls.Add(url);
+            return url.Contains("offset=30", StringComparison.Ordinal) ? relatedPage2Json : relatedPage1Json;
+        }));
+        using var webClient = new HttpClient(new StubHttpMessageHandler(_ => "{}"));
+        using var apiClient = new PixivApiClient(new StubPixivAuthService(), appClient, webClient);
+
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        PixivArtworkPageResult page1 = await apiClient.GetRelatedArtworksAsync(123456, cancellationToken: ct);
+        Assert.Equal("https://app-api.pixiv.net/v2/illust/related?illust_id=123456&filter=for_ios", requestedUrls[0]);
+        Assert.Equal(2, page1.Artworks.Count); // Invisible item 9002 skipped
+        Assert.Equal(9001, page1.Artworks[0].Id);
+        Assert.Equal(2, page1.Artworks[0].Pages.Count);
+        Assert.Equal(9003, page1.Artworks[1].Id);
+        Assert.True(page1.Artworks[1].IsUgoira);
+        Assert.Equal("https://app-api.pixiv.net/v2/illust/related?filter=for_ios&illust_id=123456&offset=30", page1.NextUrl);
+
+        PixivArtworkPageResult page2 = await apiClient.GetRelatedArtworksAsync(123456, page1.NextUrl, ct);
+        Assert.Equal(page1.NextUrl, requestedUrls[1]);
+        Assert.Single(page2.Artworks);
+        Assert.Equal(9004, page2.Artworks[0].Id);
+        Assert.Null(page2.NextUrl);
+    }
+
     private sealed class StubPixivImageClient : IPixivImageClient
     {
         public Task<Stream> OpenImageStreamAsync(string imageUrl, CancellationToken cancellationToken = default) =>

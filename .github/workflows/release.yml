@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version without leading v (e.g. 0.2.5)'
+        description: 'Release version without leading v (e.g. 0.3.0)'
         required: true
-        default: '0.2.5'
+        default: '0.3.0'
 
 jobs:
   release-windows:

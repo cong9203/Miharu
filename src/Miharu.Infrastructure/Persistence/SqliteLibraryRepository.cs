@@ -746,6 +746,301 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         return results;
     }
 
+    public async Task<IReadOnlyList<Shelf>> GetShelvesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            """
+            SELECT Id, Name, SortOrder, CreatedAt
+            FROM Shelves
+            ORDER BY SortOrder ASC, CreatedAt ASC;
+            """);
+
+        var results = new List<Shelf>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ReadShelf(reader));
+        }
+
+        return results;
+    }
+
+    public async Task<Shelf> CreateShelfAsync(string name, CancellationToken cancellationToken = default)
+    {
+        string normalizedName = NormalizeShelfName(name);
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        long count;
+        await using (var countCmd = connection.CreateCommand("SELECT COUNT(*) FROM Shelves;", transaction))
+        {
+            object? scalar = await countCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            count = scalar is long l ? l : Convert.ToInt64(scalar, CultureInfo.InvariantCulture);
+        }
+
+        if (count >= Shelf.MaxCustomShelves)
+        {
+            throw new InvalidOperationException($"A maximum of {Shelf.MaxCustomShelves} custom shelves is allowed.");
+        }
+
+        int nextSortOrder;
+        await using (var maxCmd = connection.CreateCommand("SELECT COALESCE(MAX(SortOrder), -1) + 1 FROM Shelves;", transaction))
+        {
+            object? scalar = await maxCmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            nextSortOrder = scalar is long l ? (int)l : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
+        }
+
+        var shelf = new Shelf(
+            Id: Guid.NewGuid(),
+            Name: normalizedName,
+            SortOrder: nextSortOrder,
+            CreatedAtUtc: DateTimeOffset.UtcNow);
+
+        await using (var insertCmd = connection.CreateCommand(
+            """
+            INSERT INTO Shelves (Id, Name, SortOrder, CreatedAt)
+            VALUES (@Id, @Name, @SortOrder, @CreatedAt);
+            """,
+            transaction))
+        {
+            insertCmd.AddParam("@Id", FormatGuid(shelf.Id))
+                .AddParam("@Name", shelf.Name)
+                .AddParam("@SortOrder", shelf.SortOrder)
+                .AddParam("@CreatedAt", FormatTimestamp(shelf.CreatedAtUtc));
+
+            await insertCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return shelf;
+    }
+
+    public async Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, CancellationToken cancellationToken = default)
+    {
+        string normalizedName = NormalizeShelfName(newName);
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using (var updateCmd = connection.CreateCommand(
+            """
+            UPDATE Shelves
+            SET Name = @Name
+            WHERE Id = @Id;
+            """))
+        {
+            updateCmd.AddParam("@Id", FormatGuid(shelfId))
+                .AddParam("@Name", normalizedName);
+
+            int affected = await updateCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            if (affected == 0)
+            {
+                return null;
+            }
+        }
+
+        await using var selectCmd = connection.CreateCommand(
+            """
+            SELECT Id, Name, SortOrder, CreatedAt
+            FROM Shelves
+            WHERE Id = @Id;
+            """);
+        selectCmd.AddParam("@Id", FormatGuid(shelfId));
+
+        await using var reader = await selectCmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadShelf(reader) : null;
+    }
+
+    public async Task ReorderShelvesAsync(IReadOnlyList<Guid> orderedShelfIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(orderedShelfIds);
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        var existingIds = new List<Guid>();
+        await using (var existingCmd = connection.CreateCommand(
+            """
+            SELECT Id
+            FROM Shelves
+            ORDER BY SortOrder ASC, CreatedAt ASC;
+            """,
+            transaction))
+        {
+            await using var reader = await existingCmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                existingIds.Add(ParseGuid(reader.GetString(0)));
+            }
+        }
+
+        var existingSet = new HashSet<Guid>(existingIds);
+        var finalOrder = new List<Guid>(existingIds.Count);
+        var seen = new HashSet<Guid>();
+
+        foreach (Guid id in orderedShelfIds)
+        {
+            if (existingSet.Contains(id) && seen.Add(id))
+            {
+                finalOrder.Add(id);
+            }
+        }
+
+        foreach (Guid id in existingIds)
+        {
+            if (seen.Add(id))
+            {
+                finalOrder.Add(id);
+            }
+        }
+
+        for (int i = 0; i < finalOrder.Count; i++)
+        {
+            await using var updateCmd = connection.CreateCommand(
+                """
+                UPDATE Shelves
+                SET SortOrder = @SortOrder
+                WHERE Id = @Id;
+                """,
+                transaction);
+            updateCmd.AddParam("@SortOrder", i)
+                .AddParam("@Id", FormatGuid(finalOrder[i]));
+            await updateCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task DeleteShelfAsync(Guid shelfId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand("DELETE FROM Shelves WHERE Id = @Id;");
+        command.AddParam("@Id", FormatGuid(shelfId));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task AddSeriesToShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            """
+            INSERT OR IGNORE INTO ShelfSeries (ShelfId, SeriesId, AddedAt)
+            VALUES (@ShelfId, @SeriesId, @AddedAt);
+            """);
+        command.AddParam("@ShelfId", FormatGuid(shelfId))
+            .AddParam("@SeriesId", FormatGuid(seriesId))
+            .AddParam("@AddedAt", FormatTimestamp(DateTimeOffset.UtcNow));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task RemoveSeriesFromShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            """
+            DELETE FROM ShelfSeries
+            WHERE ShelfId = @ShelfId AND SeriesId = @SeriesId;
+            """);
+        command.AddParam("@ShelfId", FormatGuid(shelfId))
+            .AddParam("@SeriesId", FormatGuid(seriesId));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetSeriesIdsInShelfAsync(Guid shelfId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            """
+            SELECT SeriesId
+            FROM ShelfSeries
+            WHERE ShelfId = @ShelfId
+            ORDER BY AddedAt DESC;
+            """);
+        command.AddParam("@ShelfId", FormatGuid(shelfId));
+
+        var results = new List<Guid>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ParseGuid(reader.GetString(0)));
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetShelfIdsForSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            """
+            SELECT ss.ShelfId
+            FROM ShelfSeries ss
+            INNER JOIN Shelves s ON s.Id = ss.ShelfId
+            WHERE ss.SeriesId = @SeriesId
+            ORDER BY s.SortOrder ASC, s.CreatedAt ASC;
+            """);
+        command.AddParam("@SeriesId", FormatGuid(seriesId));
+
+        var results = new List<Guid>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            results.Add(ParseGuid(reader.GetString(0)));
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> GetAllShelfSeriesMapAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand("SELECT ShelfId, SeriesId FROM ShelfSeries;");
+
+        var map = new Dictionary<Guid, HashSet<Guid>>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            Guid shelfId = ParseGuid(reader.GetString(0));
+            Guid seriesId = ParseGuid(reader.GetString(1));
+            if (!map.TryGetValue(shelfId, out HashSet<Guid>? seriesSet))
+            {
+                seriesSet = [];
+                map[shelfId] = seriesSet;
+            }
+
+            seriesSet.Add(seriesId);
+        }
+
+        var result = new Dictionary<Guid, IReadOnlySet<Guid>>(map.Count);
+        foreach (KeyValuePair<Guid, HashSet<Guid>> kvp in map)
+        {
+            result[kvp.Key] = kvp.Value;
+        }
+
+        return result;
+    }
+
+    private static Shelf ReadShelf(SqliteDataReader reader) => new(
+        ParseGuid(reader.GetString(0)),
+        reader.GetString(1),
+        (int)reader.GetInt64(2),
+        ParseTimestamp(reader.GetString(3)));
+
+    private static string NormalizeShelfName(string name)
+    {
+        string trimmed = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            throw new ArgumentException("Shelf name cannot be empty.", nameof(name));
+        }
+
+        return trimmed.Length > Shelf.MaxNameLength
+            ? trimmed[..Shelf.MaxNameLength]
+            : trimmed;
+    }
+
     private static LibraryRoot ReadLibraryRoot(SqliteDataReader reader) => new(
         ParseGuid(reader.GetString(0)),
         reader.GetString(1),

@@ -86,6 +86,37 @@
           </StackPanel>
         </Border>
 
+        <!-- Empty State: Active Custom Shelf Has Zero Assigned Series -->
+        <Border IsVisible="{Binding ShowEmptyShelfState}"
+                Padding="{StaticResource Padding.EmptyCard}"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                BorderThickness="{StaticResource Border.Thin}"
+                BoxShadow="{DynamicResource Shadow.Card}"
+                MaxWidth="440"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+          <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+            <controls:MiharuIcon Kind="BookOpen"
+                                 IconSize="{StaticResource Icon.Size.Hero}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding EmptyShelfHeading}"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       HorizontalAlignment="Center"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center" />
+            <TextBlock Text="No manga series have been added to this shelf yet. Open any series and choose Shelves to add it here."
+                       FontSize="{StaticResource Font.Size.Body}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center" />
+          </StackPanel>
+        </Border>
+
         <!-- Empty State: Active Search Returned Zero Matches -->
         <Border IsVisible="{Binding IsEmptySearch}"
                 Padding="{StaticResource Padding.EmptyCard}"
@@ -248,6 +279,24 @@
                        FontWeight="{StaticResource Font.Weight.SemiBold}"
                        Foreground="{DynamicResource Brush.Text.Primary}"
                        VerticalAlignment="Center" />
+
+            <!-- Active Custom Shelf Header -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="{StaticResource Space.2}"
+                        IsVisible="{Binding HasActiveShelf}"
+                        VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="BookOpen"
+                                   IsFilled="True"
+                                   IconSize="{StaticResource Icon.Size.Md}"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="{Binding ActiveShelfName}"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" />
+            </StackPanel>
 
             <!-- Active Metadata Filter Header (from Series Details Tag/Author/Character/Series click) -->
             <StackPanel Orientation="Horizontal"

@@ -31,6 +31,8 @@ public enum MiharuIconKind
     Folder,
     Trash,
     ArrowLeft,
+    ArrowUp,
+    ArrowDown,
     ArrowsIn,
     Check,
     CheckCircle,

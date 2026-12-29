@@ -13,8 +13,31 @@ using Miharu.Desktop.Services;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
+/// Selectable custom shelf option shown inside the Series Details Shelves picker popup.
+/// </summary>
+public sealed partial class SeriesShelfOptionViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private bool _isAssigned;
+
+    public SeriesShelfOptionViewModel(Guid shelfId, string name, bool isAssigned, IRelayCommand toggleCommand)
+    {
+        ShelfId = shelfId;
+        Name = name;
+        _isAssigned = isAssigned;
+        ToggleCommand = toggleCommand;
+    }
+
+    public Guid ShelfId { get; }
+
+    public string Name { get; }
+
+    public IRelayCommand ToggleCommand { get; }
+}
+
+/// <summary>
 /// ViewModel for the Series Details screen: displays metadata, 2:3 cover art, tag chips,
-/// primary Continue / Start Reading CTA, Favorite sync, and naturally sorted chapter list.
+/// primary Continue / Start Reading CTA, Favorite sync, custom shelves assignment, and naturally sorted chapter list.
 /// </summary>
 public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposable
 {
@@ -97,6 +120,12 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     private EditMetadataViewModel? _editMetadata;
 
+    [ObservableProperty]
+    private bool _isShelfPickerOpen;
+
+    [ObservableProperty]
+    private int _assignedShelfCount;
+
     public SeriesDetailsViewModel(
         Series series,
         NavSection returnSection,
@@ -105,7 +134,8 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         ThemeService themeService,
         Action navigateBack,
         Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> openReader,
-        Action<MetadataFilter> openMetadataFilter)
+        Action<MetadataFilter> openMetadataFilter,
+        string? backLabelOverride = null)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(orchestrator);
@@ -124,7 +154,9 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         _openReader = openReader;
         _openMetadataFilter = openMetadataFilter;
 
-        BackLabel = returnSection == NavSection.Favorites ? "Back to Favorites" : "Back to Library";
+        BackLabel = !string.IsNullOrWhiteSpace(backLabelOverride)
+            ? backLabelOverride
+            : returnSection == NavSection.Favorites ? "Back to Favorites" : "Back to Library";
         _isFavorite = series.IsFavorite;
         _isGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
 
@@ -160,6 +192,14 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
 
     public ObservableCollection<ChapterItemViewModel> Chapters { get; } = [];
 
+    public ObservableCollection<SeriesShelfOptionViewModel> AvailableShelves { get; } = [];
+
+    public bool HasAvailableShelves => AvailableShelves.Count > 0;
+
+    public bool HasAssignedShelves => AssignedShelfCount > 0;
+
+    public string ShelvesButtonText => AssignedShelfCount > 0 ? $"Shelves ({AssignedShelfCount})" : "Shelves";
+
     public bool HasCover => CoverBitmap is not null;
 
     public bool ShowEmptyChapters => !IsLoading && !HasChapters;
@@ -175,6 +215,12 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     partial void OnCoverBitmapChanged(Bitmap? value) => OnPropertyChanged(nameof(HasCover));
 
     partial void OnIsFavoriteChanged(bool value) => OnPropertyChanged(nameof(FavoriteButtonText));
+
+    partial void OnAssignedShelfCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasAssignedShelves));
+        OnPropertyChanged(nameof(ShelvesButtonText));
+    }
 
     partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyChapters));
 
@@ -223,13 +269,21 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
 
         try
         {
-            SeriesDetailsSnapshot? snapshot = await _orchestrator.LoadSeriesDetailsAsync(Series.Id, ct).ConfigureAwait(false);
+            Task<SeriesDetailsSnapshot?> detailsTask = _orchestrator.LoadSeriesDetailsAsync(Series.Id, ct);
+            Task<IReadOnlyList<Shelf>> shelvesTask = _orchestrator.GetShelvesAsync(ct);
+            Task<IReadOnlyList<Guid>> assignedShelfIdsTask = _orchestrator.GetShelfIdsForSeriesAsync(Series.Id, ct);
+
+            await Task.WhenAll(detailsTask, shelvesTask, assignedShelfIdsTask).ConfigureAwait(false);
+
+            SeriesDetailsSnapshot? snapshot = detailsTask.Result;
             if (snapshot is null || ct.IsCancellationRequested || _disposed)
             {
                 return;
             }
 
             List<Chapter> sorted = SortChaptersNaturally(snapshot.Chapters);
+            IReadOnlyList<Shelf> shelves = shelvesTask.Result;
+            HashSet<Guid> assignedSet = [.. assignedShelfIdsTask.Result];
 
             Dispatcher.UIThread.Post(() =>
             {
@@ -241,6 +295,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
                 Series = snapshot.Series;
                 IsFavorite = snapshot.Series.IsFavorite;
                 ApplySeriesMetadata(snapshot.Series);
+                SyncAvailableShelves(shelves, assignedSet);
 
                 _orderedChapters.Clear();
                 _orderedChapters.AddRange(sorted);
@@ -307,6 +362,55 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
 
     [RelayCommand]
     private void ToggleSortOrder() => IsDescendingOrder = !IsDescendingOrder;
+
+    [RelayCommand]
+    private void ToggleShelfPicker() => IsShelfPickerOpen = !IsShelfPickerOpen;
+
+    private async Task ToggleSeriesInShelfAsync(SeriesShelfOptionViewModel option)
+    {
+        bool previous = option.IsAssigned;
+        bool target = !previous;
+        option.IsAssigned = target;
+        AssignedShelfCount = AvailableShelves.Count(static s => s.IsAssigned);
+
+        try
+        {
+            bool actual = await _orchestrator.ToggleSeriesInShelfAsync(option.ShelfId, Series.Id).ConfigureAwait(true);
+            option.IsAssigned = actual;
+            AssignedShelfCount = AvailableShelves.Count(static s => s.IsAssigned);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SeriesDetailsViewModel.ToggleSeriesInShelfAsync", ex, $"SeriesId={Series.Id}, ShelfId={option.ShelfId}");
+            option.IsAssigned = previous;
+            AssignedShelfCount = AvailableShelves.Count(static s => s.IsAssigned);
+        }
+    }
+
+    private void SyncAvailableShelves(IReadOnlyList<Shelf> shelves, IReadOnlySet<Guid> assignedShelfIds)
+    {
+        AvailableShelves.Clear();
+        int count = 0;
+        foreach (Shelf shelf in shelves)
+        {
+            bool isAssigned = assignedShelfIds.Contains(shelf.Id);
+            if (isAssigned)
+            {
+                count++;
+            }
+
+            SeriesShelfOptionViewModel? option = null;
+            option = new SeriesShelfOptionViewModel(
+                shelf.Id,
+                shelf.Name,
+                isAssigned,
+                new AsyncRelayCommand(() => ToggleSeriesInShelfAsync(option!)));
+            AvailableShelves.Add(option);
+        }
+
+        AssignedShelfCount = count;
+        OnPropertyChanged(nameof(HasAvailableShelves));
+    }
 
     [RelayCommand]
     private void OpenEditMetadata()

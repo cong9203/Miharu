@@ -2,6 +2,18 @@
 
 All notable changes to Miharu are documented in this file.
 
+## [0.3.0] - Unreleased
+
+### Added
+- Added custom shelves to group local library series without moving files on disk.
+- Added shelf renaming, reordering, deletion, and filtering from the sidebar.
+- Added shelf assignment on Series Details.
+
+### Fixed
+- Expanded Series Details to use the full window width when maximized.
+- Fixed Pixiv Related Artworks failing to load on artwork detail pages.
+- Cleared input and dropdown focus highlights when clicking outside.
+
 ## [0.2.5] - 2026-12-28
 
 ### Added

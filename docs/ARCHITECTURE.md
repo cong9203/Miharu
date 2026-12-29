@@ -30,7 +30,7 @@ flowchart TD
 
 ### 1. `Miharu.Core`
 - Pure .NET class library (`net11.0`) with **zero external NuGet dependencies**.
-- Owns domain models (Series, Chapter, Volume, Page, ReadingProgress, LibrarySource, Metadata) and strictly decoupled Online Pixiv domain models/helpers (`PixivArtwork`, `PixivArtistProfile`, `PixivTagInfo`, `PixivUrlParser`, `PixivPreloadWindowCalculator`, `PixivRankingModeMapper`).
+- Owns domain models (Series, Chapter, Volume, Page, ReadingProgress, LibrarySource, Metadata, Shelf) and strictly decoupled Online Pixiv domain models/helpers (`PixivArtwork`, `PixivArtistProfile`, `PixivTagInfo`, `PixivUrlParser`, `PixivPreloadWindowCalculator`, `PixivRankingModeMapper`).
 - Owns core abstraction interfaces (`ISourceProvider`, `IPageProvider`, `IMangaSource`, `ILibraryRepository`, `IMetadataParser`, plus decoupled `IPixivAuthService`, `IPixivApiClient`, `IPixivImageClient`, and `IPixivStorageRepository`).
 - Contains no UI, SkiaSharp, SQLite, or Windows-specific types.
 
@@ -45,7 +45,7 @@ flowchart TD
 - **Local Library Scanner:** Discovers series folders and supported archive files on disk.
 - **Archive & Metadata Pipeline:** Built-in `System.IO.Compression` (`CBZ`/`ZIP`) + `System.Xml.Linq` (`ComicInfo.xml`), strictly blocking path traversal (`../`) and enforcing decompression size limits against Zip Bombs.
 - **Image Pipeline:** Shared `SkiaSharp` (version-aligned with `Avalonia.Skia` 12.x) for off-thread decoding, thumbnailing, deterministic disposal, bounded LRU caching, and dominant cover color extraction.
-- **Persistence:** Direct `Microsoft.Data.Sqlite` (`SqliteCommand` + `SqliteDataReader`, WAL mode, zero reflection for Native AOT) for library indexing, metadata caching, and reading history, plus dedicated isolated Pixiv tables (`v004_PixivOnlineStorage`: `PixivSavedArtworks`, `PixivSavedArtists`, `PixivFavoriteTags`) managed by `SqlitePixivStorageRepository`.
+- **Persistence:** Direct `Microsoft.Data.Sqlite` (`SqliteCommand` + `SqliteDataReader`, WAL mode, zero reflection for Native AOT) for library indexing, metadata caching, reading history, and virtual custom shelves (`v005_CustomShelves`: `Shelves`, `ShelfSeries` with non-destructive `ON DELETE CASCADE` links), plus dedicated isolated Pixiv tables (`v004_PixivOnlineStorage`: `PixivSavedArtworks`, `PixivSavedArtists`, `PixivFavoriteTags`) managed by `SqlitePixivStorageRepository`.
 - **Online Pixiv Subsystem (`Miharu.Infrastructure/Pixiv/`):** Strictly decoupled from local scanning and offline library tables. Provides `PixivAuthService` (OAuth Refresh Token exchange with single-flight automatic access-token renewal), `PixivApiClient` (App API v1/v2 + public Web AJAX tag info endpoints), `PixivImageClient` (`i.pximg.net` Referer streaming), and `PixivOnlinePageProvider` / `PixivOnlineMangaSource` (`SourceType.Online`) feeding Miharu's GPU `ReaderCanvas` with zero local library writes.
 
 ### 4. `Miharu.Desktop`

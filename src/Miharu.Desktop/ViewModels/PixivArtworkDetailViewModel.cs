@@ -104,6 +104,9 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     [ObservableProperty]
     private bool _canLoadMoreRelated;
 
+    [ObservableProperty]
+    private string? _relatedErrorMessage;
+
     public PixivArtworkDetailViewModel(
         PixivArtwork? initialArtwork,
         long artworkId,
@@ -159,6 +162,8 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     public bool HasCaption => !string.IsNullOrWhiteSpace(Artwork?.Caption);
     public bool HasTags => Tags.Count > 0;
     public bool HasRelatedArtworks => RelatedArtworks.Count > 0;
+    public bool HasRelatedError => !string.IsNullOrWhiteSpace(RelatedErrorMessage);
+    public bool ShowEmptyRelated => HasArtwork && !IsLoadingRelated && !HasRelatedError && !HasRelatedArtworks;
     public bool IsR18 => Artwork?.IsR18 == true;
     public bool IsUgoira => Artwork?.IsUgoira == true;
 
@@ -188,6 +193,7 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     partial void OnArtworkChanged(PixivArtwork? value)
     {
         OnPropertyChanged(nameof(HasArtwork));
+        OnPropertyChanged(nameof(ShowEmptyRelated));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(ArtistName));
         OnPropertyChanged(nameof(Caption));
@@ -207,6 +213,12 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
     partial void OnIsArtworkSavedChanged(bool value) => OnPropertyChanged(nameof(SaveArtworkLabel));
     partial void OnIsArtistSavedChanged(bool value) => OnPropertyChanged(nameof(SaveArtistLabel));
+    partial void OnIsLoadingRelatedChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyRelated));
+    partial void OnRelatedErrorMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasRelatedError));
+        OnPropertyChanged(nameof(ShowEmptyRelated));
+    }
 
     [RelayCommand]
     private void GoBack() => _navigateBack();
@@ -291,6 +303,18 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
         }
 
         _syncBus.NotifySavedArtistsChanged();
+    }
+
+    [RelayCommand]
+    private async Task RetryRelatedArtworksAsync()
+    {
+        if (_disposed || IsLoadingRelated || Artwork is null)
+        {
+            return;
+        }
+
+        CancellationToken ct = _loadCts?.Token ?? CancellationToken.None;
+        await LoadRelatedArtworksAsync(Artwork.Id, ct).ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -467,6 +491,7 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     private async Task LoadRelatedArtworksAsync(long artworkId, CancellationToken ct)
     {
         IsLoadingRelated = true;
+        RelatedErrorMessage = null;
         try
         {
             PixivArtworkPageResult page = await _apiClient.GetRelatedArtworksAsync(artworkId, cancellationToken: ct).ConfigureAwait(true);
@@ -493,16 +518,34 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
             _relatedNextUrl = page.NextUrl;
             CanLoadMoreRelated = !string.IsNullOrWhiteSpace(_relatedNextUrl);
             OnPropertyChanged(nameof(HasRelatedArtworks));
+            OnPropertyChanged(nameof(ShowEmptyRelated));
         }
-        catch
+        catch (OperationCanceledException)
         {
-            // Related artworks failure shouldn't break the detail page.
+        }
+        catch (PixivApiException ex)
+        {
+            CrashLogger.LogException("PixivArtworkDetailViewModel.LoadRelatedArtworksAsync", ex, $"ArtworkId={artworkId}");
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                RelatedErrorMessage = ex.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("PixivArtworkDetailViewModel.LoadRelatedArtworksAsync", ex, $"ArtworkId={artworkId}");
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                RelatedErrorMessage = "Could not load related artworks.";
+            }
         }
         finally
         {
             if (!ct.IsCancellationRequested && !_disposed)
             {
                 IsLoadingRelated = false;
+                OnPropertyChanged(nameof(HasRelatedArtworks));
+                OnPropertyChanged(nameof(ShowEmptyRelated));
             }
         }
     }

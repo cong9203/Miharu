@@ -58,7 +58,6 @@
                     controls:SmoothScrollBehavior.IsEnabled="True">
         <StackPanel Margin="24,6,24,24"
                     Spacing="{StaticResource Space.6}"
-                    MaxWidth="1040"
                     HorizontalAlignment="Stretch">
 
       <!-- Series Hero Header -->
@@ -282,15 +281,15 @@
           </StackPanel>
           </StackPanel>
 
-          <!-- Action Row (Bottom-Aligned Flush With Cover Thumbnail) -->
-          <StackPanel Grid.Row="1"
-                      Orientation="Horizontal"
-                      Spacing="{StaticResource Space.3}"
-                      Margin="0,12,0,0"
-                      VerticalAlignment="Bottom">
+          <!-- Action Row (Bottom-Aligned Flush With Cover Thumbnail; Wraps Cleanly at Narrow Widths) -->
+          <WrapPanel Grid.Row="1"
+                     Orientation="Horizontal"
+                     Margin="0,4,0,0"
+                     VerticalAlignment="Bottom">
             <Button Theme="{StaticResource PrimaryButtonTheme}"
                     Command="{Binding PrimaryActionCommand}"
-                    Padding="18,10">
+                    Padding="18,10"
+                    Margin="0,8,10,0">
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
                 <controls:MiharuIcon Kind="BookOpenText"
                                      IsFilled="True"
@@ -304,6 +303,7 @@
             <ToggleButton IsChecked="{Binding IsFavorite, Mode=OneWay}"
                           Command="{Binding ToggleFavoriteCommand}"
                           Padding="14,10"
+                          Margin="0,8,10,0"
                           ToolTip.Tip="Toggle Favorite">
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
                 <controls:MiharuIcon Kind="Heart"
@@ -315,8 +315,101 @@
               </StackPanel>
             </ToggleButton>
 
+            <!-- Custom Shelves Assignment Picker -->
+            <Panel Margin="0,8,10,0">
+              <Button x:Name="PART_ShelvesButton"
+                      Command="{Binding ToggleShelfPickerCommand}"
+                      Padding="14,10"
+                      ToolTip.Tip="Assign this series to custom shelves">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                  <controls:MiharuIcon Kind="BookOpen"
+                                       IsFilled="{Binding HasAssignedShelves}"
+                                       IconSize="{StaticResource Icon.Size.Md}"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding ShelvesButtonText}"
+                             FontFeatures="+tnum"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <Popup IsOpen="{Binding IsShelfPickerOpen, Mode=TwoWay}"
+                     Placement="BottomEdgeAlignedLeft"
+                     PlacementTarget="{Binding #PART_ShelvesButton}"
+                     IsLightDismissEnabled="True"
+                     WindowManagerAddShadowHint="False"
+                     HorizontalOffset="-14"
+                     VerticalOffset="-4">
+                <Border Background="Transparent" Padding="14,10,14,18">
+                  <Border MinWidth="220"
+                          MaxWidth="280"
+                          Background="{DynamicResource Brush.Dropdown.Surface}"
+                          BorderBrush="{DynamicResource Brush.Border.Strong}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="{StaticResource Radius.Card}"
+                          BoxShadow="{DynamicResource Shadow.Popover}"
+                          Padding="6">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="Custom Shelves"
+                                 FontSize="{StaticResource Font.Size.Micro}"
+                                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 Margin="8,4,8,4" />
+
+                      <TextBlock IsVisible="{Binding !HasAvailableShelves}"
+                                 Text="No custom shelves yet. Click + Add Shelf in the sidebar to create one."
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 Foreground="{DynamicResource Brush.Text.Secondary}"
+                                 TextWrapping="Wrap"
+                                 Margin="8,2,8,6" />
+
+                      <ItemsControl ItemsSource="{Binding AvailableShelves}"
+                                    IsVisible="{Binding HasAvailableShelves}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Spacing="2" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:SeriesShelfOptionViewModel">
+                            <Button Theme="{StaticResource GhostButtonTheme}"
+                                    Command="{Binding ToggleCommand}"
+                                    CornerRadius="8"
+                                    MinHeight="34"
+                                    Padding="10,6"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch">
+                              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <controls:MiharuIcon Grid.Column="0"
+                                                     Kind="BookOpen"
+                                                     IsFilled="{Binding IsAssigned}"
+                                                     IconSize="16"
+                                                     Foreground="{DynamicResource Brush.Accent.Primary}"
+                                                     VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Name}"
+                                           Foreground="{DynamicResource Brush.Text.Primary}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <controls:MiharuIcon Grid.Column="2"
+                                                     Kind="Check"
+                                                     IconSize="14"
+                                                     Foreground="{DynamicResource Brush.Accent.Primary}"
+                                                     IsVisible="{Binding IsAssigned}"
+                                                     VerticalAlignment="Center" />
+                              </Grid>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </Border>
+              </Popup>
+            </Panel>
+
             <Button Command="{Binding OpenEditMetadataCommand}"
                     Padding="14,10"
+                    Margin="0,8,0,0"
                     ToolTip.Tip="Edit series metadata">
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
                 <controls:MiharuIcon Kind="PencilSimple"
@@ -326,7 +419,7 @@
                            VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-          </StackPanel>
+          </WrapPanel>
         </Grid>
       </Grid>
 
