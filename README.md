@@ -1,81 +1,144 @@
+<div align="center">
+
+<img src="src/Miharu.Desktop/Assets/miharu.png" alt="Miharu icon" width="112" height="112" />
+
 # Miharu
 
-**Miharu** is an open-source, offline-first Windows 10/11 desktop manga reader built with **.NET 11** and **Avalonia UI 12**.
+A local manga and comic reader with built-in Pixiv browsing for Windows.
 
-It is designed around a clean 4-layer architecture starting with a fast, local-first **v0.1.0 Lean MVP**, with explicit boundaries to scale into **Online Sources (v0.3.0)** and **Self-hosted Servers (v1.0.0)**.
+[![Latest Release](https://img.shields.io/github/v/release/cong9203/Miharu?style=plastic&logo=github)](https://github.com/cong9203/Miharu/releases/latest)
+[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=plastic&logo=windows11&logoColor=white)](#download--install)
+[![Total Downloads](https://img.shields.io/github/downloads/cong9203/Miharu/total?style=plastic)](https://github.com/cong9203/Miharu/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=plastic)](LICENSE)
 
-## v0.1.0 Feature Set
+[Features](#features) · [Screenshots](#screenshots) · [Download](#download--install) · [Notes](#notes) · [Build from Source](#build-from-source)
 
-- **Local Library & Category Browsing:** Incremental local folder scanning for `CBZ`/`ZIP` archives and image folders (`System.IO.Compression`) with path-traversal and Zip Bomb safeguards, `ComicInfo.xml` metadata parsing (`System.Xml.Linq`), folder-first `SubFolderCategories` browsing, instant search, and Favorites / Continue Reading shelves.
-- **Series Details & Adaptive Dynamic Color:** Off-thread WebP cover caching and dominant cover color extraction (`SkiaSharp`) with WCAG AA contrast clamping that tints the Series Details backdrop automatically in both Light and Dark modes.
-- **Zero-Copy Immersive SkiaSharp Reader:** GPU-accelerated `ReaderCanvas` (`ICustomDrawOperation` + `ISkiaSharpApiLeaseFeature`) wired to `Miharu.ReadingEngine` with Single Page, Double-Page Spread (RTL/LTR + cover offset), and Webtoon vertical strip (4096px GPU-safe tiling), cursor-anchored zoom/pan, ±2 lookahead prefetching, and debounced SQLite progress persistence.
-- **Zero-Theme Internal Floating Glass UI:** Custom Avalonia 12.2.2 control templates and tokens using native `Visual.BackdropEffect` (`BlurEffect`) on floating Sidebar, glass manga/folder cards, and auto-hiding capsule Reader HUD bars (live blur disabled when hidden), plus zero-dependency `@phosphor-icons/core` vector icons (`MiharuIcon`).
+</div>
 
-## Tech Stack
+<a id="notes"></a>
 
-| Layer | Technology |
-| :--- | :--- |
-| Runtime | C# / .NET 11 (`net11.0`) |
-| Desktop UI | Avalonia UI `12.2.2` (`Avalonia.Desktop`, Zero-Theme base, native `BackdropEffect`) |
-| MVVM | `CommunityToolkit.Mvvm` |
-| Imaging | `SkiaSharp` `3.119.4` (aligned with `Avalonia.Skia` `12.2.2`) |
-| Archives & Metadata | `System.IO.Compression`, `System.Xml.Linq` |
-| Database | SQLite (`Microsoft.Data.Sqlite`, direct typed commands, WAL mode) |
-| Packaging | .NET 11 Native AOT (`win-x64`) + `Velopack` |
-| Testing | xUnit v3 (`xunit.v3`) on Microsoft.Testing.Platform |
+> [!NOTE]
+> Miharu is a personal project built around my own reading habits and needs. I'm sharing it publicly in case it's useful to anyone else. Updates are added based on my own workflow and free time.
 
-## Repository Layout
+> [!WARNING]
+> Because Miharu is a free personal app without a paid digital code-signing certificate, Windows Defender SmartScreen will likely show a *"Windows protected your PC"* popup the first time you run it.
+>
+> To open the app, click **`More info`** and then click **`Run anyway`**.
 
-```text
-Miharu/
-├── Miharu.slnx
-├── Directory.Build.props
-├── Directory.Packages.props
-├── src/
-│   ├── Miharu.Core/                  # Domain models, theming & category helpers (zero UI/OS deps)
-│   ├── Miharu.ReadingEngine/         # UI-agnostic reading session, layout & LRU cache (refs Core only)
-│   ├── Miharu.Infrastructure/        # Scanner, CBZ/ZIP, ComicInfo, SkiaSharp, direct SQLite
-│   └── Miharu.Desktop/               # Avalonia UI 12 desktop application, DesignSystem & ReaderCanvas
-└── tests/
-    ├── Miharu.Core.Tests/            # xUnit v3 tests for Miharu.Core
-    ├── Miharu.ReadingEngine.Tests/   # xUnit v3 tests for Miharu.ReadingEngine
-    └── Miharu.Infrastructure.Tests/  # xUnit v3 tests for Miharu.Infrastructure
-```
+## Screenshots
 
-## Build & Run
+<div align="center">
+  <img src="docs/screenshots/library.png" alt="Miharu Library view" width="100%" />
+  <br />
+  <sub><strong>Library</strong></sub>
+</div>
 
-### Prerequisites
+<br />
 
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/series-details.png" alt="Miharu Series Details view" width="100%" />
+      <br />
+      <sub><strong>Series Details</strong></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/reader.png" alt="Miharu Reader Mode" width="100%" />
+      <br />
+      <sub><strong>Reader Mode</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/pixiv.png" alt="Miharu Pixiv view" width="100%" />
+      <br />
+      <sub><strong>Pixiv</strong></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/settings.png" alt="Miharu Settings modal" width="100%" />
+      <br />
+      <sub><strong>Settings</strong></sub>
+    </td>
+  </tr>
+</table>
+
+## Features
+
+### Local Library
+- Scan local folders containing **CBZ** / **ZIP** archives or loose image folders (**JPG**, **JPEG**, **PNG**, **WebP**).
+- Browse by subfolder or view all series together with item counts and folder sizes.
+- Pick up where you left off from **Continue Reading**, and mark titles as **Favorites**.
+- Group series into up to **4 custom shelves** — create, rename, reorder, delete, and assign titles without moving files on disk.
+- Search by title, series, author, tag, character, or release year, and click metadata chips on Series Details to filter the library.
+- Filter by **Author**, **Tag**, and **Reading Status**, sort by title, recently added, or recently read (ascending or descending), and switch between **Large**, **Small**, and **List** views.
+- Start reading directly from library cards or open Series Details to manage chapters and mark them read or unread.
+- Edit series metadata (title, series, author, release year, tags, characters) with saved suggestions; edits are kept across rescans. Reads existing `ComicInfo.xml` details when available.
+
+### Reader
+- Read **CBZ** and **ZIP** archives as well as folders of **JPG**, **JPEG**, **PNG**, and **WebP** images.
+- Choose **Single Page**, **Double-Page Spread** (right-to-left or left-to-right, with an optional solo cover page), or vertical **Webtoon** scrolling.
+- Adjust page sizing (**Fit Height**, **Fit Width**, **Fit Best**) and background (**Theme**, **Dark**, or **Pure Black**).
+- Switch chapters directly or with a prompt between chapters, toggle fullscreen, and hide or show the floating controls automatically.
+- Zoom with **Ctrl + mouse wheel**, double-click, or **`+` / `-` / `0`**.
+- Navigate with **`←` / `→`**, **`A` / `D`**, **`↑` / `↓`**, **`W` / `S`**, **`Space`**, **`PgUp` / `PgDn`**, and **`Home` / `End`**; press **`F`** or **`F11`** for fullscreen, **`H`** to toggle controls, and **`Esc`** to go back.
+- Reading progress is saved automatically.
+
+### Pixiv
+- Browse **Rankings** (Daily, Weekly, and Monthly, with All-age and R-18 views; Monthly is All-age only).
+- Check the **Following Artist** feed and follow your **Favorite Tags** with tag info cards.
+- Keep **Saved** artworks and artists locally inside Miharu, with filtering and sorting on **Saved**.
+- Search by **Tags**, **Title**, or **Artist**, or paste a Pixiv artwork, artist, or tag link directly into the search bar.
+- Open **Artwork Detail** pages with **Related Artworks** and **Artist Profiles**, and read artworks directly in the Reader with selectable image quality (**Fast**, **Good**, **Original**) and configurable next-page preloading (`0`–`5`).
+- Connect your account in **Settings → Pixiv** using a Pixiv refresh token.
+
+### Customization & Data
+- Switch between **System**, **Light**, and **Dark** themes, with **7 accent colors**.
+- Optional cover-based tinting on Series Details, optional glass transparency, and optional ambient canvas tint.
+- Check for updates from **Settings → About**, and view release notes inside the app.
+- Back up or restore your library database, clear cached cover images, and open data or error log folders from **Settings**.
+
+## Download & Install
+
+1. Open the [latest GitHub Release](https://github.com/cong9203/Miharu/releases/latest).
+2. Download the Windows **Setup** `.exe` installer (Windows 10 or Windows 11, 64-bit).
+3. Run the installer. If Windows SmartScreen warns you, click **`More info`** → **`Run anyway`**.
+4. Open Miharu and click **`Add Folder`** to pick a folder with your manga or comics.
+5. *(Optional)* To browse Pixiv, open **Settings → Pixiv** and paste your Pixiv refresh token.
+
+Release notes for each version are in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+<a id="build-from-source"></a>
+
+<details>
+<summary><strong>Build from source</strong></summary>
+
+<br />
+
+Requirements:
 - Windows 10 or Windows 11 (`x64`)
-- [.NET 11 SDK](https://dotnet.microsoft.com/)
-
-### Commands
+- [.NET 11 SDK](https://dotnet.microsoft.com/) (`net11.0`, see `Directory.Build.props`)
 
 ```powershell
-# Verify formatting
+# Check formatting
 dotnet format Miharu.slnx --verify-no-changes
 
-# Build the entire solution (Release)
+# Build the solution (Release)
 dotnet build Miharu.slnx -c Release
 
-# Run all unit tests (Microsoft.Testing.Platform)
+# Run tests
 dotnet test --solution Miharu.slnx -c Release
 
-# Launch the desktop application
+# Run the desktop app
 dotnet run --project src/Miharu.Desktop -c Release
 
-# Publish Native AOT Release build for win-x64
+# Publish a win-x64 release build (Native AOT)
 dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64
 ```
 
-## Documentation
+</details>
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 4-layer architecture, dependency rules, and roadmap boundaries.
-- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Visual direction, tokens, adaptive color, Library & Reader HUD specs.
-- [docs/PROGRESS.md](docs/PROGRESS.md) — Live implementation status, completed briefs, decisions, and risks.
-- [docs/CHANGELOG.md](docs/CHANGELOG.md) — Plain, concrete release history.
-- [AGENTS.md](AGENTS.md) — Mandatory rules for AI coding agents working in this repository.
+## License & Credits
 
-## License
+Miharu is licensed under the [MIT License](LICENSE).
 
-Miharu is licensed under the [MIT License](LICENSE). Copyright (c) 2026 Miharu Contributors.
+Icons are from [Phosphor Icons](https://phosphoricons.com/) (MIT License). Full third-party notices for open-source libraries used in Miharu are available inside the app under **Settings → About → Acknowledgments / Third-Party Licenses**.
