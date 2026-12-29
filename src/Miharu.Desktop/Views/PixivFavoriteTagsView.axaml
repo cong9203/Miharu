@@ -192,25 +192,46 @@
           </StackPanel>
         </Border>
 
-        <!-- Artworks Grid -->
-        <ItemsControl ItemsSource="{Binding Artworks}"
-                      IsVisible="{Binding HasArtworks}"
-                      ClipToBounds="False">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                               MaxItemWidth="216"
-                                               ItemSpacing="{StaticResource Card.GridSpacing}"
-                                               LineSpacing="{StaticResource Card.GridSpacing}"
-                                               ClipToBounds="False" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
-              <views:PixivArtworkCardView />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <!-- Artworks Grid & Virtualized List -->
+        <Panel IsVisible="{Binding HasArtworks}" ClipToBounds="False">
+          <ItemsControl ItemsSource="{Binding Artworks}"
+                        IsVisible="{Binding IsGridView}"
+                        Padding="0,6,0,0"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:PixivFavoriteTagsViewModel)DataContext).GridMinItemWidth}"
+                                                 MaxItemWidth="{Binding $parent[UserControl].((vm:PixivFavoriteTagsViewModel)DataContext).GridMaxItemWidth}"
+                                                 ItemSpacing="{Binding $parent[UserControl].((vm:PixivFavoriteTagsViewModel)DataContext).GridSpacing}"
+                                                 LineSpacing="{Binding $parent[UserControl].((vm:PixivFavoriteTagsViewModel)DataContext).GridSpacing}"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
+                <views:PixivArtworkCardView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl ItemsSource="{Binding Artworks}"
+                        IsVisible="{Binding IsListView}"
+                        Padding="0,6,0,0"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel IsListMode="True"
+                                                 LineSpacing="8"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
+                <views:PixivArtworkListRowView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Panel>
 
         <Button IsVisible="{Binding CanLoadMore}"
                 Command="{Binding LoadMoreCommand}"
@@ -245,6 +266,36 @@
                        Foreground="{DynamicResource Brush.Text.Secondary}"
                        TextWrapping="Wrap"
                        TextAlignment="Center" />
+          </StackPanel>
+        </Border>
+
+        <!-- Empty Filtered Results -->
+        <Border IsVisible="{Binding ShowFilteredEmptyState}"
+                Padding="{StaticResource Padding.EmptyCard}"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                BorderThickness="{StaticResource Border.Thin}"
+                MaxWidth="420"
+                HorizontalAlignment="Center">
+          <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+            <controls:MiharuIcon Kind="Funnel"
+                                 IconSize="{StaticResource Icon.Size.Hero}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 HorizontalAlignment="Center" />
+            <TextBlock Text="No matching artworks"
+                       FontSize="{StaticResource Font.Size.Subtitle}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       HorizontalAlignment="Center" />
+            <TextBlock Text="No artworks match your active filters."
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center" />
+            <Button Command="{Binding ResetToolbarFilterCommand}"
+                    Content="Reset Filters"
+                    HorizontalAlignment="Center" />
           </StackPanel>
         </Border>
 
@@ -306,6 +357,7 @@
 
         <Button Grid.Column="1"
                 Theme="{StaticResource IconButtonTheme}"
+                CornerRadius="{StaticResource Radius.Capsule}"
                 Command="{Binding RefreshCommand}"
                 ToolTip.Tip="Refresh"
                 MinWidth="34"

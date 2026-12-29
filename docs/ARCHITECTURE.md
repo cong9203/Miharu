@@ -13,6 +13,7 @@ flowchart TD
     CoreTests["Miharu.Core.Tests (xUnit v3)"]
     EngineTests["Miharu.ReadingEngine.Tests (xUnit v3)"]
     InfraTests["Miharu.Infrastructure.Tests (xUnit v3)"]
+    DesktopTests["Miharu.Desktop.Tests (xUnit v3)"]
 
     Desktop --> Core
     Desktop --> Engine
@@ -24,6 +25,7 @@ flowchart TD
     EngineTests --> Core
     InfraTests --> Infra
     InfraTests --> Core
+    DesktopTests --> Desktop
 ```
 
 ## Layer Responsibilities
@@ -63,6 +65,7 @@ flowchart TD
 | `tests/Miharu.Core.Tests` | xUnit v3 (`OutputType=Exe`) | Domain models, value invariants, core contracts. |
 | `tests/Miharu.ReadingEngine.Tests` | xUnit v3 (`OutputType=Exe`) | Spread pairing (RTL/LTR, cover offset, wide spreads), webtoon tiling/windowing, viewport fit math, ref-counted LRU cache & preload cancellation, reading session transitions. |
 | `tests/Miharu.Infrastructure.Tests` | xUnit v3 (`OutputType=Exe`) | Scanner, CBZ/ZIP extraction, `ComicInfo.xml` parsing, SkiaSharp pipeline, direct `Microsoft.Data.Sqlite` repositories. |
+| `tests/Miharu.Desktop.Tests` | xUnit v3 (`OutputType=Exe`) | Source-generated `AppSettingsJsonContext` and `AppSettingsService` round-trip persistence and sanitization. |
 
 ## Extensibility Boundaries (v0.1.0 → v0.3.0 → v1.0.0)
 

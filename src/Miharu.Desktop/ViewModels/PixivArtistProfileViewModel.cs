@@ -22,6 +22,7 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
     private readonly PixivDataSyncBus _syncBus;
     private readonly Action _navigateBack;
     private readonly Action<PixivArtwork?, long> _openArtwork;
+    private readonly Action<PixivArtwork?, long> _readArtwork;
     private readonly Action _openPixivSettings;
 
     private CancellationTokenSource? _loadCts;
@@ -71,6 +72,7 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
         PixivDataSyncBus syncBus,
         Action navigateBack,
         Action<PixivArtwork?, long> openArtwork,
+        Action<PixivArtwork?, long> readArtwork,
         Action openPixivSettings)
     {
         _artistId = artistId;
@@ -81,6 +83,7 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
         _syncBus = syncBus;
         _navigateBack = navigateBack;
         _openArtwork = openArtwork;
+        _readArtwork = readArtwork;
         _openPixivSettings = openPixivSettings;
 
         _artistName = initialSummary?.Name ?? $"Artist #{artistId.ToString(CultureInfo.InvariantCulture)}";
@@ -198,7 +201,8 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
                         savedIds.Contains(artwork.Id),
                         _imageLoader,
                         _openArtwork,
-                        ToggleArtworkSaveAsync));
+                        ToggleArtworkSaveAsync,
+                        readArtwork: _readArtwork));
                 }
             }
 
@@ -257,7 +261,8 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
                     savedIds.Contains(artwork.Id),
                     _imageLoader,
                     _openArtwork,
-                    ToggleArtworkSaveAsync));
+                    ToggleArtworkSaveAsync,
+                    readArtwork: _readArtwork));
             }
 
             _nextUrl = artworksTask.Result.NextUrl;

@@ -20,6 +20,12 @@
         </Border>
       </ControlTemplate>
     </Setter>
+    <Style Selector="^.card-progress">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="MinHeight" Value="4" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Card.ProgressTrack}" />
+    </Style>
   </ControlTheme>
 
   <!-- Clean Manga Card Button Surface -->

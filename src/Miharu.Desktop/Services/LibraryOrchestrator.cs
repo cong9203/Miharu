@@ -60,6 +60,23 @@ public sealed class SeriesFavoriteChangedEventArgs : EventArgs
 }
 
 /// <summary>
+/// Event payload emitted when a series is added to or removed from a custom shelf.
+/// </summary>
+public sealed class SeriesShelfMembershipChangedEventArgs : EventArgs
+{
+    public SeriesShelfMembershipChangedEventArgs(Guid shelfId, Guid seriesId, bool isMember)
+    {
+        ShelfId = shelfId;
+        SeriesId = seriesId;
+        IsMember = isMember;
+    }
+
+    public Guid ShelfId { get; }
+    public Guid SeriesId { get; }
+    public bool IsMember { get; }
+}
+
+/// <summary>
 /// Coordinates off-thread SQLite library queries, deduplicated background scanning,
 /// WebP cover synchronization, and change notifications for Desktop ViewModels.
 /// </summary>
@@ -102,6 +119,8 @@ public sealed class LibraryOrchestrator : IDisposable
     public event EventHandler? LibraryDataChanged;
 
     public event EventHandler<SeriesFavoriteChangedEventArgs>? SeriesFavoriteChanged;
+
+    public event EventHandler<SeriesShelfMembershipChangedEventArgs>? SeriesShelfMembershipChanged;
 
     /// <summary>
     /// Loads all library roots, series, aggregate chapter progress, and continue-reading entries off the UI thread.
@@ -305,25 +324,25 @@ public sealed class LibraryOrchestrator : IDisposable
         }, cancellationToken);
 
     /// <summary>
-    /// Adds a series to a custom shelf off the UI thread and refreshes views.
+    /// Adds a series to a custom shelf off the UI thread and broadcasts membership updates incrementally.
     /// </summary>
     public Task AddSeriesToShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
             using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             await _repository.AddSeriesToShelfAsync(shelfId, seriesId, linkedCts.Token).ConfigureAwait(false);
-            RaiseLibraryDataChanged();
+            SeriesShelfMembershipChanged?.Invoke(this, new SeriesShelfMembershipChangedEventArgs(shelfId, seriesId, true));
         }, cancellationToken);
 
     /// <summary>
-    /// Removes a series from a custom shelf off the UI thread and refreshes views.
+    /// Removes a series from a custom shelf off the UI thread and broadcasts membership updates incrementally.
     /// </summary>
     public Task RemoveSeriesFromShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
             using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             await _repository.RemoveSeriesFromShelfAsync(shelfId, seriesId, linkedCts.Token).ConfigureAwait(false);
-            RaiseLibraryDataChanged();
+            SeriesShelfMembershipChanged?.Invoke(this, new SeriesShelfMembershipChangedEventArgs(shelfId, seriesId, false));
         }, cancellationToken);
 
     /// <summary>
@@ -346,8 +365,9 @@ public sealed class LibraryOrchestrator : IDisposable
                 await _repository.AddSeriesToShelfAsync(shelfId, seriesId, ct).ConfigureAwait(false);
             }
 
-            RaiseLibraryDataChanged();
-            return !isCurrentlyInShelf;
+            bool isNowMember = !isCurrentlyInShelf;
+            SeriesShelfMembershipChanged?.Invoke(this, new SeriesShelfMembershipChangedEventArgs(shelfId, seriesId, isNowMember));
+            return isNowMember;
         }, cancellationToken);
 
     /// <summary>

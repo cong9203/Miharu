@@ -60,5 +60,10 @@ public enum MiharuIconKind
     FileText,
     Scales,
     WarningCircle,
-    Info
+    Info,
+    Funnel,
+    SquaresFour,
+    DotsNine,
+    Play,
+    DownloadSimple
 }

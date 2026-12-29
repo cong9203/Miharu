@@ -62,7 +62,8 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
             MinItemWidthProperty,
             MaxItemWidthProperty,
             ItemSpacingProperty,
-            LineSpacingProperty);
+            LineSpacingProperty,
+            IsListModeProperty);
     }
 
     /// <summary>
@@ -88,6 +89,13 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
     /// </summary>
     [GeneratedStyledProperty(DefaultValue = 16.0)]
     public partial double LineSpacing { get; set; }
+
+    /// <summary>
+    /// When true, renders items as a single full-width virtualized list column while retaining
+    /// container recycling and tail-append preservation.
+    /// </summary>
+    [GeneratedStyledProperty(DefaultValue = false)]
+    public partial bool IsListMode { get; set; }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -499,6 +507,14 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
 
     private (int Columns, double CellWidth) ComputeLayout(double availableWidth, double gapX)
     {
+        if (IsListMode)
+        {
+            double width = double.IsFinite(availableWidth) && availableWidth > 0.0
+                ? availableWidth
+                : Math.Max(1.0, MinItemWidth);
+            return (1, Math.Max(1.0, width));
+        }
+
         double minW = Math.Max(1.0, MinItemWidth);
         double maxW = Math.Max(minW, MaxItemWidth);
 

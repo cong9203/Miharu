@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
@@ -10,10 +11,10 @@ using Miharu.Infrastructure.Pixiv;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
-/// ViewModel for Pixiv -> Rankings supporting All-age / R-18 filtering and Daily / Weekly / Monthly periods.
-/// Disables Monthly and steps to Weekly when R-18 is selected (matching Pixiv API support).
+/// ViewModel for Pixiv -> Rankings supporting All-age / R-18 filtering, Daily / Weekly / Monthly periods,
+/// dynamic client-side filter/sort (defaulting to native ranking order), and Large/Small/List view modes.
 /// </summary>
-public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisposable
+public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IPixivBrowseToolbarTarget, IDisposable
 {
     private readonly IPixivApiClient _apiClient;
     private readonly IPixivAuthService _authService;
@@ -22,7 +23,9 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
     private readonly ThemeService _themeService;
     private readonly PixivDataSyncBus _syncBus;
     private readonly Action<PixivArtwork?, long> _openArtwork;
+    private readonly Action<PixivArtwork?, long> _readArtwork;
     private readonly Action _openPixivSettings;
+    private readonly List<PixivArtworkCardViewModel> _rawArtworks = [];
 
     private CancellationTokenSource? _loadCts;
     private string? _nextUrl;
@@ -53,6 +56,18 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
     [ObservableProperty]
     private bool _canLoadMore;
 
+    [ObservableProperty]
+    private PixivFilterCriteria _activeToolbarFilter = PixivFilterCriteria.Empty;
+
+    [ObservableProperty]
+    private PixivSortField _activeSortField = PixivSortField.Default;
+
+    [ObservableProperty]
+    private SortDirection _activeSortDirection = SortDirection.Ascending;
+
+    [ObservableProperty]
+    private BrowseViewMode _currentViewMode = BrowseViewMode.Large;
+
     public PixivRankingsViewModel(
         IPixivApiClient apiClient,
         IPixivAuthService authService,
@@ -61,7 +76,9 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
         ThemeService themeService,
         PixivDataSyncBus syncBus,
         Action<PixivArtwork?, long> openArtwork,
-        Action openPixivSettings)
+        Action<PixivArtwork?, long> readArtwork,
+        Action openPixivSettings,
+        BrowseViewMode initialViewMode = BrowseViewMode.Large)
         : base(NavSection.PixivRankings, "Rankings", "Browse Pixiv artwork rankings by age filter and period.")
     {
         _apiClient = apiClient;
@@ -71,13 +88,17 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
         _themeService = themeService;
         _syncBus = syncBus;
         _openArtwork = openArtwork;
+        _readArtwork = readArtwork;
         _openPixivSettings = openPixivSettings;
+        _currentViewMode = initialViewMode;
 
         _isGlassTransparencyEnabled = themeService.IsGlassTransparencyEnabled;
         _themeService.ThemeChanged += OnThemeChanged;
         _syncBus.SavedArtworksChanged += OnSavedArtworksChanged;
         _syncBus.AuthStateChanged += OnAuthStateChanged;
     }
+
+    public event EventHandler? FilterOptionsChanged;
 
     public ObservableCollection<PixivArtworkCardViewModel> Artworks { get; } = [];
 
@@ -94,7 +115,16 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
 
     public bool HasArtworks => Artworks.Count > 0;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-    public bool ShowEmptyState => !IsLoading && !RequiresAuth && !HasError && !HasArtworks;
+    public bool HasActiveToolbarFilter => ActiveToolbarFilter.HasActiveFilters;
+    public bool ShowFilteredEmptyState => !IsLoading && !RequiresAuth && !HasError && _rawArtworks.Count > 0 && !HasArtworks && HasActiveToolbarFilter;
+    public bool ShowEmptyState => !IsLoading && !RequiresAuth && !HasError && _rawArtworks.Count == 0;
+
+    public bool IsGridView => CurrentViewMode != BrowseViewMode.List;
+    public bool IsListView => CurrentViewMode == BrowseViewMode.List;
+    public bool IsSmallView => CurrentViewMode == BrowseViewMode.Small;
+    public double GridMinItemWidth => BrowseViewMetrics.GetGridMinItemWidth(CurrentViewMode);
+    public double GridMaxItemWidth => BrowseViewMetrics.GetGridMaxItemWidth(CurrentViewMode);
+    public double GridSpacing => BrowseViewMetrics.GetGridSpacing(CurrentViewMode);
 
     partial void OnSelectedAgeFilterChanged(PixivAgeFilter value)
     {
@@ -126,12 +156,28 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
         }
     }
 
-    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyState));
-    partial void OnRequiresAuthChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyState));
+    partial void OnIsLoadingChanged(bool value) => NotifyVisibilityProperties();
+    partial void OnRequiresAuthChanged(bool value) => NotifyVisibilityProperties();
     partial void OnErrorMessageChanged(string? value)
     {
         OnPropertyChanged(nameof(HasError));
-        OnPropertyChanged(nameof(ShowEmptyState));
+        NotifyVisibilityProperties();
+    }
+
+    partial void OnCurrentViewModeChanged(BrowseViewMode value)
+    {
+        bool small = value == BrowseViewMode.Small;
+        foreach (PixivArtworkCardViewModel card in _rawArtworks)
+        {
+            card.IsSmallView = small;
+        }
+
+        OnPropertyChanged(nameof(IsGridView));
+        OnPropertyChanged(nameof(IsListView));
+        OnPropertyChanged(nameof(IsSmallView));
+        OnPropertyChanged(nameof(GridMinItemWidth));
+        OnPropertyChanged(nameof(GridMaxItemWidth));
+        OnPropertyChanged(nameof(GridSpacing));
     }
 
     public void OnActivated()
@@ -140,6 +186,50 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
         {
             _hasActivated = true;
             _ = RefreshAsync();
+        }
+    }
+
+    public IReadOnlyList<string> GetFilterAuthorOptions() =>
+        PixivBrowseCollectionHelper.ExtractAuthorOptions(_rawArtworks);
+
+    public IReadOnlyList<string> GetFilterTagOptions() =>
+        PixivBrowseCollectionHelper.ExtractTagOptions(_rawArtworks);
+
+    public void ApplyToolbarFilter(PixivFilterCriteria criteria)
+    {
+        ActiveToolbarFilter = criteria ?? PixivFilterCriteria.Empty;
+        OnPropertyChanged(nameof(HasActiveToolbarFilter));
+        ReprojectArtworks();
+    }
+
+    [RelayCommand]
+    public void ResetToolbarFilter()
+    {
+        if (ActiveToolbarFilter.HasActiveFilters)
+        {
+            ActiveToolbarFilter = PixivFilterCriteria.Empty;
+            OnPropertyChanged(nameof(HasActiveToolbarFilter));
+            ReprojectArtworks();
+        }
+    }
+
+    public void SetSort(PixivSortField field, SortDirection direction)
+    {
+        if (ActiveSortField == field && ActiveSortDirection == direction)
+        {
+            return;
+        }
+
+        ActiveSortField = field;
+        ActiveSortDirection = direction;
+        ReprojectArtworks();
+    }
+
+    public void SetViewMode(BrowseViewMode mode)
+    {
+        if (CurrentViewMode != mode)
+        {
+            CurrentViewMode = mode;
         }
     }
 
@@ -189,8 +279,10 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
 
         if (!_authService.HasRefreshToken)
         {
+            _rawArtworks.Clear();
             Artworks.Clear();
-            OnPropertyChanged(nameof(HasArtworks));
+            NotifyVisibilityProperties();
+            FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
             RequiresAuth = true;
             IsLoading = false;
             return;
@@ -208,22 +300,28 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
                 return;
             }
 
-            Artworks.Clear();
+            _rawArtworks.Clear();
             int rank = 1;
+            int orderIndex = 0;
+            bool isSmall = IsSmallView;
             foreach (PixivArtwork artwork in page.Artworks)
             {
-                Artworks.Add(new PixivArtworkCardViewModel(
+                _rawArtworks.Add(new PixivArtworkCardViewModel(
                     artwork,
                     savedIds.Contains(artwork.Id),
                     _imageLoader,
                     _openArtwork,
                     ToggleArtworkSaveAsync,
-                    rankPosition: rank++));
+                    rankPosition: rank++,
+                    readArtwork: _readArtwork,
+                    originalOrderIndex: orderIndex++,
+                    isSmallView: isSmall));
             }
 
             _nextUrl = page.NextUrl;
             CanLoadMore = !string.IsNullOrWhiteSpace(_nextUrl);
-            OnPropertyChanged(nameof(HasArtworks));
+            ReprojectArtworks();
+            FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException)
         {
@@ -250,7 +348,7 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
             if (!ct.IsCancellationRequested && !_disposed)
             {
                 IsLoading = false;
-                OnPropertyChanged(nameof(ShowEmptyState));
+                NotifyVisibilityProperties();
             }
         }
     }
@@ -271,26 +369,47 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
                 .ConfigureAwait(true);
 
             IReadOnlySet<long> savedIds = await _storage.GetSavedArtworkIdsAsync().ConfigureAwait(true);
-            var existingIds = Artworks.Select(static a => a.ArtworkId).ToHashSet();
-            int rank = Artworks.Count + 1;
+            var existingIds = _rawArtworks.Select(static a => a.ArtworkId).ToHashSet();
+            int rank = _rawArtworks.Count + 1;
+            int orderIndex = _rawArtworks.Count;
+            bool directAppend = PixivBrowseCollectionHelper.CanTailAppendDirectly(ActiveToolbarFilter, ActiveSortField, ActiveSortDirection);
+            bool isSmall = IsSmallView;
 
             foreach (PixivArtwork artwork in page.Artworks)
             {
                 if (existingIds.Add(artwork.Id))
                 {
-                    Artworks.Add(new PixivArtworkCardViewModel(
+                    var card = new PixivArtworkCardViewModel(
                         artwork,
                         savedIds.Contains(artwork.Id),
                         _imageLoader,
                         _openArtwork,
                         ToggleArtworkSaveAsync,
-                        rankPosition: rank++));
+                        rankPosition: rank++,
+                        readArtwork: _readArtwork,
+                        originalOrderIndex: orderIndex++,
+                        isSmallView: isSmall);
+                    _rawArtworks.Add(card);
+                    if (directAppend)
+                    {
+                        Artworks.Add(card);
+                    }
                 }
             }
 
             _nextUrl = page.NextUrl;
             CanLoadMore = !string.IsNullOrWhiteSpace(_nextUrl);
-            OnPropertyChanged(nameof(HasArtworks));
+
+            if (!directAppend)
+            {
+                ReprojectArtworks();
+            }
+            else
+            {
+                NotifyVisibilityProperties();
+            }
+
+            FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
@@ -300,6 +419,25 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
         {
             IsLoadingMore = false;
         }
+    }
+
+    private void ReprojectArtworks()
+    {
+        PixivBrowseCollectionHelper.Project(
+            _rawArtworks,
+            Artworks,
+            ActiveToolbarFilter,
+            ActiveSortField,
+            ActiveSortDirection,
+            IsSmallView);
+        NotifyVisibilityProperties();
+    }
+
+    private void NotifyVisibilityProperties()
+    {
+        OnPropertyChanged(nameof(HasArtworks));
+        OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowFilteredEmptyState));
     }
 
     private async Task ToggleArtworkSaveAsync(PixivArtworkCardViewModel card)
@@ -334,7 +472,7 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IDisp
         }
 
         IReadOnlySet<long> savedIds = await _storage.GetSavedArtworkIdsAsync().ConfigureAwait(true);
-        foreach (PixivArtworkCardViewModel card in Artworks)
+        foreach (PixivArtworkCardViewModel card in _rawArtworks)
         {
             card.IsSaved = savedIds.Contains(card.ArtworkId);
         }

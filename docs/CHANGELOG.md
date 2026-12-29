@@ -2,12 +2,21 @@
 
 All notable changes to Miharu are documented in this file.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-29
 
 ### Added
 - Added custom shelves to group local library series without moving files on disk.
 - Added shelf renaming, reordering, deletion, and filtering from the sidebar.
-- Added shelf assignment on Series Details.
+- Added shelf assignment on Series Details and library cards.
+- Added Author, Tag, and Reading Status filtering across Library, Favorites, and Pixiv.
+- Added Large, Small, and List view modes with persistent layout preferences.
+- Added sort field and direction controls, including default order on Pixiv.
+- Added quick reading launch directly from Library and Pixiv cards.
+
+### Changed
+- Unified search, filter, view, and sort controls across Library and Pixiv toolbars.
+- Redesigned Library and Pixiv cards with status, page counts, progress, and quick actions.
+- Added a placeholder Download action on Pixiv cards for an upcoming release.
 
 ### Fixed
 - Expanded Series Details to use the full window width when maximized.

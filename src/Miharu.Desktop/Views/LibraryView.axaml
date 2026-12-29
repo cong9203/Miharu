@@ -154,6 +154,10 @@
                       Command="{Binding ClearMetadataFilterCommand}">
                 <TextBlock Text="Clear Filter" />
               </Button>
+              <Button IsVisible="{Binding HasActiveToolbarFilter}"
+                      Command="{Binding ResetToolbarFilterCommand}">
+                <TextBlock Text="Reset Filters" />
+              </Button>
             </StackPanel>
           </StackPanel>
         </Border>
@@ -226,30 +230,51 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <!-- Responsive Manga Card Grid -->
+      <!-- Responsive Manga Card Grid & Virtualized List -->
       <ScrollViewer x:Name="PART_SeriesScrollViewer"
                     IsVisible="{Binding IsShowingSeriesGrid}"
                     HorizontalScrollBarVisibility="Disabled"
                     controls:SmoothScrollBehavior.IsEnabled="True"
                     ScrollChanged="OnGridScrollChanged">
-        <ItemsControl ItemsSource="{Binding SeriesCards}"
-                      Margin="20,70,20,20"
-                      ClipToBounds="False">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                               MaxItemWidth="216"
-                                               ItemSpacing="{StaticResource Card.GridSpacing}"
-                                               LineSpacing="{StaticResource Card.GridSpacing}"
-                                               ClipToBounds="False" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SeriesCardViewModel">
-              <views:MangaCardView />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <Panel Margin="20,74,20,24" ClipToBounds="False">
+          <ItemsControl ItemsSource="{Binding SeriesCards}"
+                        IsVisible="{Binding IsGridView}"
+                        Padding="0,6,0,0"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).GridMinItemWidth}"
+                                                 MaxItemWidth="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).GridMaxItemWidth}"
+                                                 ItemSpacing="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).GridSpacing}"
+                                                 LineSpacing="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).GridSpacing}"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SeriesCardViewModel">
+                <views:MangaCardView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl ItemsSource="{Binding SeriesCards}"
+                        IsVisible="{Binding IsListView}"
+                        Padding="0,6,0,0"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel IsListMode="True"
+                                                 LineSpacing="8"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SeriesCardViewModel">
+                <views:MangaListRowView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Panel>
       </ScrollViewer>
 
       <!-- Scroll-Triggered 20px Top Header Backdrop Blur -->
@@ -304,6 +329,7 @@
                         IsVisible="{Binding HasActiveMetadataFilter}"
                         VerticalAlignment="Center">
               <Button Command="{Binding NavigateBackFromMetadataFilterCommand}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
                       Padding="{StaticResource Padding.ButtonCompact}"
                       VerticalAlignment="Center"
                       ToolTip.Tip="Return to previous view">
@@ -350,6 +376,7 @@
                         IsVisible="{Binding IsShowingBackToFolders}"
                         VerticalAlignment="Center">
               <Button Command="{Binding BackToFoldersCommand}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
                       Padding="{StaticResource Padding.ButtonCompact}"
                       VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -406,13 +433,14 @@
             </Border>
           </StackPanel>
 
-          <!-- Right: Rescan & Add Folder Actions -->
+          <!-- Right: Pill Rescan & Add Folder Actions -->
           <StackPanel Grid.Column="1"
                       Orientation="Horizontal"
                       Spacing="{StaticResource Space.2}"
                       VerticalAlignment="Center">
             <Button Theme="{StaticResource IconButtonTheme}"
                     Command="{Binding RefreshLibraryCommand}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
                     ToolTip.Tip="Rescan library folders"
                     MinWidth="34"
                     MinHeight="34"
@@ -423,6 +451,7 @@
 
             <Button Theme="{StaticResource PrimaryButtonTheme}"
                     Command="{Binding AddFolderCommand}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
                     ToolTip.Tip="Add manga folder"
                     Padding="0"
                     Width="34"

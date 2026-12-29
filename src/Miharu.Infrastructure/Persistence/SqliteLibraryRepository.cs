@@ -725,7 +725,21 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 s.Id AS SeriesId,
                 COUNT(c.Id) AS TotalChapters,
                 COALESCE(SUM(CASE WHEN rp.IsCompleted = 1 THEN 1 ELSE 0 END), 0) AS CompletedChapters,
-                MAX(rp.LastReadAtUtc) AS LastReadAtUtc
+                MAX(rp.LastReadAtUtc) AS LastReadAtUtc,
+                COALESCE(SUM(CASE
+                    WHEN COALESCE(rp.TotalPages, 0) > c.PageCount THEN rp.TotalPages
+                    ELSE c.PageCount
+                END), 0) AS TotalPages,
+                COALESCE(SUM(CASE
+                    WHEN rp.IsCompleted = 1 THEN (CASE WHEN COALESCE(rp.TotalPages, 0) > c.PageCount THEN rp.TotalPages ELSE c.PageCount END)
+                    WHEN rp.ChapterId IS NOT NULL AND (rp.CurrentPageIndex > 0 OR rp.TotalPages > 0) THEN
+                        MIN(rp.CurrentPageIndex + 1, CASE WHEN COALESCE(rp.TotalPages, 0) > c.PageCount THEN rp.TotalPages ELSE c.PageCount END)
+                    ELSE 0
+                END), 0) AS ReadPages,
+                COALESCE(SUM(CASE
+                    WHEN rp.ChapterId IS NOT NULL AND (rp.IsCompleted = 1 OR rp.CurrentPageIndex > 0 OR rp.TotalPages > 0) THEN 1
+                    ELSE 0
+                END), 0) AS StartedChapters
             FROM Series s
             LEFT JOIN Chapters c ON c.SeriesId = s.Id
             LEFT JOIN ReadingProgress rp ON rp.ChapterId = c.Id
@@ -740,7 +754,10 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
                 ParseGuid(reader.GetString(0)),
                 (int)reader.GetInt64(1),
                 (int)reader.GetInt64(2),
-                ParseNullableTimestamp(reader.GetNullableString(3))));
+                ParseNullableTimestamp(reader.GetNullableString(3)),
+                (int)reader.GetInt64(4),
+                (int)reader.GetInt64(5),
+                (int)reader.GetInt64(6)));
         }
 
         return results;

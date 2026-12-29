@@ -520,4 +520,42 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         Assert.Equal(shelf.Id, shelves[0].Id);
         Assert.Empty(await _repository.GetSeriesIdsInShelfAsync(shelf.Id, ct));
     }
+
+    [Fact]
+    public async ValueTask GetSeriesProgressSummariesAsync_AggregatesTotalPagesReadPagesAndStartedChapters()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Manga", @"D:\Manga", SourceType.Local, now), ct);
+        var series = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "ProgressSeries", "Progress Series", "Progress Series",
+            null, null, null, null, false, null, null, now, now), ct);
+
+        var ch1 = await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), series.Id, SourceType.Local, "ch1", "Chapter 1", null, null, 1, "0001",
+            ChapterStorageType.Archive, @"D:\Manga\ProgressSeries\ch1.cbz", 20, 1024, now,
+            null, null, null, null, now, now), ct);
+        var ch2 = await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), series.Id, SourceType.Local, "ch2", "Chapter 2", null, null, 2, "0002",
+            ChapterStorageType.Archive, @"D:\Manga\ProgressSeries\ch2.cbz", 36, 2048, now,
+            null, null, null, null, now, now), ct);
+
+        // Ch1 completed (20/20), Ch2 in progress at page index 9 (10/36 read)
+        await _repository.UpsertReadingProgressAsync(
+            new ReadingProgress(ch1.Id, series.Id, 19, 20, true, ReadingMode.SinglePage, ReadingDirection.RightToLeft, now.AddMinutes(-5)), ct);
+        await _repository.UpsertReadingProgressAsync(
+            new ReadingProgress(ch2.Id, series.Id, 9, 36, false, ReadingMode.SinglePage, ReadingDirection.RightToLeft, now), ct);
+
+        IReadOnlyList<SeriesProgressSummary> summaries = await _repository.GetSeriesProgressSummariesAsync(ct);
+        SeriesProgressSummary summary = Assert.Single(summaries, s => s.SeriesId == series.Id);
+
+        Assert.Equal(2, summary.TotalChapters);
+        Assert.Equal(1, summary.CompletedChapters);
+        Assert.Equal(56, summary.TotalPages);
+        Assert.Equal(30, summary.ReadPages);
+        Assert.Equal(2, summary.StartedChapters);
+        Assert.Equal(ReadingStatus.Reading, LibraryFilterCriteria.ComputeReadingStatus(summary));
+    }
 }

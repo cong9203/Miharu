@@ -10,7 +10,7 @@
                   HorizontalScrollBarVisibility="Disabled"
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
-      <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+      <StackPanel Margin="20,74,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
         <Border IsVisible="{Binding HasError}"
                 Padding="{StaticResource Padding.Card}"
                 CornerRadius="{StaticResource Radius.Card}"
@@ -22,24 +22,45 @@
                      TextWrapping="Wrap" />
         </Border>
 
-        <ItemsControl ItemsSource="{Binding Artworks}"
-                      IsVisible="{Binding HasArtworks}"
-                      ClipToBounds="False">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                               MaxItemWidth="216"
-                                               ItemSpacing="{StaticResource Card.GridSpacing}"
-                                               LineSpacing="{StaticResource Card.GridSpacing}"
-                                               ClipToBounds="False" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
-              <views:PixivArtworkCardView />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <Panel IsVisible="{Binding HasArtworks}" ClipToBounds="False">
+          <ItemsControl ItemsSource="{Binding Artworks}"
+                        IsVisible="{Binding IsGridView}"
+                        Padding="0,6,0,0"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:PixivRankingsViewModel)DataContext).GridMinItemWidth}"
+                                                 MaxItemWidth="{Binding $parent[UserControl].((vm:PixivRankingsViewModel)DataContext).GridMaxItemWidth}"
+                                                 ItemSpacing="{Binding $parent[UserControl].((vm:PixivRankingsViewModel)DataContext).GridSpacing}"
+                                                 LineSpacing="{Binding $parent[UserControl].((vm:PixivRankingsViewModel)DataContext).GridSpacing}"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
+                <views:PixivArtworkCardView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl ItemsSource="{Binding Artworks}"
+                        IsVisible="{Binding IsListView}"
+                        Padding="0,6,0,0"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel IsListMode="True"
+                                                 LineSpacing="8"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
+                <views:PixivArtworkListRowView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Panel>
 
         <Button IsVisible="{Binding CanLoadMore}"
                 Command="{Binding LoadMoreCommand}"
@@ -113,6 +134,37 @@
         </StackPanel>
       </Border>
 
+      <Border IsVisible="{Binding ShowFilteredEmptyState}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              BoxShadow="{DynamicResource Shadow.Card}"
+              MaxWidth="420"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+          <controls:MiharuIcon Kind="Funnel"
+                               IconSize="{StaticResource Icon.Size.Hero}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center" />
+          <TextBlock Text="No matching artworks"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="No ranking entries match your active filters."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+          <Button Command="{Binding ResetToolbarFilterCommand}"
+                  Content="Reset Filters"
+                  HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
       <Border IsVisible="{Binding IsLoading}"
               Padding="16,10"
               CornerRadius="{StaticResource Radius.Capsule}"
@@ -178,6 +230,7 @@
 
         <Button Grid.Column="1"
                 Theme="{StaticResource IconButtonTheme}"
+                CornerRadius="{StaticResource Radius.Capsule}"
                 Command="{Binding RefreshCommand}"
                 ToolTip.Tip="Refresh rankings"
                 MinWidth="34"

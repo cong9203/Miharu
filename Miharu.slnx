@@ -9,5 +9,6 @@
     <Project Path="tests/Miharu.Core.Tests/Miharu.Core.Tests.csproj" />
     <Project Path="tests/Miharu.ReadingEngine.Tests/Miharu.ReadingEngine.Tests.csproj" />
     <Project Path="tests/Miharu.Infrastructure.Tests/Miharu.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Miharu.Desktop.Tests/Miharu.Desktop.Tests.csproj" />
   </Folder>
 </Solution>

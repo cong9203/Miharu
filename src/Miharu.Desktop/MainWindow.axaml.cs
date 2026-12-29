@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.Services;
 using Miharu.Desktop.ViewModels;
@@ -66,6 +67,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         FocusDismissHelper.Attach(this);
+        AddHandler(InputElement.PointerPressedEvent, OnFilterPopupLightDismissPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Deactivated += OnWindowDeactivated;
         Win32WindowAnimationHelper.Attach(this);
         Win32WindowAnimationHelper.CloakForStartup(this);
         UpdateWindowStateVisuals();
@@ -148,6 +151,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.Escape &&
+            _boundViewModel is { } toolbarVm &&
+            (toolbarVm.IsFilterPopupOpen || toolbarVm.IsViewPopupOpen || toolbarVm.IsSortPopupOpen))
+        {
+            toolbarVm.CloseAllToolbarPopups();
+            e.Handled = true;
+            return;
+        }
+
         base.OnKeyDown(e);
     }
 
@@ -185,6 +197,8 @@ public partial class MainWindow : Window
         }
 
         EndShellTransition();
+        RemoveHandler(InputElement.PointerPressedEvent, OnFilterPopupLightDismissPointerPressed);
+        Deactivated -= OnWindowDeactivated;
         FocusDismissHelper.Detach(this);
         Win32WindowAnimationHelper.Detach(this);
 
@@ -624,6 +638,60 @@ public partial class MainWindow : Window
             _boundViewModel.SubmitShelfDialogCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e)
+    {
+        _boundViewModel?.CloseAllToolbarPopups();
+    }
+
+    private void OnFilterPopupLightDismissPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_boundViewModel is not { IsFilterPopupOpen: true })
+        {
+            return;
+        }
+
+        Visual? hit = e.Source as Visual;
+        if (IsDescendantOf(hit, PART_FilterButton) || IsDescendantOf(hit, PART_FilterPopup?.Child))
+        {
+            return;
+        }
+
+        // Preserve open nested ComboBox dropdown interactions inside the Filter popup.
+        Visual? current = hit;
+        while (current is not null)
+        {
+            if (current is PopupRoot or OverlayPopupHost or ComboBoxItem)
+            {
+                return;
+            }
+
+            current = current.GetVisualParent();
+        }
+
+        _boundViewModel.IsFilterPopupOpen = false;
+    }
+
+    private static bool IsDescendantOf(Visual? candidate, Visual? ancestor)
+    {
+        if (candidate is null || ancestor is null)
+        {
+            return false;
+        }
+
+        Visual? current = candidate;
+        while (current is not null)
+        {
+            if (ReferenceEquals(current, ancestor))
+            {
+                return true;
+            }
+
+            current = current.GetVisualParent();
+        }
+
+        return false;
     }
 
     private void UpdateWindowStateVisuals()

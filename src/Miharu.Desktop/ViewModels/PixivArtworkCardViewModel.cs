@@ -9,13 +9,14 @@ using Miharu.Desktop.Services;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
-/// Reusable card ViewModel for an online Pixiv artwork across Saved, Following, Favorite Tag,
-/// Rankings, Search, Artist Profile, and Related Artworks grids.
+/// Reusable card &amp; list row ViewModel for an online Pixiv artwork across Saved, Following,
+/// Favorite Tag, Rankings, Search, Artist Profile, and Related Artworks views.
 /// </summary>
 public sealed partial class PixivArtworkCardViewModel : ObservableObject
 {
     private readonly PixivRemoteImageLoader _imageLoader;
     private readonly Action<PixivArtwork?, long> _openArtwork;
+    private readonly Action<PixivArtwork?, long>? _readArtwork;
     private readonly Func<PixivArtworkCardViewModel, Task> _toggleSave;
     private int _coverRequested;
 
@@ -25,13 +26,22 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSaved;
 
+    [ObservableProperty]
+    private bool _isSmallView;
+
+    [ObservableProperty]
+    private double _progressPercent;
+
     public PixivArtworkCardViewModel(
         PixivArtwork artwork,
         bool isSaved,
         PixivRemoteImageLoader imageLoader,
         Action<PixivArtwork?, long> openArtwork,
         Func<PixivArtworkCardViewModel, Task> toggleSave,
-        int? rankPosition = null)
+        int? rankPosition = null,
+        Action<PixivArtwork?, long>? readArtwork = null,
+        int originalOrderIndex = 0,
+        bool isSmallView = false)
     {
         ArgumentNullException.ThrowIfNull(artwork);
         ArgumentNullException.ThrowIfNull(imageLoader);
@@ -47,10 +57,15 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
         PageCount = Math.Max(1, artwork.PageCount);
         XRestrict = artwork.XRestrict;
         RankPosition = rankPosition;
+        AddedAtUtc = artwork.CreatedAtUtc;
+        OriginalOrderIndex = originalOrderIndex;
+        TagNames = ExtractTagNames(artwork.Tags);
 
         _isSaved = isSaved;
+        _isSmallView = isSmallView;
         _imageLoader = imageLoader;
         _openArtwork = openArtwork;
+        _readArtwork = readArtwork;
         _toggleSave = toggleSave;
 
         BeginLoadCover();
@@ -60,7 +75,10 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
         PixivSavedArtworkRecord savedRecord,
         PixivRemoteImageLoader imageLoader,
         Action<PixivArtwork?, long> openArtwork,
-        Func<PixivArtworkCardViewModel, Task> toggleSave)
+        Func<PixivArtworkCardViewModel, Task> toggleSave,
+        Action<PixivArtwork?, long>? readArtwork = null,
+        int originalOrderIndex = 0,
+        bool isSmallView = false)
     {
         ArgumentNullException.ThrowIfNull(savedRecord);
         ArgumentNullException.ThrowIfNull(imageLoader);
@@ -75,10 +93,15 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
         ThumbnailUrl = savedRecord.ThumbnailUrl;
         PageCount = Math.Max(1, savedRecord.PageCount);
         XRestrict = savedRecord.XRestrict;
+        AddedAtUtc = savedRecord.SavedAtUtc;
+        OriginalOrderIndex = originalOrderIndex;
+        TagNames = [];
 
         _isSaved = true;
+        _isSmallView = isSmallView;
         _imageLoader = imageLoader;
         _openArtwork = openArtwork;
+        _readArtwork = readArtwork;
         _toggleSave = toggleSave;
 
         BeginLoadCover();
@@ -93,14 +116,20 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
     public int PageCount { get; }
     public int XRestrict { get; }
     public int? RankPosition { get; }
+    public DateTimeOffset AddedAtUtc { get; }
+    public int OriginalOrderIndex { get; }
+    public IReadOnlyList<string> TagNames { get; }
 
     public bool HasCover => CoverBitmap is not null;
     public bool IsMultiPage => PageCount > 1;
     public string PageCountText => PageCount.ToString(CultureInfo.InvariantCulture);
+    public string PageCountBadgeText => $"{PageCount.ToString(CultureInfo.InvariantCulture)}p";
     public bool IsR18 => XRestrict > 0;
     public bool HasRank => RankPosition is > 0;
     public string RankText => RankPosition is > 0 ? $"#{RankPosition.Value.ToString(CultureInfo.InvariantCulture)}" : string.Empty;
+    public bool HasProgress => ProgressPercent > 0.01;
     public string SaveTooltip => IsSaved ? "Remove from Saved" : "Save artwork in Miharu";
+    public string SaveButtonText => IsSaved ? "Saved" : "Save";
 
     public PixivSavedArtworkRecord ToSavedRecord() =>
         new(
@@ -115,13 +144,58 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
 
     partial void OnCoverBitmapChanged(Bitmap? value) => OnPropertyChanged(nameof(HasCover));
 
-    partial void OnIsSavedChanged(bool value) => OnPropertyChanged(nameof(SaveTooltip));
+    partial void OnIsSavedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(SaveTooltip));
+        OnPropertyChanged(nameof(SaveButtonText));
+    }
+
+    partial void OnProgressPercentChanged(double value) => OnPropertyChanged(nameof(HasProgress));
 
     [RelayCommand]
     private void Open() => _openArtwork(Artwork, ArtworkId);
 
     [RelayCommand]
+    private void ReadDirect()
+    {
+        if (_readArtwork is not null)
+        {
+            _readArtwork(Artwork, ArtworkId);
+            return;
+        }
+
+        _openArtwork(Artwork, ArtworkId);
+    }
+
+    [RelayCommand]
     private Task ToggleSaveAsync() => _toggleSave(this);
+
+    private static IReadOnlyList<string> ExtractTagNames(IReadOnlyList<PixivTag> tags)
+    {
+        if (tags.Count == 0)
+        {
+            return [];
+        }
+
+        var result = new List<string>(tags.Count * 2);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        for (int i = 0; i < tags.Count; i++)
+        {
+            PixivTag tag = tags[i];
+            if (!string.IsNullOrWhiteSpace(tag.Name) && seen.Add(tag.Name.Trim()))
+            {
+                result.Add(tag.Name.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(tag.TranslatedName) && seen.Add(tag.TranslatedName.Trim()))
+            {
+                result.Add(tag.TranslatedName.Trim());
+            }
+        }
+
+        return result;
+    }
 
     private void BeginLoadCover()
     {

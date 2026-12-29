@@ -12,8 +12,8 @@ using Miharu.Desktop.Services;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
-/// Data-driven ViewModel for the Library section: manages manga root folders, responsive series grid,
-/// instant client-side search and sorting, and non-blocking scan/cover status indicators.
+/// Data-driven ViewModel for the Library section: manages manga root folders, responsive series grid/list,
+/// instant client-side search, dynamic toolbar filtering, 2-part sorting, custom shelves, and live sync.
 /// </summary>
 public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 {
@@ -25,8 +25,8 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private readonly ThemeService _themeService;
     private readonly AppSettingsService _settingsService;
     private readonly List<SeriesCardViewModel> _allCards = [];
+    private readonly Dictionary<Guid, HashSet<Guid>> _seriesIdsByShelf = [];
     private IReadOnlyList<Shelf> _shelves = [];
-    private IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> _seriesIdsByShelf = new Dictionary<Guid, IReadOnlySet<Guid>>();
     private CancellationTokenSource? _coverLoadCts;
     private Action? _metadataFilterReturnAction;
 
@@ -43,7 +43,16 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private string? _selectedCategoryFolder;
 
     [ObservableProperty]
-    private LibrarySortOptionItem _selectedSortOption;
+    private LibrarySortField _activeSortField = LibrarySortField.Title;
+
+    [ObservableProperty]
+    private SortDirection _activeSortDirection = SortDirection.Ascending;
+
+    [ObservableProperty]
+    private LibraryFilterCriteria _activeToolbarFilter = LibraryFilterCriteria.Empty;
+
+    [ObservableProperty]
+    private BrowseViewMode _currentViewMode = BrowseViewMode.Large;
 
     [ObservableProperty]
     private bool _isScanning;
@@ -89,19 +98,15 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         _themeService = themeService;
         _settingsService = settingsService;
 
-        SortOptions =
-        [
-            new LibrarySortOptionItem(LibrarySortOption.TitleAscending, "Title (A–Z)"),
-            new LibrarySortOptionItem(LibrarySortOption.RecentlyAdded, "Recently Added"),
-            new LibrarySortOptionItem(LibrarySortOption.RecentlyRead, "Recently Read")
-        ];
-        _selectedSortOption = FindSortOption(_settingsService.Current.DefaultSort);
+        (_activeSortField, _activeSortDirection) = MapDefaultSort(_settingsService.Current.DefaultSort);
+        _currentViewMode = _settingsService.Current.BrowseViewMode;
 
         IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
         _themeService.ThemeChanged += OnThemeChanged;
         _settingsService.SettingsChanged += OnSettingsChanged;
         _orchestrator.ScanStateChanged += OnScanStateChanged;
         _orchestrator.SeriesFavoriteChanged += OnSeriesFavoriteChanged;
+        _orchestrator.SeriesShelfMembershipChanged += OnSeriesShelfMembershipChanged;
     }
 
     /// <summary>
@@ -109,7 +114,15 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     /// </summary>
     public event EventHandler<Series>? SeriesOpenRequested;
 
-    public IReadOnlyList<LibrarySortOptionItem> SortOptions { get; }
+    /// <summary>
+    /// Raised when the user clicks the hover Read button on a series card/row.
+    /// </summary>
+    public event EventHandler<Series>? SeriesQuickReadRequested;
+
+    /// <summary>
+    /// Raised whenever the available Author/Tag filter options change.
+    /// </summary>
+    public event EventHandler? FilterOptionsChanged;
 
     public ObservableCollection<LibraryRootItemViewModel> LibraryRoots { get; } = [];
 
@@ -123,6 +136,8 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     public bool HasActiveMetadataFilter => ActiveMetadataFilter is not null;
 
+    public bool HasActiveToolbarFilter => ActiveToolbarFilter.HasActiveFilters;
+
     public string ActiveMetadataFilterLabel => ActiveMetadataFilter?.DisplayLabel ?? string.Empty;
 
     public bool HasActiveShelf => ActiveShelf is not null;
@@ -133,21 +148,33 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     public bool HasCategoryFolders => SubFolderCategories.Count > 1;
 
+    public bool IsGridView => CurrentViewMode != BrowseViewMode.List;
+
+    public bool IsListView => CurrentViewMode == BrowseViewMode.List;
+
+    public bool IsSmallView => CurrentViewMode == BrowseViewMode.Small;
+
+    public double GridMinItemWidth => BrowseViewMetrics.GetGridMinItemWidth(CurrentViewMode);
+
+    public double GridMaxItemWidth => BrowseViewMetrics.GetGridMaxItemWidth(CurrentViewMode);
+
+    public double GridSpacing => BrowseViewMetrics.GetGridSpacing(CurrentViewMode);
+
     public bool ShowEmptyLibraryState => !HasActiveShelf && !HasRoots && !IsScanning;
 
     public bool ShowEmptyRootsState => !HasActiveShelf && HasRoots && !HasAnySeries && !IsScanning;
 
-    public bool ShowEmptyShelfState => HasActiveShelf && !IsScanning && SeriesCards.Count == 0 && !HasSearchQuery;
+    public bool ShowEmptyShelfState => HasActiveShelf && !IsScanning && SeriesCards.Count == 0 && !HasSearchQuery && !HasActiveToolbarFilter;
 
-    public bool IsShowingFolderGrid => !HasActiveMetadataFilter && !HasActiveShelf && ComputeVisibilityState().IsShowingFolderGrid;
+    public bool IsShowingFolderGrid => !HasActiveMetadataFilter && !HasActiveShelf && !HasActiveToolbarFilter && ComputeVisibilityState().IsShowingFolderGrid;
 
     public bool IsShowingSeriesGrid => HasActiveShelf
         ? SeriesCards.Count > 0
-        : HasActiveMetadataFilter
+        : (HasActiveMetadataFilter || HasActiveToolbarFilter)
             ? HasAnySeries && SeriesCards.Count > 0
             : ComputeVisibilityState().IsShowingSeriesGrid;
 
-    public bool IsShowingBackToFolders => !HasActiveMetadataFilter && !HasActiveShelf && ComputeVisibilityState().IsShowingBackToFolders;
+    public bool IsShowingBackToFolders => !HasActiveMetadataFilter && !HasActiveShelf && !HasActiveToolbarFilter && ComputeVisibilityState().IsShowingBackToFolders;
 
     public bool IsShowingDefaultHeaderTitle => !HasActiveMetadataFilter && !HasActiveShelf && !IsShowingBackToFolders;
 
@@ -169,23 +196,42 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         ApplyFilterAndSort();
     }
 
+    partial void OnActiveToolbarFilterChanged(LibraryFilterCriteria value)
+    {
+        OnPropertyChanged(nameof(HasActiveToolbarFilter));
+        ApplyFilterAndSort();
+    }
+
     partial void OnActiveShelfChanged(Shelf? value)
     {
         OnPropertyChanged(nameof(HasActiveShelf));
         OnPropertyChanged(nameof(ActiveShelfName));
         OnPropertyChanged(nameof(EmptyShelfHeading));
         ApplyFilterAndSort();
+        FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     partial void OnSelectedCategoryFolderChanged(string? value)
     {
         OnPropertyChanged(nameof(ActiveCategoryTitle));
         ApplyFilterAndSort();
+        FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    partial void OnSelectedSortOptionChanged(LibrarySortOptionItem value)
+    partial void OnCurrentViewModeChanged(BrowseViewMode value)
     {
-        ApplyFilterAndSort();
+        bool small = value == BrowseViewMode.Small;
+        foreach (SeriesCardViewModel card in _allCards)
+        {
+            card.IsSmallView = small;
+        }
+
+        OnPropertyChanged(nameof(IsGridView));
+        OnPropertyChanged(nameof(IsListView));
+        OnPropertyChanged(nameof(IsSmallView));
+        OnPropertyChanged(nameof(GridMinItemWidth));
+        OnPropertyChanged(nameof(GridMaxItemWidth));
+        OnPropertyChanged(nameof(GridSpacing));
     }
 
     partial void OnIsScanningChanged(bool value)
@@ -197,10 +243,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         RefreshLibraryCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnScanStatusTextChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasScanStatus));
-    }
+    partial void OnScanStatusTextChanged(string value) => OnPropertyChanged(nameof(HasScanStatus));
 
     partial void OnHasRootsChanged(bool value)
     {
@@ -216,10 +259,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         NotifyVisibilityPropertiesChanged();
     }
 
-    partial void OnIsEmptySearchChanged(bool value)
-    {
-        NotifyVisibilityPropertiesChanged();
-    }
+    partial void OnIsEmptySearchChanged(bool value) => NotifyVisibilityPropertiesChanged();
 
     /// <summary>
     /// Applies a freshly loaded <see cref="LibrarySnapshot"/> on the UI thread.
@@ -245,26 +285,36 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
         HasRoots = LibraryRoots.Count > 0;
 
+        _shelves = snapshot.Shelves;
+        _seriesIdsByShelf.Clear();
+        foreach (KeyValuePair<Guid, IReadOnlySet<Guid>> kvp in snapshot.SeriesIdsByShelf)
+        {
+            _seriesIdsByShelf[kvp.Key] = [.. kvp.Value];
+        }
+
+        bool isSmall = IsSmallView;
         _allCards.Clear();
         foreach (Series series in snapshot.Series)
         {
             snapshot.ProgressBySeries.TryGetValue(series.Id, out SeriesProgressSummary? progress);
             string? categoryFolder = ExtractCategoryFolder(series, rootsById);
+            List<Guid> assignedShelves = GetShelfIdsForSeriesInternal(series.Id);
             var card = new SeriesCardViewModel(
                 series,
                 progress,
                 _orchestrator,
                 OpenSeries,
                 categoryFolder,
-                IsGlassTransparencyEnabled);
+                IsGlassTransparencyEnabled,
+                QuickReadSeries,
+                GetAvailableShelves,
+                assignedShelves,
+                isSmall);
             _allCards.Add(card);
             _ = card.LoadCoverAsync(_coverLoader, coverCt);
         }
 
         RebuildSubFolderCategories(rootsById, coverCt);
-
-        _shelves = snapshot.Shelves;
-        _seriesIdsByShelf = snapshot.SeriesIdsByShelf;
 
         if (ActiveShelf is not null)
         {
@@ -274,6 +324,53 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
         HasAnySeries = _allCards.Count > 0;
         ApplyFilterAndSort();
+        FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetSort(LibrarySortField field, SortDirection direction)
+    {
+        if (ActiveSortField == field && ActiveSortDirection == direction)
+        {
+            return;
+        }
+
+        ActiveSortField = field;
+        ActiveSortDirection = direction;
+        ApplyFilterAndSort();
+    }
+
+    public void SetViewMode(BrowseViewMode mode)
+    {
+        if (CurrentViewMode != mode)
+        {
+            CurrentViewMode = mode;
+        }
+    }
+
+    public void ApplyToolbarFilter(LibraryFilterCriteria criteria)
+    {
+        ActiveToolbarFilter = criteria ?? LibraryFilterCriteria.Empty;
+    }
+
+    [RelayCommand]
+    public void ResetToolbarFilter()
+    {
+        if (ActiveToolbarFilter.HasActiveFilters)
+        {
+            ActiveToolbarFilter = LibraryFilterCriteria.Empty;
+        }
+    }
+
+    public IReadOnlyList<string> GetFilterAuthorOptions()
+    {
+        IEnumerable<SeriesCardViewModel> scope = GetActiveFilterScopeCards();
+        return LibraryFilterCriteria.ExtractDistinctTokens(scope.Select(static c => c.Author));
+    }
+
+    public IReadOnlyList<string> GetFilterTagOptions()
+    {
+        IEnumerable<SeriesCardViewModel> scope = GetActiveFilterScopeCards();
+        return LibraryFilterCriteria.ExtractDistinctTokens(scope.Select(static c => c.Tags));
     }
 
     [RelayCommand]
@@ -313,9 +410,6 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     [RelayCommand]
     private void BackToFolders() => SelectedCategoryFolder = null;
 
-    /// <summary>
-    /// Filters the Library view strictly to series assigned to the selected custom shelf.
-    /// </summary>
     public void SelectShelf(Shelf shelf)
     {
         ArgumentNullException.ThrowIfNull(shelf);
@@ -329,9 +423,6 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         ActiveShelf = shelf;
     }
 
-    /// <summary>
-    /// Clears the active custom shelf filter and returns to the full local Library view.
-    /// </summary>
     public void ClearShelfSelection()
     {
         if (ActiveShelf is not null)
@@ -340,9 +431,6 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns all custom shelves that currently contain the specified series (ready for card actions in Brief #17).
-    /// </summary>
     public IReadOnlyList<Shelf> GetShelvesForSeries(Guid seriesId)
     {
         if (_shelves.Count == 0 || _seriesIdsByShelf.Count == 0)
@@ -353,7 +441,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         var result = new List<Shelf>();
         foreach (Shelf shelf in _shelves)
         {
-            if (_seriesIdsByShelf.TryGetValue(shelf.Id, out IReadOnlySet<Guid>? memberIds) &&
+            if (_seriesIdsByShelf.TryGetValue(shelf.Id, out HashSet<Guid>? memberIds) &&
                 memberIds.Contains(seriesId))
             {
                 result.Add(shelf);
@@ -363,15 +451,9 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         return result;
     }
 
-    /// <summary>
-    /// Toggles membership of a series in a custom shelf off the UI thread (ready for card actions in Brief #17).
-    /// </summary>
     public Task<bool> ToggleSeriesInShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) =>
         _orchestrator.ToggleSeriesInShelfAsync(shelfId, seriesId, cancellationToken);
 
-    /// <summary>
-    /// Applies an active metadata filter clicked from Series Details and displays all matching local titles.
-    /// </summary>
     public void ApplyMetadataFilter(MetadataFilter filter, Action? returnAction)
     {
         ArgumentNullException.ThrowIfNull(filter);
@@ -381,9 +463,6 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         ActiveMetadataFilter = filter;
     }
 
-    /// <summary>
-    /// Clears any active metadata filter without invoking the return callback (e.g., when switching tabs).
-    /// </summary>
     public void ClearMetadataFilterSilent()
     {
         _metadataFilterReturnAction = null;
@@ -420,25 +499,71 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         SeriesOpenRequested?.Invoke(this, card.Series);
     }
 
+    private void QuickReadSeries(SeriesCardViewModel card) =>
+        SeriesQuickReadRequested?.Invoke(this, card.Series);
+
+    private IReadOnlyList<Shelf> GetAvailableShelves() => _shelves;
+
+    private List<Guid> GetShelfIdsForSeriesInternal(Guid seriesId)
+    {
+        var ids = new List<Guid>();
+        foreach (Shelf shelf in _shelves)
+        {
+            if (_seriesIdsByShelf.TryGetValue(shelf.Id, out HashSet<Guid>? memberIds) &&
+                memberIds.Contains(seriesId))
+            {
+                ids.Add(shelf.Id);
+            }
+        }
+
+        return ids;
+    }
+
     public void Dispose()
     {
         _themeService.ThemeChanged -= OnThemeChanged;
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _orchestrator.ScanStateChanged -= OnScanStateChanged;
         _orchestrator.SeriesFavoriteChanged -= OnSeriesFavoriteChanged;
+        _orchestrator.SeriesShelfMembershipChanged -= OnSeriesShelfMembershipChanged;
         CancelCoverLoads();
+    }
+
+    private IEnumerable<SeriesCardViewModel> GetActiveFilterScopeCards()
+    {
+        if (ActiveShelf is { } activeShelf)
+        {
+            return _seriesIdsByShelf.TryGetValue(activeShelf.Id, out HashSet<Guid>? memberIds) && memberIds.Count > 0
+                ? _allCards.Where(card => memberIds.Contains(card.SeriesId))
+                : [];
+        }
+
+        if (ActiveMetadataFilter is { } metadataFilter)
+        {
+            return _allCards.Where(card => metadataFilter.Matches(card.Series));
+        }
+
+        if (HasCategoryFolders &&
+            !string.IsNullOrEmpty(SelectedCategoryFolder) &&
+            !string.Equals(SelectedCategoryFolder, AllSeriesCategoryKey, StringComparison.Ordinal))
+        {
+            return _allCards.Where(card => LibraryCategoryHelper.MatchesCategory(card.CategoryFolder, SelectedCategoryFolder, string.Empty));
+        }
+
+        return _allCards;
     }
 
     private void ApplyFilterAndSort()
     {
         string query = (SearchQuery ?? string.Empty).Trim();
         MetadataFilter? activeFilter = ActiveMetadataFilter;
+        LibraryFilterCriteria toolbarFilter = ActiveToolbarFilter;
         Shelf? activeShelf = ActiveShelf;
 
         IEnumerable<SeriesCardViewModel> filtered;
         if (activeShelf is not null)
         {
-            if (_seriesIdsByShelf.TryGetValue(activeShelf.Id, out IReadOnlySet<Guid>? memberIds) && memberIds.Count > 0)
+            if (_seriesIdsByShelf.TryGetValue(activeShelf.Id, out HashSet<Guid>? memberIds) && memberIds.Count > 0)
             {
                 filtered = _allCards.Where(card =>
                     memberIds.Contains(card.SeriesId) &&
@@ -455,6 +580,14 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
                 activeFilter.Matches(card.Series) &&
                 (string.IsNullOrEmpty(query) || MatchesSearch(card, query)));
         }
+        else if (toolbarFilter.HasActiveFilters)
+        {
+            filtered = _allCards.Where(card =>
+                (string.IsNullOrEmpty(query) || MatchesSearch(card, query)) &&
+                (!HasCategoryFolders ||
+                 string.IsNullOrEmpty(SelectedCategoryFolder) ||
+                 LibraryCategoryHelper.MatchesCategory(card.CategoryFolder, SelectedCategoryFolder, query)));
+        }
         else
         {
             filtered = _allCards.Where(card =>
@@ -463,20 +596,19 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
                  (!HasCategoryFolders || LibraryCategoryHelper.MatchesCategory(card.CategoryFolder, SelectedCategoryFolder, query))));
         }
 
-        LibrarySortOption sortMode = SelectedSortOption?.Value ?? LibrarySortOption.TitleAscending;
-        IEnumerable<SeriesCardViewModel> ordered = sortMode switch
+        if (toolbarFilter.HasActiveFilters)
         {
-            LibrarySortOption.RecentlyAdded => filtered
-                .OrderByDescending(static c => c.CreatedAtUtc)
-                .ThenBy(static c => c.SortTitle, NaturalStringComparer.OrdinalIgnoreCase),
-            LibrarySortOption.RecentlyRead => filtered
-                .OrderByDescending(static c => c.LastReadAtUtc.HasValue)
-                .ThenByDescending(static c => c.LastReadAtUtc ?? DateTimeOffset.MinValue)
-                .ThenBy(static c => c.SortTitle, NaturalStringComparer.OrdinalIgnoreCase),
-            _ => filtered
-                .OrderBy(static c => c.SortTitle, NaturalStringComparer.OrdinalIgnoreCase)
-                .ThenBy(static c => c.Title, NaturalStringComparer.OrdinalIgnoreCase)
-        };
+            filtered = filtered.Where(card => toolbarFilter.Matches(card.Author, card.Tags, card.ReadingStatus));
+        }
+
+        IEnumerable<SeriesCardViewModel> ordered = BrowseSortHelper.SortLibrary(
+            filtered,
+            ActiveSortField,
+            ActiveSortDirection,
+            static c => c.SortTitle,
+            static c => c.Title,
+            static c => c.CreatedAtUtc,
+            static c => c.LastReadAtUtc);
 
         SeriesCards.Clear();
         foreach (SeriesCardViewModel card in ordered)
@@ -485,8 +617,8 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         }
 
         IsEmptySearch = activeShelf is not null
-            ? !string.IsNullOrEmpty(query) && SeriesCards.Count == 0
-            : HasAnySeries && (!string.IsNullOrEmpty(query) || activeFilter is not null) && SeriesCards.Count == 0;
+            ? (!string.IsNullOrEmpty(query) || toolbarFilter.HasActiveFilters) && SeriesCards.Count == 0
+            : HasAnySeries && (!string.IsNullOrEmpty(query) || activeFilter is not null || toolbarFilter.HasActiveFilters) && SeriesCards.Count == 0;
         NotifyVisibilityPropertiesChanged();
         UpdateSeriesCountLabel(query);
     }
@@ -586,10 +718,10 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     {
         if (ActiveShelf is not null)
         {
-            int shelfTotal = _seriesIdsByShelf.TryGetValue(ActiveShelf.Id, out IReadOnlySet<Guid>? members)
+            int shelfTotal = _seriesIdsByShelf.TryGetValue(ActiveShelf.Id, out HashSet<Guid>? members)
                 ? _allCards.Count(c => members.Contains(c.SeriesId))
                 : 0;
-            SeriesCountLabel = !string.IsNullOrEmpty(query)
+            SeriesCountLabel = !string.IsNullOrEmpty(query) || HasActiveToolbarFilter
                 ? $"{SeriesCards.Count} of {shelfTotal} series"
                 : $"{shelfTotal} series";
             return;
@@ -613,7 +745,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             return;
         }
 
-        if (!string.IsNullOrEmpty(query))
+        if (!string.IsNullOrEmpty(query) || HasActiveToolbarFilter)
         {
             SeriesCountLabel = $"{SeriesCards.Count} of {_allCards.Count} series";
             return;
@@ -647,6 +779,13 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private static bool ContainsIgnoreCase(string? source, string value) =>
         !string.IsNullOrEmpty(source) && source.Contains(value, StringComparison.OrdinalIgnoreCase);
 
+    private static (LibrarySortField Field, SortDirection Direction) MapDefaultSort(LibrarySortOption option) => option switch
+    {
+        LibrarySortOption.RecentlyAdded => (LibrarySortField.RecentlyAdded, SortDirection.Descending),
+        LibrarySortOption.RecentlyRead => (LibrarySortField.RecentlyRead, SortDirection.Descending),
+        _ => (LibrarySortField.Title, SortDirection.Ascending)
+    };
+
     private void OnScanStateChanged(object? sender, LibraryScanStateChangedEventArgs e)
     {
         Dispatcher.UIThread.Post(() =>
@@ -671,6 +810,42 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         });
     }
 
+    private void OnSeriesShelfMembershipChanged(object? sender, SeriesShelfMembershipChangedEventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_seriesIdsByShelf.TryGetValue(e.ShelfId, out HashSet<Guid>? members))
+            {
+                members = [];
+                _seriesIdsByShelf[e.ShelfId] = members;
+            }
+
+            if (e.IsMember)
+            {
+                members.Add(e.SeriesId);
+            }
+            else
+            {
+                members.Remove(e.SeriesId);
+            }
+
+            foreach (SeriesCardViewModel card in _allCards)
+            {
+                if (card.SeriesId == e.SeriesId)
+                {
+                    card.SyncShelfMembership(e.ShelfId, e.IsMember);
+                    break;
+                }
+            }
+
+            if (ActiveShelf is { } activeShelf && activeShelf.Id == e.ShelfId)
+            {
+                ApplyFilterAndSort();
+                FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
+            }
+        });
+    }
+
     private void OnThemeChanged(object? sender, EventArgs e)
     {
         Dispatcher.UIThread.Post(() =>
@@ -690,17 +865,13 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         });
     }
 
-    private LibrarySortOptionItem FindSortOption(LibrarySortOption option) =>
-        SortOptions.FirstOrDefault(item => item.Value == option) ?? SortOptions[0];
-
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
         Dispatcher.UIThread.Post(() =>
         {
-            LibrarySortOptionItem target = FindSortOption(settings.DefaultSort);
-            if (!Equals(SelectedSortOption, target))
+            if (CurrentViewMode != settings.BrowseViewMode)
             {
-                SelectedSortOption = target;
+                CurrentViewMode = settings.BrowseViewMode;
             }
         });
     }

@@ -2,9 +2,23 @@
 
 ## Current Status
 
-- **Milestone:** v0.3.0 Part 1 (Version Bump, 3 Core Bug Fixes & Custom Shelves) — **Complete** (unreleased; `git tag v0.3.0` manual)
-- **Active Brief:** Brief #16 (`v0.3.0` Part 1: Version Bump, 3 Core Bug Fixes & Custom Shelves)
-- **Overall State:** Brief #1 through Brief #16 (`v0.3.0` Part 1 complete) implemented and verified
+- **Milestone:** v0.3.0 (Bug Fixes, Custom Shelves, Unified Pill Toolbars & Redesigned Cards) — **Complete** (release-ready; `git tag v0.3.0` manual)
+- **Active Brief:** Brief #17 (`v0.3.0` Part 2: Unified Pill Toolbars, Filter Popup, View Modes & Redesigned Cards)
+- **Overall State:** Brief #1 through Brief #17 (`v0.3.0` complete) implemented and verified
+
+## Brief #17 (`v0.3.0` Part 2: Unified Pill Toolbars, Filter Popup, View Modes & Redesigned Cards) Checklist
+
+- [x] **Pure Core Filter/Sort Models & Enriched SQLite Progress (`BrowseModels.cs`, `SeriesProgressSummary.cs`, `SqliteLibraryRepository.cs`):** Added `BrowseViewMode` (`Large`, `Small`, `List`), `ReadingStatus`, `ReadingStatusFilter`, `SortDirection`, `LibrarySortField`, `PixivSortField`, `LibraryFilterCriteria`, `PixivFilterCriteria`, and `BrowseSortHelper` in `Miharu.Core`, and enriched `GetSeriesProgressSummariesAsync` in a single `GROUP BY` SQL query with `TotalPages`, `ReadPages`, and `StartedChapters`
+- [x] **Unified Pill Toolbars, 2-Section Sort, View Switcher & Dynamic Filter Popup (`MainWindow.axaml` / `.cs`, `MainWindowViewModel.cs`, `AppSettings.cs`, `Inputs.axaml`, `Buttons.axaml`, `Colors.axaml`, `MiharuIconKind.cs`, `PhosphorIconData.cs`):** Built responsive pill-shaped (`999px`) toolbars across Library (including Custom Shelves and Favorites) and Pixiv (`Saved`, `Following`, `Favorite Tag`, `Rankings`, `Search`) with right-aligned `Filter | View | Sort | 1px divider | captions`; added exact-width (`164px`) 2-section Sort dropdown (Field + `Ascending`/`Descending`, Pixiv defaulting to `Default`), persisted `BrowseViewMode` (`Large` / `Small` / `List`) via `AppSettingsJsonContext`, dynamic Filter popup (`Author/Artist`, `Tag`, plus `Reading Status` hidden on Pixiv) with nested-`ComboBox`-safe `MainWindow` tunnel light-dismiss (`IsLightDismissEnabled="False"` + `Esc` + `Deactivated`), and official `@phosphor-icons/core@2.1.1` Bold & Fill paths (`Funnel`, `SquaresFour`, `DotsNine`, `Play`, `DownloadSimple`)
+- [x] **Virtualized Large/Small/List Modes & Incremental Shelf Sync (`ResponsiveAutoFitPanel.cs`, `LibraryOrchestrator.cs`, `LibraryViewModel.cs`, `FavoritesViewModel.cs`, `IPixivBrowseToolbarTarget.cs`, all 5 Pixiv Browse ViewModels & Views):** Added `IsListMode` to `ResponsiveAutoFitPanel` for 100% virtualized container-recycled `List` rows alongside `Large` (`196–248px`) and `Small` (`144–176px`) grids; added incremental `SeriesShelfMembershipChanged` event on `LibraryOrchestrator` so toggling custom shelves from cards never tears down cards or closes open Shelf Picker popups; wired client-side filtering, 2-part sorting, and quick-read launch across Library, Favorites, and all 5 Pixiv browse views
+- [x] **Redesigned 60+ FPS Manga & Pixiv Cards + List Rows (`SeriesCardViewModel.cs`, `PixivArtworkCardViewModel.cs`, `MangaCardView.axaml`, `PixivArtworkCardView.axaml`, `MangaListRowView.axaml`, `PixivArtworkListRowView.axaml`, `CardsAndProgress.axaml`):** Implemented zero-shadow `-3px` hover lift + accent border highlight (with non-clipping top padding), top-left status / red `R-18` pills, top-right total-page pills (`56p` / `12p`), fade-in center `Read` pill button, conditional flush bottom-edge progress bar, strictly click-isolated equal-width footer buttons (`Favorite`/`Add to` shelf picker on Library; `Save`/disabled `Download` wrapped for guaranteed `"Coming in v0.3.5"` tooltip on Pixiv; compact icon-only buttons in `Small` mode), and virtualized horizontal `List` rows
+- [x] Added 12 new xUnit v3 tests across `BrowseFilterAndSortTests` (Core), `SqliteLibraryRepositoryTests` (Infrastructure), and new `tests/Miharu.Desktop.Tests` (`AppSettingsSerializationTests`)
+- [x] Finalized `docs/CHANGELOG.md` under `## [0.3.0] - 2026-12-29` consolidating Brief #16 + #17 user-facing entries strictly obeying `AGENTS.md` Section 6
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (209/209 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors)
+- [x] Published Native AOT `Miharu.Desktop.exe` smoke test passed (`FileVersion=0.3.0.0`, `Ready=True`, `Responding=True`, `Title='Miharu'`, `DwmCloaked=0`, `CornerPref=2`, `CompositorCommit (311ms)`, `OverlayLayer=True`, zero runtime log errors; temporary `artifacts/` deleted)
 
 ## Brief #16 (`v0.3.0` Part 1: Version Bump, 3 Core Bug Fixes & Custom Shelves) Checklist
 

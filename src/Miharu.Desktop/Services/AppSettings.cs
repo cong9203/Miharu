@@ -26,6 +26,7 @@ public sealed record AppSettings
     // Library
     public bool AutoScanOnStartup { get; init; } = true;
     public LibrarySortOption DefaultSort { get; init; } = LibrarySortOption.TitleAscending;
+    public BrowseViewMode BrowseViewMode { get; init; } = BrowseViewMode.Large;
 
     // Reader Preferences
     public ReadingMode DefaultReadingMode { get; init; } = ReadingMode.SinglePage;
@@ -78,10 +79,14 @@ public sealed record AppSettings
 
         int pixivPreload = PixivPreloadWindowCalculator.ClampPreloadCount(PixivPreloadNextPages);
         string pixivToken = PixivRefreshToken?.Trim() ?? string.Empty;
+        BrowseViewMode viewMode = Enum.IsDefined(BrowseViewMode)
+            ? BrowseViewMode
+            : BrowseViewMode.Large;
 
         return this with
         {
             AccentHex = normalizedAccent,
+            BrowseViewMode = viewMode,
             DefaultReadingDirection = direction,
             DefaultFitMode = fitMode,
             ReaderRamCacheLimitMb = ramLimitMb,

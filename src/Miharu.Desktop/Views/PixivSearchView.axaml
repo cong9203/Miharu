@@ -10,7 +10,7 @@
                   HorizontalScrollBarVisibility="Disabled"
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
-      <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+      <StackPanel Margin="20,74,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
         <Border IsVisible="{Binding HasError}"
                 Padding="{StaticResource Padding.Card}"
                 CornerRadius="{StaticResource Radius.Card}"
@@ -22,22 +22,41 @@
                      TextWrapping="Wrap" />
         </Border>
 
-        <!-- Artwork Search Results -->
+        <!-- Artwork Search Results (Grid & Virtualized List) -->
         <ItemsControl ItemsSource="{Binding Artworks}"
-                      IsVisible="{Binding IsArtworkSearch}"
+                      IsVisible="{Binding IsArtworkGridVisible}"
+                      Padding="0,6,0,0"
                       ClipToBounds="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                               MaxItemWidth="216"
-                                               ItemSpacing="{StaticResource Card.GridSpacing}"
-                                               LineSpacing="{StaticResource Card.GridSpacing}"
+              <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:PixivSearchViewModel)DataContext).GridMinItemWidth}"
+                                               MaxItemWidth="{Binding $parent[UserControl].((vm:PixivSearchViewModel)DataContext).GridMaxItemWidth}"
+                                               ItemSpacing="{Binding $parent[UserControl].((vm:PixivSearchViewModel)DataContext).GridSpacing}"
+                                               LineSpacing="{Binding $parent[UserControl].((vm:PixivSearchViewModel)DataContext).GridSpacing}"
                                                ClipToBounds="False" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
               <views:PixivArtworkCardView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding Artworks}"
+                      IsVisible="{Binding IsArtworkListVisible}"
+                      Padding="0,6,0,0"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel IsListMode="True"
+                                               LineSpacing="8"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PixivArtworkCardViewModel">
+              <views:PixivArtworkListRowView />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -182,6 +201,36 @@
                      Foreground="{DynamicResource Brush.Text.Secondary}"
                      TextWrapping="Wrap"
                      TextAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <Border IsVisible="{Binding ShowFilteredEmptyState}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              MaxWidth="420"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+          <controls:MiharuIcon Kind="Funnel"
+                               IconSize="{StaticResource Icon.Size.Hero}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center" />
+          <TextBlock Text="No matching results"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="No search results match your active filters."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+          <Button Command="{Binding ResetToolbarFilterCommand}"
+                  Content="Reset Filters"
+                  HorizontalAlignment="Center" />
         </StackPanel>
       </Border>
 

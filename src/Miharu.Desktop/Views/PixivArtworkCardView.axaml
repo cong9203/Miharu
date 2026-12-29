@@ -9,35 +9,66 @@
     <Style Selector="Border.pixiv-card">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+      <Setter Property="Padding" Value="10" />
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
+    <Style Selector="Border.pixiv-card.compact">
+      <Setter Property="Padding" Value="8" />
     </Style>
     <Style Selector="Border.pixiv-card:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="RenderTransform" Value="translateY(-3px)" />
+    </Style>
+    <Style Selector="Border.pixiv-card Border.cover-hover-scrim">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.pixiv-card:pointerover Border.cover-hover-scrim">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.pixiv-card Button.cover-read-btn">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.pixiv-card:pointerover Button.cover-read-btn">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
   </UserControl.Styles>
 
   <Border Classes="pixiv-card"
+          Classes.compact="{Binding IsSmallView}"
           CornerRadius="{StaticResource Radius.Card}"
           BorderThickness="{StaticResource Border.Thin}"
-          Padding="10"
           HorizontalAlignment="Stretch"
           ClipToBounds="False">
+    <Border.Transitions>
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform"
+                                       Duration="{StaticResource Duration.Fast}"
+                                       Easing="CubicEaseOut" />
+        <BrushTransition Property="BorderBrush"
+                         Duration="{StaticResource Duration.Fast}"
+                         Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+
     <StackPanel Spacing="{StaticResource Space.2}" HorizontalAlignment="Stretch">
-      <!-- 2:3 Cover Art + Top Overlays -->
+      <!-- 2:3 Cover Art + R-18/Pages Pills + Fade-In Center Read CTA + Conditional Progress Bar -->
       <controls:AspectRatioBox AspectRatio="0.6666667" HorizontalAlignment="Stretch">
-        <Panel>
-          <Button Theme="{StaticResource MangaCardButtonTheme}"
-                  Command="{Binding OpenCommand}"
-                  ToolTip.Tip="{Binding Title}"
-                  HorizontalAlignment="Stretch"
-                  VerticalAlignment="Stretch"
-                  HorizontalContentAlignment="Stretch"
-                  VerticalContentAlignment="Stretch">
-            <Border CornerRadius="{StaticResource Radius.Card}"
-                    Background="{DynamicResource Brush.Card.Placeholder}"
-                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                    BorderThickness="{StaticResource Border.Thin}"
-                    ClipToBounds="True">
+        <Border CornerRadius="8"
+                Background="{DynamicResource Brush.Card.Placeholder}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                BorderThickness="{StaticResource Border.Thin}"
+                ClipToBounds="True">
+          <Panel>
+            <!-- Cover Click Target (Opens Pixiv Artwork Detail) -->
+            <Button Theme="{StaticResource MangaCardButtonTheme}"
+                    Command="{Binding OpenCommand}"
+                    ToolTip.Tip="{Binding Title}"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch">
               <Panel>
                 <controls:MiharuIcon Kind="Palette"
                                      IconSize="{StaticResource Icon.Size.Lg}"
@@ -50,84 +81,115 @@
                        RenderOptions.BitmapInterpolationMode="MediumQuality"
                        IsVisible="{Binding HasCover}" />
               </Panel>
-            </Border>
-          </Button>
+            </Button>
 
-          <!-- Top-Left Badges (Rank + R-18 + Multi-Page Count) -->
-          <StackPanel Orientation="Horizontal"
-                      Spacing="4"
-                      HorizontalAlignment="Left"
-                      VerticalAlignment="Top"
-                      Margin="8"
-                      IsHitTestVisible="False">
-            <Border IsVisible="{Binding HasRank}"
-                    Background="{DynamicResource Brush.Card.FavoriteBackdrop}"
-                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                    BorderThickness="{StaticResource Border.Thin}"
-                    CornerRadius="{StaticResource Radius.Capsule}"
-                    Padding="7,2">
-              <TextBlock Text="{Binding RankText}"
-                         FontSize="{StaticResource Font.Size.Micro}"
-                         FontWeight="{StaticResource Font.Weight.Bold}"
-                         FontFeatures="+tnum"
-                         Foreground="{DynamicResource Brush.Accent.Primary}" />
+            <!-- Subtle Hover Dim Overlay (Non-Blocking) -->
+            <Border Classes="cover-hover-scrim"
+                    Background="{DynamicResource Brush.Card.HoverScrim}"
+                    IsHitTestVisible="False">
+              <Border.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Opacity"
+                                    Duration="{StaticResource Duration.Fast}"
+                                    Easing="CubicEaseOut" />
+                </Transitions>
+              </Border.Transitions>
             </Border>
 
-            <Border IsVisible="{Binding IsR18}"
-                    Background="{DynamicResource Brush.Status.Danger}"
-                    CornerRadius="{StaticResource Radius.Capsule}"
-                    Padding="6,2">
-              <TextBlock Text="R-18"
-                         FontSize="{StaticResource Font.Size.Micro}"
-                         FontWeight="{StaticResource Font.Weight.Bold}"
-                         Foreground="{DynamicResource Brush.Text.OnAccent}" />
-            </Border>
-
-            <Border IsVisible="{Binding IsMultiPage}"
-                    Background="{DynamicResource Brush.Card.FavoriteBackdrop}"
-                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                    BorderThickness="{StaticResource Border.Thin}"
-                    CornerRadius="{StaticResource Radius.Capsule}"
-                    Padding="6,2">
-              <StackPanel Orientation="Horizontal" Spacing="3">
-                <controls:MiharuIcon Kind="Images"
-                                     IconSize="11"
-                                     Foreground="{DynamicResource Brush.Text.Primary}"
-                                     VerticalAlignment="Center" />
-                <TextBlock Text="{Binding PageCountText}"
-                           FontSize="{StaticResource Font.Size.Micro}"
-                           FontWeight="{StaticResource Font.Weight.SemiBold}"
-                           FontFeatures="+tnum"
-                           Foreground="{DynamicResource Brush.Text.Primary}"
-                           VerticalAlignment="Center" />
-              </StackPanel>
-            </Border>
-          </StackPanel>
-
-          <!-- Top-Right Quick App-Local Save / Unsave Toggle -->
-          <ToggleButton Theme="{StaticResource FavoriteToggleButtonTheme}"
-                        IsChecked="{Binding IsSaved, Mode=OneWay}"
-                        Command="{Binding ToggleSaveCommand}"
-                        ToolTip.Tip="{Binding SaveTooltip}"
-                        HorizontalAlignment="Right"
+            <!-- Top-Left Badges: Red R-18 Pill (+ Optional Rankings Rank Badge) -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="4"
+                        HorizontalAlignment="Left"
                         VerticalAlignment="Top"
-                        Margin="8">
-            <controls:MiharuIcon Kind="BookmarkSimple"
-                                 IsFilled="{Binding IsSaved}"
-                                 IconSize="{StaticResource Icon.Size.Sm}" />
-          </ToggleButton>
-        </Panel>
+                        Margin="7"
+                        IsHitTestVisible="False">
+              <Border IsVisible="{Binding IsR18}"
+                      Background="{DynamicResource Brush.Status.Danger}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="7,2">
+                <TextBlock Text="R-18"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.Bold}"
+                           Foreground="{DynamicResource Brush.Card.BadgeText}" />
+              </Border>
+
+              <Border IsVisible="{Binding HasRank}"
+                      Background="{DynamicResource Brush.Card.BadgeBackdrop}"
+                      BorderBrush="{DynamicResource Brush.Card.BadgeBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="7,2">
+                <TextBlock Text="{Binding RankText}"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.Bold}"
+                           FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Card.BadgeText}" />
+              </Border>
+            </StackPanel>
+
+            <!-- Top-Right Badge: Total Pages Pill -->
+            <Border HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="7"
+                    Background="{DynamicResource Brush.Card.BadgeBackdrop}"
+                    BorderBrush="{DynamicResource Brush.Card.BadgeBorder}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="7,2"
+                    IsHitTestVisible="False">
+              <TextBlock Text="{Binding PageCountBadgeText}"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Card.BadgeText}" />
+            </Border>
+
+            <!-- Center Hover Overlay: Fade-In "Read" Pill CTA (Opens Online Reader Directly) -->
+            <Button Classes="cover-read-btn"
+                    Theme="{StaticResource CardReadOverlayButtonTheme}"
+                    Command="{Binding ReadDirectCommand}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    ToolTip.Tip="Read artwork">
+              <Button.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Opacity"
+                                    Duration="{StaticResource Duration.Fast}"
+                                    Easing="CubicEaseOut" />
+                </Transitions>
+              </Button.Transitions>
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="Play"
+                                     IsFilled="True"
+                                     IconSize="12"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="Read" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Bottom-Edge Reading Progress Bar (Visible Only When Progress > 0) -->
+            <ProgressBar Classes="card-progress"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="{Binding ProgressPercent}"
+                         IsVisible="{Binding HasProgress}"
+                         VerticalAlignment="Bottom"
+                         HorizontalAlignment="Stretch"
+                         IsHitTestVisible="False" />
+          </Panel>
+        </Border>
       </controls:AspectRatioBox>
 
-      <!-- Title & Artist Below Cover -->
-      <Button Theme="{StaticResource MangaCardButtonTheme}" Command="{Binding OpenCommand}">
+      <!-- Metadata Footer: Single-Line Title + Author -->
+      <Button Theme="{StaticResource MangaCardButtonTheme}"
+              Command="{Binding OpenCommand}"
+              ToolTip.Tip="{Binding Title}">
         <StackPanel Spacing="2">
           <TextBlock Text="{Binding Title}"
                      FontSize="{StaticResource Font.Size.CardTitle}"
-                     FontWeight="{StaticResource Font.Weight.Medium}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
                      Foreground="{DynamicResource Brush.Text.Primary}"
-                     MaxLines="2"
-                     TextWrapping="Wrap"
+                     MaxLines="1"
                      TextTrimming="CharacterEllipsis" />
           <TextBlock Text="{Binding ArtistName}"
                      FontSize="{StaticResource Font.Size.Caption}"
@@ -136,6 +198,44 @@
                      TextTrimming="CharacterEllipsis" />
         </StackPanel>
       </Button>
+
+      <!-- 2 Equal-Width Side-by-Side Action Buttons: Save & Download (v0.3.5 Placeholder) -->
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+        <Button Grid.Column="0"
+                Theme="{StaticResource CardActionButtonTheme}"
+                Classes.active="{Binding IsSaved}"
+                Command="{Binding ToggleSaveCommand}"
+                ToolTip.Tip="{Binding SaveTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="BookmarkSimple"
+                                 IsFilled="{Binding IsSaved}"
+                                 IconSize="13"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="Save"
+                       IsVisible="{Binding !IsSmallView}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <!-- Safeguard #2: Transparent wrapper guarantees "Coming in v0.3.5" tooltip on disabled button -->
+        <Border Grid.Column="1"
+                Background="Transparent"
+                ToolTip.Tip="Coming in v0.3.5">
+          <Button Theme="{StaticResource CardActionButtonTheme}"
+                  IsEnabled="False"
+                  ToolTip.ShowOnDisabled="True"
+                  ToolTip.Tip="Coming in v0.3.5">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="DownloadSimple"
+                                   IconSize="13"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="Download"
+                         IsVisible="{Binding !IsSmallView}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Border>
+      </Grid>
     </StackPanel>
   </Border>
 </UserControl>

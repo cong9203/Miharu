@@ -344,7 +344,14 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
                         savedIds.Contains(related.Id),
                         _imageLoader,
                         _openRelatedArtwork,
-                        ToggleRelatedSaveAsync));
+                        ToggleRelatedSaveAsync,
+                        readArtwork: (art, _) =>
+                        {
+                            if (art is not null)
+                            {
+                                _readOnline(art);
+                            }
+                        }));
                 }
             }
 
@@ -511,7 +518,14 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
                         savedIds.Contains(related.Id),
                         _imageLoader,
                         _openRelatedArtwork,
-                        ToggleRelatedSaveAsync));
+                        ToggleRelatedSaveAsync,
+                        readArtwork: (art, _) =>
+                        {
+                            if (art is not null)
+                            {
+                                _readOnline(art);
+                            }
+                        }));
                 }
             }
 

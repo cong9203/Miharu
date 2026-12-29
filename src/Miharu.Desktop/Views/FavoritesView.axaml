@@ -41,30 +41,89 @@
         </StackPanel>
       </Border>
 
-      <!-- Responsive Favorites Grid -->
+      <!-- Empty Filtered State -->
+      <Border IsVisible="{Binding IsEmptyFilter}"
+              Padding="{StaticResource Padding.EmptyCard}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              BoxShadow="{DynamicResource Shadow.Card}"
+              MaxWidth="420"
+              Margin="24,64,24,24"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+          <controls:MiharuIcon Kind="Funnel"
+                               IconSize="{StaticResource Icon.Size.Hero}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center" />
+          <TextBlock Text="No matching favorites"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Text="Try adjusting your search query or clearing active filters."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap"
+                     TextAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" HorizontalAlignment="Center">
+            <Button IsVisible="{Binding HasSearchQuery}"
+                    Command="{Binding ClearSearchCommand}"
+                    Content="Clear Search" />
+            <Button IsVisible="{Binding HasActiveToolbarFilter}"
+                    Command="{Binding ResetToolbarFilterCommand}"
+                    Content="Reset Filters" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Responsive Favorites Grid & Virtualized List -->
       <ScrollViewer x:Name="PART_ScrollViewer"
-                    IsVisible="{Binding HasFavorites}"
+                    IsVisible="{Binding ShowCards}"
                     HorizontalScrollBarVisibility="Disabled"
                     controls:SmoothScrollBehavior.IsEnabled="True"
                     ScrollChanged="OnGridScrollChanged">
-        <ItemsControl ItemsSource="{Binding FavoriteCards}"
-                      Margin="20,70,20,20"
-                      ClipToBounds="False">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                               MaxItemWidth="216"
-                                               ItemSpacing="{StaticResource Card.GridSpacing}"
-                                               LineSpacing="{StaticResource Card.GridSpacing}"
-                                               ClipToBounds="False" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:SeriesCardViewModel">
-              <views:MangaCardView />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <Panel Margin="20,74,20,24" ClipToBounds="False">
+          <ItemsControl ItemsSource="{Binding FavoriteCards}"
+                        IsVisible="{Binding IsGridView}"
+                        Padding="0,6,0,0"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:FavoritesViewModel)DataContext).GridMinItemWidth}"
+                                                 MaxItemWidth="{Binding $parent[UserControl].((vm:FavoritesViewModel)DataContext).GridMaxItemWidth}"
+                                                 ItemSpacing="{Binding $parent[UserControl].((vm:FavoritesViewModel)DataContext).GridSpacing}"
+                                                 LineSpacing="{Binding $parent[UserControl].((vm:FavoritesViewModel)DataContext).GridSpacing}"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SeriesCardViewModel">
+                <views:MangaCardView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ItemsControl ItemsSource="{Binding FavoriteCards}"
+                        IsVisible="{Binding IsListView}"
+                        Padding="0,6,0,0"
+                        ClipToBounds="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <controls:ResponsiveAutoFitPanel IsListMode="True"
+                                                 LineSpacing="8"
+                                                 ClipToBounds="False" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SeriesCardViewModel">
+                <views:MangaListRowView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Panel>
       </ScrollViewer>
 
       <!-- Scroll-Triggered 20px Top Header Backdrop Blur -->

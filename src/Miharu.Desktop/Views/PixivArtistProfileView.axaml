@@ -195,11 +195,12 @@
           <!-- Artist Artworks Grid -->
           <ItemsControl ItemsSource="{Binding Artworks}"
                         IsVisible="{Binding HasArtworks}"
+                        Padding="0,6,0,0"
                         ClipToBounds="False">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
-                <controls:ResponsiveAutoFitPanel MinItemWidth="164"
-                                                 MaxItemWidth="216"
+                <controls:ResponsiveAutoFitPanel MinItemWidth="196"
+                                                 MaxItemWidth="248"
                                                  ItemSpacing="{StaticResource Card.GridSpacing}"
                                                  LineSpacing="{StaticResource Card.GridSpacing}"
                                                  ClipToBounds="False" />

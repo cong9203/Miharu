@@ -9,37 +9,68 @@
     <Style Selector="Border.manga-card">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+      <Setter Property="Padding" Value="10" />
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
+    <Style Selector="Border.manga-card.compact">
+      <Setter Property="Padding" Value="8" />
     </Style>
     <Style Selector="Border.manga-card:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="RenderTransform" Value="translateY(-3px)" />
+    </Style>
+    <Style Selector="Border.manga-card Border.cover-hover-scrim">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.manga-card:pointerover Border.cover-hover-scrim">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Border.manga-card Button.cover-read-btn">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.manga-card:pointerover Button.cover-read-btn">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
   </UserControl.Styles>
 
   <Border Classes="manga-card"
+          Classes.compact="{Binding IsSmallView}"
           CornerRadius="{StaticResource Radius.Card}"
           BorderThickness="{StaticResource Border.Thin}"
-          Padding="10"
           HorizontalAlignment="Stretch"
           ClipToBounds="False">
+    <Border.Transitions>
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform"
+                                       Duration="{StaticResource Duration.Fast}"
+                                       Easing="CubicEaseOut" />
+        <BrushTransition Property="BorderBrush"
+                         Duration="{StaticResource Duration.Fast}"
+                         Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+
     <StackPanel Spacing="{StaticResource Space.2}"
                 HorizontalAlignment="Stretch">
-      <!-- 2:3 Cover Surface + Unobtrusive Favorite Toggle -->
+      <!-- 2:3 Cover Surface + Badges + Fade-In Center Read CTA + Bottom Progress Bar -->
       <controls:AspectRatioBox AspectRatio="0.6666667"
                                HorizontalAlignment="Stretch">
-        <Panel>
-          <Button Theme="{StaticResource MangaCardButtonTheme}"
-                  Command="{Binding OpenCommand}"
-                  ToolTip.Tip="{Binding Title}"
-                  HorizontalAlignment="Stretch"
-                  VerticalAlignment="Stretch"
-                  HorizontalContentAlignment="Stretch"
-                  VerticalContentAlignment="Stretch">
-            <Border CornerRadius="{StaticResource Radius.Card}"
-                    Background="{DynamicResource Brush.Card.Placeholder}"
-                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                    BorderThickness="{StaticResource Border.Thin}"
-                    ClipToBounds="True">
+        <Border CornerRadius="8"
+                Background="{DynamicResource Brush.Card.Placeholder}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                BorderThickness="{StaticResource Border.Thin}"
+                ClipToBounds="True">
+          <Panel>
+            <!-- Cover Click Target (Opens Series Details) -->
+            <Button Theme="{StaticResource MangaCardButtonTheme}"
+                    Command="{Binding OpenCommand}"
+                    ToolTip.Tip="{Binding Title}"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch">
               <Panel>
                 <controls:MiharuIcon Kind="BookOpen"
                                      IconSize="{StaticResource Icon.Size.Lg}"
@@ -52,40 +83,238 @@
                        RenderOptions.BitmapInterpolationMode="MediumQuality"
                        IsVisible="{Binding HasCover}" />
               </Panel>
-            </Border>
-          </Button>
+            </Button>
 
-          <ToggleButton Theme="{StaticResource FavoriteToggleButtonTheme}"
-                        IsChecked="{Binding IsFavorite, Mode=OneWay}"
-                        Command="{Binding ToggleFavoriteCommand}"
-                        ToolTip.Tip="{Binding FavoriteTooltip}"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Top"
-                        Margin="8">
-            <controls:MiharuIcon Kind="Heart"
-                                 IsFilled="{Binding IsFavorite}"
-                                 IconSize="{StaticResource Icon.Size.Sm}" />
-          </ToggleButton>
-        </Panel>
+            <!-- Subtle Hover Dim Overlay (Non-Blocking) -->
+            <Border Classes="cover-hover-scrim"
+                    Background="{DynamicResource Brush.Card.HoverScrim}"
+                    IsHitTestVisible="False">
+              <Border.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Opacity"
+                                    Duration="{StaticResource Duration.Fast}"
+                                    Easing="CubicEaseOut" />
+                </Transitions>
+              </Border.Transitions>
+            </Border>
+
+            <!-- Top-Left Badge: Reading Status Semantic Pill -->
+            <Panel HorizontalAlignment="Left"
+                   VerticalAlignment="Top"
+                   Margin="7"
+                   IsHitTestVisible="False">
+              <Border IsVisible="{Binding IsStatusUnread}"
+                      Background="{DynamicResource Brush.Card.BadgeBackdrop}"
+                      BorderBrush="{DynamicResource Brush.Card.BadgeBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="7,2">
+                <TextBlock Text="Unread"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Card.BadgeText}" />
+              </Border>
+              <Border IsVisible="{Binding IsStatusReading}"
+                      Background="{DynamicResource Brush.Card.StatusReading}"
+                      BorderBrush="{DynamicResource Brush.Card.BadgeBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="7,2">
+                <TextBlock Text="Reading"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Card.BadgeText}" />
+              </Border>
+              <Border IsVisible="{Binding IsStatusCompleted}"
+                      Background="{DynamicResource Brush.Card.StatusCompleted}"
+                      BorderBrush="{DynamicResource Brush.Card.BadgeBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="7,2">
+                <TextBlock Text="Completed"
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Card.BadgeText}" />
+              </Border>
+            </Panel>
+
+            <!-- Top-Right Badge: Total Pages Pill -->
+            <Border IsVisible="{Binding HasTotalPages}"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="7"
+                    Background="{DynamicResource Brush.Card.BadgeBackdrop}"
+                    BorderBrush="{DynamicResource Brush.Card.BadgeBorder}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="7,2"
+                    IsHitTestVisible="False">
+              <TextBlock Text="{Binding TotalPagesText}"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Card.BadgeText}" />
+            </Border>
+
+            <!-- Center Hover Overlay: Fade-In "Read" Pill CTA (Strictly Sibling of OpenCommand) -->
+            <Button Classes="cover-read-btn"
+                    Theme="{StaticResource CardReadOverlayButtonTheme}"
+                    Command="{Binding QuickReadCommand}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    ToolTip.Tip="Read immediately">
+              <Button.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Opacity"
+                                    Duration="{StaticResource Duration.Fast}"
+                                    Easing="CubicEaseOut" />
+                </Transitions>
+              </Button.Transitions>
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="Play"
+                                     IsFilled="True"
+                                     IconSize="12"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="Read" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Bottom-Edge Reading Progress Bar (Visible Only When Progress > 0) -->
+            <ProgressBar Classes="card-progress"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="{Binding ProgressPercent}"
+                         IsVisible="{Binding HasProgress}"
+                         VerticalAlignment="Bottom"
+                         HorizontalAlignment="Stretch"
+                         IsHitTestVisible="False" />
+          </Panel>
+        </Border>
       </controls:AspectRatioBox>
 
-      <!-- Title Below Cover + Thin Reading Progress Bar -->
+      <!-- Metadata Footer: Single-Line Title + Chapter Count -->
       <Button Theme="{StaticResource MangaCardButtonTheme}"
-              Command="{Binding OpenCommand}">
-        <StackPanel Spacing="{StaticResource Space.1}">
+              Command="{Binding OpenCommand}"
+              ToolTip.Tip="{Binding Title}">
+        <StackPanel Spacing="2">
           <TextBlock Text="{Binding Title}"
                      FontSize="{StaticResource Font.Size.CardTitle}"
-                     FontWeight="{StaticResource Font.Weight.Medium}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
                      Foreground="{DynamicResource Brush.Text.Primary}"
-                     MaxLines="2"
-                     TextWrapping="Wrap"
+                     MaxLines="1"
                      TextTrimming="CharacterEllipsis" />
-          <ProgressBar Minimum="0"
-                       Maximum="100"
-                       Value="{Binding ProgressPercent}"
-                       IsVisible="{Binding HasProgress}" />
+          <TextBlock Text="{Binding ChapterCountText}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     FontFeatures="+tnum"
+                     Foreground="{DynamicResource Brush.Text.Muted}"
+                     MaxLines="1"
+                     TextTrimming="CharacterEllipsis" />
         </StackPanel>
       </Button>
+
+      <!-- 2 Equal-Width Side-by-Side Action Buttons: Favorite & Add to (Custom Shelves) -->
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+        <Button Grid.Column="0"
+                Theme="{StaticResource CardActionButtonTheme}"
+                Classes.active="{Binding IsFavorite}"
+                Command="{Binding ToggleFavoriteCommand}"
+                ToolTip.Tip="{Binding FavoriteTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="Heart"
+                                 IsFilled="{Binding IsFavorite}"
+                                 IconSize="13"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="Favorite"
+                       IsVisible="{Binding !IsSmallView}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Panel Grid.Column="1">
+          <Button x:Name="PART_AddToShelfButton"
+                  Theme="{StaticResource CardActionButtonTheme}"
+                  Classes.active="{Binding IsInAnyShelf}"
+                  Command="{Binding ToggleShelfPickerCommand}"
+                  ToolTip.Tip="{Binding AddToShelfTooltip}">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="Plus"
+                                   IconSize="13"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="Add to"
+                         IsVisible="{Binding !IsSmallView}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <!-- Lightweight Shelf Picker Popup (Concentric 12px Card / 8px Rows) -->
+          <Popup IsOpen="{Binding IsShelfPickerOpen, Mode=TwoWay}"
+                 Placement="BottomEdgeAlignedRight"
+                 PlacementTarget="{Binding #PART_AddToShelfButton}"
+                 IsLightDismissEnabled="True"
+                 WindowManagerAddShadowHint="False"
+                 HorizontalOffset="14"
+                 VerticalOffset="-2">
+            <Border Background="Transparent" Padding="14,10,14,18">
+              <Border MinWidth="204"
+                      MaxWidth="260"
+                      Background="{DynamicResource Brush.Dropdown.Surface}"
+                      BorderBrush="{DynamicResource Brush.Border.Strong}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      BoxShadow="{DynamicResource Shadow.Popover}"
+                      Padding="6">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Add to Shelf"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Text.Muted}"
+                             Margin="8,4,8,4" />
+
+                  <TextBlock IsVisible="{Binding !HasAvailableShelves}"
+                             Text="No custom shelves yet. Click + Add Shelf in the sidebar to create one."
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                             TextWrapping="Wrap"
+                             Margin="8,2,8,6" />
+
+                  <ItemsControl ItemsSource="{Binding AvailableShelves}"
+                                IsVisible="{Binding HasAvailableShelves}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="2" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SeriesShelfOptionViewModel">
+                        <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                Classes.active="{Binding IsAssigned}"
+                                Command="{Binding ToggleCommand}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <controls:MiharuIcon Grid.Column="0"
+                                                 Kind="BookOpen"
+                                                 IsFilled="{Binding IsAssigned}"
+                                                 IconSize="15"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Name}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <controls:MiharuIcon Grid.Column="2"
+                                                 Kind="Check"
+                                                 IconSize="14"
+                                                 IsVisible="{Binding IsAssigned}"
+                                                 VerticalAlignment="Center" />
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Border>
+          </Popup>
+        </Panel>
+      </Grid>
     </StackPanel>
   </Border>
 </UserControl>

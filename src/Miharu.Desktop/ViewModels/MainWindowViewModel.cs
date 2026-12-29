@@ -22,6 +22,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
     public const double ExpandedSidebarWidth = 204.0;
     public const double CollapsedSidebarWidth = 64.0;
+    private const string AllLibraryAuthorsLabel = "All Authors";
+    private const string AllPixivArtistsLabel = "All Artists";
+    private const string AllTagsLabel = "All Tags";
 
     private readonly AppSettingsService _settingsService;
     private readonly ThemeService _themeService;
@@ -116,6 +119,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private SettingsOptionItem<PixivSearchScope> _selectedPixivSearchScope;
 
+    // Unified Pill Toolbar Popups, View Mode & Dynamic Filter Draft State
+    [ObservableProperty]
+    private bool _isFilterPopupOpen;
+
+    [ObservableProperty]
+    private bool _isViewPopupOpen;
+
+    [ObservableProperty]
+    private bool _isSortPopupOpen;
+
+    [ObservableProperty]
+    private BrowseViewMode _currentViewMode = BrowseViewMode.Large;
+
+    [ObservableProperty]
+    private string _draftFilterAuthor = AllLibraryAuthorsLabel;
+
+    [ObservableProperty]
+    private string _draftFilterTag = AllTagsLabel;
+
+    [ObservableProperty]
+    private SettingsOptionItem<ReadingStatusFilter> _draftFilterReadingStatus;
+
     public MainWindowViewModel(
         AppSettingsService settingsService,
         ThemeService themeService,
@@ -185,26 +210,38 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ];
         _selectedPixivSearchScope = PixivSearchScopeOptions[0];
 
+        ReadingStatusFilterOptions =
+        [
+            new SettingsOptionItem<ReadingStatusFilter>(ReadingStatusFilter.All, "All"),
+            new SettingsOptionItem<ReadingStatusFilter>(ReadingStatusFilter.Unread, "Unread"),
+            new SettingsOptionItem<ReadingStatusFilter>(ReadingStatusFilter.Reading, "Reading"),
+            new SettingsOptionItem<ReadingStatusFilter>(ReadingStatusFilter.Completed, "Completed")
+        ];
+        _draftFilterReadingStatus = ReadingStatusFilterOptions[0];
+
+        BrowseViewMode initialViewMode = _settingsService.Current.BrowseViewMode;
+        _currentViewMode = initialViewMode;
+
         LibrarySection = new LibraryViewModel(orchestrator, folderPicker, coverLoader, themeService, settingsService);
         ContinueReadingSection = new ContinueReadingViewModel(coverLoader, themeService, () => SelectSection(NavSection.Library));
-        FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, themeService, () => SelectSection(NavSection.Library));
+        FavoritesSection = new FavoritesViewModel(orchestrator, coverLoader, themeService, settingsService, () => SelectSection(NavSection.Library));
         SettingsSection = settingsViewModel;
 
         PixivSavedSection = new PixivSavedViewModel(
             pixivStorage, pixivApiClient, pixivAuthService, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, OpenPixivArtistProfile, OpenPixivSettings);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, initialViewMode);
         PixivFollowingSection = new PixivFollowingViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, OpenPixivSettings);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
         PixivFavoriteTagsSection = new PixivFavoriteTagsViewModel(
             pixivStorage, pixivApiClient, pixivAuthService, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, OpenPixivSettings);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
         PixivRankingsSection = new PixivRankingsViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, OpenPixivSettings);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
         PixivSearchSection = new PixivSearchViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, OpenPixivArtistProfile, OpenPixivSettings);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, initialViewMode);
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
@@ -222,9 +259,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _currentContent = _sections[NavSection.Library];
 
         LibrarySection.SeriesOpenRequested += OnLibrarySeriesOpenRequested;
+        LibrarySection.SeriesQuickReadRequested += OnSeriesQuickReadRequested;
+        LibrarySection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
         FavoritesSection.SeriesOpenRequested += OnFavoritesSeriesOpenRequested;
+        FavoritesSection.SeriesQuickReadRequested += OnSeriesQuickReadRequested;
+        FavoritesSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
         ContinueReadingSection.ResumeRequested += OnContinueReadingResumeRequested;
+        PixivSavedSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
+        PixivFollowingSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
+        PixivFavoriteTagsSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
+        PixivRankingsSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
+        PixivSearchSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
         _settingsViewModel.CloseRequested += OnSettingsCloseRequested;
+        _settingsService.SettingsChanged += OnSettingsChanged;
 
         SyncThemeProperties();
         _themeService.ThemeChanged += OnThemeChanged;
@@ -247,6 +294,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public ObservableCollection<ShelfNavItemViewModel> CustomShelves { get; } = [];
     public IReadOnlyList<NavItemViewModel> PixivSubNavItems { get; }
     public IReadOnlyList<SettingsOptionItem<PixivSearchScope>> PixivSearchScopeOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<ReadingStatusFilter>> ReadingStatusFilterOptions { get; }
+    public ObservableCollection<string> FilterAuthorOptions { get; } = [AllLibraryAuthorsLabel];
+    public ObservableCollection<string> FilterTagOptions { get; } = [AllTagsLabel];
 
     public bool HasCustomShelves => CustomShelves.Count > 0;
 
@@ -312,9 +362,105 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ? new Thickness(80, 8, 8, 0)
         : new Thickness(220, 8, 8, 0);
 
-    public bool IsShowingLibraryTopControls => !IsInReaderMode && ReferenceEquals(CurrentContent, LibrarySection);
+    public bool IsShowingLibraryTopControls => !IsInReaderMode &&
+        (ReferenceEquals(CurrentContent, LibrarySection) || ReferenceEquals(CurrentContent, FavoritesSection));
 
     public bool IsShowingPixivTopControls => !IsInReaderMode && IsOnPixivBrowseSection;
+
+    public bool IsShowingBrowseToolbarRightControls => IsShowingLibraryTopControls || IsShowingPixivTopControls;
+
+    public bool IsShowingReadingStatusFilter => IsShowingLibraryTopControls;
+
+    public bool IsPixivSortContext => IsShowingPixivTopControls;
+
+    public bool IsLibrarySortContext => IsShowingLibraryTopControls;
+
+    public string ActiveLocalSearchQuery
+    {
+        get => ReferenceEquals(CurrentContent, FavoritesSection)
+            ? FavoritesSection.SearchQuery
+            : LibrarySection.SearchQuery;
+        set
+        {
+            if (ReferenceEquals(CurrentContent, FavoritesSection))
+            {
+                FavoritesSection.SearchQuery = value;
+            }
+            else
+            {
+                LibrarySection.SearchQuery = value;
+            }
+
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasActiveLocalSearchQuery));
+        }
+    }
+
+    public bool HasActiveLocalSearchQuery => !string.IsNullOrWhiteSpace(ActiveLocalSearchQuery);
+
+    public bool HasActiveToolbarFilters => CurrentContent switch
+    {
+        LibraryViewModel library => library.HasActiveToolbarFilter,
+        FavoritesViewModel favorites => favorites.HasActiveToolbarFilter,
+        IPixivBrowseToolbarTarget pixiv => pixiv.ActiveToolbarFilter.HasActiveFilters,
+        _ => false
+    };
+
+    public string ActiveViewModeLabel => CurrentViewMode switch
+    {
+        BrowseViewMode.Small => "Small",
+        BrowseViewMode.List => "List",
+        _ => "Large"
+    };
+
+    public MiharuIconKind ActiveViewModeIcon => CurrentViewMode switch
+    {
+        BrowseViewMode.Small => MiharuIconKind.DotsNine,
+        BrowseViewMode.List => MiharuIconKind.List,
+        _ => MiharuIconKind.SquaresFour
+    };
+
+    public bool IsLargeViewSelected => CurrentViewMode == BrowseViewMode.Large;
+    public bool IsSmallViewSelected => CurrentViewMode == BrowseViewMode.Small;
+    public bool IsListViewSelected => CurrentViewMode == BrowseViewMode.List;
+
+    public string ActiveSortLabel
+    {
+        get
+        {
+            if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+            {
+                return pixiv.ActiveSortField switch
+                {
+                    PixivSortField.Title => "Title (A–Z)",
+                    PixivSortField.RecentlyAdded => "Recently Added",
+                    _ => "Default"
+                };
+            }
+
+            LibrarySortField sortField = CurrentContent is FavoritesViewModel favorites
+                ? favorites.ActiveSortField
+                : LibrarySection.ActiveSortField;
+
+            return sortField switch
+            {
+                LibrarySortField.RecentlyAdded => "Recently Added",
+                LibrarySortField.RecentlyRead => "Recently Read",
+                _ => "Title (A–Z)"
+            };
+        }
+    }
+
+    public bool IsLibrarySortTitleSelected => GetActiveLibrarySortField() == LibrarySortField.Title;
+    public bool IsLibrarySortRecentlyAddedSelected => GetActiveLibrarySortField() == LibrarySortField.RecentlyAdded;
+    public bool IsLibrarySortRecentlyReadSelected => GetActiveLibrarySortField() == LibrarySortField.RecentlyRead;
+
+    public bool IsPixivSortDefaultSelected => GetActivePixivSortField() == PixivSortField.Default;
+    public bool IsPixivSortTitleSelected => GetActivePixivSortField() == PixivSortField.Title;
+    public bool IsPixivSortRecentlyAddedSelected => GetActivePixivSortField() == PixivSortField.RecentlyAdded;
+
+    public bool IsSortAscendingSelected => GetActiveSortDirection() == SortDirection.Ascending;
+    public bool IsSortDescendingSelected => GetActiveSortDirection() == SortDirection.Descending;
 
     public double SidebarWidth => IsSidebarCollapsed ? CollapsedSidebarWidth : ExpandedSidebarWidth;
 
@@ -328,12 +474,65 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnCurrentContentChanged(ObservableObject value)
     {
+        CloseAllToolbarPopups();
         NotifyContentVisibilityProperties();
+        NotifyToolbarStateProperties();
     }
 
     partial void OnIsInReaderModeChanged(bool value)
     {
+        if (value)
+        {
+            CloseAllToolbarPopups();
+        }
+
         NotifyContentVisibilityProperties();
+        NotifyToolbarStateProperties();
+    }
+
+    partial void OnIsFilterPopupOpenChanged(bool value)
+    {
+        if (value)
+        {
+            IsViewPopupOpen = false;
+            IsSortPopupOpen = false;
+            RefreshFilterPopupDraftFromActiveSection();
+        }
+    }
+
+    partial void OnIsViewPopupOpenChanged(bool value)
+    {
+        if (value)
+        {
+            IsFilterPopupOpen = false;
+            IsSortPopupOpen = false;
+        }
+    }
+
+    partial void OnIsSortPopupOpenChanged(bool value)
+    {
+        if (value)
+        {
+            IsFilterPopupOpen = false;
+            IsViewPopupOpen = false;
+        }
+    }
+
+    partial void OnCurrentViewModeChanged(BrowseViewMode value)
+    {
+        LibrarySection.SetViewMode(value);
+        FavoritesSection.SetViewMode(value);
+        PixivSavedSection.SetViewMode(value);
+        PixivFollowingSection.SetViewMode(value);
+        PixivFavoriteTagsSection.SetViewMode(value);
+        PixivRankingsSection.SetViewMode(value);
+        PixivSearchSection.SetViewMode(value);
+
+        OnPropertyChanged(nameof(ActiveViewModeLabel));
+        OnPropertyChanged(nameof(ActiveViewModeIcon));
+        OnPropertyChanged(nameof(IsLargeViewSelected));
+        OnPropertyChanged(nameof(IsSmallViewSelected));
+        OnPropertyChanged(nameof(IsListViewSelected));
     }
 
     partial void OnIsPixivGroupExpandedChanged(bool value) => OnPropertyChanged(nameof(PixivGroupChevronIcon));
@@ -354,6 +553,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsShowingLibraryTopControls));
         OnPropertyChanged(nameof(IsShowingPixivTopControls));
+        OnPropertyChanged(nameof(IsShowingBrowseToolbarRightControls));
+        OnPropertyChanged(nameof(IsShowingReadingStatusFilter));
+        OnPropertyChanged(nameof(IsPixivSortContext));
+        OnPropertyChanged(nameof(IsLibrarySortContext));
         OnPropertyChanged(nameof(IsViewingSeriesDetails));
         OnPropertyChanged(nameof(ActiveSeriesDetails));
         OnPropertyChanged(nameof(IsViewingPixivDetail));
@@ -369,6 +572,303 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsOnPixivBrowseSection));
         OnPropertyChanged(nameof(IsPixivGroupActive));
         OnPropertyChanged(nameof(IsTopCardVisible));
+    }
+
+    private void NotifyToolbarStateProperties()
+    {
+        OnPropertyChanged(nameof(ActiveLocalSearchQuery));
+        OnPropertyChanged(nameof(HasActiveLocalSearchQuery));
+        OnPropertyChanged(nameof(HasActiveToolbarFilters));
+        OnPropertyChanged(nameof(ActiveSortLabel));
+        OnPropertyChanged(nameof(IsLibrarySortTitleSelected));
+        OnPropertyChanged(nameof(IsLibrarySortRecentlyAddedSelected));
+        OnPropertyChanged(nameof(IsLibrarySortRecentlyReadSelected));
+        OnPropertyChanged(nameof(IsPixivSortDefaultSelected));
+        OnPropertyChanged(nameof(IsPixivSortTitleSelected));
+        OnPropertyChanged(nameof(IsPixivSortRecentlyAddedSelected));
+        OnPropertyChanged(nameof(IsSortAscendingSelected));
+        OnPropertyChanged(nameof(IsSortDescendingSelected));
+    }
+
+    public void CloseAllToolbarPopups()
+    {
+        IsFilterPopupOpen = false;
+        IsViewPopupOpen = false;
+        IsSortPopupOpen = false;
+    }
+
+    [RelayCommand]
+    private void ClearActiveLocalSearch() => ActiveLocalSearchQuery = string.Empty;
+
+    [RelayCommand]
+    private void ToggleFilterPopup() => IsFilterPopupOpen = !IsFilterPopupOpen;
+
+    [RelayCommand]
+    private void ToggleViewPopup() => IsViewPopupOpen = !IsViewPopupOpen;
+
+    [RelayCommand]
+    private void ToggleSortPopup() => IsSortPopupOpen = !IsSortPopupOpen;
+
+    [RelayCommand]
+    private void SelectLargeView() => ApplyViewModeSelection(BrowseViewMode.Large);
+
+    [RelayCommand]
+    private void SelectSmallView() => ApplyViewModeSelection(BrowseViewMode.Small);
+
+    [RelayCommand]
+    private void SelectListView() => ApplyViewModeSelection(BrowseViewMode.List);
+
+    private void ApplyViewModeSelection(BrowseViewMode mode)
+    {
+        IsViewPopupOpen = false;
+        if (CurrentViewMode != mode)
+        {
+            CurrentViewMode = mode;
+            _settingsService.Update(s => s with { BrowseViewMode = mode });
+        }
+    }
+
+    [RelayCommand]
+    private void SelectLibrarySortTitle() => ApplyLibrarySort(LibrarySortField.Title, GetActiveSortDirection());
+
+    [RelayCommand]
+    private void SelectLibrarySortRecentlyAdded() => ApplyLibrarySort(LibrarySortField.RecentlyAdded, GetActiveSortDirection());
+
+    [RelayCommand]
+    private void SelectLibrarySortRecentlyRead() => ApplyLibrarySort(LibrarySortField.RecentlyRead, GetActiveSortDirection());
+
+    [RelayCommand]
+    private void SelectPixivSortDefault() => ApplyPixivSort(PixivSortField.Default, GetActiveSortDirection());
+
+    [RelayCommand]
+    private void SelectPixivSortTitle() => ApplyPixivSort(PixivSortField.Title, GetActiveSortDirection());
+
+    [RelayCommand]
+    private void SelectPixivSortRecentlyAdded() => ApplyPixivSort(PixivSortField.RecentlyAdded, GetActiveSortDirection());
+
+    [RelayCommand]
+    private void SelectSortAscending() => ApplySortDirection(SortDirection.Ascending);
+
+    [RelayCommand]
+    private void SelectSortDescending() => ApplySortDirection(SortDirection.Descending);
+
+    private void ApplyLibrarySort(LibrarySortField field, SortDirection direction)
+    {
+        if (CurrentContent is FavoritesViewModel favorites)
+        {
+            favorites.SetSort(field, direction);
+        }
+        else
+        {
+            LibrarySection.SetSort(field, direction);
+        }
+
+        NotifyToolbarStateProperties();
+        IsSortPopupOpen = false;
+    }
+
+    private void ApplyPixivSort(PixivSortField field, SortDirection direction)
+    {
+        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        {
+            pixiv.SetSort(field, direction);
+        }
+
+        NotifyToolbarStateProperties();
+        IsSortPopupOpen = false;
+    }
+
+    private void ApplySortDirection(SortDirection direction)
+    {
+        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        {
+            pixiv.SetSort(pixiv.ActiveSortField, direction);
+        }
+        else if (CurrentContent is FavoritesViewModel favorites)
+        {
+            favorites.SetSort(favorites.ActiveSortField, direction);
+        }
+        else
+        {
+            LibrarySection.SetSort(LibrarySection.ActiveSortField, direction);
+        }
+
+        NotifyToolbarStateProperties();
+        IsSortPopupOpen = false;
+    }
+
+    [RelayCommand]
+    private void ApplyToolbarFilters()
+    {
+        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        {
+            string? author = string.Equals(DraftFilterAuthor, AllPixivArtistsLabel, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : DraftFilterAuthor;
+            string? tag = string.Equals(DraftFilterTag, AllTagsLabel, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : DraftFilterTag;
+
+            pixiv.ApplyToolbarFilter(new PixivFilterCriteria(author, tag));
+        }
+        else if (CurrentContent is FavoritesViewModel favorites)
+        {
+            favorites.ApplyToolbarFilter(BuildLibraryFilterFromDraft());
+        }
+        else if (CurrentContent is LibraryViewModel library)
+        {
+            library.ApplyToolbarFilter(BuildLibraryFilterFromDraft());
+        }
+
+        NotifyToolbarStateProperties();
+        IsFilterPopupOpen = false;
+    }
+
+    [RelayCommand]
+    private void ResetToolbarFilters()
+    {
+        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        {
+            pixiv.ResetToolbarFilter();
+            DraftFilterAuthor = AllPixivArtistsLabel;
+            DraftFilterTag = AllTagsLabel;
+        }
+        else if (CurrentContent is FavoritesViewModel favorites)
+        {
+            favorites.ResetToolbarFilter();
+            DraftFilterAuthor = AllLibraryAuthorsLabel;
+            DraftFilterTag = AllTagsLabel;
+            DraftFilterReadingStatus = ReadingStatusFilterOptions[0];
+        }
+        else if (CurrentContent is LibraryViewModel library)
+        {
+            library.ResetToolbarFilter();
+            DraftFilterAuthor = AllLibraryAuthorsLabel;
+            DraftFilterTag = AllTagsLabel;
+            DraftFilterReadingStatus = ReadingStatusFilterOptions[0];
+        }
+
+        NotifyToolbarStateProperties();
+    }
+
+    private LibraryFilterCriteria BuildLibraryFilterFromDraft()
+    {
+        string? author = string.Equals(DraftFilterAuthor, AllLibraryAuthorsLabel, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : DraftFilterAuthor;
+        string? tag = string.Equals(DraftFilterTag, AllTagsLabel, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : DraftFilterTag;
+        ReadingStatusFilter status = DraftFilterReadingStatus?.Value ?? ReadingStatusFilter.All;
+        return new LibraryFilterCriteria(author, tag, status);
+    }
+
+    private void RefreshFilterPopupDraftFromActiveSection()
+    {
+        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        {
+            IReadOnlyList<string> authors = pixiv.GetFilterAuthorOptions();
+            IReadOnlyList<string> tags = pixiv.GetFilterTagOptions();
+            PopulateFilterOptions(FilterAuthorOptions, AllPixivArtistsLabel, authors);
+            PopulateFilterOptions(FilterTagOptions, AllTagsLabel, tags);
+
+            PixivFilterCriteria applied = pixiv.ActiveToolbarFilter;
+            DraftFilterAuthor = ResolveOption(FilterAuthorOptions, applied.Author, AllPixivArtistsLabel);
+            DraftFilterTag = ResolveOption(FilterTagOptions, applied.Tag, AllTagsLabel);
+            return;
+        }
+
+        IReadOnlyList<string> libAuthors = CurrentContent is FavoritesViewModel fav
+            ? fav.GetFilterAuthorOptions()
+            : LibrarySection.GetFilterAuthorOptions();
+        IReadOnlyList<string> libTags = CurrentContent is FavoritesViewModel fav2
+            ? fav2.GetFilterTagOptions()
+            : LibrarySection.GetFilterTagOptions();
+        LibraryFilterCriteria libApplied = CurrentContent is FavoritesViewModel fav3
+            ? fav3.ActiveToolbarFilter
+            : LibrarySection.ActiveToolbarFilter;
+
+        PopulateFilterOptions(FilterAuthorOptions, AllLibraryAuthorsLabel, libAuthors);
+        PopulateFilterOptions(FilterTagOptions, AllTagsLabel, libTags);
+
+        DraftFilterAuthor = ResolveOption(FilterAuthorOptions, libApplied.Author, AllLibraryAuthorsLabel);
+        DraftFilterTag = ResolveOption(FilterTagOptions, libApplied.Tag, AllTagsLabel);
+        DraftFilterReadingStatus = ReadingStatusFilterOptions.FirstOrDefault(o => o.Value == libApplied.ReadingStatus)
+            ?? ReadingStatusFilterOptions[0];
+    }
+
+    private static void PopulateFilterOptions(ObservableCollection<string> target, string allLabel, IReadOnlyList<string> values)
+    {
+        target.Clear();
+        target.Add(allLabel);
+        foreach (string value in values)
+        {
+            target.Add(value);
+        }
+    }
+
+    private static string ResolveOption(ObservableCollection<string> options, string? selected, string fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(selected))
+        {
+            foreach (string option in options)
+            {
+                if (string.Equals(option, selected, StringComparison.OrdinalIgnoreCase))
+                {
+                    return option;
+                }
+            }
+        }
+
+        return fallback;
+    }
+
+    private LibrarySortField GetActiveLibrarySortField() =>
+        CurrentContent is FavoritesViewModel favorites
+            ? favorites.ActiveSortField
+            : LibrarySection.ActiveSortField;
+
+    private PixivSortField GetActivePixivSortField() =>
+        CurrentContent is IPixivBrowseToolbarTarget pixiv
+            ? pixiv.ActiveSortField
+            : PixivSortField.Default;
+
+    private SortDirection GetActiveSortDirection() => CurrentContent switch
+    {
+        IPixivBrowseToolbarTarget pixiv => pixiv.ActiveSortDirection,
+        FavoritesViewModel favorites => favorites.ActiveSortDirection,
+        _ => LibrarySection.ActiveSortDirection
+    };
+
+    private void OnActiveFilterOptionsChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (ReferenceEquals(sender, CurrentContent))
+            {
+                OnPropertyChanged(nameof(HasActiveToolbarFilters));
+                if (IsFilterPopupOpen)
+                {
+                    RefreshFilterPopupDraftFromActiveSection();
+                }
+            }
+        });
+    }
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed && CurrentViewMode != settings.BrowseViewMode)
+            {
+                CurrentViewMode = settings.BrowseViewMode;
+            }
+        });
     }
 
     partial void OnIsSettingsOpenChanged(bool value)
@@ -475,6 +975,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        CloseAllToolbarPopups();
         IsSettingsOpen = true;
         Dispatcher.UIThread.Post(SettingsSection.OnActivated, DispatcherPriority.Background);
     }
@@ -889,10 +1390,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _themeService.ThemeChanged -= OnThemeChanged;
+        _settingsService.SettingsChanged -= OnSettingsChanged;
         _orchestrator.LibraryDataChanged -= OnLibraryDataChanged;
         LibrarySection.SeriesOpenRequested -= OnLibrarySeriesOpenRequested;
+        LibrarySection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
+        LibrarySection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         FavoritesSection.SeriesOpenRequested -= OnFavoritesSeriesOpenRequested;
+        FavoritesSection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
+        FavoritesSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         ContinueReadingSection.ResumeRequested -= OnContinueReadingResumeRequested;
+        PixivSavedSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
+        PixivFollowingSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
+        PixivFavoriteTagsSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
+        PixivRankingsSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
+        PixivSearchSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         _settingsViewModel.CloseRequested -= OnSettingsCloseRequested;
 
         CancellationTokenSource? cts = Interlocked.Exchange(ref _refreshCts, null);
@@ -972,8 +1483,89 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void OnFavoritesSeriesOpenRequested(object? sender, Series series) =>
         OpenSeriesDetails(series, NavSection.Favorites);
 
+    private void OnSeriesQuickReadRequested(object? sender, Series series) =>
+        _ = QuickReadSeriesAsync(series);
+
     private void OnContinueReadingResumeRequested(object? sender, ContinueReadingItem item) =>
         _ = OpenReaderFromContinueReadingAsync(item);
+
+    private async Task QuickReadSeriesAsync(Series series)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            SeriesDetailsSnapshot? snapshot = await _orchestrator.LoadSeriesDetailsAsync(series.Id).ConfigureAwait(true);
+            if (snapshot is null || snapshot.Chapters.Count == 0 || _disposed)
+            {
+                OpenSeriesDetails(series, SelectedSection);
+                return;
+            }
+
+            List<Chapter> orderedChapters = SeriesDetailsViewModel.SortChaptersNaturally(snapshot.Chapters);
+            Chapter? mostRecentInProgress = null;
+            ReadingProgress? mostRecentInProgressData = null;
+            int highestCompletedIndex = -1;
+
+            for (int i = 0; i < orderedChapters.Count; i++)
+            {
+                Chapter chapter = orderedChapters[i];
+                if (snapshot.ProgressByChapter.TryGetValue(chapter.Id, out ReadingProgress? progress))
+                {
+                    if (progress.IsCompleted)
+                    {
+                        highestCompletedIndex = i;
+                    }
+                    else if (mostRecentInProgressData is null || progress.LastReadAtUtc > mostRecentInProgressData.LastReadAtUtc)
+                    {
+                        mostRecentInProgress = chapter;
+                        mostRecentInProgressData = progress;
+                    }
+                }
+            }
+
+            Chapter targetChapter;
+            int startPageIndex;
+            ReadingProgress? targetProgress;
+
+            if (mostRecentInProgress is not null && mostRecentInProgressData is not null)
+            {
+                targetChapter = mostRecentInProgress;
+                int totalPages = Math.Max(mostRecentInProgress.PageCount, mostRecentInProgressData.TotalPages);
+                startPageIndex = totalPages > 0
+                    ? Math.Clamp(mostRecentInProgressData.CurrentPageIndex, 0, totalPages - 1)
+                    : Math.Max(0, mostRecentInProgressData.CurrentPageIndex);
+                targetProgress = mostRecentInProgressData;
+            }
+            else if (highestCompletedIndex >= 0 && highestCompletedIndex + 1 < orderedChapters.Count)
+            {
+                targetChapter = orderedChapters[highestCompletedIndex + 1];
+                startPageIndex = 0;
+                snapshot.ProgressByChapter.TryGetValue(targetChapter.Id, out targetProgress);
+            }
+            else
+            {
+                targetChapter = orderedChapters[0];
+                startPageIndex = 0;
+                snapshot.ProgressByChapter.TryGetValue(targetChapter.Id, out targetProgress);
+            }
+
+            await OpenReaderInternalAsync(
+                snapshot.Series,
+                orderedChapters,
+                targetChapter,
+                startPageIndex,
+                targetProgress,
+                returnToSeriesDetails: false).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.QuickReadSeriesAsync", ex, $"SeriesId={series.Id}");
+        }
+    }
 
     private void OpenSeriesDetails(Series series, NavSection returnSection, string? backLabelOverride = null)
     {
@@ -1298,6 +1890,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             syncBus: _pixivSyncBus,
             navigateBack: NavigateBackFromPixivDetail,
             openArtwork: OpenPixivArtworkDetail,
+            readArtwork: QuickReadPixivArtwork,
             openPixivSettings: OpenPixivSettings);
 
         _activePixivDetail = profileVm;
@@ -1382,10 +1975,54 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void OpenPixivOnlineReader(PixivArtwork artwork)
     {
-        _ = OpenPixivOnlineReaderInternalAsync(artwork);
+        _ = OpenPixivOnlineReaderInternalAsync(artwork, returnToPixivDetail: true);
     }
 
-    private async Task OpenPixivOnlineReaderInternalAsync(PixivArtwork artwork)
+    private void QuickReadPixivArtwork(PixivArtwork? artwork, long artworkId)
+    {
+        if (artwork is not null && artwork.Pages.Count > 0)
+        {
+            _ = OpenPixivOnlineReaderInternalAsync(artwork, returnToPixivDetail: IsViewingPixivDetail);
+            return;
+        }
+
+        _ = QuickReadPixivArtworkByIdAsync(artworkId);
+    }
+
+    private async Task QuickReadPixivArtworkByIdAsync(long artworkId)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (!_pixivAuthService.HasRefreshToken)
+        {
+            OpenPixivArtworkDetail(null, artworkId);
+            return;
+        }
+
+        try
+        {
+            PixivArtwork fetched = await _pixivApiClient.GetArtworkDetailAsync(artworkId).ConfigureAwait(true);
+            if (_disposed)
+            {
+                return;
+            }
+
+            await OpenPixivOnlineReaderInternalAsync(fetched, returnToPixivDetail: IsViewingPixivDetail).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.QuickReadPixivArtworkByIdAsync", ex, $"ArtworkId={artworkId}");
+            if (!_disposed)
+            {
+                OpenPixivArtworkDetail(null, artworkId);
+            }
+        }
+    }
+
+    private async Task OpenPixivOnlineReaderInternalAsync(PixivArtwork artwork, bool returnToPixivDetail)
     {
         try
         {
@@ -1443,7 +2080,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 UpdatedAtUtc: now);
 
             _readerReturnToSeriesDetails = false;
-            _readerReturnToPixivDetail = true;
+            _readerReturnToPixivDetail = returnToPixivDetail;
             _themeService.SetDynamicOverride(null);
 
             ActiveReader = new ReaderViewModel(

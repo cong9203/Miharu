@@ -87,6 +87,9 @@
     <Style Selector="^:disabled">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
+    <Style Selector="^.pill">
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    </Style>
   </ControlTheme>
 
   <!-- Slider RepeatButton & Thumb helpers -->
@@ -382,6 +385,9 @@
     </Style>
     <Style Selector="^:disabled">
       <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="^.pill">
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
     </Style>
   </ControlTheme>
 

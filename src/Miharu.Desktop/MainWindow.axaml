@@ -44,6 +44,9 @@
       <Setter Property="Opacity" Value="1" />
       <Setter Property="RenderTransform" Value="translateY(0px)" />
     </Style>
+    <Style Selector="Button.open controls|MiharuIcon.toolbar-chevron">
+      <Setter Property="RenderTransform" Value="rotate(180deg)" />
+    </Style>
   </Window.Styles>
   <Panel>
     <!-- Adaptive Dynamic Color ambient wash over the neutral canvas (hidden in Reader mode) -->
@@ -535,28 +538,33 @@
             <Border Background="Transparent"
                     WindowDecorationProperties.ElementRole="TitleBar" />
 
-            <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,0,10,0">
-              <!-- Left: Library Search & Sort Controls (visible on Library tab) -->
-              <StackPanel Grid.Column="0"
-                          IsVisible="{Binding IsShowingLibraryTopControls}"
-                          Orientation="Horizontal"
-                          Spacing="{StaticResource Space.2}"
-                          VerticalAlignment="Center">
-                <Grid Width="248" VerticalAlignment="Center">
-                  <TextBox Text="{Binding LibrarySection.SearchQuery, Mode=TwoWay}"
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="12,0,10,0">
+              <!-- Left + Middle: Flexible Pill Search Area (Remaining Empty Space Acts as Native TitleBar Drag Strip) -->
+              <Panel Grid.Column="0" VerticalAlignment="Center">
+                <!-- Library / Custom Shelves / Favorites Pill Search -->
+                <Grid IsVisible="{Binding IsShowingLibraryTopControls}"
+                      MaxWidth="300"
+                      MinWidth="140"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center">
+                  <TextBox Classes="pill"
+                           Text="{Binding ActiveLocalSearchQuery, Mode=TwoWay}"
                            PlaceholderText="Search title, tag, character..."
+                           MinWidth="140"
+                           Width="280"
+                           MaxWidth="300"
                            MinHeight="36"
-                           Padding="32,6,30,6" />
+                           Padding="34,6,30,6" />
                   <controls:MiharuIcon Kind="MagnifyingGlass"
                                        IconSize="{StaticResource Icon.Size.Sm}"
                                        Foreground="{DynamicResource Brush.Text.Muted}"
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"
-                                       Margin="10,0,0,0"
+                                       Margin="12,0,0,0"
                                        IsHitTestVisible="False" />
                   <Button Theme="{StaticResource SearchClearButtonTheme}"
-                          Command="{Binding LibrarySection.ClearSearchCommand}"
-                          IsVisible="{Binding LibrarySection.HasSearchQuery}"
+                          Command="{Binding ClearActiveLocalSearchCommand}"
+                          IsVisible="{Binding HasActiveLocalSearchQuery}"
                           ToolTip.Tip="Clear search"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center"
@@ -565,74 +573,480 @@
                   </Button>
                 </Grid>
 
-                <ComboBox ItemsSource="{Binding LibrarySection.SortOptions}"
-                          SelectedItem="{Binding LibrarySection.SelectedSortOption, Mode=TwoWay}"
-                          MinWidth="142"
-                          MinHeight="36"
-                          Padding="12,6"
-                          VerticalAlignment="Center" />
-              </StackPanel>
+                <!-- Pixiv Online Pill Search & Scope Selector -->
+                <Grid IsVisible="{Binding IsShowingPixivTopControls}"
+                      ColumnDefinitions="*,Auto"
+                      ColumnSpacing="{StaticResource Space.2}"
+                      MaxWidth="420"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center">
+                  <Grid Grid.Column="0" MinWidth="130" MaxWidth="312" VerticalAlignment="Center">
+                    <TextBox Classes="pill"
+                             Text="{Binding PixivSearchQuery, Mode=TwoWay}"
+                             PlaceholderText="Search tags, artist, title, or paste Pixiv URL..."
+                             MinWidth="130"
+                             Width="296"
+                             MaxWidth="312"
+                             MinHeight="36"
+                             Padding="34,6,30,6"
+                             KeyDown="OnPixivSearchKeyDown" />
+                    <controls:MiharuIcon Kind="MagnifyingGlass"
+                                         IconSize="{StaticResource Icon.Size.Sm}"
+                                         Foreground="{DynamicResource Brush.Text.Muted}"
+                                         HorizontalAlignment="Left"
+                                         VerticalAlignment="Center"
+                                         Margin="12,0,0,0"
+                                         IsHitTestVisible="False" />
+                    <Button Theme="{StaticResource SearchClearButtonTheme}"
+                            Command="{Binding ClearPixivSearchCommand}"
+                            IsVisible="{Binding HasPixivSearchQuery}"
+                            ToolTip.Tip="Clear"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Margin="0,0,8,0">
+                      <controls:MiharuIcon Kind="X" IconSize="11" />
+                    </Button>
+                  </Grid>
 
-              <!-- Left: Pixiv Online Search & Direct Link Input (visible on Pixiv browse tabs) -->
-              <StackPanel Grid.Column="0"
-                          IsVisible="{Binding IsShowingPixivTopControls}"
-                          Orientation="Horizontal"
-                          Spacing="{StaticResource Space.2}"
-                          VerticalAlignment="Center">
-                <Grid Width="312" VerticalAlignment="Center">
-                  <TextBox Text="{Binding PixivSearchQuery, Mode=TwoWay}"
-                           PlaceholderText="Search tags, artist, title, or paste Pixiv URL..."
-                           MinHeight="36"
-                           Padding="32,6,30,6"
-                           KeyDown="OnPixivSearchKeyDown" />
-                  <controls:MiharuIcon Kind="MagnifyingGlass"
-                                       IconSize="{StaticResource Icon.Size.Sm}"
-                                       Foreground="{DynamicResource Brush.Text.Muted}"
-                                       HorizontalAlignment="Left"
-                                       VerticalAlignment="Center"
-                                       Margin="10,0,0,0"
-                                       IsHitTestVisible="False" />
-                  <Button Theme="{StaticResource SearchClearButtonTheme}"
-                          Command="{Binding ClearPixivSearchCommand}"
-                          IsVisible="{Binding HasPixivSearchQuery}"
-                          ToolTip.Tip="Clear"
-                          HorizontalAlignment="Right"
-                          VerticalAlignment="Center"
-                          Margin="0,0,8,0">
-                    <controls:MiharuIcon Kind="X" IconSize="11" />
-                  </Button>
+                  <ComboBox Grid.Column="1"
+                            Classes="pill"
+                            ItemsSource="{Binding PixivSearchScopeOptions}"
+                            SelectedItem="{Binding SelectedPixivSearchScope, Mode=TwoWay}"
+                            MinWidth="96"
+                            MinHeight="36"
+                            Padding="14,0"
+                            VerticalAlignment="Center" />
                 </Grid>
+              </Panel>
 
-                <ComboBox ItemsSource="{Binding PixivSearchScopeOptions}"
-                          SelectedItem="{Binding SelectedPixivSearchScope, Mode=TwoWay}"
-                          MinWidth="104"
-                          MinHeight="36"
-                          Padding="12,0"
-                          VerticalAlignment="Center" />
-              </StackPanel>
-
-              <!-- Far Right: Window Caption Buttons -->
-              <StackPanel Grid.Column="2"
+              <!-- Right: Filter | View | Sort | 1px Vertical Divider | Window Caption Buttons -->
+              <StackPanel Grid.Column="1"
                           Orientation="Horizontal"
-                          Spacing="2"
+                          Spacing="6"
                           VerticalAlignment="Center">
-                <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
-                        Click="OnMinimizeClick"
-                        ToolTip.Tip="Minimize">
-                  <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
-                </Button>
+                <!-- Right-Aligned Browse Toolbar Controls (Library / Custom Shelves / Favorites / Pixiv) -->
+                <StackPanel IsVisible="{Binding IsShowingBrowseToolbarRightControls}"
+                            Orientation="Horizontal"
+                            Spacing="6"
+                            VerticalAlignment="Center">
+                  <!-- 1. Filter Pill Icon Button + Dynamic Filter Popup -->
+                  <Panel>
+                    <Button x:Name="PART_FilterButton"
+                            Theme="{StaticResource ToolbarPillButtonTheme}"
+                            Classes.active="{Binding HasActiveToolbarFilters}"
+                            Classes.open="{Binding IsFilterPopupOpen}"
+                            Command="{Binding ToggleFilterPopupCommand}"
+                            Width="36"
+                            Padding="0"
+                            ToolTip.Tip="Filter">
+                      <Panel Width="36" Height="36">
+                        <controls:MiharuIcon Kind="Funnel"
+                                             IsFilled="{Binding HasActiveToolbarFilters}"
+                                             IconSize="{StaticResource Icon.Size.Sm}"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center" />
+                        <Border IsVisible="{Binding HasActiveToolbarFilters}"
+                                Width="7"
+                                Height="7"
+                                CornerRadius="{StaticResource Radius.Capsule}"
+                                Background="{DynamicResource Brush.Accent.Primary}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Margin="0,6,6,0"
+                                IsHitTestVisible="False" />
+                      </Panel>
+                    </Button>
 
-                <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
-                        Click="OnMaximizeRestoreClick"
-                        ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
-                  <controls:MiharuIcon Kind="{Binding MaximizeRestoreIcon}" IconSize="{StaticResource Icon.Size.Sm}" />
-                </Button>
+                    <!-- Filter Popup: IsLightDismissEnabled="False" + MainWindow tunnel dismiss preserves nested ComboBox selection -->
+                    <Popup x:Name="PART_FilterPopup"
+                           IsOpen="{Binding IsFilterPopupOpen, Mode=TwoWay}"
+                           Placement="BottomEdgeAlignedRight"
+                           PlacementTarget="{Binding #PART_FilterButton}"
+                           IsLightDismissEnabled="False"
+                           WindowManagerAddShadowHint="False"
+                           HorizontalOffset="14"
+                           VerticalOffset="-2">
+                      <Border Background="Transparent" Padding="14,10,14,18">
+                        <Border Width="288"
+                                Background="{DynamicResource Brush.Dropdown.Surface}"
+                                BorderBrush="{DynamicResource Brush.Border.Strong}"
+                                BorderThickness="{StaticResource Border.Thin}"
+                                CornerRadius="{StaticResource Radius.Card}"
+                                BoxShadow="{DynamicResource Shadow.Popover}"
+                                Padding="14">
+                          <StackPanel Spacing="12">
+                            <!-- Field 1: Author / Artist -->
+                            <StackPanel Spacing="5">
+                              <TextBlock Text="Author / Artist"
+                                         FontSize="{StaticResource Font.Size.Caption}"
+                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+                              <ComboBox ItemsSource="{Binding FilterAuthorOptions}"
+                                        SelectedItem="{Binding DraftFilterAuthor, Mode=TwoWay}"
+                                        HorizontalAlignment="Stretch"
+                                        MaxDropDownHeight="240" />
+                            </StackPanel>
 
-                <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
-                        Click="OnCloseClick"
-                        ToolTip.Tip="Close">
-                  <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
-                </Button>
+                            <!-- Field 2: Tag -->
+                            <StackPanel Spacing="5">
+                              <TextBlock Text="Tag"
+                                         FontSize="{StaticResource Font.Size.Caption}"
+                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+                              <ComboBox ItemsSource="{Binding FilterTagOptions}"
+                                        SelectedItem="{Binding DraftFilterTag, Mode=TwoWay}"
+                                        HorizontalAlignment="Stretch"
+                                        MaxDropDownHeight="240" />
+                            </StackPanel>
+
+                            <!-- Field 3: Reading Status (Library / Favorites only; hidden on Pixiv) -->
+                            <StackPanel Spacing="5"
+                                        IsVisible="{Binding IsShowingReadingStatusFilter}">
+                              <TextBlock Text="Reading Status"
+                                         FontSize="{StaticResource Font.Size.Caption}"
+                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+                              <ComboBox ItemsSource="{Binding ReadingStatusFilterOptions}"
+                                        SelectedItem="{Binding DraftFilterReadingStatus, Mode=TwoWay}"
+                                        HorizontalAlignment="Stretch" />
+                            </StackPanel>
+
+                            <!-- Thin Horizontal Divider -->
+                            <Border Height="1"
+                                    Background="{DynamicResource Brush.Border.Subtle}"
+                                    Margin="0,2,0,0" />
+
+                            <!-- Equal-Width Reset & Apply Footer Actions -->
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                              <Button Grid.Column="0"
+                                      Command="{Binding ResetToolbarFiltersCommand}"
+                                      HorizontalAlignment="Stretch"
+                                      Content="Reset" />
+                              <Button Grid.Column="1"
+                                      Theme="{StaticResource PrimaryButtonTheme}"
+                                      Command="{Binding ApplyToolbarFiltersCommand}"
+                                      HorizontalAlignment="Stretch"
+                                      Content="Apply" />
+                            </Grid>
+                          </StackPanel>
+                        </Border>
+                      </Border>
+                    </Popup>
+                  </Panel>
+
+                  <!-- 2. View Mode Pill Dropdown (Large / Small / List) -->
+                  <Panel>
+                    <Button x:Name="PART_ViewButton"
+                            Theme="{StaticResource ToolbarPillButtonTheme}"
+                            Classes.open="{Binding IsViewPopupOpen}"
+                            Command="{Binding ToggleViewPopupCommand}"
+                            MinWidth="98"
+                            Padding="13,0"
+                            ToolTip.Tip="View mode">
+                      <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                        <controls:MiharuIcon Kind="{Binding ActiveViewModeIcon}"
+                                             IconSize="15"
+                                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ActiveViewModeLabel}"
+                                   VerticalAlignment="Center" />
+                        <controls:MiharuIcon Classes="toolbar-chevron"
+                                             Kind="CaretDown"
+                                             IconSize="12"
+                                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                                             VerticalAlignment="Center"
+                                             RenderTransformOrigin="50%,50%"
+                                             RenderTransform="rotate(0deg)">
+                          <controls:MiharuIcon.Transitions>
+                            <Transitions>
+                              <TransformOperationsTransition Property="RenderTransform"
+                                                             Duration="{StaticResource Duration.Fast}"
+                                                             Easing="QuinticEaseOut" />
+                            </Transitions>
+                          </controls:MiharuIcon.Transitions>
+                        </controls:MiharuIcon>
+                      </StackPanel>
+                    </Button>
+
+                    <Popup x:Name="PART_ViewPopup"
+                           IsOpen="{Binding IsViewPopupOpen, Mode=TwoWay}"
+                           Placement="BottomEdgeAlignedRight"
+                           PlacementTarget="{Binding #PART_ViewButton}"
+                           IsLightDismissEnabled="True"
+                           WindowManagerAddShadowHint="False"
+                           HorizontalOffset="14"
+                           VerticalOffset="-2">
+                      <Border Background="Transparent" Padding="14,10,14,18">
+                        <Border Width="148"
+                                Background="{DynamicResource Brush.Dropdown.Surface}"
+                                BorderBrush="{DynamicResource Brush.Border.Strong}"
+                                BorderThickness="{StaticResource Border.Thin}"
+                                CornerRadius="{StaticResource Radius.Card}"
+                                BoxShadow="{DynamicResource Shadow.Popover}"
+                                Padding="5">
+                          <StackPanel Spacing="2">
+                            <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                    Classes.active="{Binding IsLargeViewSelected}"
+                                    Command="{Binding SelectLargeViewCommand}">
+                              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <controls:MiharuIcon Grid.Column="0"
+                                                     Kind="SquaresFour"
+                                                     IsFilled="{Binding IsLargeViewSelected}"
+                                                     IconSize="15"
+                                                     VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Large" VerticalAlignment="Center" />
+                                <controls:MiharuIcon Grid.Column="2"
+                                                     Kind="Check"
+                                                     IconSize="14"
+                                                     IsVisible="{Binding IsLargeViewSelected}"
+                                                     VerticalAlignment="Center" />
+                              </Grid>
+                            </Button>
+
+                            <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                    Classes.active="{Binding IsSmallViewSelected}"
+                                    Command="{Binding SelectSmallViewCommand}">
+                              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <controls:MiharuIcon Grid.Column="0"
+                                                     Kind="DotsNine"
+                                                     IsFilled="{Binding IsSmallViewSelected}"
+                                                     IconSize="15"
+                                                     VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Small" VerticalAlignment="Center" />
+                                <controls:MiharuIcon Grid.Column="2"
+                                                     Kind="Check"
+                                                     IconSize="14"
+                                                     IsVisible="{Binding IsSmallViewSelected}"
+                                                     VerticalAlignment="Center" />
+                              </Grid>
+                            </Button>
+
+                            <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                    Classes.active="{Binding IsListViewSelected}"
+                                    Command="{Binding SelectListViewCommand}">
+                              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <controls:MiharuIcon Grid.Column="0"
+                                                     Kind="List"
+                                                     IsFilled="{Binding IsListViewSelected}"
+                                                     IconSize="15"
+                                                     VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="List" VerticalAlignment="Center" />
+                                <controls:MiharuIcon Grid.Column="2"
+                                                     Kind="Check"
+                                                     IconSize="14"
+                                                     IsVisible="{Binding IsListViewSelected}"
+                                                     VerticalAlignment="Center" />
+                              </Grid>
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </Border>
+                    </Popup>
+                  </Panel>
+
+                  <!-- 3. Sort Pill Dropdown (Stable 164px Width + Exact-Width 2-Section Popup) -->
+                  <Panel>
+                    <Button x:Name="PART_SortButton"
+                            Theme="{StaticResource ToolbarPillButtonTheme}"
+                            Classes.open="{Binding IsSortPopupOpen}"
+                            Command="{Binding ToggleSortPopupCommand}"
+                            Width="164"
+                            Padding="14,0"
+                            HorizontalContentAlignment="Stretch"
+                            ToolTip.Tip="Sort">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding ActiveSortLabel}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <controls:MiharuIcon Grid.Column="1"
+                                             Classes="toolbar-chevron"
+                                             Kind="CaretDown"
+                                             IconSize="12"
+                                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                                             VerticalAlignment="Center"
+                                             RenderTransformOrigin="50%,50%"
+                                             RenderTransform="rotate(0deg)">
+                          <controls:MiharuIcon.Transitions>
+                            <Transitions>
+                              <TransformOperationsTransition Property="RenderTransform"
+                                                             Duration="{StaticResource Duration.Fast}"
+                                                             Easing="QuinticEaseOut" />
+                            </Transitions>
+                          </controls:MiharuIcon.Transitions>
+                        </controls:MiharuIcon>
+                      </Grid>
+                    </Button>
+
+                    <Popup x:Name="PART_SortPopup"
+                           IsOpen="{Binding IsSortPopupOpen, Mode=TwoWay}"
+                           Placement="BottomEdgeAlignedRight"
+                           PlacementTarget="{Binding #PART_SortButton}"
+                           IsLightDismissEnabled="True"
+                           WindowManagerAddShadowHint="False"
+                           HorizontalOffset="14"
+                           VerticalOffset="-2">
+                      <Border Background="Transparent" Padding="14,10,14,18">
+                        <Border Width="164"
+                                Background="{DynamicResource Brush.Dropdown.Surface}"
+                                BorderBrush="{DynamicResource Brush.Border.Strong}"
+                                BorderThickness="{StaticResource Border.Thin}"
+                                CornerRadius="{StaticResource Radius.Card}"
+                                BoxShadow="{DynamicResource Shadow.Popover}"
+                                Padding="5">
+                          <StackPanel Spacing="2">
+                            <!-- Top Section: Library Sort Fields -->
+                            <StackPanel IsVisible="{Binding IsLibrarySortContext}" Spacing="2">
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsLibrarySortTitleSelected}"
+                                      Command="{Binding SelectLibrarySortTitleCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Title (A–Z)" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1"
+                                                       Kind="Check"
+                                                       IconSize="14"
+                                                       IsVisible="{Binding IsLibrarySortTitleSelected}"
+                                                       VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsLibrarySortRecentlyAddedSelected}"
+                                      Command="{Binding SelectLibrarySortRecentlyAddedCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Recently Added" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1"
+                                                       Kind="Check"
+                                                       IconSize="14"
+                                                       IsVisible="{Binding IsLibrarySortRecentlyAddedSelected}"
+                                                       VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsLibrarySortRecentlyReadSelected}"
+                                      Command="{Binding SelectLibrarySortRecentlyReadCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Recently Read" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1"
+                                                       Kind="Check"
+                                                       IconSize="14"
+                                                       IsVisible="{Binding IsLibrarySortRecentlyReadSelected}"
+                                                       VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+                            </StackPanel>
+
+                            <!-- Top Section: Pixiv Sort Fields (Default first) -->
+                            <StackPanel IsVisible="{Binding IsPixivSortContext}" Spacing="2">
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsPixivSortDefaultSelected}"
+                                      Command="{Binding SelectPixivSortDefaultCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Default" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1"
+                                                       Kind="Check"
+                                                       IconSize="14"
+                                                       IsVisible="{Binding IsPixivSortDefaultSelected}"
+                                                       VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsPixivSortTitleSelected}"
+                                      Command="{Binding SelectPixivSortTitleCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Title (A–Z)" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1"
+                                                       Kind="Check"
+                                                       IconSize="14"
+                                                       IsVisible="{Binding IsPixivSortTitleSelected}"
+                                                       VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsPixivSortRecentlyAddedSelected}"
+                                      Command="{Binding SelectPixivSortRecentlyAddedCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Recently Added" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1"
+                                                       Kind="Check"
+                                                       IconSize="14"
+                                                       IsVisible="{Binding IsPixivSortRecentlyAddedSelected}"
+                                                       VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+                            </StackPanel>
+
+                            <!-- Section Divider -->
+                            <Border Height="1"
+                                    Background="{DynamicResource Brush.Border.Subtle}"
+                                    Margin="6,4" />
+
+                            <!-- Bottom Section: Sort Direction -->
+                            <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                    Classes.active="{Binding IsSortAscendingSelected}"
+                                    Command="{Binding SelectSortAscendingCommand}">
+                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBlock Grid.Column="0" Text="Ascending" VerticalAlignment="Center" />
+                                <controls:MiharuIcon Grid.Column="1"
+                                                     Kind="Check"
+                                                     IconSize="14"
+                                                     IsVisible="{Binding IsSortAscendingSelected}"
+                                                     VerticalAlignment="Center" />
+                              </Grid>
+                            </Button>
+
+                            <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                    Classes.active="{Binding IsSortDescendingSelected}"
+                                    Command="{Binding SelectSortDescendingCommand}">
+                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBlock Grid.Column="0" Text="Descending" VerticalAlignment="Center" />
+                                <controls:MiharuIcon Grid.Column="1"
+                                                     Kind="Check"
+                                                     IconSize="14"
+                                                     IsVisible="{Binding IsSortDescendingSelected}"
+                                                     VerticalAlignment="Center" />
+                              </Grid>
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </Border>
+                    </Popup>
+                  </Panel>
+                </StackPanel>
+
+                <!-- 4. Thin 1px Vertical Divider separating Sort from Window Caption Buttons -->
+                <Border IsVisible="{Binding IsShowingBrowseToolbarRightControls}"
+                        Width="1"
+                        Height="20"
+                        Margin="4,0"
+                        Background="{DynamicResource Brush.Border.Subtle}"
+                        VerticalAlignment="Center" />
+
+                <!-- 5. Far Right: Window Caption Buttons -->
+                <StackPanel Orientation="Horizontal"
+                            Spacing="2"
+                            VerticalAlignment="Center">
+                  <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+                          Click="OnMinimizeClick"
+                          ToolTip.Tip="Minimize">
+                    <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
+                  </Button>
+
+                  <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+                          Click="OnMaximizeRestoreClick"
+                          ToolTip.Tip="{Binding MaximizeRestoreTooltip}">
+                    <controls:MiharuIcon Kind="{Binding MaximizeRestoreIcon}" IconSize="{StaticResource Icon.Size.Sm}" />
+                  </Button>
+
+                  <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
+                          Click="OnCloseClick"
+                          ToolTip.Tip="Close">
+                    <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+                  </Button>
+                </StackPanel>
               </StackPanel>
             </Grid>
           </Panel>

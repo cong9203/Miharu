@@ -1,0 +1,185 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.PixivArtworkListRowView"
+             x:DataType="vm:PixivArtworkCardViewModel"
+             ClipToBounds="False">
+  <UserControl.Styles>
+    <Style Selector="Border.pixiv-list-row">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    </Style>
+    <Style Selector="Border.pixiv-list-row:pointerover">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="pixiv-list-row"
+          CornerRadius="{StaticResource Radius.Card}"
+          BorderThickness="{StaticResource Border.Thin}"
+          Padding="10"
+          HorizontalAlignment="Stretch">
+    <Border.Transitions>
+      <Transitions>
+        <BrushTransition Property="BorderBrush"
+                         Duration="{StaticResource Duration.Fast}"
+                         Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+      <!-- Left + Center Click Target (Opens Pixiv Artwork Detail; Sibling of Action Buttons) -->
+      <Button Grid.Column="0"
+              Theme="{StaticResource MangaCardButtonTheme}"
+              Command="{Binding OpenCommand}"
+              HorizontalAlignment="Stretch"
+              VerticalAlignment="Center"
+              HorizontalContentAlignment="Stretch"
+              VerticalContentAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <!-- Compact 2:3 Cover Thumbnail -->
+          <Border Grid.Column="0"
+                  Width="48"
+                  Height="68"
+                  CornerRadius="8"
+                  Background="{DynamicResource Brush.Card.Placeholder}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  ClipToBounds="True">
+            <Panel>
+              <controls:MiharuIcon Kind="Palette"
+                                   IconSize="{StaticResource Icon.Size.Md}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasCover}" />
+              <Image Source="{Binding CoverBitmap}"
+                     Stretch="UniformToFill"
+                     RenderOptions.BitmapInterpolationMode="MediumQuality"
+                     IsVisible="{Binding HasCover}" />
+              <ProgressBar Classes="card-progress"
+                           Minimum="0"
+                           Maximum="100"
+                           Value="{Binding ProgressPercent}"
+                           IsVisible="{Binding HasProgress}"
+                           VerticalAlignment="Bottom"
+                           HorizontalAlignment="Stretch"
+                           IsHitTestVisible="False" />
+            </Panel>
+          </Border>
+
+          <!-- Title, Badges & Artist -->
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBlock Grid.Column="0"
+                         Text="{Binding Title}"
+                         ToolTip.Tip="{Binding Title}"
+                         FontSize="{StaticResource Font.Size.CardTitle}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         MaxLines="1"
+                         TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" />
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border IsVisible="{Binding HasRank}"
+                        Background="{DynamicResource Brush.Chip.Background}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}"
+                        CornerRadius="{StaticResource Radius.Capsule}"
+                        Padding="8,2">
+                  <TextBlock Text="{Binding RankText}"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.Bold}"
+                             FontFeatures="+tnum"
+                             Foreground="{DynamicResource Brush.Accent.Primary}" />
+                </Border>
+                <Border IsVisible="{Binding IsR18}"
+                        Background="{DynamicResource Brush.Status.Danger}"
+                        CornerRadius="{StaticResource Radius.Capsule}"
+                        Padding="8,2">
+                  <TextBlock Text="R-18"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.Bold}"
+                             Foreground="{DynamicResource Brush.Card.BadgeText}" />
+                </Border>
+                <Border Background="{DynamicResource Brush.Chip.Background}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}"
+                        CornerRadius="{StaticResource Radius.Capsule}"
+                        Padding="8,2">
+                  <TextBlock Text="{Binding PageCountBadgeText}"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             FontFeatures="+tnum"
+                             Foreground="{DynamicResource Brush.Text.Secondary}" />
+                </Border>
+              </StackPanel>
+            </Grid>
+
+            <TextBlock Text="{Binding ArtistName}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Muted}"
+                       MaxLines="1"
+                       TextTrimming="CharacterEllipsis" />
+
+            <ProgressBar Minimum="0"
+                         Maximum="100"
+                         Value="{Binding ProgressPercent}"
+                         IsVisible="{Binding HasProgress}"
+                         MaxWidth="240"
+                         HorizontalAlignment="Left"
+                         Margin="0,2,0,0" />
+          </StackPanel>
+        </Grid>
+      </Button>
+
+      <!-- Right Inline Actions (Strictly Sibling of OpenCommand) -->
+      <StackPanel Grid.Column="1"
+                  Orientation="Horizontal"
+                  Spacing="6"
+                  VerticalAlignment="Center">
+        <Button Theme="{StaticResource CardReadOverlayButtonTheme}"
+                Height="30"
+                MinHeight="30"
+                Padding="12,0"
+                Command="{Binding ReadDirectCommand}"
+                ToolTip.Tip="Read artwork">
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="Play" IsFilled="True" IconSize="11" VerticalAlignment="Center" />
+            <TextBlock Text="Read" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Theme="{StaticResource CardActionButtonTheme}"
+                Classes.active="{Binding IsSaved}"
+                Command="{Binding ToggleSaveCommand}"
+                MinWidth="76"
+                Padding="10,0"
+                ToolTip.Tip="{Binding SaveTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="BookmarkSimple" IsFilled="{Binding IsSaved}" IconSize="13" VerticalAlignment="Center" />
+            <TextBlock Text="Save" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <!-- Safeguard #2: Transparent wrapper guarantees "Coming in v0.3.5" tooltip on disabled button -->
+        <Border Background="Transparent"
+                ToolTip.Tip="Coming in v0.3.5">
+          <Button Theme="{StaticResource CardActionButtonTheme}"
+                  IsEnabled="False"
+                  MinWidth="96"
+                  Padding="10,0"
+                  ToolTip.ShowOnDisabled="True"
+                  ToolTip.Tip="Coming in v0.3.5">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="DownloadSimple" IconSize="13" VerticalAlignment="Center" />
+              <TextBlock Text="Download" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

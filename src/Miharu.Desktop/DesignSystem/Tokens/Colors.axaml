@@ -103,6 +103,15 @@
       <!-- Manga Card Surfaces & Overlays -->
       <SolidColorBrush x:Key="Brush.Card.Placeholder" Color="#E6EAF2" />
       <SolidColorBrush x:Key="Brush.Card.FavoriteBackdrop" Color="#CCF4F6FA" />
+      <SolidColorBrush x:Key="Brush.Card.BadgeBackdrop" Color="#BF111827" />
+      <SolidColorBrush x:Key="Brush.Card.BadgeBorder" Color="#33FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Card.BadgeText" Color="#F8FAFC" />
+      <SolidColorBrush x:Key="Brush.Card.StatusReading" Color="#D92563EB" />
+      <SolidColorBrush x:Key="Brush.Card.StatusCompleted" Color="#D916A34A" />
+      <SolidColorBrush x:Key="Brush.Card.HoverScrim" Color="#380F172A" />
+      <SolidColorBrush x:Key="Brush.Card.ProgressTrack" Color="#590F172A" />
+      <SolidColorBrush x:Key="Brush.Card.ActionFill" Color="#E9EDF4" />
+      <SolidColorBrush x:Key="Brush.Card.ActionHover" Color="#DCE2EC" />
       <SolidColorBrush x:Key="Brush.Status.Favorite" Color="#E11D48" />
 
       <!-- Series Details & Reader Surfaces -->
@@ -222,6 +231,15 @@
       <!-- Manga Card Surfaces & Overlays -->
       <SolidColorBrush x:Key="Brush.Card.Placeholder" Color="#222631" />
       <SolidColorBrush x:Key="Brush.Card.FavoriteBackdrop" Color="#CC181B22" />
+      <SolidColorBrush x:Key="Brush.Card.BadgeBackdrop" Color="#C80F172A" />
+      <SolidColorBrush x:Key="Brush.Card.BadgeBorder" Color="#33FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Card.BadgeText" Color="#F8FAFC" />
+      <SolidColorBrush x:Key="Brush.Card.StatusReading" Color="#D92563EB" />
+      <SolidColorBrush x:Key="Brush.Card.StatusCompleted" Color="#D916A34A" />
+      <SolidColorBrush x:Key="Brush.Card.HoverScrim" Color="#4D05070C" />
+      <SolidColorBrush x:Key="Brush.Card.ProgressTrack" Color="#7305070C" />
+      <SolidColorBrush x:Key="Brush.Card.ActionFill" Color="#252A36" />
+      <SolidColorBrush x:Key="Brush.Card.ActionHover" Color="#303646" />
       <SolidColorBrush x:Key="Brush.Status.Favorite" Color="#FB7185" />
 
       <!-- Series Details & Reader Surfaces -->

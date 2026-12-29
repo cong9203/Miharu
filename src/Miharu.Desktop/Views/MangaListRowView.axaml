@@ -1,0 +1,261 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.MangaListRowView"
+             x:DataType="vm:SeriesCardViewModel"
+             ClipToBounds="False">
+  <UserControl.Styles>
+    <Style Selector="Border.manga-list-row">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    </Style>
+    <Style Selector="Border.manga-list-row:pointerover">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="manga-list-row"
+          CornerRadius="{StaticResource Radius.Card}"
+          BorderThickness="{StaticResource Border.Thin}"
+          Padding="10"
+          HorizontalAlignment="Stretch">
+    <Border.Transitions>
+      <Transitions>
+        <BrushTransition Property="BorderBrush"
+                         Duration="{StaticResource Duration.Fast}"
+                         Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+      <!-- Left + Center Click Target (Opens Series Details; Sibling of Action Buttons) -->
+      <Button Grid.Column="0"
+              Theme="{StaticResource MangaCardButtonTheme}"
+              Command="{Binding OpenCommand}"
+              HorizontalAlignment="Stretch"
+              VerticalAlignment="Center"
+              HorizontalContentAlignment="Stretch"
+              VerticalContentAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <!-- Compact 2:3 Cover Thumbnail -->
+          <Border Grid.Column="0"
+                  Width="48"
+                  Height="68"
+                  CornerRadius="8"
+                  Background="{DynamicResource Brush.Card.Placeholder}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  ClipToBounds="True">
+            <Panel>
+              <controls:MiharuIcon Kind="BookOpen"
+                                   IconSize="{StaticResource Icon.Size.Md}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasCover}" />
+              <Image Source="{Binding CoverBitmap}"
+                     Stretch="UniformToFill"
+                     RenderOptions.BitmapInterpolationMode="MediumQuality"
+                     IsVisible="{Binding HasCover}" />
+              <ProgressBar Classes="card-progress"
+                           Minimum="0"
+                           Maximum="100"
+                           Value="{Binding ProgressPercent}"
+                           IsVisible="{Binding HasProgress}"
+                           VerticalAlignment="Bottom"
+                           HorizontalAlignment="Stretch"
+                           IsHitTestVisible="False" />
+            </Panel>
+          </Border>
+
+          <!-- Metadata & Progress -->
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBlock Grid.Column="0"
+                         Text="{Binding Title}"
+                         ToolTip.Tip="{Binding Title}"
+                         FontSize="{StaticResource Font.Size.CardTitle}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         MaxLines="1"
+                         TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" />
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border IsVisible="{Binding IsStatusUnread}"
+                        Background="{DynamicResource Brush.Chip.Background}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}"
+                        CornerRadius="{StaticResource Radius.Capsule}"
+                        Padding="8,2">
+                  <TextBlock Text="Unread"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}" />
+                </Border>
+                <Border IsVisible="{Binding IsStatusReading}"
+                        Background="{DynamicResource Brush.Card.StatusReading}"
+                        CornerRadius="{StaticResource Radius.Capsule}"
+                        Padding="8,2">
+                  <TextBlock Text="Reading"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Card.BadgeText}" />
+                </Border>
+                <Border IsVisible="{Binding IsStatusCompleted}"
+                        Background="{DynamicResource Brush.Card.StatusCompleted}"
+                        CornerRadius="{StaticResource Radius.Capsule}"
+                        Padding="8,2">
+                  <TextBlock Text="Completed"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Card.BadgeText}" />
+                </Border>
+                <Border IsVisible="{Binding HasTotalPages}"
+                        Background="{DynamicResource Brush.Chip.Background}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}"
+                        CornerRadius="{StaticResource Radius.Capsule}"
+                        Padding="8,2">
+                  <TextBlock Text="{Binding TotalPagesText}"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             FontFeatures="+tnum"
+                             Foreground="{DynamicResource Brush.Text.Secondary}" />
+                </Border>
+              </StackPanel>
+            </Grid>
+
+            <TextBlock Text="{Binding MetadataSubtitle}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontFeatures="+tnum"
+                       Foreground="{DynamicResource Brush.Text.Muted}"
+                       MaxLines="1"
+                       TextTrimming="CharacterEllipsis" />
+
+            <ProgressBar Minimum="0"
+                         Maximum="100"
+                         Value="{Binding ProgressPercent}"
+                         IsVisible="{Binding HasProgress}"
+                         MaxWidth="240"
+                         HorizontalAlignment="Left"
+                         Margin="0,2,0,0" />
+          </StackPanel>
+        </Grid>
+      </Button>
+
+      <!-- Right Inline Actions (Strictly Sibling of OpenCommand) -->
+      <StackPanel Grid.Column="1"
+                  Orientation="Horizontal"
+                  Spacing="6"
+                  VerticalAlignment="Center">
+        <Button Theme="{StaticResource CardReadOverlayButtonTheme}"
+                Height="30"
+                MinHeight="30"
+                Padding="12,0"
+                Command="{Binding QuickReadCommand}"
+                ToolTip.Tip="Read immediately">
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="Play" IsFilled="True" IconSize="11" VerticalAlignment="Center" />
+            <TextBlock Text="Read" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Theme="{StaticResource CardActionButtonTheme}"
+                Classes.active="{Binding IsFavorite}"
+                Command="{Binding ToggleFavoriteCommand}"
+                MinWidth="88"
+                Padding="10,0"
+                ToolTip.Tip="{Binding FavoriteTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="Heart" IsFilled="{Binding IsFavorite}" IconSize="13" VerticalAlignment="Center" />
+            <TextBlock Text="Favorite" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Panel>
+          <Button x:Name="PART_ListAddToShelfButton"
+                  Theme="{StaticResource CardActionButtonTheme}"
+                  Classes.active="{Binding IsInAnyShelf}"
+                  Command="{Binding ToggleShelfPickerCommand}"
+                  MinWidth="80"
+                  Padding="10,0"
+                  ToolTip.Tip="{Binding AddToShelfTooltip}">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="Plus" IconSize="13" VerticalAlignment="Center" />
+              <TextBlock Text="Add to" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Popup IsOpen="{Binding IsShelfPickerOpen, Mode=TwoWay}"
+                 Placement="BottomEdgeAlignedRight"
+                 PlacementTarget="{Binding #PART_ListAddToShelfButton}"
+                 IsLightDismissEnabled="True"
+                 WindowManagerAddShadowHint="False"
+                 HorizontalOffset="14"
+                 VerticalOffset="-2">
+            <Border Background="Transparent" Padding="14,10,14,18">
+              <Border MinWidth="204"
+                      MaxWidth="260"
+                      Background="{DynamicResource Brush.Dropdown.Surface}"
+                      BorderBrush="{DynamicResource Brush.Border.Strong}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      BoxShadow="{DynamicResource Shadow.Popover}"
+                      Padding="6">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Add to Shelf"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Text.Muted}"
+                             Margin="8,4,8,4" />
+
+                  <TextBlock IsVisible="{Binding !HasAvailableShelves}"
+                             Text="No custom shelves yet. Click + Add Shelf in the sidebar to create one."
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                             TextWrapping="Wrap"
+                             Margin="8,2,8,6" />
+
+                  <ItemsControl ItemsSource="{Binding AvailableShelves}"
+                                IsVisible="{Binding HasAvailableShelves}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="2" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SeriesShelfOptionViewModel">
+                        <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                Classes.active="{Binding IsAssigned}"
+                                Command="{Binding ToggleCommand}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <controls:MiharuIcon Grid.Column="0"
+                                                 Kind="BookOpen"
+                                                 IsFilled="{Binding IsAssigned}"
+                                                 IconSize="15"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Name}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <controls:MiharuIcon Grid.Column="2"
+                                                 Kind="Check"
+                                                 IconSize="14"
+                                                 IsVisible="{Binding IsAssigned}"
+                                                 VerticalAlignment="Center" />
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Border>
+          </Popup>
+        </Panel>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>
