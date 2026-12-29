@@ -10,17 +10,25 @@
       <SolidColorBrush x:Key="Brush.Surface.Hover" Color="#120F172A" />
       <SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#1F0F172A" />
       <SolidColorBrush x:Key="Brush.Surface.Selected" Color="#1F5B9BD5" />
-      <SolidColorBrush x:Key="Brush.Input.Fill" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="Brush.Input.FillFocus" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="Brush.Control.Fill" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="Brush.Button.SecondaryFill" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="Brush.Button.SecondaryHover" Color="#F3F5F9" />
-      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="Brush.Dropdown.ItemHover" Color="#0D0F172A" />
-      <SolidColorBrush x:Key="Brush.Dropdown.ItemSelected" Color="#E9EDF4" />
-      <SolidColorBrush x:Key="Brush.Segment.Track" Color="#E9EDF4" />
+      <SolidColorBrush x:Key="Brush.Input.Fill" Color="#B8FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Input.FillHover" Color="#D9FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Input.FillFocus" Color="#EBFFFFFF" />
+      <SolidColorBrush x:Key="Brush.Control.Fill" Color="#B3FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Control.FillHover" Color="#D9FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryFill" Color="#B3FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryHover" Color="#D9FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryBorder" Color="#1F000000" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlFill" Color="#0D000000" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlFillHover" Color="#B8FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlFillPressed" Color="#D9FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlBorder" Color="#1A000000" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlBorderHover" Color="#2B000000" />
+      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#F0FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Dropdown.ItemHover" Color="#100F172A" />
+      <SolidColorBrush x:Key="Brush.Dropdown.ItemSelected" Color="#170F172A" />
+      <SolidColorBrush x:Key="Brush.Segment.Track" Color="#120F172A" />
       <SolidColorBrush x:Key="Brush.Segment.TrackBorder" Color="#160F172A" />
-      <SolidColorBrush x:Key="Brush.Segment.ThumbFill" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Segment.ThumbFill" Color="#EBFFFFFF" />
       <SolidColorBrush x:Key="Brush.Segment.ThumbBorder" Color="#160F172A" />
 
       <!-- Text Hierarchy -->
@@ -110,8 +118,8 @@
       <SolidColorBrush x:Key="Brush.Card.StatusCompleted" Color="#D916A34A" />
       <SolidColorBrush x:Key="Brush.Card.HoverScrim" Color="#380F172A" />
       <SolidColorBrush x:Key="Brush.Card.ProgressTrack" Color="#590F172A" />
-      <SolidColorBrush x:Key="Brush.Card.ActionFill" Color="#E9EDF4" />
-      <SolidColorBrush x:Key="Brush.Card.ActionHover" Color="#DCE2EC" />
+      <SolidColorBrush x:Key="Brush.Card.ActionFill" Color="#120F172A" />
+      <SolidColorBrush x:Key="Brush.Card.ActionHover" Color="#1F0F172A" />
       <SolidColorBrush x:Key="Brush.Status.Favorite" Color="#E11D48" />
 
       <!-- Series Details & Reader Surfaces -->
@@ -124,8 +132,10 @@
       <Color x:Key="Color.Reader.Canvas.PureBlack">#050507</Color>
       <Color x:Key="Color.Reader.PagePlaceholder">#E2E6EF</Color>
 
-      <!-- Modal Scrim & Inner Card Surface -->
-      <SolidColorBrush x:Key="Brush.Surface.Card" Color="#E6FAFBFD" />
+      <!-- Modal Scrim & Inner Card Surface (Frosted Glass-on-Glass) -->
+      <SolidColorBrush x:Key="Brush.Surface.Card" Color="#B3FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Surface.CardHover" Color="#D9FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Surface.CardBorder" Color="#1F000000" />
       <SolidColorBrush x:Key="Brush.Modal.Scrim" Color="#590F172A" />
     </ResourceDictionary>
 
@@ -138,15 +148,23 @@
       <SolidColorBrush x:Key="Brush.Surface.Hover" Color="#14F8FAFC" />
       <SolidColorBrush x:Key="Brush.Surface.Pressed" Color="#24F8FAFC" />
       <SolidColorBrush x:Key="Brush.Surface.Selected" Color="#2E94C2EE" />
-      <SolidColorBrush x:Key="Brush.Input.Fill" Color="#191D26" />
-      <SolidColorBrush x:Key="Brush.Input.FillFocus" Color="#1F2430" />
-      <SolidColorBrush x:Key="Brush.Control.Fill" Color="#1F2430" />
-      <SolidColorBrush x:Key="Brush.Button.SecondaryFill" Color="#232834" />
-      <SolidColorBrush x:Key="Brush.Button.SecondaryHover" Color="#2B3140" />
-      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#181C24" />
-      <SolidColorBrush x:Key="Brush.Dropdown.ItemHover" Color="#12F8FAFC" />
-      <SolidColorBrush x:Key="Brush.Dropdown.ItemSelected" Color="#2B313F" />
-      <SolidColorBrush x:Key="Brush.Segment.Track" Color="#191D26" />
+      <SolidColorBrush x:Key="Brush.Input.Fill" Color="#16FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Input.FillHover" Color="#20FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Input.FillFocus" Color="#26FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Control.Fill" Color="#16FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Control.FillHover" Color="#22FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryFill" Color="#16FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryHover" Color="#22FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Button.SecondaryBorder" Color="#24FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlFill" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlFillHover" Color="#24FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlFillPressed" Color="#2EFFFFFF" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlBorder" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="Brush.Toolbar.ControlBorderHover" Color="#36FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#EB181C24" />
+      <SolidColorBrush x:Key="Brush.Dropdown.ItemHover" Color="#14F8FAFC" />
+      <SolidColorBrush x:Key="Brush.Dropdown.ItemSelected" Color="#22FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Segment.Track" Color="#14FFFFFF" />
       <SolidColorBrush x:Key="Brush.Segment.TrackBorder" Color="#1CF8FAFC" />
       <SolidColorBrush x:Key="Brush.Segment.ThumbFill" Color="#26FFFFFF" />
       <SolidColorBrush x:Key="Brush.Segment.ThumbBorder" Color="#38FFFFFF" />
@@ -238,8 +256,8 @@
       <SolidColorBrush x:Key="Brush.Card.StatusCompleted" Color="#D916A34A" />
       <SolidColorBrush x:Key="Brush.Card.HoverScrim" Color="#4D05070C" />
       <SolidColorBrush x:Key="Brush.Card.ProgressTrack" Color="#7305070C" />
-      <SolidColorBrush x:Key="Brush.Card.ActionFill" Color="#252A36" />
-      <SolidColorBrush x:Key="Brush.Card.ActionHover" Color="#303646" />
+      <SolidColorBrush x:Key="Brush.Card.ActionFill" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Card.ActionHover" Color="#24FFFFFF" />
       <SolidColorBrush x:Key="Brush.Status.Favorite" Color="#FB7185" />
 
       <!-- Series Details & Reader Surfaces -->
@@ -252,8 +270,10 @@
       <Color x:Key="Color.Reader.Canvas.PureBlack">#050507</Color>
       <Color x:Key="Color.Reader.PagePlaceholder">#1E222D</Color>
 
-      <!-- Modal Scrim & Inner Card Surface -->
-      <SolidColorBrush x:Key="Brush.Surface.Card" Color="#CC1C202A" />
+      <!-- Modal Scrim & Inner Card Surface (Frosted Glass-on-Glass) -->
+      <SolidColorBrush x:Key="Brush.Surface.Card" Color="#16FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Surface.CardHover" Color="#22FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Surface.CardBorder" Color="#24FFFFFF" />
       <SolidColorBrush x:Key="Brush.Modal.Scrim" Color="#8005070C" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>

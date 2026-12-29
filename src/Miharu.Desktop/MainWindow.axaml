@@ -88,7 +88,7 @@
               <!-- Expanded Brand Card -->
               <Border IsVisible="{Binding !IsSidebarCollapsed}"
                       Background="{DynamicResource Brush.Surface.Card}"
-                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                       BorderThickness="{StaticResource Border.Thin}"
                       CornerRadius="{StaticResource Radius.Card}"
                       BoxShadow="{DynamicResource Shadow.Card}"
@@ -154,7 +154,7 @@
               <!-- Collapsed Brand Card -->
               <Border IsVisible="{Binding IsSidebarCollapsed}"
                       Background="{DynamicResource Brush.Surface.Card}"
-                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                       BorderThickness="{StaticResource Border.Thin}"
                       CornerRadius="{StaticResource Radius.Card}"
                       BoxShadow="{DynamicResource Shadow.Card}"
@@ -547,20 +547,20 @@
                       MinWidth="140"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Center">
-                  <TextBox Classes="pill"
+                  <TextBox Classes="pill toolbar-pill search-pill"
+                           Classes.has-clear="{Binding HasActiveLocalSearchQuery}"
                            Text="{Binding ActiveLocalSearchQuery, Mode=TwoWay}"
                            PlaceholderText="Search title, tag, character..."
                            MinWidth="140"
                            Width="280"
                            MaxWidth="300"
-                           MinHeight="36"
-                           Padding="34,6,30,6" />
+                           MinHeight="36" />
                   <controls:MiharuIcon Kind="MagnifyingGlass"
                                        IconSize="{StaticResource Icon.Size.Sm}"
                                        Foreground="{DynamicResource Brush.Text.Muted}"
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"
-                                       Margin="12,0,0,0"
+                                       Margin="14,0,0,0"
                                        IsHitTestVisible="False" />
                   <Button Theme="{StaticResource SearchClearButtonTheme}"
                           Command="{Binding ClearActiveLocalSearchCommand}"
@@ -581,21 +581,21 @@
                       HorizontalAlignment="Left"
                       VerticalAlignment="Center">
                   <Grid Grid.Column="0" MinWidth="130" MaxWidth="312" VerticalAlignment="Center">
-                    <TextBox Classes="pill"
+                    <TextBox Classes="pill toolbar-pill search-pill"
+                             Classes.has-clear="{Binding HasPixivSearchQuery}"
                              Text="{Binding PixivSearchQuery, Mode=TwoWay}"
                              PlaceholderText="Search tags, artist, title, or paste Pixiv URL..."
                              MinWidth="130"
                              Width="296"
                              MaxWidth="312"
                              MinHeight="36"
-                             Padding="34,6,30,6"
                              KeyDown="OnPixivSearchKeyDown" />
                     <controls:MiharuIcon Kind="MagnifyingGlass"
                                          IconSize="{StaticResource Icon.Size.Sm}"
                                          Foreground="{DynamicResource Brush.Text.Muted}"
                                          HorizontalAlignment="Left"
                                          VerticalAlignment="Center"
-                                         Margin="12,0,0,0"
+                                         Margin="14,0,0,0"
                                          IsHitTestVisible="False" />
                     <Button Theme="{StaticResource SearchClearButtonTheme}"
                             Command="{Binding ClearPixivSearchCommand}"
@@ -609,7 +609,7 @@
                   </Grid>
 
                   <ComboBox Grid.Column="1"
-                            Classes="pill"
+                            Classes="pill toolbar-pill"
                             ItemsSource="{Binding PixivSearchScopeOptions}"
                             SelectedItem="{Binding SelectedPixivSearchScope, Mode=TwoWay}"
                             MinWidth="96"
@@ -657,15 +657,15 @@
                       </Panel>
                     </Button>
 
-                    <!-- Filter Popup: IsLightDismissEnabled="False" + MainWindow tunnel dismiss preserves nested ComboBox selection -->
+                    <!-- Filter Popup: Left-aligned to Filter button, IsLightDismissEnabled="False" preserves nested ComboBox selection -->
                     <Popup x:Name="PART_FilterPopup"
                            IsOpen="{Binding IsFilterPopupOpen, Mode=TwoWay}"
-                           Placement="BottomEdgeAlignedRight"
+                           Placement="BottomEdgeAlignedLeft"
                            PlacementTarget="{Binding #PART_FilterButton}"
                            IsLightDismissEnabled="False"
                            WindowManagerAddShadowHint="False"
-                           HorizontalOffset="14"
-                           VerticalOffset="-2">
+                           HorizontalOffset="-14"
+                           VerticalOffset="-4">
                       <Border Background="Transparent" Padding="14,10,14,18">
                         <Border Width="288"
                                 Background="{DynamicResource Brush.Dropdown.Surface}"
@@ -770,12 +770,12 @@
 
                     <Popup x:Name="PART_ViewPopup"
                            IsOpen="{Binding IsViewPopupOpen, Mode=TwoWay}"
-                           Placement="BottomEdgeAlignedRight"
+                           Placement="Bottom"
                            PlacementTarget="{Binding #PART_ViewButton}"
                            IsLightDismissEnabled="True"
                            WindowManagerAddShadowHint="False"
-                           HorizontalOffset="14"
-                           VerticalOffset="-2">
+                           HorizontalOffset="0"
+                           VerticalOffset="-4">
                       <Border Background="Transparent" Padding="14,10,14,18">
                         <Border Width="148"
                                 Background="{DynamicResource Brush.Dropdown.Surface}"
@@ -885,7 +885,7 @@
                            IsLightDismissEnabled="True"
                            WindowManagerAddShadowHint="False"
                            HorizontalOffset="14"
-                           VerticalOffset="-2">
+                           VerticalOffset="-4">
                       <Border Background="Transparent" Padding="14,10,14,18">
                         <Border Width="164"
                                 Background="{DynamicResource Brush.Dropdown.Surface}"

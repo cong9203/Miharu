@@ -206,14 +206,15 @@
         </StackPanel>
 
         <Button Grid.Column="1"
-                Theme="{StaticResource IconButtonTheme}"
-                CornerRadius="{StaticResource Radius.Capsule}"
                 Command="{Binding RefreshCommand}"
                 ToolTip.Tip="Refresh following feed"
-                MinWidth="34"
-                MinHeight="34"
+                Width="36"
+                Height="36"
+                MinWidth="36"
+                MinHeight="36"
+                Padding="0"
                 VerticalAlignment="Center">
-          <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Md}" />
+          <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="17" />
         </Button>
       </Grid>
     </Border>

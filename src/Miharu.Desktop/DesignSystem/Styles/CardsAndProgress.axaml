@@ -48,10 +48,10 @@
     </Setter>
   </ControlTheme>
 
-  <!-- Lightweight Folder / Category Card Button Surface (Zero BackdropEffect) -->
+  <!-- Lightweight Folder / Category Card Button Surface (Frosted Glass-on-Glass, Zero BackdropEffect) -->
   <ControlTheme x:Key="FolderCardButtonTheme" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.CardBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
     <Setter Property="Padding" Value="14,12" />
@@ -69,6 +69,12 @@
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}"
                 ClipToBounds="False">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+              <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -79,18 +85,18 @@
     </Setter>
 
     <Style Selector="^:pointerover /template/ Border#PART_Border">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.CardHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     </Style>
     <Style Selector="^:pressed /template/ Border#PART_Border">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Secondary}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Pressed}" />
     </Style>
   </ControlTheme>
 
-  <!-- Continue Reading Card Button Surface -->
+  <!-- Continue Reading Card Button Surface (Frosted Glass-on-Glass) -->
   <ControlTheme x:Key="ContinueCardButtonTheme" TargetType="Button">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.CardBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
     <Setter Property="Padding" Value="{StaticResource Padding.GlassPanel}" />
@@ -107,6 +113,12 @@
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}"
                 ClipToBounds="False">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+              <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -117,11 +129,11 @@
     </Setter>
 
     <Style Selector="^:pointerover /template/ Border#PART_Border">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.CardHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     </Style>
     <Style Selector="^:pressed /template/ Border#PART_Border">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Secondary}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Pressed}" />
     </Style>
   </ControlTheme>
 
@@ -173,12 +185,12 @@
     </Style>
   </ControlTheme>
 
-  <!-- Chapter Row Button Surface (Series Details) -->
+  <!-- Chapter Row Button Surface (Series Details, Frosted Glass-on-Glass) -->
   <ControlTheme x:Key="ChapterRowButtonTheme" TargetType="Button">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.CardBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
     <Setter Property="Padding" Value="14,11" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -192,6 +204,12 @@
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+              <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -202,7 +220,7 @@
     </Setter>
 
     <Style Selector="^:pointerover /template/ Border#PART_Border">
-      <Setter Property="Background" Value="{DynamicResource Brush.ChapterRow.Hover}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.CardHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     </Style>
     <Style Selector="^:pressed /template/ Border#PART_Border">
@@ -210,12 +228,13 @@
     </Style>
   </ControlTheme>
 
-  <!-- Compact Segmented Toggle (Reader Settings Popover) -->
+  <!-- Compact Segmented Toggle (Reader Settings Popover, Pill) -->
   <ControlTheme x:Key="SegmentedToggleTheme" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
-    <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Padding" Value="12,6" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
   </ControlTheme>

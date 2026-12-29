@@ -8,9 +8,10 @@
   <UserControl.Styles>
     <Style Selector="Border.manga-list-row">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.CardBorder}" />
     </Style>
     <Style Selector="Border.manga-list-row:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.CardHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
     </Style>
   </UserControl.Styles>
@@ -22,6 +23,9 @@
           HorizontalAlignment="Stretch">
     <Border.Transitions>
       <Transitions>
+        <BrushTransition Property="Background"
+                         Duration="{StaticResource Duration.Fast}"
+                         Easing="CubicEaseOut" />
         <BrushTransition Property="BorderBrush"
                          Duration="{StaticResource Duration.Fast}"
                          Easing="CubicEaseOut" />

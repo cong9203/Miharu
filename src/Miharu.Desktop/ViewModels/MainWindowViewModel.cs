@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -232,16 +233,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, initialViewMode);
         PixivFollowingSection = new PixivFollowingViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, BrowseViewMode.Large);
         PixivFavoriteTagsSection = new PixivFavoriteTagsViewModel(
             pixivStorage, pixivApiClient, pixivAuthService, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, BrowseViewMode.Large);
         PixivRankingsSection = new PixivRankingsViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, initialViewMode);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivSettings, BrowseViewMode.Large);
         PixivSearchSection = new PixivSearchViewModel(
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
-            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, initialViewMode);
+            OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, BrowseViewMode.Large);
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
@@ -261,6 +262,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SeriesOpenRequested += OnLibrarySeriesOpenRequested;
         LibrarySection.SeriesQuickReadRequested += OnSeriesQuickReadRequested;
         LibrarySection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
+        LibrarySection.PropertyChanged += OnLibrarySectionPropertyChanged;
         FavoritesSection.SeriesOpenRequested += OnFavoritesSeriesOpenRequested;
         FavoritesSection.SeriesQuickReadRequested += OnSeriesQuickReadRequested;
         FavoritesSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
@@ -367,11 +369,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsShowingPixivTopControls => !IsInReaderMode && IsOnPixivBrowseSection;
 
-    public bool IsShowingBrowseToolbarRightControls => IsShowingLibraryTopControls || IsShowingPixivTopControls;
+    public bool IsShowingBrowseToolbarRightControls =>
+        !IsInReaderMode &&
+        (ReferenceEquals(CurrentContent, FavoritesSection)
+         || (ReferenceEquals(CurrentContent, LibrarySection)
+             && !LibrarySection.IsShowingFolderGrid
+             && !LibrarySection.ShowEmptyLibraryState
+             && !LibrarySection.ShowEmptyRootsState)
+         || IsPixivSavedTabActive);
 
     public bool IsShowingReadingStatusFilter => IsShowingLibraryTopControls;
 
-    public bool IsPixivSortContext => IsShowingPixivTopControls;
+    public bool IsPixivSortContext => IsPixivSavedTabActive;
 
     public bool IsLibrarySortContext => IsShowingLibraryTopControls;
 
@@ -523,10 +532,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SetViewMode(value);
         FavoritesSection.SetViewMode(value);
         PixivSavedSection.SetViewMode(value);
-        PixivFollowingSection.SetViewMode(value);
-        PixivFavoriteTagsSection.SetViewMode(value);
-        PixivRankingsSection.SetViewMode(value);
-        PixivSearchSection.SetViewMode(value);
 
         OnPropertyChanged(nameof(ActiveViewModeLabel));
         OnPropertyChanged(nameof(ActiveViewModeIcon));
@@ -858,6 +863,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
             }
         });
+    }
+
+    private void OnLibrarySectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LibraryViewModel.IsShowingFolderGrid)
+            or nameof(LibraryViewModel.ShowEmptyLibraryState)
+            or nameof(LibraryViewModel.ShowEmptyRootsState))
+        {
+            OnPropertyChanged(nameof(IsShowingBrowseToolbarRightControls));
+            if (!IsShowingBrowseToolbarRightControls)
+            {
+                CloseAllToolbarPopups();
+            }
+        }
     }
 
     private void OnSettingsChanged(object? sender, AppSettings settings)
@@ -1395,6 +1414,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SeriesOpenRequested -= OnLibrarySeriesOpenRequested;
         LibrarySection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         LibrarySection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
+        LibrarySection.PropertyChanged -= OnLibrarySectionPropertyChanged;
         FavoritesSection.SeriesOpenRequested -= OnFavoritesSeriesOpenRequested;
         FavoritesSection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         FavoritesSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;

@@ -91,7 +91,7 @@
               <Border Padding="{StaticResource Padding.Card}"
                       CornerRadius="{StaticResource Radius.Card}"
                       Background="{DynamicResource Brush.Surface.Card}"
-                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                       BorderThickness="{StaticResource Border.Thin}">
                 <StackPanel Spacing="{StaticResource Space.4}">
                   <!-- Theme Mode (3-Way Icon-Only 120Hz Sliding Segment Pill: Auto / Light / Dark) -->
@@ -262,7 +262,7 @@
                 <Border Padding="{StaticResource Padding.Card}"
                         CornerRadius="{StaticResource Radius.Card}"
                         Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <StackPanel Spacing="{StaticResource Space.4}">
                     <!-- Library Folders Header -->
@@ -382,7 +382,7 @@
                 <Border Padding="{StaticResource Padding.Card}"
                         CornerRadius="{StaticResource Radius.Card}"
                         Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <StackPanel Spacing="{StaticResource Space.4}">
                     <!-- Default Reading Mode -->
@@ -509,7 +509,7 @@
                 <Border Padding="{StaticResource Padding.Card}"
                         CornerRadius="{StaticResource Radius.Card}"
                         Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <StackPanel Spacing="{StaticResource Space.4}">
                     <!-- Reader RAM Cache Limit -->
@@ -579,7 +579,7 @@
                 <Border Padding="{StaticResource Padding.Card}"
                         CornerRadius="{StaticResource Radius.Card}"
                         Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <StackPanel Spacing="{StaticResource Space.4}">
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
@@ -621,7 +621,7 @@
                 <Border Padding="{StaticResource Padding.Card}"
                         CornerRadius="{StaticResource Radius.Card}"
                         Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
@@ -654,7 +654,7 @@
                 <Border Padding="{StaticResource Padding.Card}"
                         CornerRadius="{StaticResource Radius.Card}"
                         Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <ItemsControl ItemsSource="{Binding NavigationShortcuts}">
                     <ItemsControl.ItemsPanel>
@@ -699,7 +699,7 @@
                 <Border Padding="{StaticResource Padding.Card}"
                         CornerRadius="{StaticResource Radius.Card}"
                         Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <ItemsControl ItemsSource="{Binding ReaderShortcuts}">
                     <ItemsControl.ItemsPanel>
@@ -746,7 +746,7 @@
                 <Border Padding="{StaticResource Padding.Card}"
                         CornerRadius="{StaticResource Radius.Card}"
                         Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                         BorderThickness="{StaticResource Border.Thin}">
                   <StackPanel Spacing="{StaticResource Space.4}">
                     <!-- OAuth Refresh Token + Check Button + Live Status -->
@@ -767,7 +767,7 @@
                                    Classes.error="{Binding IsPixivAuthError}"
                                    PlaceholderText="Paste Pixiv OAuth refresh token..."
                                    PasswordChar="{Binding PixivTokenPasswordChar}"
-                                   Padding="12,8,38,8" />
+                                   Padding="16,0,40,0" />
                           <Button Theme="{StaticResource IconButtonTheme}"
                                   Command="{Binding TogglePixivTokenRevealCommand}"
                                   ToolTip.Tip="{Binding PixivTokenRevealTooltip}"
@@ -898,7 +898,7 @@
               <Border Padding="{StaticResource Padding.Card}"
                       CornerRadius="{StaticResource Radius.Card}"
                       Background="{DynamicResource Brush.Surface.Card}"
-                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                       BorderThickness="{StaticResource Border.Thin}">
                 <StackPanel Spacing="{StaticResource Space.4}">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.4}">
@@ -1019,7 +1019,7 @@
               <Border Padding="{StaticResource Padding.Card}"
                       CornerRadius="{StaticResource Radius.Card}"
                       Background="{DynamicResource Brush.Surface.Card}"
-                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                       BorderThickness="{StaticResource Border.Thin}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
                   <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
@@ -1043,7 +1043,7 @@
               <Border Padding="4"
                       CornerRadius="{StaticResource Radius.Card}"
                       Background="{DynamicResource Brush.Surface.Card}"
-                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                       BorderThickness="{StaticResource Border.Thin}">
                 <StackPanel Spacing="2">
                   <Button Theme="{StaticResource SettingsLinkRowButtonTheme}"

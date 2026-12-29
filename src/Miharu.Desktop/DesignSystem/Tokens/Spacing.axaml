@@ -12,10 +12,10 @@
   <x:Double x:Key="Space.10">40</x:Double>
 
   <!-- Semantic Paddings & Margins -->
-  <Thickness x:Key="Padding.Button">14,8</Thickness>
-  <Thickness x:Key="Padding.ButtonCompact">10,6</Thickness>
+  <Thickness x:Key="Padding.Button">16,8</Thickness>
+  <Thickness x:Key="Padding.ButtonCompact">14,6</Thickness>
   <Thickness x:Key="Padding.IconButton">8</Thickness>
-  <Thickness x:Key="Padding.Input">12,8</Thickness>
+  <Thickness x:Key="Padding.Input">16,0</Thickness>
   <Thickness x:Key="Padding.GlassPanel">12</Thickness>
   <Thickness x:Key="Padding.Card">20</Thickness>
   <Thickness x:Key="Padding.EmptyCard">32</Thickness>

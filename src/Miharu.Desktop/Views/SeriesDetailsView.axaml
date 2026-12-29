@@ -371,29 +371,22 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:SeriesShelfOptionViewModel">
-                            <Button Theme="{StaticResource GhostButtonTheme}"
-                                    Command="{Binding ToggleCommand}"
-                                    CornerRadius="8"
-                                    MinHeight="34"
-                                    Padding="10,6"
-                                    HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Stretch">
+                            <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                    Classes.active="{Binding IsAssigned}"
+                                    Command="{Binding ToggleCommand}">
                               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                 <controls:MiharuIcon Grid.Column="0"
                                                      Kind="BookOpen"
                                                      IsFilled="{Binding IsAssigned}"
-                                                     IconSize="16"
-                                                     Foreground="{DynamicResource Brush.Accent.Primary}"
+                                                     IconSize="15"
                                                      VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding Name}"
-                                           Foreground="{DynamicResource Brush.Text.Primary}"
                                            TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center" />
                                 <controls:MiharuIcon Grid.Column="2"
                                                      Kind="Check"
                                                      IconSize="14"
-                                                     Foreground="{DynamicResource Brush.Accent.Primary}"
                                                      IsVisible="{Binding IsAssigned}"
                                                      VerticalAlignment="Center" />
                               </Grid>
@@ -449,8 +442,8 @@
 
       <!-- Empty Chapter State -->
       <Border IsVisible="{Binding ShowEmptyChapters}"
-              Background="{DynamicResource Brush.Surface.Primary}"
-              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
               BorderThickness="{StaticResource Border.Thin}"
               CornerRadius="{StaticResource Radius.Card}"
               Padding="{StaticResource Padding.EmptyCard}">

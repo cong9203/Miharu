@@ -1,13 +1,13 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Default Secondary Button (Monochrome Elevated Surface + Hairline Border + Height Tiers) -->
+  <!-- Default Secondary Button (Frosted Glass-on-Glass Pill Surface + Hairline Border + Height Tiers) -->
   <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource Brush.Button.SecondaryFill}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Button.SecondaryBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="Padding" Value="16,0" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource Font.Weight.Medium}" />
@@ -23,6 +23,12 @@
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+              <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -31,10 +37,6 @@
         </Border>
       </ControlTemplate>
     </Setter>
-
-    <Style Selector="^ /template/ Border#PART_Border">
-      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Control}" />
-    </Style>
 
     <Style Selector="^:pointerover">
       <Setter Property="Background" Value="{DynamicResource Brush.Button.SecondaryHover}" />
@@ -47,24 +49,24 @@
       <Setter Property="Opacity" Value="0.45" />
     </Style>
 
-    <!-- Consistent Height Tiers: 28px / 36px / 42px + Square Icon Buttons -->
+    <!-- Consistent Height Tiers: 28px / 36px / 42px + Circular Icon Buttons -->
     <Style Selector="^.size-sm">
       <Setter Property="MinHeight" Value="28" />
       <Setter Property="Height" Value="28" />
-      <Setter Property="Padding" Value="10,0" />
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
       <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     </Style>
     <Style Selector="^.size-md">
       <Setter Property="MinHeight" Value="36" />
-      <Setter Property="Padding" Value="14,0" />
-      <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
     </Style>
     <Style Selector="^.size-lg">
       <Setter Property="MinHeight" Value="42" />
       <Setter Property="Height" Value="42" />
-      <Setter Property="Padding" Value="18,0" />
-      <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+      <Setter Property="Padding" Value="20,0" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
       <Setter Property="FontSize" Value="{StaticResource Font.Size.CardTitle}" />
     </Style>
     <Style Selector="^.icon-square">
@@ -104,13 +106,13 @@
     </Style>
   </ControlTheme>
 
-  <!-- Ghost / Text Button (100% Flat Monochrome Borderless, Zero Shadow) -->
+  <!-- Ghost / Text Button (100% Flat Monochrome Borderless Pill, Zero Shadow) -->
   <ControlTheme x:Key="GhostButtonTheme" TargetType="Button">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
     <Setter Property="Padding" Value="14,0" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
@@ -165,13 +167,13 @@
     </Style>
   </ControlTheme>
 
-  <!-- Compact Flat Icon Button (Zero Border, Zero Shadow) -->
+  <!-- Compact Flat Icon Button (Circular Pill, Zero Border, Zero Shadow) -->
   <ControlTheme x:Key="IconButtonTheme" TargetType="Button">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
     <Setter Property="Padding" Value="{StaticResource Padding.IconButton}" />
     <Setter Property="MinWidth" Value="32" />
     <Setter Property="MinHeight" Value="32" />
@@ -252,11 +254,11 @@
     </Style>
   </ControlTheme>
 
-  <!-- Floating Top Card Window Caption Button (Rounded) -->
+  <!-- Floating Top Card Window Caption Button (Circular Pill) -->
   <ControlTheme x:Key="TopCardCaptionButtonTheme" TargetType="Button" BasedOn="{StaticResource IconButtonTheme}">
     <Setter Property="Width" Value="34" />
     <Setter Property="Height" Value="34" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
 
@@ -281,14 +283,14 @@
     </Style>
   </ControlTheme>
 
-  <!-- Floating Glass Sidebar Navigation Button (100% Flat at Rest, Zero Border, Zero Shadow) -->
+  <!-- Floating Glass Sidebar Navigation Button (100% Flat Pill at Rest, Zero Border, Zero Shadow) -->
   <ControlTheme x:Key="NavItemButtonTheme" TargetType="Button">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="Padding" Value="10,9" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="Padding" Value="12,9" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource Font.Weight.Medium}" />
@@ -332,20 +334,21 @@
     </Style>
   </ControlTheme>
 
-  <!-- Indented Sidebar Sub-Item Button (Collapsible Pixiv Group) -->
+  <!-- Indented Sidebar Sub-Item Button (Collapsible Pixiv Group, Pill) -->
   <ControlTheme x:Key="NavSubItemButtonTheme" TargetType="Button" BasedOn="{StaticResource NavItemButtonTheme}">
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
     <Setter Property="Padding" Value="12,8" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
   </ControlTheme>
 
-  <!-- Sidebar "+ Add Shelf" Dashed Accent Button (10px Radius + Subtle Accent-Tinted Fill) -->
+  <!-- Sidebar "+ Add Shelf" Dashed Accent Pill Button (Capsule Radius + Subtle Accent-Tinted Fill) -->
   <ControlTheme x:Key="AddShelfButtonTheme" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="Padding" Value="10,9" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Height" Value="36" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource Font.Weight.Medium}" />
@@ -365,8 +368,8 @@
                      Stroke="{TemplateBinding BorderBrush}"
                      StrokeThickness="1.25"
                      StrokeDashArray="4,3"
-                     RadiusX="10"
-                     RadiusY="10"
+                     RadiusX="18"
+                     RadiusY="18"
                      Opacity="0.72"
                      IsHitTestVisible="False" />
           <ContentPresenter x:Name="PART_ContentPresenter"
@@ -390,7 +393,7 @@
     </Style>
     <Style Selector="^.collapsed">
       <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="Padding" Value="0,9" />
+      <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="^:disabled">
       <Setter Property="Opacity" Value="0.45" />
@@ -487,7 +490,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="16,13" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -516,14 +519,15 @@
     </Style>
   </ControlTheme>
 
-  <!-- Default ToggleButton -->
+  <!-- Default ToggleButton (Frosted Glass-on-Glass Pill) -->
   <ControlTheme x:Key="{x:Type ToggleButton}" TargetType="ToggleButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Secondary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Button.SecondaryFill}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Button.SecondaryBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="Padding" Value="{StaticResource Padding.ButtonCompact}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="MinHeight" Value="36" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="FontWeight" Value="{StaticResource Font.Weight.Medium}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -546,7 +550,7 @@
     </Setter>
 
     <Style Selector="^:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Hover}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Button.SecondaryHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     </Style>
     <Style Selector="^:checked">
@@ -614,11 +618,11 @@
     </Style>
   </ControlTheme>
 
-  <!-- Unified Pill Toolbar Trigger Button (Filter / View / Sort) -->
+  <!-- Unified Pill Toolbar Trigger Button (Recessed Glass-on-Glass Pill: Filter / View / Sort) -->
   <ControlTheme x:Key="ToolbarPillButtonTheme" TargetType="Button">
-    <Setter Property="Background" Value="{DynamicResource Brush.Control.Fill}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFill}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Toolbar.ControlBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
     <Setter Property="Padding" Value="13,0" />
@@ -638,7 +642,6 @@
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}"
-                BoxShadow="{DynamicResource Shadow.Control}"
                 ClipToBounds="False">
           <Border.Transitions>
             <Transitions>
@@ -656,11 +659,11 @@
     </Setter>
 
     <Style Selector="^:pointerover">
-      <Setter Property="Background" Value="{DynamicResource Brush.Button.SecondaryHover}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFillHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Toolbar.ControlBorderHover}" />
     </Style>
     <Style Selector="^:pressed">
-      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Pressed}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFillPressed}" />
     </Style>
     <Style Selector="^.active">
       <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
@@ -668,6 +671,7 @@
       <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
     </Style>
     <Style Selector="^.open">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFillHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
     </Style>
     <Style Selector="^.open /template/ Border#PART_Border">
@@ -678,13 +682,13 @@
     </Style>
   </ControlTheme>
 
-  <!-- Selectable Row Button Inside Toolbar Dropdown Popups (8px Radius Concentric Inside 12px Card) -->
+  <!-- Selectable Row Button Inside Toolbar Dropdown Popups (10px Soft Rounded Row Inside 12px Card) -->
   <ControlTheme x:Key="PopupOptionButtonTheme" TargetType="Button">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="10,6" />
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />

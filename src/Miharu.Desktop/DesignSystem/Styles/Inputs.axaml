@@ -1,16 +1,16 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls">
-  <!-- TextBox -->
+  <!-- TextBox (Global Pill Input with Strictly Padded Inner ScrollViewer Viewport) -->
   <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
     <Setter Property="Background" Value="{DynamicResource Brush.Input.Fill}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="CaretBrush" Value="{DynamicResource Brush.Accent.Primary}" />
     <Setter Property="SelectionBrush" Value="{DynamicResource Brush.Accent.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Button.SecondaryBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="Padding" Value="{StaticResource Padding.Input}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="Padding" Value="16,0,16,0" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -22,6 +22,7 @@
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}"
                 CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
                 ClipToBounds="False">
           <Border.Transitions>
             <Transitions>
@@ -29,16 +30,18 @@
               <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
             </Transitions>
           </Border.Transitions>
-          <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
-                        VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
-                        Padding="{TemplateBinding Padding}">
-            <Panel>
-              <TextBlock x:Name="PART_Watermark"
-                         Text="{TemplateBinding PlaceholderText}"
-                         Foreground="{DynamicResource Brush.Text.Muted}"
-                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                         IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
-                         IsHitTestVisible="False" />
+          <Panel>
+            <TextBlock x:Name="PART_Watermark"
+                       Text="{TemplateBinding PlaceholderText}"
+                       Foreground="{DynamicResource Brush.Text.Muted}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                       IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                       IsHitTestVisible="False" />
+            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                          Padding="0"
+                          ClipToBounds="True">
               <TextPresenter x:Name="PART_TextPresenter"
                              Text="{TemplateBinding Text, Mode=TwoWay}"
                              CaretIndex="{TemplateBinding CaretIndex}"
@@ -54,13 +57,14 @@
                              SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
                              CaretBrush="{TemplateBinding CaretBrush}"
                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-            </Panel>
-          </ScrollViewer>
+            </ScrollViewer>
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>
 
     <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Input.FillHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     </Style>
     <Style Selector="^:focus">
@@ -89,6 +93,25 @@
     </Style>
     <Style Selector="^.pill">
       <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+      <Setter Property="Padding" Value="14,0,16,0" />
+    </Style>
+    <Style Selector="^.toolbar-pill">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFill}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Toolbar.ControlBorder}" />
+    </Style>
+    <Style Selector="^.toolbar-pill:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFillHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Toolbar.ControlBorderHover}" />
+    </Style>
+    <Style Selector="^.toolbar-pill:focus">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFillHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^.search-pill">
+      <Setter Property="Padding" Value="36,0,16,0" />
+    </Style>
+    <Style Selector="^.search-pill.has-clear">
+      <Setter Property="Padding" Value="36,0,36,0" />
     </Style>
   </ControlTheme>
 
@@ -239,7 +262,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="Padding" Value="10,7" />
     <Setter Property="MinHeight" Value="34" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -278,14 +301,14 @@
     </Style>
   </ControlTheme>
 
-  <!-- ComboBox -->
+  <!-- ComboBox (Global Pill Trigger + High-Opacity Frosted Popup) -->
   <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
     <Setter Property="Background" Value="{DynamicResource Brush.Control.Fill}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Button.SecondaryBorder}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="Padding" Value="16,0,14,0" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -305,11 +328,11 @@
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}"
                   Padding="{TemplateBinding Padding}"
-                  BoxShadow="{DynamicResource Shadow.Control}"
                   ClipToBounds="False">
             <Border.Transitions>
               <Transitions>
                 <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+                <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
               </Transitions>
             </Border.Transitions>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -366,6 +389,7 @@
     </Setter>
 
     <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Control.FillHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     </Style>
     <Style Selector="^:focus">
@@ -375,6 +399,7 @@
       <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
     </Style>
     <Style Selector="^:dropdownopen">
+      <Setter Property="Background" Value="{DynamicResource Brush.Control.FillHover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
     </Style>
     <Style Selector="^:dropdownopen /template/ Border#PART_Border">
@@ -388,6 +413,22 @@
     </Style>
     <Style Selector="^.pill">
       <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    </Style>
+    <Style Selector="^.toolbar-pill">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFill}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Toolbar.ControlBorder}" />
+    </Style>
+    <Style Selector="^.toolbar-pill:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFillHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Toolbar.ControlBorderHover}" />
+    </Style>
+    <Style Selector="^.toolbar-pill:focus">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFillHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^.toolbar-pill:dropdownopen">
+      <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.ControlFillHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
     </Style>
   </ControlTheme>
 

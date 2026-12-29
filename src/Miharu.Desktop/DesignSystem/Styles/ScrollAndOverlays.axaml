@@ -112,11 +112,11 @@
 
   <!-- ToolTip -->
   <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Primary}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Dropdown.Surface}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="10,6" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="Template">
@@ -173,13 +173,13 @@
     </Setter>
   </ControlTheme>
 
-  <!-- MenuItem (8px Row Radius Concentric Inside 12px ContextMenu) -->
+  <!-- MenuItem (10px Soft Rounded Row Inside 12px ContextMenu) -->
   <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Padding" Value="10,7" />
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
