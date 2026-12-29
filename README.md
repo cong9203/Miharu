@@ -11,7 +11,7 @@ A local manga and comic reader with built-in Pixiv browsing for Windows.
 [![Total Downloads](https://img.shields.io/github/downloads/cong9203/Miharu/total?style=plastic)](https://github.com/cong9203/Miharu/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=plastic)](LICENSE)
 
-[Features](#features) · [Screenshots](#screenshots) · [Download](#download--install) · [Notes](#notes) · [Build from Source](#build-from-source)
+[Features](#features) · [Screenshots](#screenshots) · [Download](#download--install) · [Notes](#notes) · [Build from Source](#build-from-source) · [License](#license--credits)
 
 </div>
 
@@ -141,4 +141,4 @@ dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o
 
 Miharu is licensed under the [MIT License](LICENSE).
 
-Icons are from [Phosphor Icons](https://phosphoricons.com/) (MIT License). Full third-party notices for open-source libraries used in Miharu are available inside the app under **Settings → About → Acknowledgments / Third-Party Licenses**.
+Icons are from [Phosphor Icons](https://phosphoricons.com/) (MIT License). Full third-party notices for open-source libraries, icons, and fonts shipped with Miharu are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and inside the app under **Settings → About → Acknowledgments / Third-Party Licenses**.
