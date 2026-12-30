@@ -184,6 +184,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _isLoadingMangaDexTagsUi;
 
     [ObservableProperty]
+    private bool _isResolvingMangaDexUrl;
+
+    [ObservableProperty]
     private string? _mangaDexTagsErrorMessage;
 
     [ObservableProperty]
@@ -1609,6 +1612,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        IsResolvingMangaDexUrl = true;
         try
         {
             MangaDexSection.ClearError();
@@ -1629,6 +1633,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
             MangaDexSection.SetUrlError($"Could not open MangaDex title: {ex.Message}");
         }
+        finally
+        {
+            IsResolvingMangaDexUrl = false;
+        }
     }
 
     private async Task OpenMangaDexChapterByIdAsync(string chapterId)
@@ -1638,6 +1646,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        IsResolvingMangaDexUrl = true;
         try
         {
             MangaDexSection.ClearError();
@@ -1761,6 +1770,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
 
             MangaDexSection.SetUrlError($"Could not open MangaDex chapter: {ex.Message}");
+        }
+        finally
+        {
+            IsResolvingMangaDexUrl = false;
         }
     }
 

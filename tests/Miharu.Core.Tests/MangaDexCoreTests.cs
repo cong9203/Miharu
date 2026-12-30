@@ -243,10 +243,9 @@ public sealed class MangaDexCoreTests
         Assert.Equal("latestUploadedChapter", MangaDexBrowseSortField.LatestUploaded.ToApiOrderKey(hasTitleQuery: false));
 
         // Tab defaults
-        Assert.Equal(MangaDexBrowseSortField.LatestUploaded, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Latest, hasTitleQuery: false));
-        Assert.Equal(MangaDexBrowseSortField.MostFollowed, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Popular, hasTitleQuery: false));
-        Assert.Equal(MangaDexBrowseSortField.MostFollowed, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Search, hasTitleQuery: false));
-        Assert.Equal(MangaDexBrowseSortField.Relevance, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Search, hasTitleQuery: true));
+        Assert.Equal(MangaDexBrowseSortField.LatestUploaded, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Browse, hasTitleQuery: false));
+        Assert.Equal(MangaDexBrowseSortField.Relevance, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Browse, hasTitleQuery: true));
+        Assert.Equal(MangaDexBrowseSortField.LatestUploaded, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Saved, hasTitleQuery: false));
 
         // Compact statistics
         Assert.Equal("9.32", new MangaDexMangaStatistics(SampleMangaId, 9.323, 321423).FormatRating());

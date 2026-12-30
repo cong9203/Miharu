@@ -47,6 +47,8 @@ public sealed class AppUpdateService
 
     public bool HasPendingUpdate => _pendingUpdate is not null;
 
+    public bool IsUpdateDownloaded { get; private set; }
+
     /// <summary>
     /// Checks GitHub Releases off the UI thread for a newer version of Miharu.
     /// </summary>
@@ -54,6 +56,7 @@ public sealed class AppUpdateService
         Task.Run(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            IsUpdateDownloaded = false;
 
             if (_updateManager is null || !_updateManager.IsInstalled)
             {
@@ -147,9 +150,10 @@ public sealed class AppUpdateService
     }
 
     /// <summary>
-    /// Downloads the pending update package off the UI thread and restarts Miharu to apply it.
+    /// Downloads the pending update package off the UI thread and reports progress (<c>0..100</c>).
+    /// Call <see cref="ApplyDownloadedUpdateAndRestart"/> once downloaded to restart and apply.
     /// </summary>
-    public Task DownloadAndApplyUpdateAsync(Action<int>? progress = null, CancellationToken cancellationToken = default)
+    public Task DownloadUpdateAsync(Action<int>? progress = null, CancellationToken cancellationToken = default)
     {
         UpdateInfo? pending = _pendingUpdate;
         if (pending is null || _updateManager is null || !_updateManager.IsInstalled)
@@ -160,8 +164,22 @@ public sealed class AppUpdateService
         return Task.Run(async () =>
         {
             await _updateManager.DownloadUpdatesAsync(pending, progress, cancellationToken).ConfigureAwait(false);
-            _updateManager.ApplyUpdatesAndRestart(pending);
+            IsUpdateDownloaded = true;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies an already-downloaded Velopack update and restarts Miharu.
+    /// </summary>
+    public void ApplyDownloadedUpdateAndRestart()
+    {
+        UpdateInfo? pending = _pendingUpdate;
+        if (pending is null || _updateManager is null || !_updateManager.IsInstalled || !IsUpdateDownloaded)
+        {
+            return;
+        }
+
+        _updateManager.ApplyUpdatesAndRestart(pending);
     }
 
     private string ResolveCurrentVersionLabel()

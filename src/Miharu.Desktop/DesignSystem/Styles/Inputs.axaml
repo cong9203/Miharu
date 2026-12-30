@@ -447,12 +447,13 @@
                  VerticalOffset="-4">
             <Border Background="Transparent" Padding="18,10,18,24">
               <Border MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
-                      Background="{DynamicResource Brush.Dropdown.Surface}"
+                      Background="{DynamicResource Brush.Surface.Primary}"
                       BorderBrush="{DynamicResource Brush.Border.Strong}"
                       BorderThickness="{StaticResource Border.Thin}"
                       CornerRadius="{StaticResource Radius.Card}"
                       BoxShadow="{DynamicResource Shadow.Popover}"
-                      Padding="6">
+                      Padding="6"
+                      controls:PopupMotionBehavior.IsEnabled="True">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                   <ItemsPresenter x:Name="PART_ItemsPresenter"
                                   ItemsPanel="{TemplateBinding ItemsPanel}" />

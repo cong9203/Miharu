@@ -23,7 +23,7 @@
       <SolidColorBrush x:Key="Brush.Toolbar.ControlFillPressed" Color="#D9FFFFFF" />
       <SolidColorBrush x:Key="Brush.Toolbar.ControlBorder" Color="#1A000000" />
       <SolidColorBrush x:Key="Brush.Toolbar.ControlBorderHover" Color="#2B000000" />
-      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#F0FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#FAFBFD" />
       <SolidColorBrush x:Key="Brush.Dropdown.ItemHover" Color="#100F172A" />
       <SolidColorBrush x:Key="Brush.Dropdown.ItemSelected" Color="#170F172A" />
       <SolidColorBrush x:Key="Brush.Segment.Track" Color="#120F172A" />
@@ -184,7 +184,7 @@
       <SolidColorBrush x:Key="Brush.Toolbar.ControlFillPressed" Color="#2EFFFFFF" />
       <SolidColorBrush x:Key="Brush.Toolbar.ControlBorder" Color="#1FFFFFFF" />
       <SolidColorBrush x:Key="Brush.Toolbar.ControlBorderHover" Color="#36FFFFFF" />
-      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#EB181C24" />
+      <SolidColorBrush x:Key="Brush.Dropdown.Surface" Color="#181B22" />
       <SolidColorBrush x:Key="Brush.Dropdown.ItemHover" Color="#14F8FAFC" />
       <SolidColorBrush x:Key="Brush.Dropdown.ItemSelected" Color="#22FFFFFF" />
       <SolidColorBrush x:Key="Brush.Segment.Track" Color="#14FFFFFF" />

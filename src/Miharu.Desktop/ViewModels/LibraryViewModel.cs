@@ -61,6 +61,9 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     private string _scanStatusText = string.Empty;
 
     [ObservableProperty]
+    private bool _hasScanError;
+
+    [ObservableProperty]
     private bool _hasRoots;
 
     [ObservableProperty]
@@ -792,6 +795,9 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         {
             IsScanning = e.IsScanning;
             ScanStatusText = e.StatusText;
+            HasScanError = !e.IsScanning &&
+                           !string.IsNullOrWhiteSpace(e.StatusText) &&
+                           e.StatusText.Contains("fail", StringComparison.OrdinalIgnoreCase);
         });
     }
 

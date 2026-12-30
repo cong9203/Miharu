@@ -231,7 +231,16 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private bool _isCheckingUpdates;
 
     [ObservableProperty]
-    private bool _isInstallingUpdate;
+    private bool _isDownloadingUpdate;
+
+    [ObservableProperty]
+    private bool _isUpdateDownloaded;
+
+    [ObservableProperty]
+    private double _updateDownloadProgress;
+
+    [ObservableProperty]
+    private string _updateDownloadPercentText = "0%";
 
     [ObservableProperty]
     private bool _hasPendingUpdate;
@@ -680,7 +689,13 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     public bool HasNoLibraryRoots => !HasLibraryRoots;
     public bool HasStorageStatus => !string.IsNullOrWhiteSpace(StorageStatusText);
-    public bool CanInstallUpdate => HasPendingUpdate && !IsInstallingUpdate;
+    public bool ShowCheckForUpdatesButton => !HasPendingUpdate;
+    public bool ShowDownloadUpdateButton => HasPendingUpdate && !IsDownloadingUpdate && !IsUpdateDownloaded;
+    public bool ShowDownloadingUpdateButton => HasPendingUpdate && IsDownloadingUpdate;
+    public bool ShowInstallUpdateButton => HasPendingUpdate && IsUpdateDownloaded && !IsDownloadingUpdate;
+    public bool CanDownloadUpdate => HasPendingUpdate && !IsDownloadingUpdate && !IsUpdateDownloaded;
+    public bool CanInstallUpdate => HasPendingUpdate && IsUpdateDownloaded && !IsDownloadingUpdate;
+    public bool ShowRecheckUpdateIconButton => HasPendingUpdate && !IsDownloadingUpdate && !IsCheckingUpdates;
 
     partial void OnSelectedCategoryChanged(SettingsCategory value)
     {
@@ -725,18 +740,38 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     partial void OnStorageStatusTextChanged(string value) => OnPropertyChanged(nameof(HasStorageStatus));
 
-    partial void OnIsCheckingUpdatesChanged(bool value) => CheckForUpdatesCommand.NotifyCanExecuteChanged();
-
-    partial void OnIsInstallingUpdateChanged(bool value)
+    partial void OnIsCheckingUpdatesChanged(bool value)
     {
-        OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(ShowRecheckUpdateIconButton));
         CheckForUpdatesCommand.NotifyCanExecuteChanged();
-        InstallUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnIsDownloadingUpdateChanged(bool value)
+    {
+        NotifyUpdateButtonStates();
+    }
+
+    partial void OnIsUpdateDownloadedChanged(bool value)
+    {
+        NotifyUpdateButtonStates();
     }
 
     partial void OnHasPendingUpdateChanged(bool value)
     {
+        NotifyUpdateButtonStates();
+    }
+
+    private void NotifyUpdateButtonStates()
+    {
+        OnPropertyChanged(nameof(ShowCheckForUpdatesButton));
+        OnPropertyChanged(nameof(ShowDownloadUpdateButton));
+        OnPropertyChanged(nameof(ShowDownloadingUpdateButton));
+        OnPropertyChanged(nameof(ShowInstallUpdateButton));
+        OnPropertyChanged(nameof(CanDownloadUpdate));
         OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(ShowRecheckUpdateIconButton));
+        CheckForUpdatesCommand.NotifyCanExecuteChanged();
+        DownloadUpdateCommand.NotifyCanExecuteChanged();
         InstallUpdateCommand.NotifyCanExecuteChanged();
     }
 
@@ -1750,6 +1785,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private async Task CheckForUpdatesAsync()
     {
         IsCheckingUpdates = true;
+        IsUpdateDownloaded = false;
+        UpdateDownloadProgress = 0.0;
+        UpdateDownloadPercentText = "0%";
         UpdateStatusText = "Checking for updates...";
         try
         {
@@ -1763,24 +1801,54 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
     }
 
-    private bool CanCheckForUpdates() => !IsCheckingUpdates && !IsInstallingUpdate;
+    private bool CanCheckForUpdates() => !IsCheckingUpdates && !IsDownloadingUpdate;
 
-    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
-    private async Task InstallUpdateAsync()
+    [RelayCommand(CanExecute = nameof(CanDownloadUpdate))]
+    private async Task DownloadUpdateAsync()
     {
-        IsInstallingUpdate = true;
+        IsDownloadingUpdate = true;
+        IsUpdateDownloaded = false;
+        UpdateDownloadProgress = 0.0;
+        UpdateDownloadPercentText = "0%";
         UpdateStatusText = "Downloading update...";
         try
         {
-            await _updateService.DownloadAndApplyUpdateAsync(
-                percent => Dispatcher.UIThread.Post(() => UpdateStatusText = $"Downloading update... {percent}%"))
+            await _updateService.DownloadUpdateAsync(
+                percent => Dispatcher.UIThread.Post(() =>
+                {
+                    int clamped = Math.Clamp(percent, 0, 100);
+                    UpdateDownloadProgress = clamped;
+                    UpdateDownloadPercentText = string.Create(CultureInfo.InvariantCulture, $"{clamped}%");
+                }))
                 .ConfigureAwait(true);
+
+            UpdateDownloadProgress = 100.0;
+            UpdateDownloadPercentText = "100%";
+            IsUpdateDownloaded = true;
+            UpdateStatusText = "Update downloaded and ready to install.";
         }
         catch (Exception ex)
         {
-            CrashLogger.LogException("SettingsViewModel.InstallUpdateAsync", ex);
+            CrashLogger.LogException("SettingsViewModel.DownloadUpdateAsync", ex);
             UpdateStatusText = AppUpdateService.FormatUpdateError(ex);
-            IsInstallingUpdate = false;
+        }
+        finally
+        {
+            IsDownloadingUpdate = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
+    private void InstallUpdate()
+    {
+        try
+        {
+            _updateService.ApplyDownloadedUpdateAndRestart();
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsViewModel.InstallUpdate", ex);
+            UpdateStatusText = AppUpdateService.FormatUpdateError(ex);
         }
     }
 

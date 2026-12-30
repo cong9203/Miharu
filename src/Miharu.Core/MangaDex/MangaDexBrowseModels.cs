@@ -67,9 +67,8 @@ public static class MangaDexSortHelper
 
     public static MangaDexBrowseSortField ResolveDefaultSortForTab(MangaDexBrowseTab tab, bool hasTitleQuery) => tab switch
     {
-        MangaDexBrowseTab.Latest => MangaDexBrowseSortField.LatestUploaded,
-        MangaDexBrowseTab.Search when hasTitleQuery => MangaDexBrowseSortField.Relevance,
-        _ => MangaDexBrowseSortField.MostFollowed
+        MangaDexBrowseTab.Browse when hasTitleQuery => MangaDexBrowseSortField.Relevance,
+        _ => MangaDexBrowseSortField.LatestUploaded
     };
 }
 

@@ -54,14 +54,20 @@
                 BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
                 BorderThickness="{StaticResource Border.Thin}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
-            <TextBlock Grid.Column="0"
-                       Text="{Binding UpdateCheckStatusText}"
-                       FontSize="{StaticResource Font.Size.Caption}"
-                       FontFeatures="+tnum"
-                       Foreground="{DynamicResource Brush.Text.Secondary}"
-                       TextTrimming="CharacterEllipsis"
-                       MaxLines="1"
-                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <controls:LoadingSpinner IsVisible="{Binding IsCheckingUpdates}"
+                                       Size="14"
+                                       StrokeThickness="2"
+                                       Foreground="{DynamicResource Brush.Accent.Primary}"
+                                       VerticalAlignment="Center" />
+              <TextBlock Text="{Binding UpdateCheckStatusText}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxLines="1"
+                         VerticalAlignment="Center" />
+            </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Button IsVisible="{Binding IsCheckingUpdates}"
@@ -266,7 +272,16 @@
                 IsEnabled="{Binding !IsLoadingMore}"
                 HorizontalAlignment="Center"
                 Margin="0,8,0,0">
-          <TextBlock Text="Load More" />
+          <Panel>
+            <TextBlock IsVisible="{Binding !IsLoadingMore}" Text="Load More" />
+            <StackPanel IsVisible="{Binding IsLoadingMore}" Orientation="Horizontal" Spacing="7">
+              <controls:LoadingSpinner Size="14"
+                                       StrokeThickness="2"
+                                       Foreground="{DynamicResource Brush.Accent.Primary}"
+                                       VerticalAlignment="Center" />
+              <TextBlock Text="Loading..." VerticalAlignment="Center" />
+            </StackPanel>
+          </Panel>
         </Button>
       </StackPanel>
     </ScrollViewer>
@@ -309,9 +324,16 @@
               BorderThickness="{StaticResource Border.Thin}"
               HorizontalAlignment="Center"
               VerticalAlignment="Center">
-        <TextBlock Text="Loading MangaDex..."
-                   FontSize="{StaticResource Font.Size.Body}"
-                   Foreground="{DynamicResource Brush.Text.Secondary}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <controls:LoadingSpinner Size="16"
+                                   StrokeThickness="2"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                   VerticalAlignment="Center" />
+          <TextBlock Text="Loading MangaDex..."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
       </Border>
     </Panel>
 
@@ -325,7 +347,7 @@
                                  FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
                                  IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
 
-    <!-- Header Strip: Title + 5-Tab SegmentPill + Refresh (fits cleanly down to 760px MinWidth) -->
+    <!-- Header Strip: Title + 3-Tab SegmentPill + Random + Expanding Refresh (fits cleanly down to 760px MinWidth) -->
     <Border VerticalAlignment="Top" Height="58" Padding="18,0" Background="Transparent">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
         <TextBlock Grid.Column="0"
@@ -347,17 +369,9 @@
                   Command="{Binding SelectUpdatesTabCommand}"
                   Content="Updates" />
           <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                  Classes.active="{Binding IsLatestSelected}"
-                  Command="{Binding SelectLatestTabCommand}"
-                  Content="Latest" />
-          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                  Classes.active="{Binding IsPopularSelected}"
-                  Command="{Binding SelectPopularTabCommand}"
-                  Content="Popular" />
-          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                  Classes.active="{Binding IsSearchSelected}"
-                  Command="{Binding SelectSearchTabCommand}"
-                  Content="Search" />
+                  Classes.active="{Binding IsBrowseSelected}"
+                  Command="{Binding SelectBrowseTabCommand}"
+                  Content="Browse" />
         </controls:SegmentPill>
 
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -370,19 +384,22 @@
                   MinHeight="36"
                   Padding="0"
                   VerticalAlignment="Center">
-            <controls:MiharuIcon Kind="Shuffle" IconSize="17" />
+            <Panel>
+              <controls:MiharuIcon Kind="Shuffle"
+                                   IconSize="17"
+                                   IsVisible="{Binding !IsLoadingRandom}" />
+              <controls:LoadingSpinner Size="15"
+                                       StrokeThickness="2"
+                                       Foreground="{DynamicResource Brush.Accent.Primary}"
+                                       IsVisible="{Binding IsLoadingRandom}" />
+            </Panel>
           </Button>
 
-          <Button Command="{Binding RefreshCommand}"
-                  ToolTip.Tip="Refresh MangaDex"
-                  Width="36"
-                  Height="36"
-                  MinWidth="36"
-                  MinHeight="36"
-                  Padding="0"
-                  VerticalAlignment="Center">
-            <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="17" />
-          </Button>
+          <controls:ExpandingRefreshButton Command="{Binding RefreshCommand}"
+                                           IsRefreshing="{Binding IsLoading}"
+                                           HasError="{Binding HasError}"
+                                           ActiveText="Refreshing..."
+                                           IdleToolTip="Refresh MangaDex" />
         </StackPanel>
       </Grid>
     </Border>

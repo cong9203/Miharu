@@ -1,0 +1,149 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls">
+  <ControlTheme x:Key="{x:Type controls:ExpandingRefreshButton}" TargetType="controls:ExpandingRefreshButton">
+    <Setter Property="Background" Value="{DynamicResource Brush.Button.SecondaryFill}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Button.SecondaryBorder}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="MinWidth" Value="36" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
+    <Setter Property="FontWeight" Value="{StaticResource Font.Weight.SemiBold}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Button x:Name="PART_Button"
+                Background="Transparent"
+                BorderThickness="0"
+                Padding="0"
+                Height="36"
+                MinHeight="36"
+                MinWidth="36"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center"
+                Cursor="{TemplateBinding Cursor}">
+          <Button.Template>
+            <ControlTemplate>
+              <ContentPresenter Content="{TemplateBinding Content}" />
+            </ControlTemplate>
+          </Button.Template>
+
+          <Border x:Name="PART_PillBorder"
+                  Width="36"
+                  Height="36"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  ClipToBounds="True">
+            <Border.Transitions>
+              <Transitions>
+                <DoubleTransition Property="Width"
+                                  Duration="0:0:0.22"
+                                  Easing="CubicEaseOut" />
+                <BrushTransition Property="Background"
+                                 Duration="{StaticResource Duration.Fast}"
+                                 Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush"
+                                 Duration="{StaticResource Duration.Fast}"
+                                 Easing="CubicEaseOut" />
+              </Transitions>
+            </Border.Transitions>
+
+            <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+              <!-- Idle: 17px Refresh / Rescan Icon -->
+              <controls:MiharuIcon x:Name="PART_IdleContent"
+                                   Kind="{TemplateBinding IdleIcon}"
+                                   IconSize="17"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+
+              <!-- Active: LoadingSpinner + Status Text -->
+              <StackPanel x:Name="PART_ActiveContent"
+                          IsVisible="False"
+                          Orientation="Horizontal"
+                          Spacing="7"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                <controls:LoadingSpinner Size="15"
+                                         StrokeThickness="2"
+                                         Foreground="{DynamicResource Brush.Accent.Primary}"
+                                         VerticalAlignment="Center" />
+                <TextBlock Text="{TemplateBinding ActiveText}"
+                           FontSize="{TemplateBinding FontSize}"
+                           FontWeight="{TemplateBinding FontWeight}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           TextWrapping="NoWrap"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+
+              <!-- Completed: Check Icon + Completed Label -->
+              <StackPanel x:Name="PART_CompletedContent"
+                          IsVisible="False"
+                          Orientation="Horizontal"
+                          Spacing="6"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="Check"
+                                     IconSize="15"
+                                     Foreground="{DynamicResource Brush.Status.Success}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="{TemplateBinding CompletedText}"
+                           FontSize="{TemplateBinding FontSize}"
+                           FontWeight="{TemplateBinding FontWeight}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           TextWrapping="NoWrap"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+
+              <!-- Failed: WarningCircle Icon + Failed Label -->
+              <StackPanel x:Name="PART_FailedContent"
+                          IsVisible="False"
+                          Orientation="Horizontal"
+                          Spacing="6"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="WarningCircle"
+                                     IconSize="15"
+                                     Foreground="{DynamicResource Brush.Status.Danger}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="{TemplateBinding FailedText}"
+                           FontSize="{TemplateBinding FontSize}"
+                           FontWeight="{TemplateBinding FontWeight}"
+                           Foreground="{DynamicResource Brush.Status.Danger}"
+                           TextWrapping="NoWrap"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Panel>
+          </Border>
+        </Button>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#PART_PillBorder">
+      <Setter Property="Background" Value="{DynamicResource Brush.Button.SecondaryHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+    </Style>
+    <Style Selector="^:pressed /template/ Border#PART_PillBorder">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Pressed}" />
+    </Style>
+    <Style Selector="^:refreshing /template/ Border#PART_PillBorder">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^:completed /template/ Border#PART_PillBorder">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Success}" />
+    </Style>
+    <Style Selector="^:failed /template/ Border#PART_PillBorder">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.DangerBorder}" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

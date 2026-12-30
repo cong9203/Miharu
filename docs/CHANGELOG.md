@@ -16,8 +16,13 @@ All notable changes to Miharu are documented in this file.
 - Added Related Manga browsing and a volume covers gallery with preview on MangaDex.
 
 ### Changed
+- Merged MangaDex Latest, Popular, and Search feeds into a single Browse tab.
+- Swapped Sidebar footer positions with Downloader on the left and Settings on the right.
 - Migrated gallery-dl downloads and update checks from GitHub to Codeberg.
 - Updated MangaDex browsing and detail views with offline filtering and fallback handling.
+- Added inline update checking and download progress in About settings.
+- Added animated loading and refresh feedback across Library, Pixiv, and MangaDex.
+- Updated menus, popovers, and dialogs with solid surfaces and smoother open transitions.
 
 ## [0.4.0] - 2026-12-30
 

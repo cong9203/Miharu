@@ -189,7 +189,16 @@
                 IsEnabled="{Binding !IsLoadingMore}"
                 HorizontalAlignment="Center"
                 Margin="0,8,0,0">
-          <TextBlock Text="Load More" />
+          <Panel>
+            <TextBlock IsVisible="{Binding !IsLoadingMore}" Text="Load More" />
+            <StackPanel IsVisible="{Binding IsLoadingMore}" Orientation="Horizontal" Spacing="7">
+              <controls:LoadingSpinner Size="14"
+                                       StrokeThickness="2"
+                                       Foreground="{DynamicResource Brush.Accent.Primary}"
+                                       VerticalAlignment="Center" />
+              <TextBlock Text="Loading..." VerticalAlignment="Center" />
+            </StackPanel>
+          </Panel>
         </Button>
       </StackPanel>
     </ScrollViewer>
@@ -354,9 +363,16 @@
               BorderThickness="{StaticResource Border.Thin}"
               HorizontalAlignment="Center"
               VerticalAlignment="Center">
-        <TextBlock Text="Loading..."
-                   FontSize="{StaticResource Font.Size.Body}"
-                   Foreground="{DynamicResource Brush.Text.Secondary}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <controls:LoadingSpinner Size="16"
+                                   StrokeThickness="2"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                   VerticalAlignment="Center" />
+          <TextBlock Text="Loading..."
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
       </Border>
     </Panel>
 
@@ -399,17 +415,12 @@
                      VerticalAlignment="Center" />
         </StackPanel>
 
-        <Button Grid.Column="1"
-                Command="{Binding RefreshCommand}"
-                ToolTip.Tip="Refresh"
-                Width="36"
-                Height="36"
-                MinWidth="36"
-                MinHeight="36"
-                Padding="0"
-                VerticalAlignment="Center">
-          <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="17" />
-        </Button>
+        <controls:ExpandingRefreshButton Grid.Column="1"
+                                         Command="{Binding RefreshCommand}"
+                                         IsRefreshing="{Binding IsLoading}"
+                                         HasError="{Binding HasError}"
+                                         ActiveText="Refreshing..."
+                                         IdleToolTip="Refresh" />
       </Grid>
     </Border>
   </Panel>

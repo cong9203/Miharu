@@ -13,7 +13,7 @@ namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
 /// Unified MangaDex ViewModel supporting <c>Saved</c> (offline-first SQLite with local filtering/sorting),
-/// <c>Updates</c> (cached feed + rate-limited cancellable check), <c>Latest</c>, <c>Popular</c>, and <c>Search</c>
+/// <c>Updates</c> (cached feed + rate-limited cancellable check), and <c>Browse</c>
 /// with full MangaDex API v5 filtering, sorting, active filter chips, and Random Manga discovery.
 /// </summary>
 public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposable
@@ -53,7 +53,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     private string? _filterArtistName;
 
     [ObservableProperty]
-    private MangaDexBrowseTab _activeTab = MangaDexBrowseTab.Latest;
+    private MangaDexBrowseTab _activeTab = MangaDexBrowseTab.Browse;
 
     [ObservableProperty]
     private BrowseViewMode _viewMode = BrowseViewMode.Large;
@@ -146,11 +146,9 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
     public bool IsSavedSelected => ActiveTab == MangaDexBrowseTab.Saved;
     public bool IsUpdatesSelected => ActiveTab == MangaDexBrowseTab.Updates;
-    public bool IsLatestSelected => ActiveTab == MangaDexBrowseTab.Latest;
-    public bool IsPopularSelected => ActiveTab == MangaDexBrowseTab.Popular;
-    public bool IsSearchSelected => ActiveTab == MangaDexBrowseTab.Search;
+    public bool IsBrowseSelected => ActiveTab == MangaDexBrowseTab.Browse;
     public bool IsBrowseOrSavedTab => !IsUpdatesSelected;
-    public bool IsRemoteBrowseTab => ActiveTab is MangaDexBrowseTab.Latest or MangaDexBrowseTab.Popular or MangaDexBrowseTab.Search;
+    public bool IsRemoteBrowseTab => ActiveTab == MangaDexBrowseTab.Browse;
 
     public bool IsGridView => IsBrowseOrSavedTab && ViewMode != BrowseViewMode.List;
     public bool IsListView => IsBrowseOrSavedTab && ViewMode == BrowseViewMode.List;
@@ -186,22 +184,20 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
             ? "No saved manga match your filters"
             : "No saved manga yet",
         MangaDexBrowseTab.Updates => "No chapter updates yet",
-        MangaDexBrowseTab.Search => string.IsNullOrWhiteSpace(ActiveSearchQuery) && !HasActiveFilters
-            ? "Search MangaDex"
-            : "No matching manga found",
-        _ => "No manga found"
+        _ => HasActiveFilters || HasActiveSearchQuery
+            ? "No matching manga found"
+            : "No manga found"
     };
 
     public string EmptyStateMessage => ActiveTab switch
     {
         MangaDexBrowseTab.Saved => HasActiveFilters || HasActiveSearchQuery
             ? "Try clearing your search text or active Status / Content Rating filters."
-            : "Save titles from Latest, Popular, Search, or a manga's detail page for quick offline access.",
+            : "Save titles from Browse or a manga's detail page for quick offline access.",
         MangaDexBrowseTab.Updates => "Save a few titles and click Check Updates to fetch recent chapter releases.",
-        MangaDexBrowseTab.Search => string.IsNullOrWhiteSpace(ActiveSearchQuery) && !HasActiveFilters
-            ? "Type a title or paste a MangaDex link in the search bar above, or use Filters."
-            : "Try adjusting your search query, status, tags, or content rating filters.",
-        _ => "Try adjusting your active filters or Chapter Languages / Content Rating in Settings -> Online Sources."
+        _ => HasActiveFilters || HasActiveSearchQuery
+            ? "Try adjusting your search query, status, tags, or content rating filters."
+            : "Try adjusting your active filters or Chapter Languages / Content Rating in Settings -> Online Sources."
     };
 
     public void EnsureLoaded()
@@ -235,7 +231,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
         if (string.IsNullOrWhiteSpace(trimmed) && ActiveRemoteSortField == MangaDexBrowseSortField.Relevance)
         {
-            ActiveRemoteSortField = MangaDexBrowseSortField.MostFollowed;
+            ActiveRemoteSortField = MangaDexBrowseSortField.LatestUploaded;
         }
         else if (!string.IsNullOrWhiteSpace(trimmed))
         {
@@ -251,10 +247,10 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
             return;
         }
 
-        if (ActiveTab != MangaDexBrowseTab.Search)
+        if (ActiveTab != MangaDexBrowseTab.Browse)
         {
             _suppressNextTabReset = true;
-            ActiveTab = MangaDexBrowseTab.Search;
+            ActiveTab = MangaDexBrowseTab.Browse;
             return;
         }
 
@@ -270,7 +266,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
         if (ActiveRemoteSortField == MangaDexBrowseSortField.Relevance)
         {
-            ActiveRemoteSortField = MangaDexBrowseSortField.MostFollowed;
+            ActiveRemoteSortField = MangaDexBrowseSortField.LatestUploaded;
         }
 
         if (hadQuery && _hasLoadedOnce && IsBrowseOrSavedTab)
@@ -340,10 +336,10 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
         RebuildActiveFilterChips();
 
-        if (ActiveTab != MangaDexBrowseTab.Search)
+        if (ActiveTab != MangaDexBrowseTab.Browse)
         {
             _suppressNextTabReset = true;
-            ActiveTab = MangaDexBrowseTab.Search;
+            ActiveTab = MangaDexBrowseTab.Browse;
         }
         else
         {
@@ -377,10 +373,10 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
         RebuildActiveFilterChips();
 
-        if (ActiveTab != MangaDexBrowseTab.Search)
+        if (ActiveTab != MangaDexBrowseTab.Browse)
         {
             _suppressNextTabReset = true;
-            ActiveTab = MangaDexBrowseTab.Search;
+            ActiveTab = MangaDexBrowseTab.Browse;
         }
         else
         {
@@ -487,7 +483,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
             ArtistName: _filterArtistName,
             SortField: effectiveSort,
             SortDirection: ActiveSortDirection,
-            RequireAvailableChapters: ActiveTab is MangaDexBrowseTab.Latest or MangaDexBrowseTab.Popular);
+            RequireAvailableChapters: titleQuery is null && !HasActiveFilters);
     }
 
     partial void OnActiveTabChanged(MangaDexBrowseTab value)
@@ -501,7 +497,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         {
             _suppressNextTabReset = false;
         }
-        else if (value is MangaDexBrowseTab.Latest or MangaDexBrowseTab.Popular or MangaDexBrowseTab.Search)
+        else if (value == MangaDexBrowseTab.Browse)
         {
             ActiveRemoteSortField = MangaDexSortHelper.ResolveDefaultSortForTab(value, HasActiveSearchQuery);
             ActiveSortDirection = SortDirection.Descending;
@@ -516,9 +512,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
         OnPropertyChanged(nameof(IsSavedSelected));
         OnPropertyChanged(nameof(IsUpdatesSelected));
-        OnPropertyChanged(nameof(IsLatestSelected));
-        OnPropertyChanged(nameof(IsPopularSelected));
-        OnPropertyChanged(nameof(IsSearchSelected));
+        OnPropertyChanged(nameof(IsBrowseSelected));
         OnPropertyChanged(nameof(IsBrowseOrSavedTab));
         OnPropertyChanged(nameof(IsRemoteBrowseTab));
         OnPropertyChanged(nameof(IsGridView));
@@ -566,13 +560,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     private void SelectUpdatesTab() => ActiveTab = MangaDexBrowseTab.Updates;
 
     [RelayCommand]
-    private void SelectLatestTab() => ActiveTab = MangaDexBrowseTab.Latest;
-
-    [RelayCommand]
-    private void SelectPopularTab() => ActiveTab = MangaDexBrowseTab.Popular;
-
-    [RelayCommand]
-    private void SelectSearchTab() => ActiveTab = MangaDexBrowseTab.Search;
+    private void SelectBrowseTab() => ActiveTab = MangaDexBrowseTab.Browse;
 
     [RelayCommand]
     private Task RefreshAsync()

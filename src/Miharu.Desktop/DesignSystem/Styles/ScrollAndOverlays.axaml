@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls">
   <!-- ScrollBar Thumb -->
   <ControlTheme x:Key="ScrollBarThumbTheme" TargetType="Thumb">
     <Setter Property="Background" Value="{DynamicResource Brush.ScrollThumb.Default}" />
@@ -138,7 +139,7 @@
 
   <!-- ContextMenu (Zero-Theme 12px Outer Card + 8px Concentric Menu Items) -->
   <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu">
-    <Setter Property="Background" Value="{DynamicResource Brush.Dropdown.Surface}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface.Primary}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
     <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
@@ -161,7 +162,8 @@
                   CornerRadius="{TemplateBinding CornerRadius}"
                   Padding="{TemplateBinding Padding}"
                   MinWidth="172"
-                  BoxShadow="{DynamicResource Shadow.Popover}">
+                  BoxShadow="{DynamicResource Shadow.Popover}"
+                  controls:PopupMotionBehavior.IsEnabled="True">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
               <ItemsPresenter x:Name="PART_ItemsPresenter"

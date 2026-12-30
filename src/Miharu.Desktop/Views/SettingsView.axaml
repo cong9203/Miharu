@@ -1687,18 +1687,87 @@
                                 Orientation="Horizontal"
                                 Spacing="{StaticResource Space.2}"
                                 VerticalAlignment="Center">
-                      <Button Command="{Binding CheckForUpdatesCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" />
-                          <TextBlock Text="Check for Updates" />
+                      <!-- Check for Updates / Inline Checking... Pill -->
+                      <Button IsVisible="{Binding ShowCheckForUpdatesButton}"
+                              Command="{Binding CheckForUpdatesCommand}">
+                        <Panel>
+                          <StackPanel IsVisible="{Binding !IsCheckingUpdates}"
+                                      Orientation="Horizontal"
+                                      Spacing="6">
+                            <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                            <TextBlock Text="Check for Updates" VerticalAlignment="Center" />
+                          </StackPanel>
+                          <StackPanel IsVisible="{Binding IsCheckingUpdates}"
+                                      Orientation="Horizontal"
+                                      Spacing="7">
+                            <controls:LoadingSpinner Size="14"
+                                                     StrokeThickness="2"
+                                                     Foreground="{DynamicResource Brush.Accent.Primary}"
+                                                     VerticalAlignment="Center" />
+                            <TextBlock Text="Checking..." VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Panel>
+                      </Button>
+
+                      <!-- Compact Re-check Icon Button when update is pending -->
+                      <Button IsVisible="{Binding ShowRecheckUpdateIconButton}"
+                              Command="{Binding CheckForUpdatesCommand}"
+                              ToolTip.Tip="Check for updates again"
+                              Width="36"
+                              Height="36"
+                              MinWidth="36"
+                              MinHeight="36"
+                              Padding="0">
+                        <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" />
+                      </Button>
+
+                      <!-- Download Update -->
+                      <Button Theme="{StaticResource PrimaryButtonTheme}"
+                              IsVisible="{Binding ShowDownloadUpdateButton}"
+                              Command="{Binding DownloadUpdateCommand}"
+                              Content="Download Update" />
+
+                      <!-- Active Downloading... State -->
+                      <Button IsVisible="{Binding ShowDownloadingUpdateButton}"
+                              IsEnabled="False">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <controls:LoadingSpinner Size="14"
+                                                   StrokeThickness="2"
+                                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                                   VerticalAlignment="Center" />
+                          <TextBlock Text="Downloading..." VerticalAlignment="Center" />
                         </StackPanel>
                       </Button>
+
+                      <!-- Ready: Install & Restart -->
                       <Button Theme="{StaticResource PrimaryButtonTheme}"
-                              IsVisible="{Binding CanInstallUpdate}"
+                              IsVisible="{Binding ShowInstallUpdateButton}"
                               Command="{Binding InstallUpdateCommand}"
                               Content="Install &amp; Restart" />
                     </StackPanel>
                   </Grid>
+
+                  <!-- Inline Update Download ProgressBar (directly under Miharu 0.5.0 header/status) -->
+                  <StackPanel IsVisible="{Binding IsDownloadingUpdate}"
+                              Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Grid.Column="0"
+                                 Text="Downloading update..."
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 FontWeight="{StaticResource Font.Weight.Medium}"
+                                 Foreground="{DynamicResource Brush.Text.Secondary}" />
+                      <TextBlock Grid.Column="1"
+                                 Text="{Binding UpdateDownloadPercentText}"
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                 FontFeatures="+tnum"
+                                 Foreground="{DynamicResource Brush.Accent.Primary}" />
+                    </Grid>
+                    <ProgressBar Classes="download-progress"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Value="{Binding UpdateDownloadProgress}" />
+                  </StackPanel>
 
                   <!-- Compact Tech Stack Badges -->
                   <WrapPanel Orientation="Horizontal">

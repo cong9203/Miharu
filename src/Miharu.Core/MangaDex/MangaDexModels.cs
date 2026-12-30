@@ -18,9 +18,7 @@ public enum MangaDexBrowseTab
 {
     Saved = 0,
     Updates = 1,
-    Latest = 2,
-    Popular = 3,
-    Search = 4
+    Browse = 2
 }
 
 /// <summary>

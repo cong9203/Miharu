@@ -261,12 +261,13 @@
             <Border Background="Transparent" Padding="14,10,14,18">
               <Border MinWidth="204"
                       MaxWidth="260"
-                      Background="{DynamicResource Brush.Dropdown.Surface}"
+                      Background="{DynamicResource Brush.Surface.Primary}"
                       BorderBrush="{DynamicResource Brush.Border.Strong}"
                       BorderThickness="{StaticResource Border.Thin}"
                       CornerRadius="{StaticResource Radius.Card}"
                       BoxShadow="{DynamicResource Shadow.Popover}"
-                      Padding="6">
+                      Padding="6"
+                      controls:PopupMotionBehavior.IsEnabled="True">
                 <StackPanel Spacing="2">
                   <TextBlock Text="Add to Shelf"
                              FontSize="{StaticResource Font.Size.Micro}"

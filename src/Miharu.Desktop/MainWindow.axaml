@@ -454,41 +454,13 @@
               </StackPanel>
             </ScrollViewer>
 
-            <!-- Bottom Pinned Footer: Compact Settings Icon | Vertical Divider | Elongated Downloader -->
+            <!-- Bottom Pinned Footer: Elongated Downloader | Vertical Divider | Compact Settings Icon -->
             <Panel Grid.Row="2">
               <!-- Expanded Footer -->
               <Grid IsVisible="{Binding !IsSidebarCollapsed}"
-                    ColumnDefinitions="Auto,Auto,*"
+                    ColumnDefinitions="*,Auto,Auto"
                     VerticalAlignment="Center">
                 <Button Grid.Column="0"
-                        Theme="{StaticResource NavItemButtonTheme}"
-                        DataContext="{Binding SettingsNavItem}"
-                        x:DataType="vm:NavItemViewModel"
-                        Classes.active="{Binding IsSelected}"
-                        Command="{Binding SelectCommand}"
-                        Width="36"
-                        Height="36"
-                        MinWidth="36"
-                        MinHeight="36"
-                        Padding="0"
-                        HorizontalContentAlignment="Center"
-                        VerticalContentAlignment="Center"
-                        ToolTip.Tip="Settings">
-                  <controls:MiharuIcon Kind="{Binding Icon}"
-                                       IsFilled="{Binding IsSelected}"
-                                       IconSize="{StaticResource Icon.Size.Md}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                </Button>
-
-                <Border Grid.Column="1"
-                        Width="1"
-                        Height="20"
-                        Margin="6,0"
-                        Background="{DynamicResource Brush.Border.Subtle}"
-                        VerticalAlignment="Center" />
-
-                <Button Grid.Column="2"
                         Theme="{StaticResource NavItemButtonTheme}"
                         Classes.active="{Binding IsDownloaderTabActive}"
                         Command="{Binding SelectDownloaderCommand}"
@@ -524,26 +496,40 @@
                     </Border>
                   </StackPanel>
                 </Button>
-              </Grid>
 
-              <!-- Collapsed Footer (Clean Centered Stack) -->
-              <StackPanel IsVisible="{Binding IsSidebarCollapsed}"
-                          Spacing="{StaticResource Space.1}"
-                          HorizontalAlignment="Stretch">
-                <Button Theme="{StaticResource NavItemButtonTheme}"
+                <Border Grid.Column="1"
+                        Width="1"
+                        Height="20"
+                        Margin="6,0"
+                        Background="{DynamicResource Brush.Border.Subtle}"
+                        VerticalAlignment="Center" />
+
+                <Button Grid.Column="2"
+                        Theme="{StaticResource NavItemButtonTheme}"
                         DataContext="{Binding SettingsNavItem}"
                         x:DataType="vm:NavItemViewModel"
                         Classes.active="{Binding IsSelected}"
-                        Classes.collapsed="True"
                         Command="{Binding SelectCommand}"
-                        ToolTip.Tip="{Binding Title}">
+                        Width="36"
+                        Height="36"
+                        MinWidth="36"
+                        MinHeight="36"
+                        Padding="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        ToolTip.Tip="Settings">
                   <controls:MiharuIcon Kind="{Binding Icon}"
                                        IsFilled="{Binding IsSelected}"
                                        IconSize="{StaticResource Icon.Size.Md}"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center" />
                 </Button>
+              </Grid>
 
+              <!-- Collapsed Footer (Clean Centered Stack: Downloader above Settings) -->
+              <StackPanel IsVisible="{Binding IsSidebarCollapsed}"
+                          Spacing="{StaticResource Space.1}"
+                          HorizontalAlignment="Stretch">
                 <Button Theme="{StaticResource NavItemButtonTheme}"
                         Classes.active="{Binding IsDownloaderTabActive}"
                         Classes.collapsed="True"
@@ -574,6 +560,20 @@
                                  VerticalAlignment="Center" />
                     </Border>
                   </Panel>
+                </Button>
+
+                <Button Theme="{StaticResource NavItemButtonTheme}"
+                        DataContext="{Binding SettingsNavItem}"
+                        x:DataType="vm:NavItemViewModel"
+                        Classes.active="{Binding IsSelected}"
+                        Classes.collapsed="True"
+                        Command="{Binding SelectCommand}"
+                        ToolTip.Tip="{Binding Title}">
+                  <controls:MiharuIcon Kind="{Binding Icon}"
+                                       IsFilled="{Binding IsSelected}"
+                                       IconSize="{StaticResource Icon.Size.Md}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
                 </Button>
               </StackPanel>
             </Panel>
@@ -696,12 +696,21 @@
                            MinHeight="36"
                            KeyDown="OnMangaDexSearchKeyDown" />
                   <controls:MiharuIcon Kind="MagnifyingGlass"
+                                       IsVisible="{Binding !IsResolvingMangaDexUrl}"
                                        IconSize="{StaticResource Icon.Size.Sm}"
                                        Foreground="{DynamicResource Brush.Text.Muted}"
                                        HorizontalAlignment="Left"
                                        VerticalAlignment="Center"
                                        Margin="14,0,0,0"
                                        IsHitTestVisible="False" />
+                  <controls:LoadingSpinner IsVisible="{Binding IsResolvingMangaDexUrl}"
+                                           Size="14"
+                                           StrokeThickness="2"
+                                           Foreground="{DynamicResource Brush.Accent.Primary}"
+                                           HorizontalAlignment="Left"
+                                           VerticalAlignment="Center"
+                                           Margin="14,0,0,0"
+                                           IsHitTestVisible="False" />
                   <Button Theme="{StaticResource SearchClearButtonTheme}"
                           Command="{Binding ClearMangaDexSearchCommand}"
                           IsVisible="{Binding HasMangaDexSearchQuery}"
@@ -763,12 +772,13 @@
                            VerticalOffset="-4">
                       <Border Background="Transparent" Padding="14,10,14,18">
                         <Border Width="{Binding FilterPopupWidth}"
-                                Background="{DynamicResource Brush.Dropdown.Surface}"
+                                Background="{DynamicResource Brush.Surface.Primary}"
                                 BorderBrush="{DynamicResource Brush.Border.Strong}"
                                 BorderThickness="{StaticResource Border.Thin}"
                                 CornerRadius="{StaticResource Radius.Card}"
                                 BoxShadow="{DynamicResource Shadow.Popover}"
-                                Padding="14">
+                                Padding="14"
+                                controls:PopupMotionBehavior.IsEnabled="True">
                           <StackPanel Spacing="12">
                             <!-- Library / Pixiv Filter Fields -->
                             <StackPanel IsVisible="{Binding IsLibraryOrPixivFilterContext}" Spacing="12">
@@ -863,10 +873,19 @@
                                          PlaceholderText="Filter tags..."
                                          MinHeight="30"
                                          Padding="12,0" />
-                                <TextBlock IsVisible="{Binding IsLoadingMangaDexTagsUi}"
-                                           Text="Loading tags..."
-                                           FontSize="{StaticResource Font.Size.Caption}"
-                                           Foreground="{DynamicResource Brush.Text.Muted}" />
+                                <StackPanel IsVisible="{Binding IsLoadingMangaDexTagsUi}"
+                                            Orientation="Horizontal"
+                                            Spacing="7"
+                                            VerticalAlignment="Center">
+                                  <controls:LoadingSpinner Size="13"
+                                                           StrokeThickness="1.75"
+                                                           Foreground="{DynamicResource Brush.Accent.Primary}"
+                                                           VerticalAlignment="Center" />
+                                  <TextBlock Text="Loading tags..."
+                                             FontSize="{StaticResource Font.Size.Caption}"
+                                             Foreground="{DynamicResource Brush.Text.Muted}"
+                                             VerticalAlignment="Center" />
+                                </StackPanel>
                                 <TextBlock IsVisible="{Binding HasMangaDexTagsError}"
                                            Text="{Binding MangaDexTagsErrorMessage}"
                                            FontSize="{StaticResource Font.Size.Caption}"
@@ -966,12 +985,13 @@
                            VerticalOffset="-4">
                       <Border Background="Transparent" Padding="14,10,14,18">
                         <Border Width="148"
-                                Background="{DynamicResource Brush.Dropdown.Surface}"
+                                Background="{DynamicResource Brush.Surface.Primary}"
                                 BorderBrush="{DynamicResource Brush.Border.Strong}"
                                 BorderThickness="{StaticResource Border.Thin}"
                                 CornerRadius="{StaticResource Radius.Card}"
                                 BoxShadow="{DynamicResource Shadow.Popover}"
-                                Padding="5">
+                                Padding="5"
+                                controls:PopupMotionBehavior.IsEnabled="True">
                           <StackPanel Spacing="2">
                             <Button Theme="{StaticResource PopupOptionButtonTheme}"
                                     Classes.active="{Binding IsLargeViewSelected}"
@@ -1076,12 +1096,13 @@
                            VerticalOffset="-4">
                       <Border Background="Transparent" Padding="14,10,14,18">
                         <Border Width="164"
-                                Background="{DynamicResource Brush.Dropdown.Surface}"
+                                Background="{DynamicResource Brush.Surface.Primary}"
                                 BorderBrush="{DynamicResource Brush.Border.Strong}"
                                 BorderThickness="{StaticResource Border.Thin}"
                                 CornerRadius="{StaticResource Radius.Card}"
                                 BoxShadow="{DynamicResource Shadow.Popover}"
-                                Padding="5">
+                                Padding="5"
+                                controls:PopupMotionBehavior.IsEnabled="True">
                           <StackPanel Spacing="2">
                             <!-- Top Section: Library Sort Fields -->
                             <StackPanel IsVisible="{Binding IsLibrarySortContext}" Spacing="2">
@@ -1404,9 +1425,11 @@
         </Border>
       </Panel>
 
-      <!-- Lightweight Solid Modal Overlay: Create / Rename Custom Shelf -->
+      <!-- Lightweight Solid Modal Overlay: Create / Rename Custom Shelf (Pure 120Hz Opacity Fade In / Fade Out) -->
       <Border x:Name="PART_ShelfDialogOverlay"
-              IsVisible="{Binding IsShelfDialogOpen}"
+              IsVisible="False"
+              IsHitTestVisible="False"
+              Opacity="0"
               Background="{DynamicResource Brush.Modal.Scrim}"
               Padding="24">
         <Border Background="{DynamicResource Brush.Surface.Primary}"

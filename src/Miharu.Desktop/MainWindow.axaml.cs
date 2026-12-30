@@ -59,9 +59,11 @@ public partial class MainWindow : Window
     private bool _hasUncloakedStartup;
     private bool _hasPrewarmedSettings;
     private int _settingsAnimationGeneration;
+    private int _shelfAnimationGeneration;
     private DispatcherTimer? _transitionBlurPauseTimer;
     private DispatcherTimer? _startupUncloakFallbackTimer;
     private DispatcherTimer? _settingsAnimationTimer;
+    private DispatcherTimer? _shelfAnimationTimer;
 
     public MainWindow()
     {
@@ -221,6 +223,12 @@ public partial class MainWindow : Window
             _settingsAnimationTimer = null;
         }
 
+        if (_shelfAnimationTimer is not null)
+        {
+            _shelfAnimationTimer.Stop();
+            _shelfAnimationTimer = null;
+        }
+
         EndShellTransition();
         RemoveHandler(InputElement.PointerPressedEvent, OnFilterPopupLightDismissPointerPressed);
         Deactivated -= OnWindowDeactivated;
@@ -293,17 +301,22 @@ public partial class MainWindow : Window
         {
             AnimateSettingsOverlay(_boundViewModel.IsSettingsOpen);
         }
-        else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsShelfDialogOpen), StringComparison.Ordinal) &&
-                 _boundViewModel.IsShelfDialogOpen)
+        else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsShelfDialogOpen), StringComparison.Ordinal))
         {
-            Dispatcher.UIThread.Post(() =>
+            bool open = _boundViewModel.IsShelfDialogOpen;
+            AnimateShelfDialogOverlay(open);
+
+            if (open)
             {
-                if (PART_ShelfNameTextBox is not null)
+                Dispatcher.UIThread.Post(() =>
                 {
-                    PART_ShelfNameTextBox.Focus();
-                    PART_ShelfNameTextBox.SelectAll();
-                }
-            }, DispatcherPriority.Input);
+                    if (PART_ShelfNameTextBox is not null)
+                    {
+                        PART_ShelfNameTextBox.Focus();
+                        PART_ShelfNameTextBox.SelectAll();
+                    }
+                }, DispatcherPriority.Input);
+            }
         }
     }
 
@@ -530,6 +543,70 @@ public partial class MainWindow : Window
             _boundViewModel?.NotifySettingsCloseAnimationCompleted();
         };
         _settingsAnimationTimer.Start();
+    }
+
+    private void AnimateShelfDialogOverlay(bool open)
+    {
+        if (PART_ShelfDialogOverlay is null)
+        {
+            return;
+        }
+
+        int generation = ++_shelfAnimationGeneration;
+        _shelfAnimationTimer?.Stop();
+
+        if (open)
+        {
+            if (PART_ShelfDialogOverlay.IsVisible && PART_ShelfDialogOverlay.Opacity > 0.001)
+            {
+                PART_ShelfDialogOverlay.IsHitTestVisible = true;
+                PART_ShelfDialogOverlay.Transitions = SettingsOpenTransitions;
+                PART_ShelfDialogOverlay.Opacity = 1.0;
+                return;
+            }
+
+            PART_ShelfDialogOverlay.Transitions = null;
+            PART_ShelfDialogOverlay.Opacity = 0.0;
+            PART_ShelfDialogOverlay.IsHitTestVisible = true;
+            PART_ShelfDialogOverlay.IsVisible = true;
+
+            RequestAnimationFrame(_ =>
+            {
+                if (_shelfAnimationGeneration != generation || PART_ShelfDialogOverlay is null)
+                {
+                    return;
+                }
+
+                PART_ShelfDialogOverlay.Transitions = SettingsOpenTransitions;
+                PART_ShelfDialogOverlay.Opacity = 1.0;
+            });
+            return;
+        }
+
+        PART_ShelfDialogOverlay.IsHitTestVisible = false;
+        PART_ShelfDialogOverlay.Transitions = SettingsCloseTransitions;
+        PART_ShelfDialogOverlay.Opacity = 0.0;
+
+        _shelfAnimationTimer = new DispatcherTimer
+        {
+            Interval = SettingsCloseHideDelay
+        };
+        _shelfAnimationTimer.Tick += (_, _) =>
+        {
+            _shelfAnimationTimer?.Stop();
+            if (_shelfAnimationGeneration != generation)
+            {
+                return;
+            }
+
+            if (PART_ShelfDialogOverlay is not null)
+            {
+                PART_ShelfDialogOverlay.Transitions = null;
+                PART_ShelfDialogOverlay.Opacity = 0.0;
+                PART_ShelfDialogOverlay.IsVisible = false;
+            }
+        };
+        _shelfAnimationTimer.Start();
     }
 
     private void UpdateBottomCardMargin()
