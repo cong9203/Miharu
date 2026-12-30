@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Downloads;
 using Miharu.Core.MangaDex;
+using Miharu.Core.Sorting;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 
@@ -33,15 +34,21 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
     private readonly ThemeService _themeService;
     private readonly Action _goBack;
     private readonly Action<MangaDexManga, IReadOnlyList<MangaDexChapter>, MangaDexChapter, int> _openChapterInReader;
+    private readonly Action<MangaDexManga> _openRelatedManga;
+    private readonly Action<MangaDexTag> _filterByTag;
+    private readonly Action<string, string, bool> _filterByCreator;
 
     private readonly List<MangaDexChapter> _allLoadedChapters = [];
     private Dictionary<string, MangaDexReadingProgress> _progressByChapterId = new(StringComparer.OrdinalIgnoreCase);
 
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _batchDownloadCts;
+    private CancellationTokenSource? _coversCts;
+    private CancellationTokenSource? _previewCts;
     private MangaDexManga _manga;
     private int _nextChapterOffset;
     private bool _isUpdatingFilterOptions;
+    private bool _coversLoaded;
     private bool _disposed;
 
     [ObservableProperty]
@@ -125,8 +132,48 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     private string _primaryReadButtonLabel = "Start Reading";
 
+    [ObservableProperty]
+    private string _backButtonLabel = "MangaDex";
+
+    [ObservableProperty]
+    private string? _authorId;
+
+    [ObservableProperty]
+    private string? _artistId;
+
+    [ObservableProperty]
+    private string? _ratingText;
+
+    [ObservableProperty]
+    private string? _followsText;
+
+    [ObservableProperty]
+    private bool _isLoadingRelatedManga;
+
+    [ObservableProperty]
+    private bool _isCoversModalOpen;
+
+    [ObservableProperty]
+    private bool _isLoadingCovers;
+
+    [ObservableProperty]
+    private string? _coversErrorMessage;
+
+    [ObservableProperty]
+    private bool _isCoverPreviewOpen;
+
+    [ObservableProperty]
+    private string _previewCoverTitle = string.Empty;
+
+    [ObservableProperty]
+    private Bitmap? _previewCoverBitmap;
+
+    [ObservableProperty]
+    private bool _isLoadingPreviewCover;
+
     public MangaDexDetailViewModel(
         MangaDexManga initialManga,
+        string backButtonLabel,
         IMangaDexApiClient apiClient,
         MangaDexRemoteImageLoader imageLoader,
         MangaDexDownloadBridge downloadBridge,
@@ -135,7 +182,10 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         AppSettingsService settingsService,
         ThemeService themeService,
         Action goBack,
-        Action<MangaDexManga, IReadOnlyList<MangaDexChapter>, MangaDexChapter, int> openChapterInReader)
+        Action<MangaDexManga, IReadOnlyList<MangaDexChapter>, MangaDexChapter, int> openChapterInReader,
+        Action<MangaDexManga> openRelatedManga,
+        Action<MangaDexTag> filterByTag,
+        Action<string, string, bool> filterByCreator)
     {
         ArgumentNullException.ThrowIfNull(initialManga);
         ArgumentNullException.ThrowIfNull(apiClient);
@@ -147,8 +197,12 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(goBack);
         ArgumentNullException.ThrowIfNull(openChapterInReader);
+        ArgumentNullException.ThrowIfNull(openRelatedManga);
+        ArgumentNullException.ThrowIfNull(filterByTag);
+        ArgumentNullException.ThrowIfNull(filterByCreator);
 
         _manga = initialManga;
+        _backButtonLabel = string.IsNullOrWhiteSpace(backButtonLabel) ? "MangaDex" : backButtonLabel;
         _apiClient = apiClient;
         _imageLoader = imageLoader;
         _downloadBridge = downloadBridge;
@@ -158,10 +212,15 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         _themeService = themeService;
         _goBack = goBack;
         _openChapterInReader = openChapterInReader;
+        _openRelatedManga = openRelatedManga;
+        _filterByTag = filterByTag;
+        _filterByCreator = filterByCreator;
 
         _title = initialManga.Title;
         _author = initialManga.Author;
         _artist = initialManga.Artist;
+        _authorId = initialManga.AuthorId;
+        _artistId = initialManga.ArtistId;
         _statusLabel = initialManga.StatusDisplayLabel;
         _ratingLabel = initialManga.RatingDisplayLabel;
         _isAdultRating = initialManga.IsAdultRating;
@@ -181,14 +240,26 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         _ = InitializeAsync();
     }
 
-    public ObservableCollection<string> Tags { get; } = [];
+    public MangaDexManga CurrentManga => _manga;
+    public ObservableCollection<MangaDexTag> Tags { get; } = [];
     public ObservableCollection<MangaDexChapterItemViewModel> Chapters { get; } = [];
+    public ObservableCollection<MangaDexRelatedCardViewModel> RelatedMangaItems { get; } = [];
+    public ObservableCollection<MangaDexCoverGalleryItemViewModel> CoverItems { get; } = [];
     public ObservableCollection<SettingsOptionItem<string>> LanguageFilterOptions { get; } = [];
     public ObservableCollection<SettingsOptionItem<string>> GroupFilterOptions { get; } = [];
 
     public bool HasCover => CoverBitmap is not null;
     public bool HasAuthor => !string.IsNullOrWhiteSpace(Author);
     public bool HasArtist => !string.IsNullOrWhiteSpace(Artist) && !string.Equals(Artist, Author, StringComparison.OrdinalIgnoreCase);
+    public bool CanFilterByAuthor => HasAuthor && !string.IsNullOrWhiteSpace(AuthorId);
+    public bool CanFilterByArtist => HasArtist && !string.IsNullOrWhiteSpace(ArtistId);
+    public bool HasRating => !string.IsNullOrWhiteSpace(RatingText);
+    public bool HasFollows => !string.IsNullOrWhiteSpace(FollowsText);
+    public bool HasRelatedManga => RelatedMangaItems.Count > 0;
+    public bool HasCoversError => !string.IsNullOrWhiteSpace(CoversErrorMessage);
+    public bool HasCoverItems => CoverItems.Count > 0;
+    public bool ShowEmptyCoversState => !IsLoadingCovers && !HasCoversError && !HasCoverItems;
+    public bool HasPreviewCoverBitmap => PreviewCoverBitmap is not null;
     public bool HasYear => !string.IsNullOrWhiteSpace(YearLabel);
     public bool HasTags => Tags.Count > 0;
     public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
@@ -224,8 +295,24 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
     {
         OnPropertyChanged(nameof(HasAuthor));
         OnPropertyChanged(nameof(HasArtist));
+        OnPropertyChanged(nameof(CanFilterByAuthor));
     }
-    partial void OnArtistChanged(string? value) => OnPropertyChanged(nameof(HasArtist));
+    partial void OnArtistChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasArtist));
+        OnPropertyChanged(nameof(CanFilterByArtist));
+    }
+    partial void OnAuthorIdChanged(string? value) => OnPropertyChanged(nameof(CanFilterByAuthor));
+    partial void OnArtistIdChanged(string? value) => OnPropertyChanged(nameof(CanFilterByArtist));
+    partial void OnRatingTextChanged(string? value) => OnPropertyChanged(nameof(HasRating));
+    partial void OnFollowsTextChanged(string? value) => OnPropertyChanged(nameof(HasFollows));
+    partial void OnCoversErrorMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasCoversError));
+        OnPropertyChanged(nameof(ShowEmptyCoversState));
+    }
+    partial void OnIsLoadingCoversChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyCoversState));
+    partial void OnPreviewCoverBitmapChanged(Bitmap? value) => OnPropertyChanged(nameof(HasPreviewCoverBitmap));
     partial void OnYearLabelChanged(string? value) => OnPropertyChanged(nameof(HasYear));
     partial void OnDescriptionChanged(string? value)
     {
@@ -312,6 +399,66 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
 
     [RelayCommand]
     private void GoBack() => _goBack();
+
+    [RelayCommand]
+    private void FilterByTag(MangaDexTag? tag)
+    {
+        if (tag is not null && !string.IsNullOrWhiteSpace(tag.Id))
+        {
+            _filterByTag(tag);
+        }
+    }
+
+    [RelayCommand]
+    private void FilterByAuthor()
+    {
+        if (CanFilterByAuthor && AuthorId is not null && Author is not null)
+        {
+            _filterByCreator(AuthorId, Author, false);
+        }
+    }
+
+    [RelayCommand]
+    private void FilterByArtist()
+    {
+        if (CanFilterByArtist && ArtistId is not null && Artist is not null)
+        {
+            _filterByCreator(ArtistId, Artist, true);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenCoversModal()
+    {
+        IsCoversModalOpen = true;
+        if (!_coversLoaded && !IsLoadingCovers)
+        {
+            _ = LoadCoversAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void CloseCoversModal()
+    {
+        CloseCoverPreview();
+        IsCoversModalOpen = false;
+    }
+
+    [RelayCommand]
+    private Task RetryLoadCoversAsync() => LoadCoversAsync();
+
+    [RelayCommand]
+    private void CloseCoverPreview()
+    {
+        CancellationTokenSource? prev = Interlocked.Exchange(ref _previewCts, null);
+        prev?.Cancel();
+        prev?.Dispose();
+
+        IsCoverPreviewOpen = false;
+        IsLoadingPreviewCover = false;
+        PreviewCoverTitle = string.Empty;
+        ReplacePreviewBitmap(null);
+    }
 
     [RelayCommand]
     private void ToggleSynopsis() => IsSynopsisExpanded = !IsSynopsisExpanded;
@@ -549,36 +696,263 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         _ = LoadCoverWithAdaptiveTintAsync(_manga.CoverDetailUrl ?? _manga.CoverThumbnailUrl);
         await LoadChaptersAsync(reset: true).ConfigureAwait(true);
 
-        // Refresh full detail metadata in background if description or tags were incomplete.
-        if ((string.IsNullOrWhiteSpace(_manga.Description) || _manga.Tags.Count == 0) && !_disposed)
+        if (_disposed)
         {
-            try
-            {
-                MangaDexManga refreshed = await _apiClient.GetMangaDetailAsync(_manga.Id).ConfigureAwait(true);
-                if (!_disposed)
-                {
-                    _manga = refreshed;
-                    Title = refreshed.Title;
-                    Author = refreshed.Author;
-                    Artist = refreshed.Artist;
-                    StatusLabel = refreshed.StatusDisplayLabel;
-                    RatingLabel = refreshed.RatingDisplayLabel;
-                    IsAdultRating = refreshed.IsAdultRating;
-                    YearLabel = refreshed.Year?.ToString(CultureInfo.InvariantCulture);
-                    Description = refreshed.Description;
-                    SyncTags(refreshed.Tags);
+            return;
+        }
 
-                    if (IsSaved)
-                    {
-                        await _storageRepository.SaveMangaAsync(
-                            MangaDexSavedMangaRecord.FromManga(refreshed, DateTimeOffset.UtcNow)).ConfigureAwait(true);
-                    }
-                }
-            }
-            catch
+        // Load Rating & Follows statistics asynchronously without blocking initial render.
+        _ = LoadStatisticsAsync();
+
+        // Mandatory refinement #1: hydrate offline-opened Saved titles (or entries missing creator IDs / RelatedManga).
+        bool needsHydration =
+            string.IsNullOrWhiteSpace(_manga.Description) ||
+            _manga.Tags.Count == 0 ||
+            _manga.RelatedManga is null ||
+            (string.IsNullOrWhiteSpace(_manga.AuthorId) && !string.IsNullOrWhiteSpace(_manga.Author)) ||
+            (string.IsNullOrWhiteSpace(_manga.ArtistId) && !string.IsNullOrWhiteSpace(_manga.Artist));
+
+        if (needsHydration)
+        {
+            await HydrateMangaDetailAsync().ConfigureAwait(true);
+        }
+
+        if (!_disposed && _manga.RelatedManga is { Count: > 0 })
+        {
+            _ = LoadRelatedMangaAsync(_manga.RelatedManga);
+        }
+    }
+
+    private async Task HydrateMangaDetailAsync()
+    {
+        try
+        {
+            MangaDexManga refreshed = await _apiClient.GetMangaDetailAsync(_manga.Id).ConfigureAwait(true);
+            if (_disposed)
             {
-                // Cached/initial metadata remains visible cleanly offline.
+                return;
             }
+
+            _manga = refreshed;
+            Title = refreshed.Title;
+            Author = refreshed.Author;
+            Artist = refreshed.Artist;
+            AuthorId = refreshed.AuthorId;
+            ArtistId = refreshed.ArtistId;
+            StatusLabel = refreshed.StatusDisplayLabel;
+            RatingLabel = refreshed.RatingDisplayLabel;
+            IsAdultRating = refreshed.IsAdultRating;
+            YearLabel = refreshed.Year?.ToString(CultureInfo.InvariantCulture);
+            Description = refreshed.Description;
+            SyncTags(refreshed.Tags);
+
+            if (IsSaved)
+            {
+                await _storageRepository.SaveMangaAsync(
+                    MangaDexSavedMangaRecord.FromManga(refreshed, DateTimeOffset.UtcNow)).ConfigureAwait(true);
+            }
+        }
+        catch
+        {
+            // Cached/initial metadata remains visible cleanly offline.
+        }
+    }
+
+    private async Task LoadStatisticsAsync()
+    {
+        try
+        {
+            MangaDexMangaStatistics? stats = await _apiClient.GetMangaStatisticsAsync(_manga.Id).ConfigureAwait(true);
+            if (_disposed || stats is null)
+            {
+                return;
+            }
+
+            RatingText = stats.HasRating ? stats.FormatRating() : null;
+            FollowsText = stats.Follows > 0 ? stats.FormatFollows() : null;
+        }
+        catch
+        {
+            // Offline or unavailable statistics degrade silently.
+        }
+    }
+
+    private async Task LoadRelatedMangaAsync(IReadOnlyList<MangaDexRelatedMangaLink> links)
+    {
+        if (links.Count == 0 || _disposed)
+        {
+            return;
+        }
+
+        IsLoadingRelatedManga = true;
+        try
+        {
+            var limitedLinks = links.Take(20).ToList();
+            string[] ids = limitedLinks.Select(static l => l.MangaId).ToArray();
+            var relTypeById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (MangaDexRelatedMangaLink link in limitedLinks)
+            {
+                relTypeById.TryAdd(link.MangaId, link.RelationshipType);
+            }
+
+            IReadOnlyList<MangaDexManga> fetched = await _apiClient
+                .GetMangaByIdsAsync(ids, _settingsService.Current.MangaDexContentRatings)
+                .ConfigureAwait(true);
+
+            if (_disposed)
+            {
+                return;
+            }
+
+            RelatedMangaItems.Clear();
+            foreach (MangaDexManga relManga in fetched)
+            {
+                string relType = relTypeById.TryGetValue(relManga.Id, out string? t) ? t : "related";
+                var card = new MangaDexRelatedCardViewModel(
+                    new MangaDexRelatedMangaItem(relManga, relType),
+                    _imageLoader,
+                    _openRelatedManga);
+                RelatedMangaItems.Add(card);
+            }
+
+            OnPropertyChanged(nameof(HasRelatedManga));
+        }
+        catch
+        {
+            // Offline or rate-limited related fetch degrades silently.
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                IsLoadingRelatedManga = false;
+            }
+        }
+    }
+
+    private async Task LoadCoversAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancellationTokenSource nextCts = new();
+        CancellationTokenSource? prevCts = Interlocked.Exchange(ref _coversCts, nextCts);
+        prevCts?.Cancel();
+        prevCts?.Dispose();
+        CancellationToken ct = nextCts.Token;
+
+        IsLoadingCovers = true;
+        CoversErrorMessage = null;
+        CoverItems.Clear();
+        OnPropertyChanged(nameof(HasCoverItems));
+        OnPropertyChanged(nameof(ShowEmptyCoversState));
+
+        try
+        {
+            IReadOnlyList<MangaDexCoverArt> covers = await _apiClient
+                .GetMangaCoversAsync(_manga.Id, limit: 100, ct)
+                .ConfigureAwait(true);
+
+            if (ct.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            // Ensure natural sort order on Volume (Vol. 2 before Vol. 10) preserving locale.
+            var sorted = covers
+                .OrderBy(static c => string.IsNullOrWhiteSpace(c.Volume))
+                .ThenBy(static c => c.Volume ?? string.Empty, NaturalStringComparer.OrdinalIgnoreCase)
+                .ThenBy(static c => c.Locale ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (MangaDexCoverArt cover in sorted)
+            {
+                CoverItems.Add(new MangaDexCoverGalleryItemViewModel(
+                    cover,
+                    _imageLoader,
+                    selected => _ = OpenCoverPreviewAsync(selected)));
+            }
+
+            _coversLoaded = true;
+            OnPropertyChanged(nameof(HasCoverItems));
+            OnPropertyChanged(nameof(ShowEmptyCoversState));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MangaDexDetailViewModel.LoadCoversAsync", ex, $"MangaId={_manga.Id}");
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                CoversErrorMessage = $"Could not load volume covers: {ex.Message}";
+            }
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                IsLoadingCovers = false;
+            }
+        }
+    }
+
+    private async Task OpenCoverPreviewAsync(MangaDexCoverArt cover)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancellationTokenSource nextCts = new();
+        CancellationTokenSource? prevCts = Interlocked.Exchange(ref _previewCts, nextCts);
+        prevCts?.Cancel();
+        prevCts?.Dispose();
+        CancellationToken ct = nextCts.Token;
+
+        ReplacePreviewBitmap(null);
+        PreviewCoverTitle = cover.HasLocaleLabel()
+            ? $"{cover.VolumeLabel} ({cover.LocaleDisplayLabel})"
+            : cover.VolumeLabel;
+        IsCoverPreviewOpen = true;
+        IsLoadingPreviewCover = true;
+
+        try
+        {
+            string? url = cover.OriginalUrl ?? cover.MediumUrl ?? cover.ThumbnailUrl;
+            Bitmap? decoded = await _imageLoader
+                .LoadPreviewBitmapAsync(url, maxDimension: 1600, ct)
+                .ConfigureAwait(true);
+
+            if (ct.IsCancellationRequested || _disposed)
+            {
+                decoded?.Dispose();
+                return;
+            }
+
+            ReplacePreviewBitmap(decoded);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                IsLoadingPreviewCover = false;
+            }
+        }
+    }
+
+    private void ReplacePreviewBitmap(Bitmap? next)
+    {
+        Bitmap? previous = PreviewCoverBitmap;
+        PreviewCoverBitmap = next;
+        if (previous is not null && !ReferenceEquals(previous, next))
+        {
+            previous.Dispose();
         }
     }
 
@@ -1109,7 +1483,7 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         {
             if (!string.IsNullOrWhiteSpace(tag.Name))
             {
-                Tags.Add(tag.Name);
+                Tags.Add(tag);
             }
         }
 
@@ -1216,5 +1590,21 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         CancellationTokenSource? batchCts = Interlocked.Exchange(ref _batchDownloadCts, null);
         batchCts?.Cancel();
         batchCts?.Dispose();
+
+        CancellationTokenSource? coversCts = Interlocked.Exchange(ref _coversCts, null);
+        coversCts?.Cancel();
+        coversCts?.Dispose();
+
+        CancellationTokenSource? previewCts = Interlocked.Exchange(ref _previewCts, null);
+        previewCts?.Cancel();
+        previewCts?.Dispose();
+
+        ReplacePreviewBitmap(null);
     }
+}
+
+file static class MangaDexCoverArtExtensions
+{
+    public static bool HasLocaleLabel(this MangaDexCoverArt cover) =>
+        !string.IsNullOrWhiteSpace(cover.Locale);
 }

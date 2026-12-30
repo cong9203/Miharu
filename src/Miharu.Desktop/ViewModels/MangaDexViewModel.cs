@@ -12,8 +12,9 @@ using Miharu.Desktop.Services;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
-/// Unified MangaDex ViewModel supporting <c>Saved</c> (offline-first SQLite), <c>Updates</c>
-/// (cached feed + rate-limited cancellable check), <c>Latest</c>, <c>Popular</c>, and <c>Search</c>.
+/// Unified MangaDex ViewModel supporting <c>Saved</c> (offline-first SQLite with local filtering/sorting),
+/// <c>Updates</c> (cached feed + rate-limited cancellable check), <c>Latest</c>, <c>Popular</c>, and <c>Search</c>
+/// with full MangaDex API v5 filtering, sorting, active filter chips, and Random Manga discovery.
 /// </summary>
 public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposable
 {
@@ -32,11 +33,24 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _updateCheckCts;
+    private CancellationTokenSource? _randomCts;
     private int _nextOffset;
     private bool _hasLoadedOnce;
+    private bool _suppressNextTabReset;
     private string[] _lastLanguages;
     private string[] _lastRatings;
     private bool _disposed;
+
+    // Filter state shared across remote tabs and scoped offline for Saved.
+    private string? _filterStatus;
+    private string? _filterDemographic;
+    private string[]? _filterContentRatingsOverride;
+    private readonly List<MangaDexTag> _includedTags = [];
+    private readonly List<MangaDexTag> _excludedTags = [];
+    private string? _filterAuthorId;
+    private string? _filterAuthorName;
+    private string? _filterArtistId;
+    private string? _filterArtistName;
 
     [ObservableProperty]
     private MangaDexBrowseTab _activeTab = MangaDexBrowseTab.Latest;
@@ -48,13 +62,22 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     private string _activeSearchQuery = string.Empty;
 
     [ObservableProperty]
-    private SettingsOptionItem<string> _selectedStatusFilter;
+    private MangaDexBrowseSortField _activeRemoteSortField = MangaDexBrowseSortField.LatestUploaded;
+
+    [ObservableProperty]
+    private MangaDexSavedSortField _activeSavedSortField = MangaDexSavedSortField.SavedDate;
+
+    [ObservableProperty]
+    private SortDirection _activeSortDirection = SortDirection.Descending;
 
     [ObservableProperty]
     private bool _isLoading;
 
     [ObservableProperty]
     private bool _isLoadingMore;
+
+    [ObservableProperty]
+    private bool _isLoadingRandom;
 
     [ObservableProperty]
     private bool _canLoadMore;
@@ -108,16 +131,6 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         _lastLanguages = [.. settingsService.Current.MangaDexChapterLanguages];
         _lastRatings = [.. settingsService.Current.MangaDexContentRatings];
 
-        StatusFilterOptions =
-        [
-            new SettingsOptionItem<string>("all", "All Statuses"),
-            new SettingsOptionItem<string>("ongoing", "Ongoing"),
-            new SettingsOptionItem<string>("completed", "Completed"),
-            new SettingsOptionItem<string>("hiatus", "Hiatus"),
-            new SettingsOptionItem<string>("cancelled", "Cancelled")
-        ];
-        _selectedStatusFilter = StatusFilterOptions[0];
-
         _themeService.ThemeChanged += OnThemeChanged;
         _settingsService.SettingsChanged += OnSettingsChanged;
         _syncBus.SavedMangaChanged += OnSavedMangaChanged;
@@ -125,9 +138,11 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         _syncBus.UpdatesFeedChanged += OnUpdatesFeedChanged;
     }
 
+    public event EventHandler? FilterStateChanged;
+
     public ObservableCollection<MangaDexCardViewModel> Items { get; } = [];
     public ObservableCollection<MangaDexUpdateItemViewModel> UpdateItems { get; } = [];
-    public IReadOnlyList<SettingsOptionItem<string>> StatusFilterOptions { get; }
+    public ObservableCollection<MangaDexActiveFilterChipViewModel> ActiveFilterChips { get; } = [];
 
     public bool IsSavedSelected => ActiveTab == MangaDexBrowseTab.Saved;
     public bool IsUpdatesSelected => ActiveTab == MangaDexBrowseTab.Updates;
@@ -147,14 +162,31 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     public bool HasItems => Items.Count > 0;
     public bool HasUpdateItems => UpdateItems.Count > 0;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public bool HasActiveFilters => ActiveFilterChips.Count > 0;
+    public bool ShowActiveFilterBanner => HasActiveFilters && IsBrowseOrSavedTab;
+    public bool HasActiveSearchQuery => !string.IsNullOrWhiteSpace(ActiveSearchQuery);
     public bool ShowEmptyState => !IsLoading && !HasError && (IsUpdatesSelected ? !HasUpdateItems : !HasItems);
     public bool ShowLoadMoreButton => IsRemoteBrowseTab && CanLoadMore;
 
+    public string? FilterStatus => _filterStatus;
+    public string? FilterDemographic => _filterDemographic;
+    public IReadOnlyList<string> EffectiveContentRatings => _filterContentRatingsOverride is { Length: > 0 }
+        ? _filterContentRatingsOverride
+        : _settingsService.Current.MangaDexContentRatings;
+    public IReadOnlyList<MangaDexTag> IncludedTags => _includedTags;
+    public IReadOnlyList<MangaDexTag> ExcludedTags => _excludedTags;
+    public string? FilterAuthorId => _filterAuthorId;
+    public string? FilterAuthorName => _filterAuthorName;
+    public string? FilterArtistId => _filterArtistId;
+    public string? FilterArtistName => _filterArtistName;
+
     public string EmptyStateTitle => ActiveTab switch
     {
-        MangaDexBrowseTab.Saved => "No saved manga yet",
+        MangaDexBrowseTab.Saved => HasActiveFilters || HasActiveSearchQuery
+            ? "No saved manga match your filters"
+            : "No saved manga yet",
         MangaDexBrowseTab.Updates => "No chapter updates yet",
-        MangaDexBrowseTab.Search => string.IsNullOrWhiteSpace(ActiveSearchQuery)
+        MangaDexBrowseTab.Search => string.IsNullOrWhiteSpace(ActiveSearchQuery) && !HasActiveFilters
             ? "Search MangaDex"
             : "No matching manga found",
         _ => "No manga found"
@@ -162,12 +194,14 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
     public string EmptyStateMessage => ActiveTab switch
     {
-        MangaDexBrowseTab.Saved => "Save titles from Latest, Popular, Search, or a manga's detail page for quick offline access.",
+        MangaDexBrowseTab.Saved => HasActiveFilters || HasActiveSearchQuery
+            ? "Try clearing your search text or active Status / Content Rating filters."
+            : "Save titles from Latest, Popular, Search, or a manga's detail page for quick offline access.",
         MangaDexBrowseTab.Updates => "Save a few titles and click Check Updates to fetch recent chapter releases.",
-        MangaDexBrowseTab.Search => string.IsNullOrWhiteSpace(ActiveSearchQuery)
-            ? "Type a title in the search bar above and press Enter."
-            : "Try a different title, status filter, or language setting.",
-        _ => "Try adjusting your Chapter Languages or Content Rating in Settings -> Online Sources."
+        MangaDexBrowseTab.Search => string.IsNullOrWhiteSpace(ActiveSearchQuery) && !HasActiveFilters
+            ? "Type a title or paste a MangaDex link in the search bar above, or use Filters."
+            : "Try adjusting your search query, status, tags, or content rating filters.",
+        _ => "Try adjusting your active filters or Chapter Languages / Content Rating in Settings -> Online Sources."
     };
 
     public void EnsureLoaded()
@@ -198,15 +232,262 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     {
         string trimmed = query?.Trim() ?? string.Empty;
         ActiveSearchQuery = trimmed;
+
+        if (string.IsNullOrWhiteSpace(trimmed) && ActiveRemoteSortField == MangaDexBrowseSortField.Relevance)
+        {
+            ActiveRemoteSortField = MangaDexBrowseSortField.MostFollowed;
+        }
+        else if (!string.IsNullOrWhiteSpace(trimmed))
+        {
+            ActiveRemoteSortField = MangaDexBrowseSortField.Relevance;
+            ActiveSortDirection = SortDirection.Descending;
+        }
+
+        if (IsSavedSelected)
+        {
+            _hasLoadedOnce = true;
+            _ = LoadSavedAsync();
+            NotifyFilterStateChanged();
+            return;
+        }
+
         if (ActiveTab != MangaDexBrowseTab.Search)
         {
+            _suppressNextTabReset = true;
             ActiveTab = MangaDexBrowseTab.Search;
-            // OnActiveTabChanged triggers reload
             return;
         }
 
         _hasLoadedOnce = true;
+        NotifyFilterStateChanged();
         _ = LoadBrowsePageAsync(reset: true);
+    }
+
+    public void SyncSearchTextCleared()
+    {
+        bool hadQuery = !string.IsNullOrWhiteSpace(ActiveSearchQuery);
+        ActiveSearchQuery = string.Empty;
+
+        if (ActiveRemoteSortField == MangaDexBrowseSortField.Relevance)
+        {
+            ActiveRemoteSortField = MangaDexBrowseSortField.MostFollowed;
+        }
+
+        if (hadQuery && _hasLoadedOnce && IsBrowseOrSavedTab)
+        {
+            NotifyFilterStateChanged();
+            _ = ReloadCurrentTabAsync();
+        }
+    }
+
+    public void ApplyRemoteFilters(
+        string? status,
+        string? demographic,
+        IReadOnlyList<string>? contentRatings,
+        IReadOnlyList<MangaDexTag> includedTags,
+        IReadOnlyList<MangaDexTag> excludedTags)
+    {
+        _filterStatus = NormalizeOptionalFilter(status);
+        _filterDemographic = NormalizeOptionalFilter(demographic);
+        _filterContentRatingsOverride = NormalizeContentRatingOverride(contentRatings);
+
+        _includedTags.Clear();
+        _includedTags.AddRange(includedTags);
+        _excludedTags.Clear();
+        _excludedTags.AddRange(excludedTags);
+
+        RebuildActiveFilterChips();
+        NotifyFilterStateChanged();
+
+        if (_hasLoadedOnce && IsBrowseOrSavedTab)
+        {
+            _ = ReloadCurrentTabAsync();
+        }
+    }
+
+    public void ApplySavedFilters(string? status, IReadOnlyList<string>? contentRatings)
+    {
+        _filterStatus = NormalizeOptionalFilter(status);
+        _filterContentRatingsOverride = NormalizeContentRatingOverride(contentRatings);
+
+        RebuildActiveFilterChips();
+        NotifyFilterStateChanged();
+
+        if (_hasLoadedOnce && IsSavedSelected)
+        {
+            _ = LoadSavedAsync();
+        }
+    }
+
+    public void ApplyTagFilter(MangaDexTag tag)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+
+        // Mandatory refinement: clear stale TitleQuery so previous search never intersects into 0 results.
+        ActiveSearchQuery = string.Empty;
+        _filterAuthorId = null;
+        _filterAuthorName = null;
+        _filterArtistId = null;
+        _filterArtistName = null;
+        _filterStatus = null;
+        _filterDemographic = null;
+        _includedTags.Clear();
+        _excludedTags.Clear();
+        _includedTags.Add(tag);
+
+        ActiveRemoteSortField = MangaDexBrowseSortField.MostFollowed;
+        ActiveSortDirection = SortDirection.Descending;
+
+        RebuildActiveFilterChips();
+
+        if (ActiveTab != MangaDexBrowseTab.Search)
+        {
+            _suppressNextTabReset = true;
+            ActiveTab = MangaDexBrowseTab.Search;
+        }
+        else
+        {
+            _hasLoadedOnce = true;
+            _ = LoadBrowsePageAsync(reset: true);
+        }
+
+        NotifyFilterStateChanged();
+    }
+
+    public void ApplyCreatorFilter(string creatorId, string creatorName, bool isArtist)
+    {
+        if (string.IsNullOrWhiteSpace(creatorId))
+        {
+            return;
+        }
+
+        // Mandatory refinement: clear stale TitleQuery so previous search never intersects into 0 results.
+        ActiveSearchQuery = string.Empty;
+        _filterStatus = null;
+        _filterDemographic = null;
+        _includedTags.Clear();
+        _excludedTags.Clear();
+        _filterAuthorId = isArtist ? null : creatorId.Trim();
+        _filterAuthorName = isArtist ? null : creatorName.Trim();
+        _filterArtistId = isArtist ? creatorId.Trim() : null;
+        _filterArtistName = isArtist ? creatorName.Trim() : null;
+
+        ActiveRemoteSortField = MangaDexBrowseSortField.MostFollowed;
+        ActiveSortDirection = SortDirection.Descending;
+
+        RebuildActiveFilterChips();
+
+        if (ActiveTab != MangaDexBrowseTab.Search)
+        {
+            _suppressNextTabReset = true;
+            ActiveTab = MangaDexBrowseTab.Search;
+        }
+        else
+        {
+            _hasLoadedOnce = true;
+            _ = LoadBrowsePageAsync(reset: true);
+        }
+
+        NotifyFilterStateChanged();
+    }
+
+    public void ResetFilters()
+    {
+        _filterStatus = null;
+        _filterDemographic = null;
+        _filterContentRatingsOverride = null;
+        _includedTags.Clear();
+        _excludedTags.Clear();
+        _filterAuthorId = null;
+        _filterAuthorName = null;
+        _filterArtistId = null;
+        _filterArtistName = null;
+
+        RebuildActiveFilterChips();
+        NotifyFilterStateChanged();
+
+        if (_hasLoadedOnce && IsBrowseOrSavedTab)
+        {
+            _ = ReloadCurrentTabAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void ClearAllFilters() => ResetFilters();
+
+    public void SetRemoteSort(MangaDexBrowseSortField field, SortDirection direction)
+    {
+        if (field == MangaDexBrowseSortField.Relevance && !HasActiveSearchQuery)
+        {
+            field = MangaDexBrowseSortField.MostFollowed;
+        }
+
+        ActiveRemoteSortField = field;
+        ActiveSortDirection = direction;
+        NotifyFilterStateChanged();
+
+        if (_hasLoadedOnce && IsRemoteBrowseTab)
+        {
+            _ = LoadBrowsePageAsync(reset: true);
+        }
+    }
+
+    public void SetSavedSort(MangaDexSavedSortField field, SortDirection direction)
+    {
+        ActiveSavedSortField = field;
+        ActiveSortDirection = direction;
+        NotifyFilterStateChanged();
+
+        if (_hasLoadedOnce && IsSavedSelected)
+        {
+            _ = LoadSavedAsync();
+        }
+    }
+
+    public void SetSortDirection(SortDirection direction)
+    {
+        ActiveSortDirection = direction;
+        NotifyFilterStateChanged();
+
+        if (_hasLoadedOnce && IsBrowseOrSavedTab)
+        {
+            _ = ReloadCurrentTabAsync();
+        }
+    }
+
+    public void SetUrlError(string message)
+    {
+        ErrorMessage = message;
+    }
+
+    public void ClearError()
+    {
+        ErrorMessage = null;
+    }
+
+    public MangaDexBrowseQuery BuildCurrentQuery()
+    {
+        AppSettings settings = _settingsService.Current;
+        string? titleQuery = string.IsNullOrWhiteSpace(ActiveSearchQuery) ? null : ActiveSearchQuery.Trim();
+        MangaDexBrowseSortField effectiveSort = ActiveRemoteSortField == MangaDexBrowseSortField.Relevance && titleQuery is null
+            ? MangaDexBrowseSortField.MostFollowed
+            : ActiveRemoteSortField;
+
+        return new MangaDexBrowseQuery(
+            TitleQuery: titleQuery,
+            Status: _filterStatus,
+            PublicationDemographic: _filterDemographic,
+            ContentRatings: EffectiveContentRatings,
+            Languages: settings.MangaDexChapterLanguages,
+            IncludedTags: [.. _includedTags],
+            ExcludedTags: [.. _excludedTags],
+            AuthorId: _filterAuthorId,
+            AuthorName: _filterAuthorName,
+            ArtistId: _filterArtistId,
+            ArtistName: _filterArtistName,
+            SortField: effectiveSort,
+            SortDirection: ActiveSortDirection,
+            RequireAvailableChapters: ActiveTab is MangaDexBrowseTab.Latest or MangaDexBrowseTab.Popular);
     }
 
     partial void OnActiveTabChanged(MangaDexBrowseTab value)
@@ -215,6 +496,23 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         {
             CancelActiveUpdateCheck();
         }
+
+        if (_suppressNextTabReset)
+        {
+            _suppressNextTabReset = false;
+        }
+        else if (value is MangaDexBrowseTab.Latest or MangaDexBrowseTab.Popular or MangaDexBrowseTab.Search)
+        {
+            ActiveRemoteSortField = MangaDexSortHelper.ResolveDefaultSortForTab(value, HasActiveSearchQuery);
+            ActiveSortDirection = SortDirection.Descending;
+        }
+        else if (value == MangaDexBrowseTab.Saved)
+        {
+            ActiveSavedSortField = MangaDexSavedSortField.SavedDate;
+            ActiveSortDirection = SortDirection.Descending;
+        }
+
+        RebuildActiveFilterChips();
 
         OnPropertyChanged(nameof(IsSavedSelected));
         OnPropertyChanged(nameof(IsUpdatesSelected));
@@ -226,9 +524,12 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         OnPropertyChanged(nameof(IsGridView));
         OnPropertyChanged(nameof(IsListView));
         OnPropertyChanged(nameof(ShowLoadMoreButton));
+        OnPropertyChanged(nameof(ShowActiveFilterBanner));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(EmptyStateTitle));
         OnPropertyChanged(nameof(EmptyStateMessage));
+
+        NotifyFilterStateChanged();
 
         _hasLoadedOnce = true;
         _ = ReloadCurrentTabAsync();
@@ -244,12 +545,11 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         OnPropertyChanged(nameof(GridSpacing));
     }
 
-    partial void OnSelectedStatusFilterChanged(SettingsOptionItem<string> value)
+    partial void OnActiveSearchQueryChanged(string value)
     {
-        if (ActiveTab == MangaDexBrowseTab.Search && _hasLoadedOnce)
-        {
-            _ = LoadBrowsePageAsync(reset: true);
-        }
+        OnPropertyChanged(nameof(HasActiveSearchQuery));
+        OnPropertyChanged(nameof(EmptyStateTitle));
+        OnPropertyChanged(nameof(EmptyStateMessage));
     }
 
     partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyState));
@@ -279,6 +579,58 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     {
         _hasLoadedOnce = true;
         return ReloadCurrentTabAsync();
+    }
+
+    [RelayCommand]
+    private async Task OpenRandomMangaAsync()
+    {
+        if (_disposed || IsLoadingRandom)
+        {
+            return;
+        }
+
+        CancellationTokenSource nextCts = new();
+        CancellationTokenSource? prevCts = Interlocked.Exchange(ref _randomCts, nextCts);
+        prevCts?.Cancel();
+        prevCts?.Dispose();
+        CancellationToken ct = nextCts.Token;
+
+        IsLoadingRandom = true;
+        ErrorMessage = null;
+
+        try
+        {
+            IReadOnlyList<string> ratings = EffectiveContentRatings;
+            string[]? includedIds = _includedTags.Count > 0 ? _includedTags.Select(static t => t.Id).ToArray() : null;
+            string[]? excludedIds = _excludedTags.Count > 0 ? _excludedTags.Select(static t => t.Id).ToArray() : null;
+
+            MangaDexManga randomManga = await _apiClient
+                .GetRandomMangaAsync(ratings, includedIds, excludedIds, ct)
+                .ConfigureAwait(true);
+
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                _openMangaDetail(randomManga);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MangaDexViewModel.OpenRandomMangaAsync", ex);
+            if (!ct.IsCancellationRequested && !_disposed)
+            {
+                ErrorMessage = $"Could not fetch a random manga: {ex.Message}";
+            }
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                IsLoadingRandom = false;
+            }
+        }
     }
 
     [RelayCommand]
@@ -347,7 +699,6 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
                 try
                 {
-                    // Strictly inherits MangaDexApiClient's <= 4 req/s rate limit gate.
                     MangaDexPagedResult<MangaDexChapter> feed = await _apiClient
                         .GetMangaChaptersAsync(
                             mangaId: saved.MangaId,
@@ -494,8 +845,21 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
                 return;
             }
 
+            var filterQuery = new MangaDexBrowseQuery(
+                TitleQuery: string.IsNullOrWhiteSpace(ActiveSearchQuery) ? null : ActiveSearchQuery.Trim(),
+                Status: _filterStatus,
+                ContentRatings: _filterContentRatingsOverride);
+
+            IEnumerable<MangaDexSavedMangaRecord> filtered = savedRecords
+                .Where(r => filterQuery.MatchesSavedRecord(r));
+
+            IReadOnlyList<MangaDexSavedMangaRecord> sorted = MangaDexBrowseQuery.SortSavedRecords(
+                filtered,
+                ActiveSavedSortField,
+                ActiveSortDirection);
+
             bool isSmall = ViewMode == BrowseViewMode.Small;
-            foreach (MangaDexSavedMangaRecord rec in savedRecords)
+            foreach (MangaDexSavedMangaRecord rec in sorted)
             {
                 Items.Add(new MangaDexCardViewModel(
                     manga: rec.ToMangaDexManga(),
@@ -509,6 +873,8 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
             OnPropertyChanged(nameof(HasItems));
             OnPropertyChanged(nameof(ShowEmptyState));
+            OnPropertyChanged(nameof(EmptyStateTitle));
+            OnPropertyChanged(nameof(EmptyStateMessage));
         }
         catch (OperationCanceledException)
         {
@@ -581,7 +947,6 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
             return;
         }
 
-        // Load completion status per distinct manga in the cached feed.
         var completedByManga = new Dictionary<string, IReadOnlyDictionary<string, MangaDexReadingProgress>>(StringComparer.OrdinalIgnoreCase);
         foreach (string mangaId in entries.Select(static e => e.MangaId).Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -650,17 +1015,12 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
         try
         {
-            AppSettings settings = _settingsService.Current;
-            IReadOnlyList<string> languages = settings.MangaDexChapterLanguages;
-            IReadOnlyList<string> ratings = settings.MangaDexContentRatings;
+            MangaDexBrowseQuery query = BuildCurrentQuery();
             int offset = reset ? 0 : _nextOffset;
 
-            MangaDexPagedResult<MangaDexManga> result = ActiveTab switch
-            {
-                MangaDexBrowseTab.Popular => await _apiClient.GetPopularMangaAsync(languages, ratings, PageSize, offset, ct).ConfigureAwait(true),
-                MangaDexBrowseTab.Search => await _apiClient.SearchMangaAsync(ActiveSearchQuery, SelectedStatusFilter?.Value, languages, ratings, PageSize, offset, ct).ConfigureAwait(true),
-                _ => await _apiClient.GetLatestMangaAsync(languages, ratings, PageSize, offset, ct).ConfigureAwait(true)
-            };
+            MangaDexPagedResult<MangaDexManga> result = await _apiClient
+                .BrowseMangaAsync(query, PageSize, offset, ct)
+                .ConfigureAwait(true);
 
             IReadOnlyList<MangaDexSavedMangaRecord> savedRecords = await _storageRepository
                 .GetSavedMangaAsync(ct)
@@ -698,7 +1058,6 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         }
         catch (OperationCanceledException)
         {
-            // Superseded by a newer tab/search/refresh request.
         }
         catch (Exception ex)
         {
@@ -717,6 +1076,138 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
                 OnPropertyChanged(nameof(ShowEmptyState));
             }
         }
+    }
+
+    private void RebuildActiveFilterChips()
+    {
+        ActiveFilterChips.Clear();
+
+        if (!string.IsNullOrWhiteSpace(_filterStatus))
+        {
+            string label = $"Status: {char.ToUpperInvariant(_filterStatus[0])}{_filterStatus[1..]}";
+            ActiveFilterChips.Add(new MangaDexActiveFilterChipViewModel(label, isExclude: false, () =>
+            {
+                _filterStatus = null;
+                RebuildActiveFilterChips();
+                NotifyFilterStateChanged();
+                _ = ReloadCurrentTabAsync();
+            }));
+        }
+
+        if (_filterContentRatingsOverride is { Length: > 0 } &&
+            BuildCurrentQuery().HasContentRatingOverride(_settingsService.Current.MangaDexContentRatings))
+        {
+            string joined = string.Join(", ", _filterContentRatingsOverride.Select(MangaDexContentRating.GetDisplayLabel));
+            ActiveFilterChips.Add(new MangaDexActiveFilterChipViewModel($"Rating: {joined}", isExclude: false, () =>
+            {
+                _filterContentRatingsOverride = null;
+                RebuildActiveFilterChips();
+                NotifyFilterStateChanged();
+                _ = ReloadCurrentTabAsync();
+            }));
+        }
+
+        if (IsRemoteBrowseTab)
+        {
+            if (!string.IsNullOrWhiteSpace(_filterDemographic))
+            {
+                ActiveFilterChips.Add(new MangaDexActiveFilterChipViewModel(
+                    $"Demographic: {MangaDexPublicationDemographic.GetDisplayLabel(_filterDemographic)}",
+                    isExclude: false,
+                    () =>
+                    {
+                        _filterDemographic = null;
+                        RebuildActiveFilterChips();
+                        NotifyFilterStateChanged();
+                        _ = ReloadCurrentTabAsync();
+                    }));
+            }
+
+            if (!string.IsNullOrWhiteSpace(_filterAuthorId))
+            {
+                string authorLabel = string.IsNullOrWhiteSpace(_filterAuthorName) ? _filterAuthorId : _filterAuthorName;
+                ActiveFilterChips.Add(new MangaDexActiveFilterChipViewModel($"Author: {authorLabel}", isExclude: false, () =>
+                {
+                    _filterAuthorId = null;
+                    _filterAuthorName = null;
+                    RebuildActiveFilterChips();
+                    NotifyFilterStateChanged();
+                    _ = ReloadCurrentTabAsync();
+                }));
+            }
+
+            if (!string.IsNullOrWhiteSpace(_filterArtistId))
+            {
+                string artistLabel = string.IsNullOrWhiteSpace(_filterArtistName) ? _filterArtistId : _filterArtistName;
+                ActiveFilterChips.Add(new MangaDexActiveFilterChipViewModel($"Artist: {artistLabel}", isExclude: false, () =>
+                {
+                    _filterArtistId = null;
+                    _filterArtistName = null;
+                    RebuildActiveFilterChips();
+                    NotifyFilterStateChanged();
+                    _ = ReloadCurrentTabAsync();
+                }));
+            }
+
+            foreach (MangaDexTag tag in _includedTags.ToList())
+            {
+                MangaDexTag captured = tag;
+                ActiveFilterChips.Add(new MangaDexActiveFilterChipViewModel($"+ {tag.Name}", isExclude: false, () =>
+                {
+                    _includedTags.RemoveAll(t => string.Equals(t.Id, captured.Id, StringComparison.OrdinalIgnoreCase));
+                    RebuildActiveFilterChips();
+                    NotifyFilterStateChanged();
+                    _ = ReloadCurrentTabAsync();
+                }));
+            }
+
+            foreach (MangaDexTag tag in _excludedTags.ToList())
+            {
+                MangaDexTag captured = tag;
+                ActiveFilterChips.Add(new MangaDexActiveFilterChipViewModel($"− {tag.Name}", isExclude: true, () =>
+                {
+                    _excludedTags.RemoveAll(t => string.Equals(t.Id, captured.Id, StringComparison.OrdinalIgnoreCase));
+                    RebuildActiveFilterChips();
+                    NotifyFilterStateChanged();
+                    _ = ReloadCurrentTabAsync();
+                }));
+            }
+        }
+
+        OnPropertyChanged(nameof(HasActiveFilters));
+        OnPropertyChanged(nameof(ShowActiveFilterBanner));
+        OnPropertyChanged(nameof(EmptyStateTitle));
+        OnPropertyChanged(nameof(EmptyStateMessage));
+    }
+
+    private void NotifyFilterStateChanged() => FilterStateChanged?.Invoke(this, EventArgs.Empty);
+
+    private static string? NormalizeOptionalFilter(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw) || string.Equals(raw.Trim(), "all", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return raw.Trim().ToLowerInvariant();
+    }
+
+    private string[]? NormalizeContentRatingOverride(IReadOnlyList<string>? ratings)
+    {
+        if (ratings is null || ratings.Count == 0)
+        {
+            return null;
+        }
+
+        string[] sanitized = MangaDexContentRating.SanitizeRatings(ratings);
+        string[] defaults = MangaDexContentRating.SanitizeRatings(_settingsService.Current.MangaDexContentRatings);
+        if (sanitized.Length == defaults.Length &&
+            sanitized.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(defaults))
+        {
+            return null;
+        }
+
+        return sanitized;
     }
 
     private async Task ToggleSaveFromCardAsync(MangaDexCardViewModel card)
@@ -952,6 +1443,8 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
             {
                 if (!_disposed)
                 {
+                    RebuildActiveFilterChips();
+                    NotifyFilterStateChanged();
                     _ = LoadBrowsePageAsync(reset: true);
                 }
             });
@@ -975,6 +1468,10 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         CancellationTokenSource? cts = Interlocked.Exchange(ref _loadCts, null);
         cts?.Cancel();
         cts?.Dispose();
+
+        CancellationTokenSource? randomCts = Interlocked.Exchange(ref _randomCts, null);
+        randomCts?.Cancel();
+        randomCts?.Dispose();
 
         CancelActiveUpdateCheck();
     }

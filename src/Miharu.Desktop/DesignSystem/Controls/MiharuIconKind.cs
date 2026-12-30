@@ -71,5 +71,7 @@ public enum MiharuIconKind
     Eyedropper,
     ArrowCounterClockwise,
     Pause,
-    Globe
+    Globe,
+    Shuffle,
+    Star
 }

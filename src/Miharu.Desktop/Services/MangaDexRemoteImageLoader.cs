@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Avalonia.Media.Imaging;
 using Miharu.Core.Abstractions;
 using Miharu.Core.MangaDex;
+using SkiaSharp;
 
 namespace Miharu.Desktop.Services;
 
@@ -121,6 +122,76 @@ public sealed class MangaDexRemoteImageLoader : IDisposable
         catch
         {
             return (null, null);
+        }
+        finally
+        {
+            _concurrencyGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Decodes a high-resolution cover preview image off-thread capped to <paramref name="maxDimension"/>
+    /// on the longest edge without inserting it into the thumbnail LRU cache.
+    /// Caller owns and must deterministically <see cref="Bitmap.Dispose"/> the returned bitmap.
+    /// </summary>
+    public async Task<Bitmap?> LoadPreviewBitmapAsync(
+        string? imageUrl,
+        int maxDimension = 1600,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(imageUrl) || _disposed)
+        {
+            return null;
+        }
+
+        string key = imageUrl.Trim();
+        int safeMax = Math.Clamp(maxDimension, 256, 2400);
+
+        await _concurrencyGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_disposed || cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            await using Stream networkStream = await _imageClient.OpenImageStreamAsync(key, cancellationToken).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            await networkStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+            if (_disposed || cancellationToken.IsCancellationRequested || buffer.Length == 0)
+            {
+                return null;
+            }
+
+            buffer.Position = 0;
+            int width = 0;
+            int height = 0;
+            using (SKCodec? codec = SKCodec.Create(buffer))
+            {
+                if (codec is not null)
+                {
+                    width = codec.Info.Width;
+                    height = codec.Info.Height;
+                }
+            }
+
+            buffer.Position = 0;
+            if (width > safeMax || height > safeMax)
+            {
+                return width >= height
+                    ? Bitmap.DecodeToWidth(buffer, safeMax, BitmapInterpolationMode.HighQuality)
+                    : Bitmap.DecodeToHeight(buffer, safeMax, BitmapInterpolationMode.HighQuality);
+            }
+
+            return new Bitmap(buffer);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch
+        {
+            return null;
         }
         finally
         {

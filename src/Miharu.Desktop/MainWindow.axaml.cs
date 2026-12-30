@@ -137,6 +137,24 @@ public partial class MainWindow : Window
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        // Strict top-down Esc priority for MangaDex Detail overlays (preview lightbox before Covers modal).
+        if (e.Key == Key.Escape && _boundViewModel is { IsViewingMangaDexDetail: true, ActiveMangaDexDetail: { } mdDetail })
+        {
+            if (mdDetail.IsCoverPreviewOpen)
+            {
+                mdDetail.CloseCoverPreviewCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+
+            if (mdDetail.IsCoversModalOpen)
+            {
+                mdDetail.CloseCoversModalCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (e.Key == Key.Escape && _boundViewModel is { IsShelfDialogOpen: true } shelfVm)
         {
             shelfVm.CancelShelfDialogCommand.Execute(null);

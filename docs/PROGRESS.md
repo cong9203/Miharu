@@ -2,9 +2,23 @@
 
 ## Current Status
 
-- **Milestone:** v0.5.0 Part 1 (Brief #21) — **Complete** (`docs/CHANGELOG.md` staged under `## [0.5.0] - Unreleased`; release date and `git tag v0.5.0` remain manual)
-- **Active Brief:** Brief #21 (`v0.5.0` Part 1: Codeberg `gallery-dl` Migration + MangaDex Offline-First Storage, Updates & Chapter Overhaul)
-- **Overall State:** Brief #1 through Brief #21 implemented and verified
+- **Milestone:** v0.5.0 (Brief #21 & Brief #22) — **Complete** (ready for manual `v0.5.0` release tag)
+- **Active Brief:** Brief #22 (`v0.5.0` Part 2 & Finalization: MangaDex Advanced Filter/Sort, Direct URL Paste, Discovery & `v0.5.0` Release Finalization)
+- **Overall State:** Brief #1 through Brief #22 implemented and verified
+
+## Brief #22 (`v0.5.0` Part 2 & Finalization: MangaDex Advanced Filter/Sort, Direct URL Paste, Discovery & `v0.5.0` Release Finalization) Checklist
+
+- [x] **Verified MangaDex REST API v5 Endpoints & Icons:** Verified live `/manga/tag` (77 tags), `/manga` filter/sort/batch `ids[]`, `/statistics/manga/{uuid}`, `/cover?manga[]={uuid}&order[volume]=asc`, `/manga/random`, and `/chapter/{uuid}` payloads; added official `@phosphor-icons/core@2.1.1` `Shuffle` and `Star` Bold/Fill paths (`MiharuIconKind`, `PhosphorIconData`) plus `Brush.Overlay.DarkPill` token and default `Button.active`/`Button.danger` styles
+- [x] **Pure Core Browse, Stats, Related & Cover Models (`MangaDexModels.cs`, `MangaDexBrowseModels.cs`, `IMangaDexContracts.cs`):** Added `MangaDexPublicationDemographic`, `MangaDexRelatedMangaLink`/`Item`, `MangaDexMangaStatistics` (compact tabular formatters), `MangaDexCoverArt` (`.256.jpg`/`.512.jpg`/original), `MangaDexBrowseSortField`/`MangaDexSavedSortField`/`MangaDexTagFilterState`, `MangaDexBrowseQuery` (offline `Saved` Status/Rating filtering + `SavedDate`/`Title`/`UnreadCount` sorting, `Relevance` → `followedCount` fallback), and `IMangaDexApiClient` contracts
+- [x] **Zero-Reflection Infrastructure & Bounded Preview Loader (`MangaDexJsonParser.cs`, `MangaDexApiClient.cs`, `MangaDexRemoteImageLoader.cs`):** Parsed `authorId`/`artistId`/`publicationDemographic`/`relatedManga`, tags, statistics (`bayesian` preferred over `average`), and naturally sorted volume covers (`NaturalStringComparer`); added session-cached `GetTagsAsync` and testable static URL builders (`BuildBrowseQueryUrl`, `BuildBatchIdsQueryUrl` without `hasAvailableChapters=true`, `BuildCoversQueryUrl`, `BuildRandomQueryUrl`) all routed through `<= 4 req/s` pacing; added `LoadPreviewBitmapAsync` capped to `1600px` without polluting the thumbnail LRU cache
+- [x] **Top Card Filter/Sort, Direct URL Paste & Detail Back-Stack (`MainWindowViewModel.cs`, `MainWindow.axaml`, `MainWindow.axaml.cs`):** Unlocked `PART_TopCard` `Filter` and `Sort` across `Saved`, `Latest`, `Popular`, and `Search` (hidden with `View` on `Updates`) with offline-scoped Status/Rating filter + `SavedDate`/`Title`/`UnreadCount` sort on `Saved` and full Status/Demographic/Content Rating/tri-state Tag filter + 5-field Sort on remote tabs; added direct `/title/{uuid}` and `/chapter/{uuid}` URL paste (external fallback, 10s feed timeout + dedup, resume progress); added `_mangaDexDetailHistory` back-stack and strict top-down `Esc` overlay priority (`IsCoverPreviewOpen` → `IsCoversModalOpen` → dialogs → settings → popups)
+- [x] **Deep Discovery on `MangaDexView` & `MangaDexDetailView` (`MangaDexFilterChipViewModel.cs`, `MangaDexRelatedCardViewModel.cs`, `MangaDexCoverGalleryItemViewModel.cs`, `MangaDexViewModel.cs`, `MangaDexView.axaml`, `MangaDexDetailViewModel.cs`, `MangaDexDetailView.axaml/.cs`):** Replaced inline Search Status dropdown with unified active-filter chip banner + `Clear All`; added `36×36` `Shuffle` Random button beside `Refresh`; hydrated offline-opened `Saved` titles for creator IDs and `RelatedManga`; added tabular Rating/Follows pills, clickable Author/Artist/Tag chips (clearing stale `TitleQuery`, sorting `MostFollowed` Desc), horizontal zero-shadow Related Manga strip, lazy-loaded solid opaque `Brush.Surface.Primary` Volume Covers modal, and full-res Cover Preview Lightbox with deterministic bitmap disposal
+- [x] **Unit Tests & Release Finalization (`MangaDexCoreTests.cs`, `MangaDexInfrastructureTests.cs`, `docs/CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/PROGRESS.md`, `README.md`):** Added Core and Infrastructure tests for filtering, sorting, URL parsing, JSON parsing, natural cover ordering, and query URL builders; finalized `docs/CHANGELOG.md` under `## [0.5.0] - 2026-12-30`; removed stale `Dapper 2.1.100` and `v0.1.3` watchlist lines in `docs/PROGRESS.md`
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (278/278 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; `Miharu.exe` 37.96 MB and 64-bit `pdfium.dll` `0x8664` verified)
+- [x] Published Native AOT `Miharu.exe` smoke test passed (`FileVersion=0.5.0.0`, `ProductName=Miharu`, `PdfiumExists=True`, `PdfiumMachine=0x8664`, `ProcessName=Miharu`, `Responding=True`, `Title='Miharu'`, `DwmCloaked=0`, `CornerPref=2`, `CompositorCommit (319ms)`, `OverlayLayer=True`, graceful `ExitCode=0`, zero runtime error log entries; temporary `artifacts/` deleted)
 
 ## Brief #21 (`v0.5.0` Part 1: Codeberg `gallery-dl` Migration + MangaDex Offline-First Storage, Updates & Chapter Overhaul) Checklist
 
@@ -577,14 +591,14 @@
 - **Solution Format:** `Miharu.slnx`.
 - **Image Pipeline:** Shared `SkiaSharp` (`3.119.4`, matching `Avalonia.Skia 12.2.2`) for zero-copy rendering via `ISkiaSharpApiLeaseFeature`.
 - **Archive & Metadata (v0.1.0):** Built-in `System.IO.Compression` (`CBZ`/`ZIP`) + `System.Xml.Linq` (`ComicInfo.xml`), with strict path traversal and Zip Bomb safeguards.
-- **Database:** SQLite (`Microsoft.Data.Sqlite 11.0.1`) + `Dapper 2.1.100`.
+- **Database:** Direct `Microsoft.Data.Sqlite 11.0.1` (zero reflection for Native AOT; WAL mode, versioned forward-only migrations `v001`–`v008`).
 - **Testing:** xUnit v3 (`xunit.v3 4.0.4`, `OutputType=Exe`) running natively on `Microsoft.Testing.Platform` (configured via `global.json`) + `Microsoft.NET.Test.Sdk 18.13.0`. No `xunit.runner.visualstudio` fallback.
 - **UI/UX Direction:** Internal Floating Glass (Win 10/11 consistent), `WindowDecorations="BorderOnly"` with extended client area, Light/Dark mode, Adaptive Dynamic Color (global accent in Library; cover dominant color in Series Details), collapsible floating glass sidebar, clean manga cards, immersive reader HUD (Top/Bottom capsule Floating Pills + compact Popovers).
 - **License:** MIT (`Copyright (c) 2026 Miharu Contributors`).
 
 ## Active Tasks
 
-- **v0.1.3 (Brief #10) complete and verified** (150/150 xUnit v3 tests passing, 0 warnings, 0 errors, Release smoke test verified). Ready for manual `v0.1.3` release tag.
+- **v0.5.0 (Brief #21 & Brief #22) complete and verified** — ready for manual `v0.5.0` release tag after live UI walkthrough.
 
 ## Risks & Watchlist
 

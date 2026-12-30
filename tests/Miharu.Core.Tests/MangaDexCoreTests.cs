@@ -205,4 +205,85 @@ public sealed class MangaDexCoreTests
         int unread = MangaDexChapterDeduplicator.CountUnreadDeduplicatedChapters(chapters, progress, ["en", "vi"]);
         Assert.Equal(1, unread);
     }
+
+    [Fact]
+    public void MangaDexBrowseQuery_FiltersAndSortsOfflineSavedRecords()
+    {
+        DateTimeOffset t1 = new(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var records = new[]
+        {
+            new MangaDexSavedMangaRecord("m1", "Zebra Vol. 10", "Author A", null, null, null, "ongoing", "safe", 2020, null, t1, UnreadCount: 2),
+            new MangaDexSavedMangaRecord("m2", "Zebra Vol. 2", "Author B", null, null, null, "completed", "suggestive", 2021, null, t1.AddDays(2), UnreadCount: 5),
+            new MangaDexSavedMangaRecord("m3", "Alpha", "Author C", null, null, null, "ongoing", "erotica", 2022, null, t1.AddDays(1), UnreadCount: 0)
+        };
+
+        var ongoingSafe = new MangaDexBrowseQuery(Status: "ongoing", ContentRatings: ["safe", "suggestive"]);
+        MangaDexSavedMangaRecord[] matched = records.Where(r => ongoingSafe.MatchesSavedRecord(r)).ToArray();
+        Assert.Single(matched);
+        Assert.Equal("m1", matched[0].MangaId);
+
+        IReadOnlyList<MangaDexSavedMangaRecord> byTitleAsc = MangaDexBrowseQuery.SortSavedRecords(records, MangaDexSavedSortField.Title, Models.SortDirection.Ascending);
+        Assert.Equal(["m3", "m2", "m1"], byTitleAsc.Select(static r => r.MangaId).ToArray());
+
+        IReadOnlyList<MangaDexSavedMangaRecord> byUnreadDesc = MangaDexBrowseQuery.SortSavedRecords(records, MangaDexSavedSortField.UnreadCount, Models.SortDirection.Descending);
+        Assert.Equal(["m2", "m1", "m3"], byUnreadDesc.Select(static r => r.MangaId).ToArray());
+
+        IReadOnlyList<MangaDexSavedMangaRecord> bySavedDesc = MangaDexBrowseQuery.SortSavedRecords(records, MangaDexSavedSortField.SavedDate, Models.SortDirection.Descending);
+        Assert.Equal(["m2", "m3", "m1"], bySavedDesc.Select(static r => r.MangaId).ToArray());
+    }
+
+    [Fact]
+    public void MangaDexSortHelper_StatisticsCoversAndRelationships_FormatAndFallbackProperly()
+    {
+        // Relevance falls back to followedCount when TitleQuery is empty.
+        Assert.Equal("followedCount", MangaDexBrowseSortField.Relevance.ToApiOrderKey(hasTitleQuery: false));
+        Assert.Equal("relevance", MangaDexBrowseSortField.Relevance.ToApiOrderKey(hasTitleQuery: true));
+        Assert.Equal("rating", MangaDexBrowseSortField.HighestRated.ToApiOrderKey(hasTitleQuery: false));
+        Assert.Equal("createdAt", MangaDexBrowseSortField.RecentlyAdded.ToApiOrderKey(hasTitleQuery: false));
+        Assert.Equal("latestUploadedChapter", MangaDexBrowseSortField.LatestUploaded.ToApiOrderKey(hasTitleQuery: false));
+
+        // Tab defaults
+        Assert.Equal(MangaDexBrowseSortField.LatestUploaded, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Latest, hasTitleQuery: false));
+        Assert.Equal(MangaDexBrowseSortField.MostFollowed, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Popular, hasTitleQuery: false));
+        Assert.Equal(MangaDexBrowseSortField.MostFollowed, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Search, hasTitleQuery: false));
+        Assert.Equal(MangaDexBrowseSortField.Relevance, MangaDexSortHelper.ResolveDefaultSortForTab(MangaDexBrowseTab.Search, hasTitleQuery: true));
+
+        // Compact statistics
+        Assert.Equal("9.32", new MangaDexMangaStatistics(SampleMangaId, 9.323, 321423).FormatRating());
+        Assert.Equal("321.4K", MangaDexMangaStatistics.FormatCompactCount(321423));
+        Assert.Equal("1.5M", MangaDexMangaStatistics.FormatCompactCount(1_500_000));
+        Assert.Equal("842", MangaDexMangaStatistics.FormatCompactCount(842));
+
+        // Relationship labels
+        Assert.Equal("Side Story", MangaDexRelatedMangaLink.GetRelationshipDisplayLabel("side_story"));
+        Assert.Equal("Spin-off", MangaDexRelatedMangaLink.GetRelationshipDisplayLabel("spin_off"));
+        Assert.Equal("Prequel", MangaDexRelatedMangaLink.GetRelationshipDisplayLabel("prequel"));
+        Assert.Equal("Sequel", MangaDexRelatedMangaLink.GetRelationshipDisplayLabel("sequel"));
+
+        // Cover art URL builders
+        var cover = new MangaDexCoverArt("cid", SampleMangaId, "3", "abc.jpg", "ja");
+        Assert.Equal($"https://uploads.mangadex.org/covers/{SampleMangaId}/abc.jpg.256.jpg", cover.ThumbnailUrl);
+        Assert.Equal($"https://uploads.mangadex.org/covers/{SampleMangaId}/abc.jpg.512.jpg", cover.MediumUrl);
+        Assert.Equal($"https://uploads.mangadex.org/covers/{SampleMangaId}/abc.jpg", cover.OriginalUrl);
+        Assert.Equal("Vol. 3", cover.VolumeLabel);
+        Assert.Equal("JA", cover.LocaleDisplayLabel);
+    }
+
+    [Fact]
+    public void MangaDexUrlParser_HandlesSubdomainsUppercaseGuidsAndQueryStrings()
+    {
+        string upperManga = SampleMangaId.ToUpperInvariant();
+        Assert.True(MangaDexUrlParser.TryParse($"https://www.mangadex.org/title/{upperManga}/some-slug?tab=chapters", out MangaDexUrlTarget? title));
+        Assert.NotNull(title);
+        Assert.Equal(MangaDexUrlKind.Manga, title.Kind);
+        Assert.Equal(SampleMangaId, title.Id);
+
+        Assert.True(MangaDexUrlParser.TryParse($"mangadex.org/chapter/{SampleChapterId}?page=4", out MangaDexUrlTarget? ch));
+        Assert.NotNull(ch);
+        Assert.Equal(MangaDexUrlKind.Chapter, ch.Kind);
+        Assert.Equal(SampleChapterId, ch.Id);
+
+        Assert.False(MangaDexUrlParser.TryParse("https://mangadex.org/tag/391b0423-d847-456f-aff0-8b0cfc03066b", out _));
+        Assert.False(MangaDexUrlParser.TryParse("not a url", out _));
+    }
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Miharu.Core.MangaDex;
+using Miharu.Core.Sorting;
 
 namespace Miharu.Infrastructure.MangaDex;
 
@@ -117,6 +118,167 @@ public static class MangaDexJsonParser
         return new MangaDexAtHomeServer(baseUrl, hash, dataFiles, dataSaverFiles);
     }
 
+    public static IReadOnlyList<MangaDexTag> ParseTagList(string json)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+        using JsonDocument doc = JsonDocument.Parse(json);
+        JsonElement root = doc.RootElement;
+
+        var tags = new List<MangaDexTag>();
+        if (root.TryGetProperty("data", out JsonElement dataEl) && dataEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement tagEl in dataEl.EnumerateArray())
+            {
+                string? tagId = GetString(tagEl, "id");
+                if (string.IsNullOrWhiteSpace(tagId))
+                {
+                    continue;
+                }
+
+                if (tagEl.TryGetProperty("attributes", out JsonElement attrs) && attrs.ValueKind == JsonValueKind.Object)
+                {
+                    string? tagName = attrs.TryGetProperty("name", out JsonElement nameEl)
+                        ? ResolveLocalizedString(nameEl)
+                        : null;
+                    string? group = GetString(attrs, "group");
+                    if (!string.IsNullOrWhiteSpace(tagName))
+                    {
+                        tags.Add(new MangaDexTag(tagId.Trim(), tagName.Trim(), group?.Trim()));
+                    }
+                }
+            }
+        }
+
+        tags.Sort(static (a, b) =>
+        {
+            int g = string.Compare(a.Group ?? string.Empty, b.Group ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            return g != 0 ? g : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+        });
+
+        return tags;
+    }
+
+    public static MangaDexMangaStatistics? ParseMangaStatistics(string json, string mangaId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+        ArgumentException.ThrowIfNullOrWhiteSpace(mangaId);
+
+        using JsonDocument doc = JsonDocument.Parse(json);
+        JsonElement root = doc.RootElement;
+
+        if (!root.TryGetProperty("statistics", out JsonElement statsObj) || statsObj.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        JsonElement mangaStats = default;
+        bool found = false;
+        string trimmedId = mangaId.Trim();
+        if (statsObj.TryGetProperty(trimmedId, out JsonElement direct) && direct.ValueKind == JsonValueKind.Object)
+        {
+            mangaStats = direct;
+            found = true;
+        }
+        else
+        {
+            foreach (JsonProperty prop in statsObj.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, trimmedId, StringComparison.OrdinalIgnoreCase) &&
+                    prop.Value.ValueKind == JsonValueKind.Object)
+                {
+                    mangaStats = prop.Value;
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        if (!found)
+        {
+            return null;
+        }
+
+        int follows = Math.Max(0, GetInt32(mangaStats, "follows"));
+        double? rating = null;
+
+        if (mangaStats.TryGetProperty("rating", out JsonElement ratingEl) && ratingEl.ValueKind == JsonValueKind.Object)
+        {
+            rating = GetNullableDouble(ratingEl, "bayesian") ?? GetNullableDouble(ratingEl, "average");
+            if (rating is <= 0)
+            {
+                rating = null;
+            }
+        }
+
+        return new MangaDexMangaStatistics(trimmedId, rating, follows);
+    }
+
+    public static IReadOnlyList<MangaDexCoverArt> ParseCoverList(string json, string mangaId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+        ArgumentException.ThrowIfNullOrWhiteSpace(mangaId);
+
+        using JsonDocument doc = JsonDocument.Parse(json);
+        JsonElement root = doc.RootElement;
+
+        var covers = new List<MangaDexCoverArt>();
+        if (root.TryGetProperty("data", out JsonElement dataEl) && dataEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement coverEl in dataEl.EnumerateArray())
+            {
+                string? id = GetString(coverEl, "id");
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    continue;
+                }
+
+                if (!coverEl.TryGetProperty("attributes", out JsonElement attrs) || attrs.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                string? fileName = GetString(attrs, "fileName");
+                if (string.IsNullOrWhiteSpace(fileName))
+                {
+                    continue;
+                }
+
+                string? volume = GetString(attrs, "volume");
+                string? locale = GetString(attrs, "locale");
+                string? description = GetString(attrs, "description");
+
+                covers.Add(new MangaDexCoverArt(
+                    Id: id.Trim(),
+                    MangaId: mangaId.Trim(),
+                    Volume: string.IsNullOrWhiteSpace(volume) ? null : volume.Trim(),
+                    FileName: fileName.Trim(),
+                    Locale: string.IsNullOrWhiteSpace(locale) ? null : locale.Trim(),
+                    Description: string.IsNullOrWhiteSpace(description) ? null : description.Trim()));
+            }
+        }
+
+        covers.Sort(static (a, b) =>
+        {
+            bool aHasVol = !string.IsNullOrWhiteSpace(a.Volume);
+            bool bHasVol = !string.IsNullOrWhiteSpace(b.Volume);
+            if (aHasVol != bHasVol)
+            {
+                return aHasVol ? -1 : 1;
+            }
+
+            int volCmp = NaturalStringComparer.OrdinalIgnoreCase.Compare(a.Volume ?? string.Empty, b.Volume ?? string.Empty);
+            if (volCmp != 0)
+            {
+                return volCmp;
+            }
+
+            int locCmp = string.Compare(a.Locale ?? string.Empty, b.Locale ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            return locCmp != 0 ? locCmp : string.Compare(a.Id, b.Id, StringComparison.Ordinal);
+        });
+
+        return covers;
+    }
+
     private static MangaDexManga? ParseMangaElement(JsonElement el)
     {
         if (el.ValueKind != JsonValueKind.Object)
@@ -135,6 +297,7 @@ public static class MangaDexJsonParser
         string? status = null;
         string? contentRating = null;
         string? originalLanguage = null;
+        string? publicationDemographic = null;
         int? year = null;
         var tags = new List<MangaDexTag>();
 
@@ -154,6 +317,7 @@ public static class MangaDexJsonParser
             status = GetString(attrs, "status");
             contentRating = GetString(attrs, "contentRating");
             originalLanguage = GetString(attrs, "originalLanguage");
+            publicationDemographic = GetString(attrs, "publicationDemographic");
             year = GetNullableInt32(attrs, "year");
 
             if (attrs.TryGetProperty("tags", out JsonElement tagsEl) && tagsEl.ValueKind == JsonValueKind.Array)
@@ -178,7 +342,11 @@ public static class MangaDexJsonParser
 
         string? coverFileName = null;
         string? author = null;
+        string? authorId = null;
         string? artist = null;
+        string? artistId = null;
+        var relatedLinks = new List<MangaDexRelatedMangaLink>();
+        HashSet<string>? seenRelatedIds = null;
 
         if (el.TryGetProperty("relationships", out JsonElement relsEl) && relsEl.ValueKind == JsonValueKind.Array)
         {
@@ -187,6 +355,23 @@ public static class MangaDexJsonParser
                 string? relType = GetString(relEl, "type");
                 if (string.IsNullOrWhiteSpace(relType))
                 {
+                    continue;
+                }
+
+                if (string.Equals(relType, "manga", StringComparison.OrdinalIgnoreCase))
+                {
+                    string? relId = GetString(relEl, "id");
+                    string? relatedKind = GetString(relEl, "related");
+                    if (!string.IsNullOrWhiteSpace(relId) && !string.IsNullOrWhiteSpace(relatedKind) &&
+                        !string.Equals(relId, id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        seenRelatedIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        if (seenRelatedIds.Add(relId.Trim()))
+                        {
+                            relatedLinks.Add(new MangaDexRelatedMangaLink(relId.Trim(), relatedKind.Trim()));
+                        }
+                    }
+
                     continue;
                 }
 
@@ -202,10 +387,12 @@ public static class MangaDexJsonParser
                 else if (string.Equals(relType, "author", StringComparison.OrdinalIgnoreCase) && author is null)
                 {
                     author = GetString(relAttrs, "name");
+                    authorId = GetString(relEl, "id");
                 }
                 else if (string.Equals(relType, "artist", StringComparison.OrdinalIgnoreCase) && artist is null)
                 {
                     artist = GetString(relAttrs, "name");
+                    artistId = GetString(relEl, "id");
                 }
             }
         }
@@ -221,7 +408,11 @@ public static class MangaDexJsonParser
             Year: year,
             CoverFileName: coverFileName,
             Tags: tags,
-            OriginalLanguage: originalLanguage);
+            OriginalLanguage: originalLanguage,
+            AuthorId: string.IsNullOrWhiteSpace(authorId) ? null : authorId.Trim(),
+            ArtistId: string.IsNullOrWhiteSpace(artistId) ? null : artistId.Trim(),
+            PublicationDemographic: string.IsNullOrWhiteSpace(publicationDemographic) ? null : publicationDemographic.Trim(),
+            RelatedManga: relatedLinks.Count > 0 ? relatedLinks : []);
     }
 
     private static (MangaDexChapter? Chapter, string? MangaId) ParseChapterElement(JsonElement el, string? fallbackMangaId)
@@ -423,6 +614,18 @@ public static class MangaDexJsonParser
             el.TryGetInt32(out int value))
         {
             return value;
+        }
+
+        return null;
+    }
+
+    private static double? GetNullableDouble(JsonElement obj, string propertyName)
+    {
+        if (obj.TryGetProperty(propertyName, out JsonElement el) &&
+            el.ValueKind == JsonValueKind.Number &&
+            el.TryGetDouble(out double value))
+        {
+            return double.IsFinite(value) ? value : null;
         }
 
         return null;

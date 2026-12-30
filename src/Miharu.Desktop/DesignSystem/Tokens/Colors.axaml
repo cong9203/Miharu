@@ -57,6 +57,7 @@
       <SolidColorBrush x:Key="Brush.Status.Warning" Color="#D97706" />
       <SolidColorBrush x:Key="Brush.Status.WarningSubtle" Color="#1AD97706" />
       <SolidColorBrush x:Key="Brush.Status.WarningBorder" Color="#4DD97706" />
+      <SolidColorBrush x:Key="Brush.Overlay.DarkPill" Color="#B80B0D12" />
 
       <!-- Window Chrome Caption Buttons -->
       <SolidColorBrush x:Key="Brush.Chrome.CloseHover" Color="#E81123" />
@@ -217,6 +218,7 @@
       <SolidColorBrush x:Key="Brush.Status.Warning" Color="#FBBF24" />
       <SolidColorBrush x:Key="Brush.Status.WarningSubtle" Color="#26FBBF24" />
       <SolidColorBrush x:Key="Brush.Status.WarningBorder" Color="#59FBBF24" />
+      <SolidColorBrush x:Key="Brush.Overlay.DarkPill" Color="#C70B0D12" />
 
       <!-- Window Chrome Caption Buttons -->
       <SolidColorBrush x:Key="Brush.Chrome.CloseHover" Color="#E81123" />

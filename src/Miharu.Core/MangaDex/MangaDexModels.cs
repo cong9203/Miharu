@@ -150,6 +150,127 @@ public static class MangaDexPreloadHelper
 }
 
 /// <summary>
+/// Supported MangaDex publication demographic values and display helpers.
+/// </summary>
+public static class MangaDexPublicationDemographic
+{
+    public const string Shounen = "shounen";
+    public const string Shoujo = "shoujo";
+    public const string Josei = "josei";
+    public const string Seinen = "seinen";
+
+    public static readonly string[] SupportedDemographics = [Shounen, Shoujo, Josei, Seinen];
+
+    public static string GetDisplayLabel(string? demographic) => demographic?.Trim().ToLowerInvariant() switch
+    {
+        Shounen => "Shounen",
+        Shoujo => "Shoujo",
+        Josei => "Josei",
+        Seinen => "Seinen",
+        _ => "All Demographics"
+    };
+}
+
+/// <summary>
+/// Lightweight reference to a related manga parsed from a title's <c>relationships[]</c> array.
+/// </summary>
+public sealed record MangaDexRelatedMangaLink(
+    string MangaId,
+    string RelationshipType)
+{
+    public string RelationshipDisplayLabel => GetRelationshipDisplayLabel(RelationshipType);
+
+    public static string GetRelationshipDisplayLabel(string? rawType) => rawType?.Trim().ToLowerInvariant() switch
+    {
+        "prequel" => "Prequel",
+        "sequel" => "Sequel",
+        "spin_off" => "Spin-off",
+        "side_story" => "Side Story",
+        "main_story" => "Main Story",
+        "alternate_story" => "Alternate Story",
+        "alternate_version" => "Alternate Version",
+        "adapted_from" => "Adapted From",
+        "shared_universe" => "Shared Universe",
+        "colored" => "Colored",
+        "doujinshi" => "Doujinshi",
+        "monochrome" => "Monochrome",
+        "preserialization" => "Pre-Serialization",
+        "serialization" => "Serialization",
+        "same_franchise" => "Same Franchise",
+        "based_on" => "Based On",
+        _ => "Related"
+    };
+}
+
+/// <summary>
+/// Resolved related manga card model combining relationship metadata and batch-fetched details.
+/// </summary>
+public sealed record MangaDexRelatedMangaItem(
+    MangaDexManga Manga,
+    string RelationshipType)
+{
+    public string RelationshipDisplayLabel => MangaDexRelatedMangaLink.GetRelationshipDisplayLabel(RelationshipType);
+}
+
+/// <summary>
+/// Rating and follow counts returned by <c>GET /statistics/manga/{uuid}</c>.
+/// </summary>
+public sealed record MangaDexMangaStatistics(
+    string MangaId,
+    double? Rating,
+    int Follows)
+{
+    public bool HasRating => Rating is > 0;
+
+    public string FormatRating() =>
+        Rating is > 0 ? Rating.Value.ToString("0.00", CultureInfo.InvariantCulture) : string.Empty;
+
+    public string FormatFollows() => FormatCompactCount(Follows);
+
+    public static string FormatCompactCount(int count)
+    {
+        int safe = Math.Max(0, count);
+        if (safe >= 1_000_000)
+        {
+            return $"{safe / 1_000_000.0:0.0}M";
+        }
+
+        if (safe >= 1_000)
+        {
+            return $"{safe / 1_000.0:0.0}K";
+        }
+
+        return safe.ToString(CultureInfo.InvariantCulture);
+    }
+}
+
+/// <summary>
+/// Volume cover art entry returned by <c>GET /cover?manga[]={uuid}</c>.
+/// </summary>
+public sealed record MangaDexCoverArt(
+    string Id,
+    string MangaId,
+    string? Volume,
+    string FileName,
+    string? Locale = null,
+    string? Description = null)
+{
+    public string? ThumbnailUrl => MangaDexManga.BuildCoverUrl(MangaId, FileName, ".256.jpg");
+
+    public string? MediumUrl => MangaDexManga.BuildCoverUrl(MangaId, FileName, ".512.jpg");
+
+    public string? OriginalUrl => MangaDexManga.BuildCoverUrl(MangaId, FileName, string.Empty);
+
+    public string VolumeLabel => !string.IsNullOrWhiteSpace(Volume)
+        ? $"Vol. {Volume.Trim()}"
+        : "Cover";
+
+    public string LocaleDisplayLabel => string.IsNullOrWhiteSpace(Locale)
+        ? string.Empty
+        : Locale.Trim().ToUpperInvariant();
+}
+
+/// <summary>
 /// Tag metadata attached to a MangaDex title.
 /// </summary>
 public sealed record MangaDexTag(
@@ -171,7 +292,11 @@ public sealed record MangaDexManga(
     int? Year,
     string? CoverFileName,
     IReadOnlyList<MangaDexTag> Tags,
-    string? OriginalLanguage = null)
+    string? OriginalLanguage = null,
+    string? AuthorId = null,
+    string? ArtistId = null,
+    string? PublicationDemographic = null,
+    IReadOnlyList<MangaDexRelatedMangaLink>? RelatedManga = null)
 {
     public string? CoverThumbnailUrl => BuildCoverUrl(Id, CoverFileName, ".256.jpg");
 

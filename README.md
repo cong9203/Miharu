@@ -92,9 +92,11 @@ A local manga and comic reader with built-in Pixiv, MangaDex, and download suppo
 - Connect your account in **Settings → Online Sources** using a Pixiv refresh token.
 
 ### MangaDex & Downloader
-- Browse MangaDex **Latest**, **Popular**, and **Search** feeds, view manga details and chapter lists, and stream chapters directly in the Reader.
+- Browse MangaDex **Saved**, **Updates**, **Latest**, **Popular**, and **Search** tabs, save titles for offline access with unread chapter badges, and check saved titles for new releases.
+- Filter by status, demographic, content rating, and included or excluded tags, sort browse or saved lists, open **Random** manga, and paste MangaDex title or chapter links directly into the search bar.
+- View manga details with ratings, follows, clickable tags and creators, **Related Manga**, a volume covers gallery with full-size preview, chapter deduplication and filters, reading progress, mark read/unread controls, and per-title Reader settings.
 - Configure MangaDex chapter languages, content ratings, reading quality (**Data Saver** or **Original**), and sidebar visibility in **Settings → Online Sources**.
-- Download from **Pixiv**, **MangaDex**, **Hitomi.la**, and other `gallery-dl`-supported sites from the **Downloader** view with persistent pause/resume, per-source **Folder / ZIP / CBZ** packaging, subfolder templates, optional `ComicInfo.xml`, and automatic library rescanning.
+- Download from **Pixiv**, **MangaDex**, **Hitomi.la**, and other `gallery-dl`-supported sites from the **Downloader** view (with `gallery-dl` fetched from Codeberg) with persistent pause/resume, per-source **Folder / ZIP / CBZ** packaging, subfolder templates, optional `ComicInfo.xml`, and automatic library rescanning.
 
 ### Customization & Data
 - Switch between **System**, **Light**, and **Dark** themes, with **7 accent colors**.

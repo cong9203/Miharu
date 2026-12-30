@@ -45,6 +45,16 @@
     <Style Selector="^:pressed">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Pressed}" />
     </Style>
+    <Style Selector="^.active">
+      <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.DangerSubtle}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Danger}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.DangerBorder}" />
+    </Style>
     <Style Selector="^:disabled">
       <Setter Property="Opacity" Value="0.45" />
     </Style>

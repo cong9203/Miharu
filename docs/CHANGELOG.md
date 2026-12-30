@@ -2,18 +2,22 @@
 
 All notable changes to Miharu are documented in this file.
 
-## [0.5.0] - Unreleased
+## [0.5.0] - 2026-12-30
 
 ### Added
-- Added offline-first Saved MangaDex titles with unread chapter badges and quick save controls.
-- Added a MangaDex Updates tab to check saved titles for newly released chapters.
-- Added chapter reading progress tracking, resume actions, and mark read/unread controls on MangaDex.
+- Added offline-first Saved MangaDex titles with unread badges and quick save controls.
+- Added a MangaDex Updates tab to check saved titles for new chapters.
+- Added reading progress tracking, resume actions, and mark read/unread controls on MangaDex.
 - Added language, scanlation group, external-chapter, and deduplication filters for MangaDex chapters.
-- Added per-title Reader settings persistence and startup resume support for saved MangaDex titles.
+- Added per-title Reader settings and startup resume support for saved MangaDex titles.
+- Added status, demographic, content rating, tag, and sort controls for MangaDex browsing.
+- Added direct MangaDex title and chapter URL opening from the search bar.
+- Added Random Manga discovery, clickable tags and creators, ratings, and follows on MangaDex.
+- Added Related Manga browsing and a volume covers gallery with preview on MangaDex.
 
 ### Changed
 - Migrated gallery-dl downloads and update checks from GitHub to Codeberg.
-- Updated MangaDex browsing and detail screens with inline chapter management and offline fallback.
+- Updated MangaDex browsing and detail views with offline filtering and fallback handling.
 
 ## [0.4.0] - 2026-12-30
 

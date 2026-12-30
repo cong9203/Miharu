@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:md="using:Miharu.Core.MangaDex"
              xmlns:vm="using:Miharu.Desktop.ViewModels"
              x:Class="Miharu.Desktop.Views.MangaDexDetailView"
              x:DataType="vm:MangaDexDetailViewModel">
@@ -21,7 +22,9 @@
               <controls:MiharuIcon Kind="ArrowLeft"
                                    IconSize="{StaticResource Icon.Size.Sm}"
                                    VerticalAlignment="Center" />
-              <TextBlock Text="MangaDex"
+              <TextBlock Text="{Binding BackButtonLabel}"
+                         TextTrimming="CharacterEllipsis"
+                         MaxWidth="260"
                          VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -166,16 +169,63 @@
                                  FontFeatures="+tnum"
                                  Foreground="{DynamicResource Brush.Text.Secondary}" />
                     </Border>
+
+                    <!-- Tabular Rating & Follows Statistics Badges -->
+                    <Border IsVisible="{Binding HasRating}"
+                            Background="{DynamicResource Brush.Chip.Background}"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                            BorderThickness="{StaticResource Border.Thin}"
+                            CornerRadius="{StaticResource Radius.Capsule}"
+                            Padding="9,3"
+                            Margin="0,0,6,6"
+                            ToolTip.Tip="MangaDex rating">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <controls:MiharuIcon Kind="Star"
+                                             IsFilled="True"
+                                             IconSize="12"
+                                             Foreground="{DynamicResource Brush.Accent.Primary}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding RatingText}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                   FontFeatures="+tnum"
+                                   Foreground="{DynamicResource Brush.Text.Primary}"
+                                   VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Border>
+
+                    <Border IsVisible="{Binding HasFollows}"
+                            Background="{DynamicResource Brush.Chip.Background}"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                            BorderThickness="{StaticResource Border.Thin}"
+                            CornerRadius="{StaticResource Radius.Capsule}"
+                            Padding="9,3"
+                            Margin="0,0,6,6"
+                            ToolTip.Tip="MangaDex follows">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <controls:MiharuIcon Kind="Users"
+                                             IconSize="12"
+                                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding FollowsText}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                   FontFeatures="+tnum"
+                                   Foreground="{DynamicResource Brush.Text.Primary}"
+                                   VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Border>
                   </WrapPanel>
                 </StackPanel>
 
-                <!-- Author / Artist Row -->
+                <!-- Clickable Author / Artist Chips -->
                 <WrapPanel Orientation="Horizontal">
-                  <Border IsVisible="{Binding HasAuthor}"
-                          Background="{DynamicResource Brush.Chip.Background}"
-                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                          BorderThickness="{StaticResource Border.Thin}"
-                          CornerRadius="{StaticResource Radius.Capsule}"
+                  <Button IsVisible="{Binding HasAuthor}"
+                          Command="{Binding FilterByAuthorCommand}"
+                          IsEnabled="{Binding CanFilterByAuthor}"
+                          Classes="size-sm"
+                          Cursor="Hand"
+                          ToolTip.Tip="Filter MangaDex by this author"
                           Padding="10,4"
                           Margin="0,0,6,6">
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -190,13 +240,14 @@
                                  Foreground="{DynamicResource Brush.Text.Primary}"
                                  VerticalAlignment="Center" />
                     </StackPanel>
-                  </Border>
+                  </Button>
 
-                  <Border IsVisible="{Binding HasArtist}"
-                          Background="{DynamicResource Brush.Chip.Background}"
-                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                          BorderThickness="{StaticResource Border.Thin}"
-                          CornerRadius="{StaticResource Radius.Capsule}"
+                  <Button IsVisible="{Binding HasArtist}"
+                          Command="{Binding FilterByArtistCommand}"
+                          IsEnabled="{Binding CanFilterByArtist}"
+                          Classes="size-sm"
+                          Cursor="Hand"
+                          ToolTip.Tip="Filter MangaDex by this artist"
                           Padding="10,4"
                           Margin="0,0,6,6">
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -211,10 +262,10 @@
                                  Foreground="{DynamicResource Brush.Text.Primary}"
                                  VerticalAlignment="Center" />
                     </StackPanel>
-                  </Border>
+                  </Button>
                 </WrapPanel>
 
-                <!-- Tags -->
+                <!-- Clickable Tags -->
                 <ItemsControl IsVisible="{Binding HasTags}" ItemsSource="{Binding Tags}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -222,17 +273,19 @@
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                      <Border Background="{DynamicResource Brush.Chip.Background}"
-                              BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                              BorderThickness="{StaticResource Border.Thin}"
-                              CornerRadius="{StaticResource Radius.Capsule}"
+                    <DataTemplate x:DataType="md:MangaDexTag">
+                      <Button Command="{Binding $parent[UserControl].((vm:MangaDexDetailViewModel)DataContext).FilterByTagCommand}"
+                              CommandParameter="{Binding .}"
+                              Classes="size-sm"
+                              Cursor="Hand"
+                              ToolTip.Tip="Browse titles with this tag"
                               Padding="9,3"
+                              MinHeight="24"
                               Margin="0,0,6,6">
-                        <TextBlock Text="{Binding .}"
+                        <TextBlock Text="{Binding Name}"
                                    FontSize="{StaticResource Font.Size.Caption}"
                                    Foreground="{DynamicResource Brush.Text.Secondary}" />
-                      </Border>
+                      </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -296,6 +349,15 @@
                   <StackPanel Orientation="Horizontal" Spacing="7">
                     <controls:MiharuIcon Kind="DownloadSimple" IconSize="15" VerticalAlignment="Center" />
                     <TextBlock Text="Download All" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
+                <Button Command="{Binding OpenCoversModalCommand}"
+                        Margin="0,0,8,6"
+                        ToolTip.Tip="View volume covers gallery">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <controls:MiharuIcon Kind="Images" IconSize="15" VerticalAlignment="Center" />
+                    <TextBlock Text="Covers" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
               </WrapPanel>
@@ -612,8 +674,257 @@
                   IsEnabled="{Binding !IsLoadingMoreChapters}"
                   HorizontalAlignment="Center"
                   Content="Load More Chapters" />
+
+          <!-- Related Manga Section (Zero per-card BoxShadow, horizontal strip) -->
+          <StackPanel IsVisible="{Binding HasRelatedManga}" Spacing="{StaticResource Space.3}" Margin="0,8,0,0">
+            <TextBlock Text="Related Manga"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}" />
+
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding RelatedMangaItems}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="12" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MangaDexRelatedCardViewModel">
+                    <Button Command="{Binding OpenCommand}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="0"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Cursor="Hand"
+                            Loaded="OnRelatedCardLoaded">
+                      <Border Width="148"
+                              CornerRadius="{StaticResource Radius.Card}"
+                              Background="{DynamicResource Brush.Surface.Card}"
+                              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                              BorderThickness="{StaticResource Border.Thin}"
+                              ClipToBounds="True">
+                        <StackPanel>
+                          <Border Height="208" Background="{DynamicResource Brush.Card.Placeholder}" ClipToBounds="True">
+                            <Panel>
+                              <controls:MiharuIcon Kind="BookOpenText"
+                                                   IconSize="28"
+                                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding !HasCover}" />
+                              <Image Source="{Binding CoverBitmap}"
+                                     Stretch="UniformToFill"
+                                     RenderOptions.BitmapInterpolationMode="MediumQuality"
+                                     IsVisible="{Binding HasCover}" />
+                              <Border Background="{DynamicResource Brush.Overlay.DarkPill}"
+                                      CornerRadius="{StaticResource Radius.Capsule}"
+                                      Padding="7,2"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Top"
+                                      Margin="7,7,0,0">
+                                <TextBlock Text="{Binding RelationshipLabel}"
+                                           FontSize="10"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="White" />
+                              </Border>
+                            </Panel>
+                          </Border>
+                          <TextBlock Text="{Binding Title}"
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                     Foreground="{DynamicResource Brush.Text.Primary}"
+                                     TextTrimming="CharacterEllipsis"
+                                     MaxLines="2"
+                                     Margin="8,7,8,8"
+                                     Height="34" />
+                        </StackPanel>
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </Grid>
+
+    <!-- Solid Opaque Volume Covers Modal (Zero extra live BackdropEffect blur) -->
+    <Panel IsVisible="{Binding IsCoversModalOpen}" ZIndex="20">
+      <Border Background="#7A000000" PointerPressed="OnCoversScrimPointerPressed" />
+      <Border Background="{DynamicResource Brush.Surface.Primary}"
+              BorderBrush="{DynamicResource Brush.Border.Strong}"
+              BorderThickness="{StaticResource Border.Thin}"
+              CornerRadius="{StaticResource Radius.GlassPanel}"
+              BoxShadow="{DynamicResource Shadow.Popover}"
+              MaxWidth="880"
+              MaxHeight="680"
+              Margin="36"
+              Padding="20"
+              HorizontalAlignment="Stretch"
+              VerticalAlignment="Stretch">
+        <Grid RowDefinitions="Auto,*" RowSpacing="14">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0"
+                       Text="Volume Covers"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Command="{Binding CloseCoversModalCommand}"
+                    Width="32"
+                    Height="32"
+                    MinWidth="32"
+                    MinHeight="32"
+                    Padding="0"
+                    ToolTip.Tip="Close">
+              <controls:MiharuIcon Kind="X" IconSize="15" />
+            </Button>
+          </Grid>
+
+          <Panel Grid.Row="1">
+            <TextBlock IsVisible="{Binding IsLoadingCovers}"
+                       Text="Loading volume covers..."
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+
+            <StackPanel IsVisible="{Binding HasCoversError}"
+                        Spacing="10"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+              <TextBlock Text="{Binding CoversErrorMessage}"
+                         Foreground="{DynamicResource Brush.Status.Danger}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center"
+                         MaxWidth="420" />
+              <Button Command="{Binding RetryLoadCoversCommand}"
+                      Content="Retry"
+                      HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <TextBlock IsVisible="{Binding ShowEmptyCoversState}"
+                       Text="No volume covers available for this title."
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+
+            <ScrollViewer IsVisible="{Binding HasCoverItems}"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding CoverItems}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MangaDexCoverGalleryItemViewModel">
+                    <Button Command="{Binding OpenPreviewCommand}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="0"
+                            Margin="0,0,12,12"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Cursor="Hand"
+                            Loaded="OnCoverGalleryItemLoaded">
+                      <Border Width="140"
+                              CornerRadius="{StaticResource Radius.Card}"
+                              Background="{DynamicResource Brush.Surface.Card}"
+                              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                              BorderThickness="{StaticResource Border.Thin}"
+                              ClipToBounds="True">
+                        <StackPanel>
+                          <Border Height="198" Background="{DynamicResource Brush.Card.Placeholder}" ClipToBounds="True">
+                            <Panel>
+                              <controls:MiharuIcon Kind="Images"
+                                                   IconSize="24"
+                                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding !HasThumbnail}" />
+                              <Image Source="{Binding ThumbnailBitmap}"
+                                     Stretch="UniformToFill"
+                                     RenderOptions.BitmapInterpolationMode="MediumQuality"
+                                     IsVisible="{Binding HasThumbnail}" />
+                            </Panel>
+                          </Border>
+                          <Grid ColumnDefinitions="*,Auto" Margin="8,6">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding VolumeLabel}"
+                                       FontSize="{StaticResource Font.Size.Caption}"
+                                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                       FontFeatures="+tnum"
+                                       Foreground="{DynamicResource Brush.Text.Primary}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       IsVisible="{Binding HasLocale}"
+                                       Text="{Binding LocaleLabel}"
+                                       FontSize="10"
+                                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                       Foreground="{DynamicResource Brush.Text.Muted}"
+                                       VerticalAlignment="Center" />
+                          </Grid>
+                        </StackPanel>
+                      </Border>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Panel>
+        </Grid>
+      </Border>
+    </Panel>
+
+    <!-- Full-Resolution Cover Preview Lightbox Overlay (Top-most, Esc closes first) -->
+    <Panel IsVisible="{Binding IsCoverPreviewOpen}" ZIndex="30">
+      <Border Background="#CC0B0D12" PointerPressed="OnCoverPreviewScrimPointerPressed" />
+      <Grid RowDefinitions="Auto,*" Margin="24">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+          <Border Grid.Column="0"
+                  Background="{DynamicResource Brush.Surface.Primary}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="14,6"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Center">
+            <TextBlock Text="{Binding PreviewCoverTitle}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       FontFeatures="+tnum"
+                       Foreground="{DynamicResource Brush.Text.Primary}" />
+          </Border>
+
+          <Button Grid.Column="1"
+                  Command="{Binding CloseCoverPreviewCommand}"
+                  Width="36"
+                  Height="36"
+                  MinWidth="36"
+                  MinHeight="36"
+                  Padding="0"
+                  ToolTip.Tip="Close preview (Esc)">
+            <controls:MiharuIcon Kind="X" IconSize="16" />
+          </Button>
+        </Grid>
+
+        <Panel Grid.Row="1">
+          <TextBlock IsVisible="{Binding IsLoadingPreviewCover}"
+                     Text="Loading full cover..."
+                     Foreground="White"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center" />
+          <Image IsVisible="{Binding HasPreviewCoverBitmap}"
+                 Source="{Binding PreviewCoverBitmap}"
+                 Stretch="Uniform"
+                 RenderOptions.BitmapInterpolationMode="HighQuality"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center" />
+        </Panel>
+      </Grid>
+    </Panel>
   </Panel>
 </UserControl>

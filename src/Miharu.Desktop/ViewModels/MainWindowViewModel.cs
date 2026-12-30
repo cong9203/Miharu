@@ -57,8 +57,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly MangaDexDataSyncBus _mangaDexSyncBus;
     private readonly IReadOnlyDictionary<NavSection, SectionViewModelBase> _sections;
     private readonly Stack<ObservableObject> _pixivDetailStack = new();
+    private readonly Stack<MangaDexManga> _mangaDexDetailHistory = new();
+    private readonly List<MangaDexTagChipViewModel> _allMangaDexTagChips = [];
 
     private CancellationTokenSource? _refreshCts;
+    private bool _isLoadingMangaDexTags;
+    private bool _mangaDexTagsLoaded;
     private SeriesDetailsViewModel? _activeSeriesDetails;
     private ObservableObject? _activePixivDetail;
     private MangaDexDetailViewModel? _activeMangaDexDetail;
@@ -168,6 +172,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private SettingsOptionItem<ReadingStatusFilter> _draftFilterReadingStatus;
 
     [ObservableProperty]
+    private SettingsOptionItem<string> _draftMangaDexStatus;
+
+    [ObservableProperty]
+    private SettingsOptionItem<string> _draftMangaDexDemographic;
+
+    [ObservableProperty]
+    private string _mangaDexTagSearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private bool _isLoadingMangaDexTagsUi;
+
+    [ObservableProperty]
+    private string? _mangaDexTagsErrorMessage;
+
+    [ObservableProperty]
     private int _activeDownloadCount;
 
     public MainWindowViewModel(
@@ -275,6 +294,34 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ];
         _draftFilterReadingStatus = ReadingStatusFilterOptions[0];
 
+        MangaDexStatusFilterOptions =
+        [
+            new SettingsOptionItem<string>("all", "All Statuses"),
+            new SettingsOptionItem<string>("ongoing", "Ongoing"),
+            new SettingsOptionItem<string>("completed", "Completed"),
+            new SettingsOptionItem<string>("hiatus", "Hiatus"),
+            new SettingsOptionItem<string>("cancelled", "Cancelled")
+        ];
+        _draftMangaDexStatus = MangaDexStatusFilterOptions[0];
+
+        MangaDexDemographicFilterOptions =
+        [
+            new SettingsOptionItem<string>("all", "All Demographics"),
+            new SettingsOptionItem<string>(MangaDexPublicationDemographic.Shounen, "Shounen"),
+            new SettingsOptionItem<string>(MangaDexPublicationDemographic.Shoujo, "Shoujo"),
+            new SettingsOptionItem<string>(MangaDexPublicationDemographic.Josei, "Josei"),
+            new SettingsOptionItem<string>(MangaDexPublicationDemographic.Seinen, "Seinen")
+        ];
+        _draftMangaDexDemographic = MangaDexDemographicFilterOptions[0];
+
+        MangaDexContentRatingToggles =
+        [
+            new MangaDexContentRatingToggleViewModel(MangaDexContentRating.Safe, "Safe", true),
+            new MangaDexContentRatingToggleViewModel(MangaDexContentRating.Suggestive, "Suggestive", true),
+            new MangaDexContentRatingToggleViewModel(MangaDexContentRating.Erotica, "Erotica", false),
+            new MangaDexContentRatingToggleViewModel(MangaDexContentRating.Pornographic, "Pornographic", false)
+        ];
+
         BrowseViewMode initialViewMode = _settingsService.Current.BrowseViewMode;
         _currentViewMode = initialViewMode;
 
@@ -315,10 +362,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             mangaDexSyncBus,
             settingsService,
             themeService,
-            OpenMangaDexDetail,
+            manga => OpenMangaDexDetail(manga, pushCurrentToHistory: false),
             entry => _ = OpenMangaDexChapterFromUpdateAsync(entry));
 
         MangaDexSection.PropertyChanged += OnMangaDexSectionPropertyChanged;
+        MangaDexSection.FilterStateChanged += OnMangaDexFilterStateChanged;
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
@@ -378,6 +426,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public IReadOnlyList<SettingsOptionItem<ReadingStatusFilter>> ReadingStatusFilterOptions { get; }
     public ObservableCollection<string> FilterAuthorOptions { get; } = [AllLibraryAuthorsLabel];
     public ObservableCollection<string> FilterTagOptions { get; } = [AllTagsLabel];
+    public IReadOnlyList<SettingsOptionItem<string>> MangaDexStatusFilterOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<string>> MangaDexDemographicFilterOptions { get; }
+    public IReadOnlyList<MangaDexContentRatingToggleViewModel> MangaDexContentRatingToggles { get; }
+    public ObservableCollection<MangaDexTagChipViewModel> FilteredMangaDexTagChips { get; } = [];
+    public bool HasMangaDexTagsError => !string.IsNullOrWhiteSpace(MangaDexTagsErrorMessage);
+    public bool HasMangaDexTagChips => FilteredMangaDexTagChips.Count > 0;
 
     public bool HasCustomShelves => CustomShelves.Count > 0;
 
@@ -479,7 +533,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
              && !LibrarySection.IsShowingFolderGrid
              && !LibrarySection.ShowEmptyLibraryState
              && !LibrarySection.ShowEmptyRootsState)
-         || IsPixivSavedTabActive);
+         || IsPixivSavedTabActive
+         || (IsMangaDexTabActive && !MangaDexSection.IsUpdatesSelected));
 
     public bool IsShowingBrowseViewSwitcher =>
         !IsInReaderMode &&
@@ -492,9 +547,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsShowingReadingStatusFilter => IsShowingLibraryTopControls;
 
-    public bool IsPixivSortContext => IsPixivSavedTabActive;
+    public bool IsLibraryOrPixivFilterContext => !IsMangaDexTabActive;
+    public bool IsMangaDexFilterContext => IsMangaDexTabActive && !MangaDexSection.IsUpdatesSelected;
+    public bool IsMangaDexRemoteFilterContext => IsMangaDexTabActive && MangaDexSection.IsRemoteBrowseTab;
+    public bool IsMangaDexSavedFilterContext => IsMangaDexTabActive && MangaDexSection.IsSavedSelected;
+    public double FilterPopupWidth => IsMangaDexRemoteFilterContext ? 336.0 : 288.0;
 
+    public bool IsPixivSortContext => IsPixivSavedTabActive;
     public bool IsLibrarySortContext => IsShowingLibraryTopControls;
+    public bool IsMangaDexRemoteSortContext => IsMangaDexTabActive && MangaDexSection.IsRemoteBrowseTab;
+    public bool IsMangaDexSavedSortContext => IsMangaDexTabActive && MangaDexSection.IsSavedSelected;
+    public bool HasActiveMangaDexSearchQuery => MangaDexSection.HasActiveSearchQuery;
+
+    public bool IsMangaDexSortLatestSelected => MangaDexSection.ActiveRemoteSortField == MangaDexBrowseSortField.LatestUploaded;
+    public bool IsMangaDexSortPopularSelected => MangaDexSection.ActiveRemoteSortField == MangaDexBrowseSortField.MostFollowed;
+    public bool IsMangaDexSortRatingSelected => MangaDexSection.ActiveRemoteSortField == MangaDexBrowseSortField.HighestRated;
+    public bool IsMangaDexSortRelevanceSelected => MangaDexSection.ActiveRemoteSortField == MangaDexBrowseSortField.Relevance;
+    public bool IsMangaDexSortAddedSelected => MangaDexSection.ActiveRemoteSortField == MangaDexBrowseSortField.RecentlyAdded;
+
+    public bool IsMangaDexSavedSortDateSelected => MangaDexSection.ActiveSavedSortField == MangaDexSavedSortField.SavedDate;
+    public bool IsMangaDexSavedSortTitleSelected => MangaDexSection.ActiveSavedSortField == MangaDexSavedSortField.Title;
+    public bool IsMangaDexSavedSortUnreadSelected => MangaDexSection.ActiveSavedSortField == MangaDexSavedSortField.UnreadCount;
 
     public string ActiveLocalSearchQuery
     {
@@ -524,6 +597,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibraryViewModel library => library.HasActiveToolbarFilter,
         FavoritesViewModel favorites => favorites.HasActiveToolbarFilter,
         IPixivBrowseToolbarTarget pixiv => pixiv.ActiveToolbarFilter.HasActiveFilters,
+        MangaDexViewModel mangaDex => mangaDex.HasActiveFilters,
         _ => false
     };
 
@@ -549,6 +623,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         get
         {
+            if (CurrentContent is MangaDexViewModel mangaDex)
+            {
+                return mangaDex.IsSavedSelected
+                    ? mangaDex.ActiveSavedSortField.GetDisplayLabel()
+                    : mangaDex.ActiveRemoteSortField.GetDisplayLabel();
+            }
+
             if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
             {
                 return pixiv.ActiveSortField switch
@@ -657,7 +738,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnPixivSearchQueryChanged(string value) => OnPropertyChanged(nameof(HasPixivSearchQuery));
 
-    partial void OnMangaDexSearchQueryChanged(string value) => OnPropertyChanged(nameof(HasMangaDexSearchQuery));
+    partial void OnMangaDexSearchQueryChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasMangaDexSearchQuery));
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            MangaDexSection.SyncSearchTextCleared();
+        }
+    }
+
+    partial void OnMangaDexTagSearchQueryChanged(string value) => RebuildFilteredMangaDexTagChips();
+
+    partial void OnMangaDexTagsErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasMangaDexTagsError));
 
     partial void OnShowPixivInSidebarChanged(bool value) => OnPropertyChanged(nameof(IsOnlineSectionVisible));
 
@@ -683,8 +775,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsShowingBrowseToolbarDivider));
         OnPropertyChanged(nameof(IsShowingBrowseToolbarRightControls));
         OnPropertyChanged(nameof(IsShowingReadingStatusFilter));
+        OnPropertyChanged(nameof(IsLibraryOrPixivFilterContext));
+        OnPropertyChanged(nameof(IsMangaDexFilterContext));
+        OnPropertyChanged(nameof(IsMangaDexRemoteFilterContext));
+        OnPropertyChanged(nameof(IsMangaDexSavedFilterContext));
+        OnPropertyChanged(nameof(FilterPopupWidth));
         OnPropertyChanged(nameof(IsPixivSortContext));
         OnPropertyChanged(nameof(IsLibrarySortContext));
+        OnPropertyChanged(nameof(IsMangaDexRemoteSortContext));
+        OnPropertyChanged(nameof(IsMangaDexSavedSortContext));
+        OnPropertyChanged(nameof(HasActiveMangaDexSearchQuery));
         OnPropertyChanged(nameof(IsViewingSeriesDetails));
         OnPropertyChanged(nameof(ActiveSeriesDetails));
         OnPropertyChanged(nameof(IsViewingPixivDetail));
@@ -719,6 +819,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsPixivSortDefaultSelected));
         OnPropertyChanged(nameof(IsPixivSortTitleSelected));
         OnPropertyChanged(nameof(IsPixivSortRecentlyAddedSelected));
+        OnPropertyChanged(nameof(IsMangaDexSortLatestSelected));
+        OnPropertyChanged(nameof(IsMangaDexSortPopularSelected));
+        OnPropertyChanged(nameof(IsMangaDexSortRatingSelected));
+        OnPropertyChanged(nameof(IsMangaDexSortRelevanceSelected));
+        OnPropertyChanged(nameof(IsMangaDexSortAddedSelected));
+        OnPropertyChanged(nameof(IsMangaDexSavedSortDateSelected));
+        OnPropertyChanged(nameof(IsMangaDexSavedSortTitleSelected));
+        OnPropertyChanged(nameof(IsMangaDexSavedSortUnreadSelected));
+        OnPropertyChanged(nameof(HasActiveMangaDexSearchQuery));
         OnPropertyChanged(nameof(IsSortAscendingSelected));
         OnPropertyChanged(nameof(IsSortDescendingSelected));
     }
@@ -785,6 +894,44 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SelectSortDescending() => ApplySortDirection(SortDirection.Descending);
 
+    [RelayCommand]
+    private void SelectMangaDexSortLatest() => ApplyMangaDexRemoteSort(MangaDexBrowseSortField.LatestUploaded);
+
+    [RelayCommand]
+    private void SelectMangaDexSortPopular() => ApplyMangaDexRemoteSort(MangaDexBrowseSortField.MostFollowed);
+
+    [RelayCommand]
+    private void SelectMangaDexSortRating() => ApplyMangaDexRemoteSort(MangaDexBrowseSortField.HighestRated);
+
+    [RelayCommand]
+    private void SelectMangaDexSortRelevance() => ApplyMangaDexRemoteSort(MangaDexBrowseSortField.Relevance);
+
+    [RelayCommand]
+    private void SelectMangaDexSortAdded() => ApplyMangaDexRemoteSort(MangaDexBrowseSortField.RecentlyAdded);
+
+    [RelayCommand]
+    private void SelectMangaDexSavedSortDate() => ApplyMangaDexSavedSort(MangaDexSavedSortField.SavedDate);
+
+    [RelayCommand]
+    private void SelectMangaDexSavedSortTitle() => ApplyMangaDexSavedSort(MangaDexSavedSortField.Title);
+
+    [RelayCommand]
+    private void SelectMangaDexSavedSortUnread() => ApplyMangaDexSavedSort(MangaDexSavedSortField.UnreadCount);
+
+    private void ApplyMangaDexRemoteSort(MangaDexBrowseSortField field)
+    {
+        MangaDexSection.SetRemoteSort(field, MangaDexSection.ActiveSortDirection);
+        NotifyToolbarStateProperties();
+        IsSortPopupOpen = false;
+    }
+
+    private void ApplyMangaDexSavedSort(MangaDexSavedSortField field)
+    {
+        MangaDexSection.SetSavedSort(field, MangaDexSection.ActiveSortDirection);
+        NotifyToolbarStateProperties();
+        IsSortPopupOpen = false;
+    }
+
     private void ApplyLibrarySort(LibrarySortField field, SortDirection direction)
     {
         if (CurrentContent is FavoritesViewModel favorites)
@@ -813,7 +960,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void ApplySortDirection(SortDirection direction)
     {
-        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        if (CurrentContent is MangaDexViewModel mangaDex)
+        {
+            mangaDex.SetSortDirection(direction);
+        }
+        else if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
         {
             pixiv.SetSort(pixiv.ActiveSortField, direction);
         }
@@ -833,7 +984,38 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ApplyToolbarFilters()
     {
-        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        if (CurrentContent is MangaDexViewModel mangaDex)
+        {
+            string? status = DraftMangaDexStatus?.Value;
+            IReadOnlyList<string> ratings = MangaDexContentRatingToggles
+                .Where(static t => t.IsSelected)
+                .Select(static t => t.Value)
+                .ToArray();
+
+            if (ratings.Count == 0)
+            {
+                ratings = _settingsService.Current.MangaDexContentRatings;
+            }
+
+            if (mangaDex.IsSavedSelected)
+            {
+                mangaDex.ApplySavedFilters(status, ratings);
+            }
+            else
+            {
+                string? demographic = DraftMangaDexDemographic?.Value;
+                MangaDexTag[] included = _allMangaDexTagChips
+                    .Where(static c => c.IsIncluded)
+                    .Select(static c => c.Tag)
+                    .ToArray();
+                MangaDexTag[] excluded = _allMangaDexTagChips
+                    .Where(static c => c.IsExcluded)
+                    .Select(static c => c.Tag)
+                    .ToArray();
+                mangaDex.ApplyRemoteFilters(status, demographic, ratings, included, excluded);
+            }
+        }
+        else if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
         {
             string? author = string.Equals(DraftFilterAuthor, AllPixivArtistsLabel, StringComparison.OrdinalIgnoreCase)
                 ? null
@@ -860,6 +1042,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ResetToolbarFilters()
     {
+        if (CurrentContent is MangaDexViewModel mangaDex)
+        {
+            mangaDex.ResetFilters();
+            SyncMangaDexFilterDraftFromSection();
+            NotifyToolbarStateProperties();
+            return;
+        }
+
         if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
         {
             pixiv.ResetToolbarFilter();
@@ -898,6 +1088,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void RefreshFilterPopupDraftFromActiveSection()
     {
+        if (CurrentContent is MangaDexViewModel)
+        {
+            SyncMangaDexFilterDraftFromSection();
+            if (MangaDexSection.IsRemoteBrowseTab)
+            {
+                _ = EnsureMangaDexTagsLoadedAsync();
+            }
+
+            return;
+        }
+
         if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
         {
             IReadOnlyList<string> authors = pixiv.GetFilterAuthorOptions();
@@ -968,10 +1169,124 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private SortDirection GetActiveSortDirection() => CurrentContent switch
     {
+        MangaDexViewModel mangaDex => mangaDex.ActiveSortDirection,
         IPixivBrowseToolbarTarget pixiv => pixiv.ActiveSortDirection,
         FavoritesViewModel favorites => favorites.ActiveSortDirection,
         _ => LibrarySection.ActiveSortDirection
     };
+
+    private void SyncMangaDexFilterDraftFromSection()
+    {
+        string statusValue = MangaDexSection.FilterStatus ?? "all";
+        DraftMangaDexStatus = MangaDexStatusFilterOptions.FirstOrDefault(o =>
+            string.Equals(o.Value, statusValue, StringComparison.OrdinalIgnoreCase)) ?? MangaDexStatusFilterOptions[0];
+
+        string demoValue = MangaDexSection.FilterDemographic ?? "all";
+        DraftMangaDexDemographic = MangaDexDemographicFilterOptions.FirstOrDefault(o =>
+            string.Equals(o.Value, demoValue, StringComparison.OrdinalIgnoreCase)) ?? MangaDexDemographicFilterOptions[0];
+
+        var activeRatings = new HashSet<string>(MangaDexSection.EffectiveContentRatings, StringComparer.OrdinalIgnoreCase);
+        foreach (MangaDexContentRatingToggleViewModel toggle in MangaDexContentRatingToggles)
+        {
+            toggle.IsSelected = activeRatings.Contains(toggle.Value);
+        }
+
+        var includedIds = new HashSet<string>(MangaDexSection.IncludedTags.Select(static t => t.Id), StringComparer.OrdinalIgnoreCase);
+        var excludedIds = new HashSet<string>(MangaDexSection.ExcludedTags.Select(static t => t.Id), StringComparer.OrdinalIgnoreCase);
+        foreach (MangaDexTagChipViewModel chip in _allMangaDexTagChips)
+        {
+            chip.State = includedIds.Contains(chip.Tag.Id)
+                ? MangaDexTagFilterState.Include
+                : excludedIds.Contains(chip.Tag.Id)
+                    ? MangaDexTagFilterState.Exclude
+                    : MangaDexTagFilterState.Neutral;
+        }
+
+        RebuildFilteredMangaDexTagChips();
+    }
+
+    private async Task EnsureMangaDexTagsLoadedAsync()
+    {
+        if (_mangaDexTagsLoaded || _isLoadingMangaDexTags || _disposed)
+        {
+            return;
+        }
+
+        _isLoadingMangaDexTags = true;
+        IsLoadingMangaDexTagsUi = true;
+        MangaDexTagsErrorMessage = null;
+
+        try
+        {
+            IReadOnlyList<MangaDexTag> tags = await _mangaDexApiClient.GetTagsAsync().ConfigureAwait(true);
+            if (_disposed)
+            {
+                return;
+            }
+
+            _allMangaDexTagChips.Clear();
+            var includedIds = new HashSet<string>(MangaDexSection.IncludedTags.Select(static t => t.Id), StringComparer.OrdinalIgnoreCase);
+            var excludedIds = new HashSet<string>(MangaDexSection.ExcludedTags.Select(static t => t.Id), StringComparer.OrdinalIgnoreCase);
+
+            foreach (MangaDexTag tag in tags)
+            {
+                MangaDexTagFilterState initial = includedIds.Contains(tag.Id)
+                    ? MangaDexTagFilterState.Include
+                    : excludedIds.Contains(tag.Id)
+                        ? MangaDexTagFilterState.Exclude
+                        : MangaDexTagFilterState.Neutral;
+                _allMangaDexTagChips.Add(new MangaDexTagChipViewModel(tag, initial));
+            }
+
+            _mangaDexTagsLoaded = true;
+            RebuildFilteredMangaDexTagChips();
+        }
+        catch (Exception ex)
+        {
+            MangaDexTagsErrorMessage = $"Could not load tags: {ex.Message}";
+        }
+        finally
+        {
+            _isLoadingMangaDexTags = false;
+            IsLoadingMangaDexTagsUi = false;
+        }
+    }
+
+    private void RebuildFilteredMangaDexTagChips()
+    {
+        string search = MangaDexTagSearchQuery?.Trim() ?? string.Empty;
+        FilteredMangaDexTagChips.Clear();
+
+        foreach (MangaDexTagChipViewModel chip in _allMangaDexTagChips)
+        {
+            if (search.Length == 0 ||
+                chip.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                !chip.IsNeutral)
+            {
+                FilteredMangaDexTagChips.Add(chip);
+            }
+        }
+
+        OnPropertyChanged(nameof(HasMangaDexTagChips));
+    }
+
+    private void OnMangaDexFilterStateChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            NotifyToolbarStateProperties();
+            OnPropertyChanged(nameof(HasActiveMangaDexSearchQuery));
+            if (IsFilterPopupOpen && IsMangaDexFilterContext)
+            {
+                SyncMangaDexFilterDraftFromSection();
+            }
+        });
+    }
 
     private void OnActiveFilterOptionsChanged(object? sender, EventArgs e)
     {
@@ -995,13 +1310,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void OnMangaDexSectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MangaDexViewModel.ActiveTab) or nameof(MangaDexViewModel.IsUpdatesSelected))
+        if (e.PropertyName is nameof(MangaDexViewModel.ActiveTab)
+            or nameof(MangaDexViewModel.IsUpdatesSelected)
+            or nameof(MangaDexViewModel.IsRemoteBrowseTab)
+            or nameof(MangaDexViewModel.IsSavedSelected))
         {
+            OnPropertyChanged(nameof(IsShowingBrowseFilterAndSort));
             OnPropertyChanged(nameof(IsShowingBrowseViewSwitcher));
             OnPropertyChanged(nameof(IsShowingBrowseToolbarDivider));
-            if (!IsShowingBrowseViewSwitcher)
+            OnPropertyChanged(nameof(IsShowingBrowseToolbarRightControls));
+            OnPropertyChanged(nameof(IsLibraryOrPixivFilterContext));
+            OnPropertyChanged(nameof(IsMangaDexFilterContext));
+            OnPropertyChanged(nameof(IsMangaDexRemoteFilterContext));
+            OnPropertyChanged(nameof(IsMangaDexSavedFilterContext));
+            OnPropertyChanged(nameof(FilterPopupWidth));
+            OnPropertyChanged(nameof(IsMangaDexRemoteSortContext));
+            OnPropertyChanged(nameof(IsMangaDexSavedSortContext));
+            NotifyToolbarStateProperties();
+            if (!IsShowingBrowseToolbarDivider)
             {
-                IsViewPopupOpen = false;
+                CloseAllToolbarPopups();
             }
         }
     }
@@ -1250,12 +1578,190 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void SubmitMangaDexSearch()
     {
         string query = MangaDexSearchQuery?.Trim() ?? string.Empty;
+
+        if (MangaDexUrlParser.TryParse(query, out MangaDexUrlTarget? target) && target is not null)
+        {
+            if (target.Kind == MangaDexUrlKind.Manga)
+            {
+                _ = OpenMangaDexByIdAsync(target.Id);
+                return;
+            }
+
+            if (target.Kind == MangaDexUrlKind.Chapter)
+            {
+                _ = OpenMangaDexChapterByIdAsync(target.Id);
+                return;
+            }
+        }
+
         if (!IsMangaDexTabActive)
         {
             SelectSection(NavSection.MangaDex);
         }
 
         MangaDexSection.SubmitSearch(query);
+    }
+
+    private async Task OpenMangaDexByIdAsync(string mangaId)
+    {
+        if (_disposed || IsInReaderMode)
+        {
+            return;
+        }
+
+        try
+        {
+            MangaDexSection.ClearError();
+            MangaDexManga manga = await _mangaDexApiClient.GetMangaDetailAsync(mangaId).ConfigureAwait(true);
+            if (!_disposed && !IsInReaderMode)
+            {
+                ClearMangaDexDetailStack();
+                OpenMangaDexDetail(manga, pushCurrentToHistory: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.OpenMangaDexByIdAsync", ex, $"MangaId={mangaId}");
+            if (!IsMangaDexTabActive)
+            {
+                SelectSection(NavSection.MangaDex);
+            }
+
+            MangaDexSection.SetUrlError($"Could not open MangaDex title: {ex.Message}");
+        }
+    }
+
+    private async Task OpenMangaDexChapterByIdAsync(string chapterId)
+    {
+        if (_disposed || IsInReaderMode)
+        {
+            return;
+        }
+
+        try
+        {
+            MangaDexSection.ClearError();
+            MangaDexChapterMetadataResult result = await _mangaDexApiClient.GetChapterWithMangaAsync(chapterId).ConfigureAwait(true);
+            if (_disposed || IsInReaderMode)
+            {
+                return;
+            }
+
+            MangaDexChapter chapter = result.Chapter;
+            if (chapter.IsExternalOnly)
+            {
+                if (!string.IsNullOrWhiteSpace(chapter.ExternalUrl) &&
+                    Uri.TryCreate(chapter.ExternalUrl, UriKind.Absolute, out Uri? uri) &&
+                    (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                {
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+                    }
+                    catch
+                    {
+                        if (!IsMangaDexTabActive)
+                        {
+                            SelectSection(NavSection.MangaDex);
+                        }
+
+                        MangaDexSection.SetUrlError("This chapter is hosted externally and could not be opened automatically.");
+                    }
+                }
+                else
+                {
+                    if (!IsMangaDexTabActive)
+                    {
+                        SelectSection(NavSection.MangaDex);
+                    }
+
+                    MangaDexSection.SetUrlError("This chapter is hosted externally and cannot be streamed in Miharu.");
+                }
+
+                return;
+            }
+
+            MangaDexManga manga = result.Manga ?? new MangaDexManga(
+                Id: chapter.MangaId,
+                Title: $"MangaDex #{chapter.MangaId[..Math.Min(8, chapter.MangaId.Length)]}",
+                Description: null,
+                Author: null,
+                Artist: null,
+                Status: null,
+                ContentRating: null,
+                Year: null,
+                CoverFileName: null,
+                Tags: []);
+
+            AppSettings settings = _settingsService.Current;
+            IReadOnlyList<MangaDexChapter> readableChapters;
+            try
+            {
+                using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                string[] langs = [.. settings.MangaDexChapterLanguages];
+                if (!string.IsNullOrWhiteSpace(chapter.TranslatedLanguage) &&
+                    !langs.Contains(chapter.TranslatedLanguage, StringComparer.OrdinalIgnoreCase))
+                {
+                    langs = [.. langs, chapter.TranslatedLanguage];
+                }
+
+                MangaDexPagedResult<MangaDexChapter> feed = await _mangaDexApiClient
+                    .GetMangaChaptersAsync(
+                        mangaId: manga.Id,
+                        languages: langs,
+                        contentRatings: settings.MangaDexContentRatings,
+                        ascending: true,
+                        limit: 200,
+                        offset: 0,
+                        cancellationToken: timeoutCts.Token)
+                    .ConfigureAwait(true);
+
+                readableChapters = MangaDexChapterDeduplicator.Deduplicate(
+                    feed.Items.Where(static c => !c.IsExternalOnly),
+                    langs,
+                    ascending: true);
+            }
+            catch
+            {
+                readableChapters = [];
+            }
+
+            if (readableChapters.Count == 0)
+            {
+                readableChapters = [chapter];
+            }
+
+            if (!readableChapters.Any(c => string.Equals(c.Id, chapter.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                readableChapters = [.. readableChapters.Append(chapter).OrderBy(static c => c.SortOrderNumber).ThenBy(static c => c.PublishAtUtc)];
+            }
+
+            MangaDexChapter target = readableChapters.First(c => string.Equals(c.Id, chapter.Id, StringComparison.OrdinalIgnoreCase));
+            MangaDexReadingProgress? progress = await _mangaDexStorageRepository
+                .GetChapterProgressAsync(manga.Id, target.Id)
+                .ConfigureAwait(true);
+
+            int startPage = progress is { IsCompleted: false, LastPageIndex: > 0 } && target.PageCount > 0
+                ? Math.Clamp(progress.LastPageIndex, 0, target.PageCount - 1)
+                : 0;
+
+            await OpenMangaDexOnlineReaderInternalAsync(
+                manga,
+                readableChapters,
+                target,
+                initialPageIndex: startPage,
+                returnToMangaDexDetail: false).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.OpenMangaDexChapterByIdAsync", ex, $"ChapterId={chapterId}");
+            if (!IsMangaDexTabActive)
+            {
+                SelectSection(NavSection.MangaDex);
+            }
+
+            MangaDexSection.SetUrlError($"Could not open MangaDex chapter: {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -1298,7 +1804,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.ClearMetadataFilterSilent();
         DisposeActiveSeriesDetails();
         ClearPixivDetailStack();
-        DisposeActiveMangaDexDetail();
+        ClearMangaDexDetailStack();
         _themeService.SetDynamicOverride(null);
 
         if (IsPixivSubSection(section))
@@ -1613,6 +2119,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         LibrarySection.PropertyChanged -= OnLibrarySectionPropertyChanged;
         MangaDexSection.PropertyChanged -= OnMangaDexSectionPropertyChanged;
+        MangaDexSection.FilterStateChanged -= OnMangaDexFilterStateChanged;
         FavoritesSection.SeriesOpenRequested -= OnFavoritesSeriesOpenRequested;
         FavoritesSection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         FavoritesSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
@@ -1637,7 +2144,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         DisposeActiveSeriesDetails();
         ClearPixivDetailStack();
-        DisposeActiveMangaDexDetail();
+        ClearMangaDexDetailStack();
         _themeService.SetDynamicOverride(null);
 
         LibrarySection.Dispose();
@@ -2646,11 +3153,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SettingsNavItem.IsSelected = section == NavSection.Settings;
     }
 
-    private void OpenMangaDexDetail(MangaDexManga manga)
+    private void OpenMangaDexDetail(MangaDexManga manga, bool pushCurrentToHistory = false)
     {
         if (IsInReaderMode || _disposed)
         {
             return;
+        }
+
+        string backLabel = "MangaDex";
+        if (pushCurrentToHistory && _activeMangaDexDetail is not null)
+        {
+            MangaDexManga previous = _activeMangaDexDetail.CurrentManga;
+            _mangaDexDetailHistory.Push(previous);
+            backLabel = previous.Title.Length > 28 ? previous.Title[..28] + "…" : previous.Title;
+        }
+        else if (!pushCurrentToHistory)
+        {
+            _mangaDexDetailHistory.Clear();
+        }
+        else if (_mangaDexDetailHistory.Count > 0)
+        {
+            string prevTitle = _mangaDexDetailHistory.Peek().Title;
+            backLabel = prevTitle.Length > 28 ? prevTitle[..28] + "…" : prevTitle;
         }
 
         DisposeActiveMangaDexDetail();
@@ -2658,6 +3182,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         _activeMangaDexDetail = new MangaDexDetailViewModel(
             initialManga: manga,
+            backButtonLabel: backLabel,
             apiClient: _mangaDexApiClient,
             imageLoader: _mangaDexImageLoader,
             downloadBridge: _mangaDexDownloadBridge,
@@ -2667,9 +3192,44 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             themeService: _themeService,
             goBack: NavigateBackFromMangaDexDetail,
             openChapterInReader: (m, chapters, target, startPage) =>
-                _ = OpenMangaDexOnlineReaderInternalAsync(m, chapters, target, startPage, returnToMangaDexDetail: true));
+                _ = OpenMangaDexOnlineReaderInternalAsync(m, chapters, target, startPage, returnToMangaDexDetail: true),
+            openRelatedManga: related => OpenMangaDexDetail(related, pushCurrentToHistory: true),
+            filterByTag: FilterMangaDexByTag,
+            filterByCreator: FilterMangaDexByCreator);
 
         CurrentContent = _activeMangaDexDetail;
+    }
+
+    private void FilterMangaDexByTag(MangaDexTag tag)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ClearMangaDexDetailStack();
+        _themeService.SetDynamicOverride(null);
+        MangaDexSearchQuery = string.Empty;
+        SelectedSection = NavSection.MangaDex;
+        CurrentContent = MangaDexSection;
+        UpdateNavSelection(NavSection.MangaDex);
+        MangaDexSection.ApplyTagFilter(tag);
+    }
+
+    private void FilterMangaDexByCreator(string creatorId, string creatorName, bool isArtist)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ClearMangaDexDetailStack();
+        _themeService.SetDynamicOverride(null);
+        MangaDexSearchQuery = string.Empty;
+        SelectedSection = NavSection.MangaDex;
+        CurrentContent = MangaDexSection;
+        UpdateNavSelection(NavSection.MangaDex);
+        MangaDexSection.ApplyCreatorFilter(creatorId, creatorName, isArtist);
     }
 
     private async Task OpenMangaDexChapterFromUpdateAsync(MangaDexUpdateEntry entry)
@@ -2760,11 +3320,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void NavigateBackFromMangaDexDetail()
     {
+        if (_mangaDexDetailHistory.Count > 0)
+        {
+            MangaDexManga previous = _mangaDexDetailHistory.Pop();
+            OpenMangaDexDetail(previous, pushCurrentToHistory: false);
+            return;
+        }
+
         DisposeActiveMangaDexDetail();
         _themeService.SetDynamicOverride(null);
         SelectedSection = NavSection.MangaDex;
         CurrentContent = MangaDexSection;
         UpdateNavSelection(NavSection.MangaDex);
+    }
+
+    private void ClearMangaDexDetailStack()
+    {
+        _mangaDexDetailHistory.Clear();
+        DisposeActiveMangaDexDetail();
     }
 
     private void DisposeActiveMangaDexDetail()

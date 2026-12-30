@@ -689,7 +689,7 @@
                   <TextBox Classes="pill toolbar-pill search-pill"
                            Classes.has-clear="{Binding HasMangaDexSearchQuery}"
                            Text="{Binding MangaDexSearchQuery, Mode=TwoWay}"
-                           PlaceholderText="Search MangaDex titles..."
+                           PlaceholderText="Search MangaDex titles or paste URL..."
                            MinWidth="140"
                            Width="300"
                            MaxWidth="320"
@@ -762,7 +762,7 @@
                            HorizontalOffset="-14"
                            VerticalOffset="-4">
                       <Border Background="Transparent" Padding="14,10,14,18">
-                        <Border Width="288"
+                        <Border Width="{Binding FilterPopupWidth}"
                                 Background="{DynamicResource Brush.Dropdown.Surface}"
                                 BorderBrush="{DynamicResource Brush.Border.Strong}"
                                 BorderThickness="{StaticResource Border.Thin}"
@@ -770,40 +770,133 @@
                                 BoxShadow="{DynamicResource Shadow.Popover}"
                                 Padding="14">
                           <StackPanel Spacing="12">
-                            <!-- Field 1: Author / Artist -->
-                            <StackPanel Spacing="5">
-                              <TextBlock Text="Author / Artist"
-                                         FontSize="{StaticResource Font.Size.Caption}"
-                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                         Foreground="{DynamicResource Brush.Text.Secondary}" />
-                              <ComboBox ItemsSource="{Binding FilterAuthorOptions}"
-                                        SelectedItem="{Binding DraftFilterAuthor, Mode=TwoWay}"
-                                        HorizontalAlignment="Stretch"
-                                        MaxDropDownHeight="240" />
+                            <!-- Library / Pixiv Filter Fields -->
+                            <StackPanel IsVisible="{Binding IsLibraryOrPixivFilterContext}" Spacing="12">
+                              <!-- Field 1: Author / Artist -->
+                              <StackPanel Spacing="5">
+                                <TextBlock Text="Author / Artist"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                                <ComboBox ItemsSource="{Binding FilterAuthorOptions}"
+                                          SelectedItem="{Binding DraftFilterAuthor, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          MaxDropDownHeight="240" />
+                              </StackPanel>
+
+                              <!-- Field 2: Tag -->
+                              <StackPanel Spacing="5">
+                                <TextBlock Text="Tag"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                                <ComboBox ItemsSource="{Binding FilterTagOptions}"
+                                          SelectedItem="{Binding DraftFilterTag, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          MaxDropDownHeight="240" />
+                              </StackPanel>
+
+                              <!-- Field 3: Reading Status (Library / Favorites only; hidden on Pixiv) -->
+                              <StackPanel Spacing="5"
+                                          IsVisible="{Binding IsShowingReadingStatusFilter}">
+                                <TextBlock Text="Reading Status"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                                <ComboBox ItemsSource="{Binding ReadingStatusFilterOptions}"
+                                          SelectedItem="{Binding DraftFilterReadingStatus, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch" />
+                              </StackPanel>
                             </StackPanel>
 
-                            <!-- Field 2: Tag -->
-                            <StackPanel Spacing="5">
-                              <TextBlock Text="Tag"
-                                         FontSize="{StaticResource Font.Size.Caption}"
-                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                         Foreground="{DynamicResource Brush.Text.Secondary}" />
-                              <ComboBox ItemsSource="{Binding FilterTagOptions}"
-                                        SelectedItem="{Binding DraftFilterTag, Mode=TwoWay}"
-                                        HorizontalAlignment="Stretch"
-                                        MaxDropDownHeight="240" />
-                            </StackPanel>
+                            <!-- MangaDex Filter Fields (Full API on remote tabs; Status + Rating on offline Saved) -->
+                            <StackPanel IsVisible="{Binding IsMangaDexFilterContext}" Spacing="11">
+                              <StackPanel Spacing="5">
+                                <TextBlock Text="Status"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                                <ComboBox ItemsSource="{Binding MangaDexStatusFilterOptions}"
+                                          SelectedItem="{Binding DraftMangaDexStatus, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch" />
+                              </StackPanel>
 
-                            <!-- Field 3: Reading Status (Library / Favorites only; hidden on Pixiv) -->
-                            <StackPanel Spacing="5"
-                                        IsVisible="{Binding IsShowingReadingStatusFilter}">
-                              <TextBlock Text="Reading Status"
-                                         FontSize="{StaticResource Font.Size.Caption}"
-                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                         Foreground="{DynamicResource Brush.Text.Secondary}" />
-                              <ComboBox ItemsSource="{Binding ReadingStatusFilterOptions}"
-                                        SelectedItem="{Binding DraftFilterReadingStatus, Mode=TwoWay}"
-                                        HorizontalAlignment="Stretch" />
+                              <StackPanel IsVisible="{Binding IsMangaDexRemoteFilterContext}" Spacing="5">
+                                <TextBlock Text="Demographic"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                                <ComboBox ItemsSource="{Binding MangaDexDemographicFilterOptions}"
+                                          SelectedItem="{Binding DraftMangaDexDemographic, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch" />
+                              </StackPanel>
+
+                              <StackPanel Spacing="5">
+                                <TextBlock Text="Content Rating"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                                <ItemsControl ItemsSource="{Binding MangaDexContentRatingToggles}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                      <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MangaDexContentRatingToggleViewModel">
+                                      <ToggleButton IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                    Classes="size-sm"
+                                                    Content="{Binding Label}"
+                                                    Margin="0,0,6,6" />
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </StackPanel>
+
+                              <StackPanel IsVisible="{Binding IsMangaDexRemoteFilterContext}" Spacing="6">
+                                <TextBlock Text="Tags (click to include / exclude)"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                                <TextBox Classes="pill size-sm"
+                                         Text="{Binding MangaDexTagSearchQuery, Mode=TwoWay}"
+                                         PlaceholderText="Filter tags..."
+                                         MinHeight="30"
+                                         Padding="12,0" />
+                                <TextBlock IsVisible="{Binding IsLoadingMangaDexTagsUi}"
+                                           Text="Loading tags..."
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           Foreground="{DynamicResource Brush.Text.Muted}" />
+                                <TextBlock IsVisible="{Binding HasMangaDexTagsError}"
+                                           Text="{Binding MangaDexTagsErrorMessage}"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           Foreground="{DynamicResource Brush.Status.Danger}"
+                                           TextWrapping="Wrap" />
+                                <ScrollViewer MaxHeight="148"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                  <ItemsControl ItemsSource="{Binding FilteredMangaDexTagChips}">
+                                    <ItemsControl.ItemsPanel>
+                                      <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                      </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate x:DataType="vm:MangaDexTagChipViewModel">
+                                        <Button Command="{Binding CycleStateCommand}"
+                                                Classes="size-sm"
+                                                Classes.active="{Binding IsIncluded}"
+                                                Classes.danger="{Binding IsExcluded}"
+                                                Content="{Binding DisplayLabel}"
+                                                ToolTip.Tip="{Binding ToolTipText}"
+                                                Margin="0,0,5,5"
+                                                Padding="9,3"
+                                                MinHeight="26" />
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                </ScrollViewer>
+                              </StackPanel>
                             </StackPanel>
 
                             <!-- Thin Horizontal Divider -->
@@ -1070,6 +1163,85 @@
                                                        IconSize="14"
                                                        IsVisible="{Binding IsPixivSortRecentlyAddedSelected}"
                                                        VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+                            </StackPanel>
+
+                            <!-- Top Section: MangaDex Remote Sort Fields -->
+                            <StackPanel IsVisible="{Binding IsMangaDexRemoteSortContext}" Spacing="2">
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsMangaDexSortLatestSelected}"
+                                      Command="{Binding SelectMangaDexSortLatestCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Latest Uploaded" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1" Kind="Check" IconSize="14" IsVisible="{Binding IsMangaDexSortLatestSelected}" VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsMangaDexSortPopularSelected}"
+                                      Command="{Binding SelectMangaDexSortPopularCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Most Followed" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1" Kind="Check" IconSize="14" IsVisible="{Binding IsMangaDexSortPopularSelected}" VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsMangaDexSortRatingSelected}"
+                                      Command="{Binding SelectMangaDexSortRatingCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Highest Rated" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1" Kind="Check" IconSize="14" IsVisible="{Binding IsMangaDexSortRatingSelected}" VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      IsVisible="{Binding HasActiveMangaDexSearchQuery}"
+                                      Classes.active="{Binding IsMangaDexSortRelevanceSelected}"
+                                      Command="{Binding SelectMangaDexSortRelevanceCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Relevance" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1" Kind="Check" IconSize="14" IsVisible="{Binding IsMangaDexSortRelevanceSelected}" VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsMangaDexSortAddedSelected}"
+                                      Command="{Binding SelectMangaDexSortAddedCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Recently Added" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1" Kind="Check" IconSize="14" IsVisible="{Binding IsMangaDexSortAddedSelected}" VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+                            </StackPanel>
+
+                            <!-- Top Section: MangaDex Offline Saved Sort Fields -->
+                            <StackPanel IsVisible="{Binding IsMangaDexSavedSortContext}" Spacing="2">
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsMangaDexSavedSortDateSelected}"
+                                      Command="{Binding SelectMangaDexSavedSortDateCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Saved Date" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1" Kind="Check" IconSize="14" IsVisible="{Binding IsMangaDexSavedSortDateSelected}" VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsMangaDexSavedSortTitleSelected}"
+                                      Command="{Binding SelectMangaDexSavedSortTitleCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Title (A–Z)" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1" Kind="Check" IconSize="14" IsVisible="{Binding IsMangaDexSavedSortTitleSelected}" VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                      Classes.active="{Binding IsMangaDexSavedSortUnreadSelected}"
+                                      Command="{Binding SelectMangaDexSavedSortUnreadCommand}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                  <TextBlock Grid.Column="0" Text="Unread Count" VerticalAlignment="Center" />
+                                  <controls:MiharuIcon Grid.Column="1" Kind="Check" IconSize="14" IsVisible="{Binding IsMangaDexSavedSortUnreadSelected}" VerticalAlignment="Center" />
                                 </Grid>
                               </Button>
                             </StackPanel>

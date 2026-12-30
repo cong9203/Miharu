@@ -283,6 +283,24 @@ public sealed class MangaDexInfrastructureTests : IDisposable
         public Task<MangaDexPagedResult<MangaDexManga>> SearchMangaAsync(string query, string? statusFilter, IReadOnlyList<string> languages, IReadOnlyList<string> contentRatings, int limit = 24, int offset = 0, CancellationToken cancellationToken = default)
             => Task.FromResult(new MangaDexPagedResult<MangaDexManga>([], 0, offset, limit));
 
+        public Task<IReadOnlyList<MangaDexTag>> GetTagsAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<MangaDexTag>>([]);
+
+        public Task<MangaDexPagedResult<MangaDexManga>> BrowseMangaAsync(MangaDexBrowseQuery query, int limit = 24, int offset = 0, CancellationToken cancellationToken = default)
+            => Task.FromResult(new MangaDexPagedResult<MangaDexManga>([], 0, offset, limit));
+
+        public Task<IReadOnlyList<MangaDexManga>> GetMangaByIdsAsync(IReadOnlyList<string> mangaIds, IReadOnlyList<string> contentRatings, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<MangaDexManga>>([]);
+
+        public Task<MangaDexMangaStatistics?> GetMangaStatisticsAsync(string id, CancellationToken cancellationToken = default)
+            => Task.FromResult<MangaDexMangaStatistics?>(null);
+
+        public Task<IReadOnlyList<MangaDexCoverArt>> GetMangaCoversAsync(string id, int limit = 100, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<MangaDexCoverArt>>([]);
+
+        public Task<MangaDexManga> GetRandomMangaAsync(IReadOnlyList<string> contentRatings, IReadOnlyList<string>? includedTagIds = null, IReadOnlyList<string>? excludedTagIds = null, CancellationToken cancellationToken = default)
+            => GetMangaDetailAsync(mangaId, cancellationToken);
+
         public Task<MangaDexManga> GetMangaDetailAsync(string id, CancellationToken cancellationToken = default)
             => Task.FromResult(new MangaDexManga(mangaId, "Frieren", "Synopsis", "Kanehito Yamada", "Tsukasa Abe", "ongoing", "safe", 2020, "c.jpg", [new MangaDexTag("1", "Fantasy")]));
 
@@ -401,6 +419,157 @@ public sealed class MangaDexInfrastructureTests : IDisposable
         Assert.NotNull(await repo.GetChapterProgressAsync(mangaId, "ch-1", ct));
 
         SqliteConnection.ClearAllPools();
+    }
+
+    [Fact]
+    public void MangaDexJsonParser_ParsesTagsCreatorsRelatedLinksStatisticsAndNaturalSortedCovers()
+    {
+        const string tagJson = """
+        {
+          "data": [
+            { "id": "t-2", "type": "tag", "attributes": { "name": { "en": "Romance" }, "group": "genre" } },
+            { "id": "t-1", "type": "tag", "attributes": { "name": { "en": "Action" }, "group": "genre" } },
+            { "id": "t-3", "type": "tag", "attributes": { "name": { "en": "Oneshot" }, "group": "format" } }
+          ]
+        }
+        """;
+        IReadOnlyList<MangaDexTag> tags = MangaDexJsonParser.ParseTagList(tagJson);
+        Assert.Equal(3, tags.Count);
+        Assert.Equal("Oneshot", tags[0].Name); // format before genre
+        Assert.Equal("Action", tags[1].Name);
+        Assert.Equal("Romance", tags[2].Name);
+
+        const string detailJson = """
+        {
+          "data": {
+            "id": "32d76d19-8a05-4db0-9fc2-e0b0648fe9d0",
+            "type": "manga",
+            "attributes": {
+              "title": { "en": "Solo Leveling" },
+              "publicationDemographic": "shounen",
+              "status": "completed",
+              "contentRating": "safe",
+              "tags": []
+            },
+            "relationships": [
+              { "id": "author-uuid-1", "type": "author", "attributes": { "name": "Chugong" } },
+              { "id": "artist-uuid-2", "type": "artist", "attributes": { "name": "DUBU" } },
+              { "id": "rel-1", "type": "manga", "related": "sequel" },
+              { "id": "rel-1", "type": "manga", "related": "sequel" },
+              { "id": "rel-2", "type": "manga", "related": "side_story" }
+            ]
+          }
+        }
+        """;
+        MangaDexManga manga = MangaDexJsonParser.ParseMangaDetail(detailJson);
+        Assert.Equal("author-uuid-1", manga.AuthorId);
+        Assert.Equal("artist-uuid-2", manga.ArtistId);
+        Assert.Equal("shounen", manga.PublicationDemographic);
+        Assert.NotNull(manga.RelatedManga);
+        Assert.Equal(2, manga.RelatedManga.Count);
+        Assert.Equal("Sequel", manga.RelatedManga[0].RelationshipDisplayLabel);
+        Assert.Equal("Side Story", manga.RelatedManga[1].RelationshipDisplayLabel);
+
+        const string statsJson = """
+        {
+          "result": "ok",
+          "statistics": {
+            "32d76d19-8a05-4db0-9fc2-e0b0648fe9d0": {
+              "follows": 321423,
+              "rating": { "average": 9.5, "bayesian": 9.323 }
+            }
+          }
+        }
+        """;
+        MangaDexMangaStatistics? stats = MangaDexJsonParser.ParseMangaStatistics(statsJson, "32d76d19-8a05-4db0-9fc2-e0b0648fe9d0");
+        Assert.NotNull(stats);
+        Assert.Equal(321423, stats.Follows);
+        Assert.Equal("9.32", stats.FormatRating()); // prefers bayesian
+
+        const string statsFallbackJson = """
+        {
+          "result": "ok",
+          "statistics": {
+            "m-avg": {
+              "follows": 42,
+              "rating": { "average": 8.15, "bayesian": null }
+            }
+          }
+        }
+        """;
+        MangaDexMangaStatistics? avgStats = MangaDexJsonParser.ParseMangaStatistics(statsFallbackJson, "m-avg");
+        Assert.NotNull(avgStats);
+        Assert.Equal("8.15", avgStats.FormatRating());
+        Assert.Null(MangaDexJsonParser.ParseMangaStatistics(statsFallbackJson, "missing-id"));
+
+        const string coverJson = """
+        {
+          "data": [
+            { "id": "c-10", "attributes": { "volume": "10", "fileName": "v10.jpg", "locale": "ja" } },
+            { "id": "c-none", "attributes": { "volume": null, "fileName": "none.jpg", "locale": "en" } },
+            { "id": "c-2", "attributes": { "volume": "2", "fileName": "v2.jpg", "locale": "ja" } },
+            { "id": "c-1", "attributes": { "volume": "1", "fileName": "v1.jpg", "locale": "ja" } }
+          ]
+        }
+        """;
+        IReadOnlyList<MangaDexCoverArt> covers = MangaDexJsonParser.ParseCoverList(coverJson, "m-1");
+        Assert.Equal(["1", "2", "10", null], covers.Select(static c => c.Volume).ToArray());
+    }
+
+    [Fact]
+    public void MangaDexApiClient_QueryBuilders_ConstructAccurateApiV5Urls()
+    {
+        var query = new MangaDexBrowseQuery(
+            TitleQuery: "frieren",
+            Status: "ongoing",
+            PublicationDemographic: "shounen",
+            ContentRatings: ["safe", "suggestive"],
+            Languages: ["en", "vi"],
+            IncludedTags: [new MangaDexTag("tag-inc", "Fantasy")],
+            ExcludedTags: [new MangaDexTag("tag-exc", "Horror")],
+            AuthorId: "author-1",
+            ArtistId: "artist-2",
+            SortField: MangaDexBrowseSortField.Relevance,
+            SortDirection: SortDirection.Descending,
+            RequireAvailableChapters: false);
+
+        string browseUrl = MangaDexApiClient.BuildBrowseQueryUrl(query, limit: 24, offset: 0);
+        Assert.Contains("order[relevance]=desc", browseUrl);
+        Assert.Contains("title=frieren", browseUrl);
+        Assert.Contains("status[]=ongoing", browseUrl);
+        Assert.Contains("publicationDemographic[]=shounen", browseUrl);
+        Assert.Contains("authors[]=author-1", browseUrl);
+        Assert.Contains("artists[]=artist-2", browseUrl);
+        Assert.Contains("includedTagsMode=AND", browseUrl);
+        Assert.Contains("includedTags[]=tag-inc", browseUrl);
+        Assert.Contains("excludedTagsMode=OR", browseUrl);
+        Assert.Contains("excludedTags[]=tag-exc", browseUrl);
+        Assert.Contains("availableTranslatedLanguage[]=en", browseUrl);
+        Assert.DoesNotContain("hasAvailableChapters=true", browseUrl);
+
+        // Empty query with Relevance must fall back to followedCount.
+        string noQueryUrl = MangaDexApiClient.BuildBrowseQueryUrl(
+            query with { TitleQuery = null, SortField = MangaDexBrowseSortField.Relevance },
+            limit: 24,
+            offset: 0);
+        Assert.Contains("order[followedCount]=desc", noQueryUrl);
+        Assert.DoesNotContain("order[relevance]", noQueryUrl);
+
+        // Batch IDs must NOT include hasAvailableChapters=true while respecting ContentRatings.
+        string batchUrl = MangaDexApiClient.BuildBatchIdsQueryUrl(["id-1", "id-2", "id-1"], ["safe"]);
+        Assert.Contains("ids[]=id-1", batchUrl);
+        Assert.Contains("ids[]=id-2", batchUrl);
+        Assert.Contains("contentRating[]=safe", batchUrl);
+        Assert.DoesNotContain("hasAvailableChapters=true", batchUrl);
+
+        string coversUrl = MangaDexApiClient.BuildCoversQueryUrl("m-1", limit: 100);
+        Assert.Equal("https://api.mangadex.org/cover?manga[]=m-1&limit=100&order[volume]=asc", coversUrl);
+
+        string randomUrl = MangaDexApiClient.BuildRandomQueryUrl(["safe"], ["tag-inc"], ["tag-exc"]);
+        Assert.Contains("/manga/random?", randomUrl);
+        Assert.Contains("contentRating[]=safe", randomUrl);
+        Assert.Contains("includedTags[]=tag-inc", randomUrl);
+        Assert.Contains("excludedTags[]=tag-exc", randomUrl);
     }
 
     private sealed class FakeMangaDexImageClient : IMangaDexImageClient

@@ -28,6 +28,35 @@ public interface IMangaDexApiClient
         int offset = 0,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<MangaDexTag>> GetTagsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<MangaDexPagedResult<MangaDexManga>> BrowseMangaAsync(
+        MangaDexBrowseQuery query,
+        int limit = 24,
+        int offset = 0,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<MangaDexManga>> GetMangaByIdsAsync(
+        IReadOnlyList<string> mangaIds,
+        IReadOnlyList<string> contentRatings,
+        CancellationToken cancellationToken = default);
+
+    Task<MangaDexMangaStatistics?> GetMangaStatisticsAsync(
+        string mangaId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<MangaDexCoverArt>> GetMangaCoversAsync(
+        string mangaId,
+        int limit = 100,
+        CancellationToken cancellationToken = default);
+
+    Task<MangaDexManga> GetRandomMangaAsync(
+        IReadOnlyList<string> contentRatings,
+        IReadOnlyList<string>? includedTagIds = null,
+        IReadOnlyList<string>? excludedTagIds = null,
+        CancellationToken cancellationToken = default);
+
     Task<MangaDexManga> GetMangaDetailAsync(
         string mangaId,
         CancellationToken cancellationToken = default);

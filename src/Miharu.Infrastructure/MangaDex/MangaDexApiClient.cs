@@ -24,7 +24,9 @@ public sealed class MangaDexApiClient : IMangaDexApiClient, IDisposable
     private readonly bool _ownsHttpClient;
     private readonly SemaphoreSlim _generalRateGate = new(1, 1);
     private readonly SemaphoreSlim _atHomeRateGate = new(1, 1);
+    private readonly SemaphoreSlim _tagCacheGate = new(1, 1);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private IReadOnlyList<MangaDexTag>? _tagCache;
     private long _lastGeneralRequestMs = -GeneralMinIntervalMs;
     private long _lastAtHomeRequestMs = -AtHomeMinIntervalMs;
     private bool _disposed;
@@ -120,6 +122,102 @@ public sealed class MangaDexApiClient : IMangaDexApiClient, IDisposable
 
         string json = await GetJsonAsync(url, isAtHome: false, cancellationToken).ConfigureAwait(false);
         return MangaDexJsonParser.ParseMangaList(json);
+    }
+
+    public async Task<IReadOnlyList<MangaDexTag>> GetTagsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_tagCache is { Count: > 0 } cached)
+        {
+            return cached;
+        }
+
+        await _tagCacheGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_tagCache is { Count: > 0 } existing)
+            {
+                return existing;
+            }
+
+            string url = $"{ApiBaseUrl}/manga/tag";
+            string json = await GetJsonAsync(url, isAtHome: false, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<MangaDexTag> parsed = MangaDexJsonParser.ParseTagList(json);
+            if (parsed.Count > 0)
+            {
+                _tagCache = parsed;
+            }
+
+            return parsed;
+        }
+        finally
+        {
+            _tagCacheGate.Release();
+        }
+    }
+
+    public async Task<MangaDexPagedResult<MangaDexManga>> BrowseMangaAsync(
+        MangaDexBrowseQuery query,
+        int limit = 24,
+        int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        string url = BuildBrowseQueryUrl(query, limit, offset);
+        string json = await GetJsonAsync(url, isAtHome: false, cancellationToken).ConfigureAwait(false);
+        return MangaDexJsonParser.ParseMangaList(json);
+    }
+
+    public async Task<IReadOnlyList<MangaDexManga>> GetMangaByIdsAsync(
+        IReadOnlyList<string> mangaIds,
+        IReadOnlyList<string> contentRatings,
+        CancellationToken cancellationToken = default)
+    {
+        if (mangaIds is null || mangaIds.Count == 0)
+        {
+            return [];
+        }
+
+        string url = BuildBatchIdsQueryUrl(mangaIds, contentRatings);
+        if (url.Length == 0)
+        {
+            return [];
+        }
+
+        string json = await GetJsonAsync(url, isAtHome: false, cancellationToken).ConfigureAwait(false);
+        return MangaDexJsonParser.ParseMangaList(json).Items;
+    }
+
+    public async Task<MangaDexMangaStatistics?> GetMangaStatisticsAsync(
+        string mangaId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(mangaId);
+        string safeId = Uri.EscapeDataString(mangaId.Trim());
+        string url = $"{ApiBaseUrl}/statistics/manga/{safeId}";
+        string json = await GetJsonAsync(url, isAtHome: false, cancellationToken).ConfigureAwait(false);
+        return MangaDexJsonParser.ParseMangaStatistics(json, mangaId.Trim());
+    }
+
+    public async Task<IReadOnlyList<MangaDexCoverArt>> GetMangaCoversAsync(
+        string mangaId,
+        int limit = 100,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(mangaId);
+        string url = BuildCoversQueryUrl(mangaId, limit);
+        string json = await GetJsonAsync(url, isAtHome: false, cancellationToken).ConfigureAwait(false);
+        return MangaDexJsonParser.ParseCoverList(json, mangaId.Trim());
+    }
+
+    public async Task<MangaDexManga> GetRandomMangaAsync(
+        IReadOnlyList<string> contentRatings,
+        IReadOnlyList<string>? includedTagIds = null,
+        IReadOnlyList<string>? excludedTagIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        string url = BuildRandomQueryUrl(contentRatings, includedTagIds, excludedTagIds);
+        string json = await GetJsonAsync(url, isAtHome: false, cancellationToken).ConfigureAwait(false);
+        return MangaDexJsonParser.ParseMangaDetail(json);
     }
 
     public async Task<MangaDexManga> GetMangaDetailAsync(
@@ -238,6 +336,135 @@ public sealed class MangaDexApiClient : IMangaDexApiClient, IDisposable
         string url = $"{ApiBaseUrl}/at-home/server/{safeId}";
         string json = await GetJsonAsync(url, isAtHome: true, cancellationToken).ConfigureAwait(false);
         return MangaDexJsonParser.ParseAtHomeServer(json);
+    }
+
+    public static string BuildBrowseQueryUrl(MangaDexBrowseQuery query, int limit = 24, int offset = 0)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        int clampedLimit = Math.Clamp(limit, 1, 100);
+        int clampedOffset = Math.Max(0, offset);
+
+        string? trimmedQuery = string.IsNullOrWhiteSpace(query.TitleQuery) ? null : query.TitleQuery.Trim();
+        bool hasQuery = trimmedQuery is not null;
+        string orderKey = query.SortField.ToApiOrderKey(hasQuery);
+        string orderDir = query.SortDirection == Core.Models.SortDirection.Ascending ? "asc" : "desc";
+
+        var sb = new StringBuilder(400);
+        sb.Append(ApiBaseUrl).Append("/manga?");
+        sb.Append("limit=").Append(clampedLimit.ToString(CultureInfo.InvariantCulture));
+        sb.Append("&offset=").Append(clampedOffset.ToString(CultureInfo.InvariantCulture));
+        sb.Append("&order[").Append(orderKey).Append("]=").Append(orderDir);
+        sb.Append("&includes[]=cover_art&includes[]=author&includes[]=artist");
+
+        if (query.RequireAvailableChapters)
+        {
+            sb.Append("&hasAvailableChapters=true");
+        }
+
+        if (trimmedQuery is not null)
+        {
+            sb.Append("&title=").Append(Uri.EscapeDataString(trimmedQuery));
+        }
+
+        if (query.HasNormalizedStatus)
+        {
+            sb.Append("&status[]=").Append(Uri.EscapeDataString(query.Status!.Trim().ToLowerInvariant()));
+        }
+
+        if (query.HasNormalizedDemographic)
+        {
+            sb.Append("&publicationDemographic[]=").Append(Uri.EscapeDataString(query.PublicationDemographic!.Trim().ToLowerInvariant()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.AuthorId))
+        {
+            sb.Append("&authors[]=").Append(Uri.EscapeDataString(query.AuthorId.Trim()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.ArtistId))
+        {
+            sb.Append("&artists[]=").Append(Uri.EscapeDataString(query.ArtistId.Trim()));
+        }
+
+        if (query.SafeIncludedTags.Count > 0)
+        {
+            sb.Append("&includedTagsMode=AND");
+            AppendQueryArray(sb, "includedTags[]", query.SafeIncludedTags.Select(static t => t.Id).ToArray());
+        }
+
+        if (query.SafeExcludedTags.Count > 0)
+        {
+            sb.Append("&excludedTagsMode=OR");
+            AppendQueryArray(sb, "excludedTags[]", query.SafeExcludedTags.Select(static t => t.Id).ToArray());
+        }
+
+        AppendQueryArray(sb, "availableTranslatedLanguage[]", query.SafeLanguages);
+        AppendQueryArray(sb, "contentRating[]", MangaDexContentRating.SanitizeRatings(query.SafeContentRatings));
+
+        return sb.ToString();
+    }
+
+    public static string BuildBatchIdsQueryUrl(IReadOnlyList<string> mangaIds, IReadOnlyList<string> contentRatings)
+    {
+        var distinct = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string id in mangaIds)
+        {
+            if (!string.IsNullOrWhiteSpace(id) && seen.Add(id.Trim()))
+            {
+                distinct.Add(id.Trim());
+                if (distinct.Count >= 100)
+                {
+                    break;
+                }
+            }
+        }
+
+        if (distinct.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder(256);
+        sb.Append(ApiBaseUrl).Append("/manga?");
+        sb.Append("limit=").Append(distinct.Count.ToString(CultureInfo.InvariantCulture));
+        sb.Append("&includes[]=cover_art&includes[]=author&includes[]=artist");
+        AppendQueryArray(sb, "ids[]", distinct);
+        // Do NOT pass hasAvailableChapters=true for Related Manga batches; still respect configured content ratings.
+        AppendQueryArray(sb, "contentRating[]", MangaDexContentRating.SanitizeRatings(contentRatings));
+        return sb.ToString();
+    }
+
+    public static string BuildCoversQueryUrl(string mangaId, int limit = 100)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(mangaId);
+        int clampedLimit = Math.Clamp(limit, 1, 100);
+        return $"{ApiBaseUrl}/cover?manga[]={Uri.EscapeDataString(mangaId.Trim())}&limit={clampedLimit.ToString(CultureInfo.InvariantCulture)}&order[volume]=asc";
+    }
+
+    public static string BuildRandomQueryUrl(
+        IReadOnlyList<string> contentRatings,
+        IReadOnlyList<string>? includedTagIds = null,
+        IReadOnlyList<string>? excludedTagIds = null)
+    {
+        var sb = new StringBuilder(256);
+        sb.Append(ApiBaseUrl).Append("/manga/random?includes[]=cover_art&includes[]=author&includes[]=artist");
+        AppendQueryArray(sb, "contentRating[]", MangaDexContentRating.SanitizeRatings(contentRatings));
+
+        if (includedTagIds is { Count: > 0 })
+        {
+            sb.Append("&includedTagsMode=AND");
+            AppendQueryArray(sb, "includedTags[]", includedTagIds);
+        }
+
+        if (excludedTagIds is { Count: > 0 })
+        {
+            sb.Append("&excludedTagsMode=OR");
+            AppendQueryArray(sb, "excludedTags[]", excludedTagIds);
+        }
+
+        return sb.ToString();
     }
 
     private static string BuildMangaQueryUrl(
@@ -408,6 +635,7 @@ public sealed class MangaDexApiClient : IMangaDexApiClient, IDisposable
         _disposed = true;
         _generalRateGate.Dispose();
         _atHomeRateGate.Dispose();
+        _tagCacheGate.Dispose();
         if (_ownsHttpClient)
         {
             _httpClient.Dispose();

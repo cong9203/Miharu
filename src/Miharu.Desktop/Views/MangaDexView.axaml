@@ -11,20 +11,40 @@
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
       <StackPanel Margin="20,68,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
-        <!-- Search Tab Status Filter Bar (kept out of top header to avoid clipping at 760px MinWidth) -->
-        <StackPanel IsVisible="{Binding IsSearchSelected}"
-                    Orientation="Horizontal"
-                    Spacing="{StaticResource Space.2}"
-                    VerticalAlignment="Center">
-          <TextBlock Text="Status"
-                     FontSize="{StaticResource Font.Size.Caption}"
-                     Foreground="{DynamicResource Brush.Text.Muted}"
-                     VerticalAlignment="Center" />
-          <ComboBox ItemsSource="{Binding StatusFilterOptions}"
-                    SelectedItem="{Binding SelectedStatusFilter, Mode=TwoWay}"
-                    MinWidth="148"
-                    VerticalAlignment="Center" />
-        </StackPanel>
+        <!-- Active Filters Banner (Status, Rating, Demographic, Author/Artist, Tags) -->
+        <WrapPanel IsVisible="{Binding ShowActiveFilterBanner}"
+                   Orientation="Horizontal"
+                   VerticalAlignment="Center">
+          <ItemsControl ItemsSource="{Binding ActiveFilterChips}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MangaDexActiveFilterChipViewModel">
+                <Button Command="{Binding RemoveCommand}"
+                        Classes="size-sm"
+                        Classes.active="{Binding !IsExclude}"
+                        Classes.danger="{Binding IsExclude}"
+                        Margin="0,0,6,6"
+                        Padding="10,4"
+                        ToolTip.Tip="Click to remove filter">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                    <controls:MiharuIcon Kind="X" IconSize="11" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Button Theme="{StaticResource GhostButtonTheme}"
+                  Command="{Binding ClearAllFiltersCommand}"
+                  Classes="size-sm"
+                  Margin="2,0,0,6"
+                  Content="Clear All" />
+        </WrapPanel>
 
         <!-- Updates Tab Action Bar -->
         <Border IsVisible="{Binding IsUpdatesSelected}"
@@ -340,17 +360,30 @@
                   Content="Search" />
         </controls:SegmentPill>
 
-        <Button Grid.Column="2"
-                Command="{Binding RefreshCommand}"
-                ToolTip.Tip="Refresh MangaDex"
-                Width="36"
-                Height="36"
-                MinWidth="36"
-                MinHeight="36"
-                Padding="0"
-                VerticalAlignment="Center">
-          <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="17" />
-        </Button>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Command="{Binding OpenRandomMangaCommand}"
+                  IsEnabled="{Binding !IsLoadingRandom}"
+                  ToolTip.Tip="Random manga"
+                  Width="36"
+                  Height="36"
+                  MinWidth="36"
+                  MinHeight="36"
+                  Padding="0"
+                  VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="Shuffle" IconSize="17" />
+          </Button>
+
+          <Button Command="{Binding RefreshCommand}"
+                  ToolTip.Tip="Refresh MangaDex"
+                  Width="36"
+                  Height="36"
+                  MinWidth="36"
+                  MinHeight="36"
+                  Padding="0"
+                  VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="17" />
+          </Button>
+        </StackPanel>
       </Grid>
     </Border>
   </Panel>
