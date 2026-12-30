@@ -313,127 +313,153 @@
                   </StackPanel>
                 </Button>
 
-                <!-- Thin Horizontal Divider Separating Library/Shelves Block from Pixiv -->
-                <Border Height="1"
+                <!-- Thin Horizontal Divider Separating Library/Shelves Block from Online Sources -->
+                <Border IsVisible="{Binding IsOnlineSectionVisible}"
+                        Height="1"
                         Margin="6,6"
                         Background="{DynamicResource Brush.Border.Subtle}"
                         IsHitTestVisible="False" />
 
                 <!-- Collapsible Pixiv Group (120Hz Expand/Collapse + Smooth Caret Rotation) -->
-                <StackPanel IsVisible="{Binding !IsSidebarCollapsed}" Spacing="4">
-                  <Button Theme="{StaticResource NavItemButtonTheme}"
-                          Classes.active="{Binding IsPixivParentHighlighted}"
+                <Panel IsVisible="{Binding ShowPixivInSidebar}">
+                  <StackPanel IsVisible="{Binding !IsSidebarCollapsed}" Spacing="4">
+                    <Button Theme="{StaticResource NavItemButtonTheme}"
+                            Classes.active="{Binding IsPixivParentHighlighted}"
+                            Command="{Binding TogglePixivGroupOrNavigateCommand}"
+                            HorizontalContentAlignment="Stretch"
+                            ToolTip.Tip="Pixiv Online">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                        <controls:MiharuIcon Grid.Column="0"
+                                             Kind="Palette"
+                                             IsFilled="{Binding IsPixivParentHighlighted}"
+                                             IconSize="{StaticResource Icon.Size.Md}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Text="Pixiv"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <controls:MiharuIcon x:Name="PART_PixivChevron"
+                                             Grid.Column="2"
+                                             Kind="CaretRight"
+                                             Classes.expanded="{Binding IsPixivGroupExpanded}"
+                                             IconSize="13"
+                                             Foreground="{DynamicResource Brush.Text.Muted}"
+                                             VerticalAlignment="Center"
+                                             RenderTransformOrigin="50%,50%">
+                          <controls:MiharuIcon.Transitions>
+                            <Transitions>
+                              <TransformOperationsTransition Property="RenderTransform"
+                                                             Duration="0:0:0.22"
+                                                             Easing="QuinticEaseOut" />
+                            </Transitions>
+                          </controls:MiharuIcon.Transitions>
+                        </controls:MiharuIcon>
+                      </Grid>
+                    </Button>
+
+                    <Border x:Name="PART_PixivSubMenuClip"
+                            Classes.expanded="{Binding IsPixivGroupExpanded}"
+                            IsHitTestVisible="{Binding IsPixivGroupExpanded}"
+                            ClipToBounds="True">
+                      <Border.Transitions>
+                        <Transitions>
+                          <DoubleTransition Property="MaxHeight"
+                                            Duration="0:0:0.22"
+                                            Easing="QuinticEaseOut" />
+                          <DoubleTransition Property="Opacity"
+                                            Duration="0:0:0.18"
+                                            Easing="CubicEaseOut" />
+                          <TransformOperationsTransition Property="RenderTransform"
+                                                         Duration="0:0:0.22"
+                                                         Easing="QuinticEaseOut" />
+                        </Transitions>
+                      </Border.Transitions>
+
+                      <Grid ColumnDefinitions="Auto,*"
+                            Margin="19,0,0,2">
+                        <!-- Vertical guide line ending in a rounded L-curve pointing to the last sub-item -->
+                        <Border Grid.Column="0"
+                                Width="11"
+                                Margin="0,2,4,17"
+                                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                                BorderThickness="1.25,0,0,1.25"
+                                CornerRadius="0,0,0,8"
+                                IsHitTestVisible="False" />
+
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding PixivSubNavItems}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Spacing="2" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NavItemViewModel">
+                              <Button Theme="{StaticResource NavSubItemButtonTheme}"
+                                      Classes.active="{Binding IsSelected}"
+                                      Command="{Binding SelectCommand}"
+                                      ToolTip.Tip="{Binding Title}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                                  <controls:MiharuIcon Kind="{Binding Icon}"
+                                                       IsFilled="{Binding IsSelected}"
+                                                       IconSize="17"
+                                                       VerticalAlignment="Center" />
+                                  <TextBlock Text="{Binding Title}"
+                                             VerticalAlignment="Center"
+                                             TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Grid>
+                    </Border>
+                  </StackPanel>
+
+                  <!-- Collapsed Sidebar Mode: Single Pixiv Icon Jumping to Last Used Pixiv Section -->
+                  <Button IsVisible="{Binding IsSidebarCollapsed}"
+                          Theme="{StaticResource NavItemButtonTheme}"
+                          Classes.active="{Binding IsPixivGroupActive}"
+                          Classes.collapsed="True"
                           Command="{Binding TogglePixivGroupOrNavigateCommand}"
-                          HorizontalContentAlignment="Stretch"
-                          ToolTip.Tip="Pixiv Online">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
-                      <controls:MiharuIcon Grid.Column="0"
-                                           Kind="Palette"
-                                           IsFilled="{Binding IsPixivParentHighlighted}"
+                          ToolTip.Tip="Pixiv">
+                    <controls:MiharuIcon Kind="Palette"
+                                         IsFilled="{Binding IsPixivGroupActive}"
+                                         IconSize="{StaticResource Icon.Size.Md}"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Center" />
+                  </Button>
+                </Panel>
+
+                <!-- Direct MangaDex Nav Item (Single Click Opens MangaDexView Directly) -->
+                <Panel IsVisible="{Binding ShowMangaDexInSidebar}">
+                  <Button Theme="{StaticResource NavItemButtonTheme}"
+                          Classes.active="{Binding IsMangaDexGroupActive}"
+                          Classes.collapsed="{Binding IsSidebarCollapsed}"
+                          Command="{Binding SelectMangaDexCommand}"
+                          ToolTip.Tip="MangaDex">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="{StaticResource Space.3}"
+                                HorizontalAlignment="Center">
+                      <controls:MiharuIcon Kind="BookOpenText"
+                                           IsFilled="{Binding IsMangaDexGroupActive}"
                                            IconSize="{StaticResource Icon.Size.Md}"
                                            VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1"
-                                 Text="Pixiv"
+                      <TextBlock Text="MangaDex"
+                                 IsVisible="{Binding !IsSidebarCollapsed}"
                                  VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis" />
-                      <controls:MiharuIcon x:Name="PART_PixivChevron"
-                                           Grid.Column="2"
-                                           Kind="CaretRight"
-                                           Classes.expanded="{Binding IsPixivGroupExpanded}"
-                                           IconSize="13"
-                                           Foreground="{DynamicResource Brush.Text.Muted}"
-                                           VerticalAlignment="Center"
-                                           RenderTransformOrigin="50%,50%">
-                        <controls:MiharuIcon.Transitions>
-                          <Transitions>
-                            <TransformOperationsTransition Property="RenderTransform"
-                                                           Duration="0:0:0.22"
-                                                           Easing="QuinticEaseOut" />
-                          </Transitions>
-                        </controls:MiharuIcon.Transitions>
-                      </controls:MiharuIcon>
-                    </Grid>
+                    </StackPanel>
                   </Button>
-
-                  <Border x:Name="PART_PixivSubMenuClip"
-                          Classes.expanded="{Binding IsPixivGroupExpanded}"
-                          IsHitTestVisible="{Binding IsPixivGroupExpanded}"
-                          ClipToBounds="True">
-                    <Border.Transitions>
-                      <Transitions>
-                        <DoubleTransition Property="MaxHeight"
-                                          Duration="0:0:0.22"
-                                          Easing="QuinticEaseOut" />
-                        <DoubleTransition Property="Opacity"
-                                          Duration="0:0:0.18"
-                                          Easing="CubicEaseOut" />
-                        <TransformOperationsTransition Property="RenderTransform"
-                                                       Duration="0:0:0.22"
-                                                       Easing="QuinticEaseOut" />
-                      </Transitions>
-                    </Border.Transitions>
-
-                    <Grid ColumnDefinitions="Auto,*"
-                          Margin="19,0,0,2">
-                      <!-- Vertical guide line ending in a rounded L-curve pointing to the last sub-item -->
-                      <Border Grid.Column="0"
-                              Width="11"
-                              Margin="0,2,4,17"
-                              BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                              BorderThickness="1.25,0,0,1.25"
-                              CornerRadius="0,0,0,8"
-                              IsHitTestVisible="False" />
-
-                      <ItemsControl Grid.Column="1" ItemsSource="{Binding PixivSubNavItems}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate>
-                            <StackPanel Spacing="2" />
-                          </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:NavItemViewModel">
-                            <Button Theme="{StaticResource NavSubItemButtonTheme}"
-                                    Classes.active="{Binding IsSelected}"
-                                    Command="{Binding SelectCommand}"
-                                    ToolTip.Tip="{Binding Title}">
-                              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
-                                <controls:MiharuIcon Kind="{Binding Icon}"
-                                                     IsFilled="{Binding IsSelected}"
-                                                     IconSize="17"
-                                                     VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Title}"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                              </StackPanel>
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </Grid>
-                  </Border>
-                </StackPanel>
-
-                <!-- Collapsed Sidebar Mode: Single Pixiv Icon Jumping to Last Used Pixiv Section -->
-                <Button IsVisible="{Binding IsSidebarCollapsed}"
-                        Theme="{StaticResource NavItemButtonTheme}"
-                        Classes.active="{Binding IsPixivGroupActive}"
-                        Classes.collapsed="True"
-                        Command="{Binding TogglePixivGroupOrNavigateCommand}"
-                        ToolTip.Tip="Pixiv">
-                  <controls:MiharuIcon Kind="Palette"
-                                       IsFilled="{Binding IsPixivGroupActive}"
-                                       IconSize="{StaticResource Icon.Size.Md}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                </Button>
+                </Panel>
               </StackPanel>
             </ScrollViewer>
 
-            <!-- Bottom Pinned Footer: Settings + Subtle Vertical Divider + Downloader Navigation Button -->
+            <!-- Bottom Pinned Footer: Strict 50-50 Split (Settings | Downloader) -->
             <Panel Grid.Row="2">
-              <!-- Expanded Footer -->
+              <!-- Expanded Footer (50-50 Equal Grid, Zero Label Clipping even with Badge) -->
               <Grid IsVisible="{Binding !IsSidebarCollapsed}"
-                    ColumnDefinitions="*,Auto,Auto"
+                    ColumnDefinitions="*,*"
+                    ColumnSpacing="4"
                     VerticalAlignment="Center">
                 <Button Grid.Column="0"
                         Theme="{StaticResource NavItemButtonTheme}"
@@ -441,59 +467,63 @@
                         x:DataType="vm:NavItemViewModel"
                         Classes.active="{Binding IsSelected}"
                         Command="{Binding SelectCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Padding="4,8"
                         ToolTip.Tip="{Binding Title}">
                   <StackPanel Orientation="Horizontal"
-                              Spacing="{StaticResource Space.3}">
+                              Spacing="4"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center">
                     <controls:MiharuIcon Kind="{Binding Icon}"
                                          IsFilled="{Binding IsSelected}"
-                                         IconSize="{StaticResource Icon.Size.Md}"
+                                         IconSize="14"
                                          VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Title}"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
+                               FontSize="11.5"
+                               VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
 
-                <!-- Subtle vertical divider (no horizontal divider above) -->
-                <Border Grid.Column="1"
-                        Width="1"
-                        Height="18"
-                        Margin="4,0"
-                        Background="{DynamicResource Brush.Border.Subtle}"
-                        VerticalAlignment="Center" />
-
-                <Button Grid.Column="2"
+                <Button Grid.Column="1"
                         Theme="{StaticResource NavItemButtonTheme}"
                         Classes.active="{Binding IsDownloaderTabActive}"
                         Command="{Binding SelectDownloaderCommand}"
-                        ToolTip.Tip="Downloader"
-                        HorizontalAlignment="Right"
+                        HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
-                        MinWidth="38"
-                        Padding="9,8"
-                        VerticalAlignment="Center">
+                        Padding="4,8"
+                        ToolTip.Tip="Downloader">
                   <StackPanel Orientation="Horizontal"
-                              Spacing="5"
+                              Spacing="4"
+                              HorizontalAlignment="Center"
                               VerticalAlignment="Center">
-                    <controls:MiharuIcon Kind="DownloadSimple"
-                                         IsFilled="{Binding IsDownloaderTabActive}"
-                                         IconSize="{StaticResource Icon.Size.Md}"
-                                         VerticalAlignment="Center" />
-                    <Border IsVisible="{Binding HasActiveDownloads}"
-                            Background="{DynamicResource Brush.Accent.Primary}"
-                            CornerRadius="{StaticResource Radius.Capsule}"
-                            MinWidth="18"
-                            Height="18"
-                            Padding="5,0"
-                            VerticalAlignment="Center">
-                      <TextBlock Text="{Binding ActiveDownloadBadgeText}"
-                                 FontSize="10"
-                                 FontWeight="{StaticResource Font.Weight.Bold}"
-                                 FontFeatures="+tnum"
-                                 Foreground="{DynamicResource Brush.Text.OnAccent}"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center" />
-                    </Border>
+                    <Panel VerticalAlignment="Center">
+                      <controls:MiharuIcon Kind="DownloadSimple"
+                                           IsFilled="{Binding IsDownloaderTabActive}"
+                                           IconSize="14"
+                                           VerticalAlignment="Center" />
+                      <Border IsVisible="{Binding HasActiveDownloads}"
+                              Background="{DynamicResource Brush.Accent.Primary}"
+                              CornerRadius="{StaticResource Radius.Capsule}"
+                              MinWidth="14"
+                              Height="14"
+                              Padding="3,0"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Top"
+                              Margin="0,-6,-6,0"
+                              IsHitTestVisible="False">
+                        <TextBlock Text="{Binding ActiveDownloadBadgeText}"
+                                   FontSize="8.5"
+                                   FontWeight="{StaticResource Font.Weight.Bold}"
+                                   FontFeatures="+tnum"
+                                   Foreground="{DynamicResource Brush.Text.OnAccent}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                      </Border>
+                    </Panel>
+                    <TextBlock Text="Downloader"
+                               FontSize="11.5"
+                               VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
               </Grid>
@@ -644,6 +674,39 @@
                   <Button Theme="{StaticResource SearchClearButtonTheme}"
                           Command="{Binding ClearPixivSearchCommand}"
                           IsVisible="{Binding HasPixivSearchQuery}"
+                          ToolTip.Tip="Clear"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          Margin="0,0,8,0">
+                    <controls:MiharuIcon Kind="X" IconSize="11" />
+                  </Button>
+                </Grid>
+
+                <!-- MangaDex Online Pill Search -->
+                <Grid IsVisible="{Binding IsShowingMangaDexTopControls}"
+                      MaxWidth="320"
+                      MinWidth="140"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Center">
+                  <TextBox Classes="pill toolbar-pill search-pill"
+                           Classes.has-clear="{Binding HasMangaDexSearchQuery}"
+                           Text="{Binding MangaDexSearchQuery, Mode=TwoWay}"
+                           PlaceholderText="Search MangaDex titles..."
+                           MinWidth="140"
+                           Width="300"
+                           MaxWidth="320"
+                           MinHeight="36"
+                           KeyDown="OnMangaDexSearchKeyDown" />
+                  <controls:MiharuIcon Kind="MagnifyingGlass"
+                                       IconSize="{StaticResource Icon.Size.Sm}"
+                                       Foreground="{DynamicResource Brush.Text.Muted}"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       Margin="14,0,0,0"
+                                       IsHitTestVisible="False" />
+                  <Button Theme="{StaticResource SearchClearButtonTheme}"
+                          Command="{Binding ClearMangaDexSearchCommand}"
+                          IsVisible="{Binding HasMangaDexSearchQuery}"
                           ToolTip.Tip="Clear"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center"
@@ -1124,6 +1187,12 @@
             <!-- Dedicated Full-Frame Hybrid Downloader View -->
             <views:DownloaderView DataContext="{Binding DownloaderSection}"
                                   IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloaderTabActive}" />
+
+            <!-- Strictly Decoupled Online MangaDex Views -->
+            <views:MangaDexView DataContext="{Binding MangaDexSection}"
+                                IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsMangaDexTabActive}" />
+            <ContentControl Content="{Binding ActiveMangaDexDetail}"
+                            IsVisible="{Binding IsViewingMangaDexDetail}" />
           </Panel>
         </controls:GlassSurface>
       </Panel>

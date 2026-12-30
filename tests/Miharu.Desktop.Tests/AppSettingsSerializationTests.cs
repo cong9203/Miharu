@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Miharu.Core.Downloads;
+using Miharu.Core.MangaDex;
 using Miharu.Core.Models;
 using Miharu.Desktop.Services;
 
@@ -177,5 +178,60 @@ public sealed class AppSettingsSerializationTests
         Assert.Equal(DownloadPathTemplateResolver.DefaultMangaDexPattern, defaults.MangaDexDownloadRule.SubfolderPattern);
         Assert.Equal(DownloadPathTemplateResolver.DefaultHitomiPattern, defaults.HitomiDownloadRule.SubfolderPattern);
         Assert.Equal(DownloadPathTemplateResolver.DefaultOtherPattern, defaults.OtherDownloadRule.SubfolderPattern);
+    }
+
+    [Fact]
+    public void AppSettingsJsonContext_RoundTripsBrief20OnlineSourcesAndMangaDexSettings()
+    {
+        AppSettings original = AppSettings.CreateDefault() with
+        {
+            ShowPixivInSidebar = false,
+            ShowMangaDexInSidebar = true,
+            MangaDexChapterLanguages = ["en", "ja", "ko"],
+            MangaDexContentRatings = ["safe", "suggestive", "erotica"],
+            MangaDexReadingQuality = MangaDexReadingQuality.DataSaver,
+            MangaDexPreloadNextPages = 4
+        };
+
+        string json = JsonSerializer.Serialize(original, AppSettingsJsonContext.Default.AppSettings);
+        Assert.Contains("\"DataSaver\"", json, StringComparison.Ordinal);
+
+        AppSettings? deserialized = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
+        Assert.NotNull(deserialized);
+
+        AppSettings sanitized = deserialized.Sanitize();
+        Assert.False(sanitized.ShowPixivInSidebar);
+        Assert.True(sanitized.ShowMangaDexInSidebar);
+        Assert.Equal(["en", "ja", "ko"], sanitized.MangaDexChapterLanguages);
+        Assert.Equal(["safe", "suggestive", "erotica"], sanitized.MangaDexContentRatings);
+        Assert.Equal(MangaDexReadingQuality.DataSaver, sanitized.MangaDexReadingQuality);
+        Assert.Equal(4, sanitized.MangaDexPreloadNextPages);
+        Assert.Equal(original.Sanitize(), sanitized);
+    }
+
+    [Fact]
+    public void AppSettings_SanitizeAndReset_ClampsMangaDexBoundsAndRestoresOnlineSourceDefaults()
+    {
+        AppSettings outOfRange = AppSettings.CreateDefault() with
+        {
+            MangaDexChapterLanguages = ["EN", "invalid", "vi"],
+            MangaDexContentRatings = ["not-valid"],
+            MangaDexReadingQuality = (MangaDexReadingQuality)99,
+            MangaDexPreloadNextPages = 99
+        };
+
+        AppSettings sanitized = outOfRange.Sanitize();
+        Assert.Equal(["en", "vi"], sanitized.MangaDexChapterLanguages);
+        Assert.Equal(["safe", "suggestive"], sanitized.MangaDexContentRatings);
+        Assert.Equal(MangaDexReadingQuality.Original, sanitized.MangaDexReadingQuality);
+        Assert.Equal(4, sanitized.MangaDexPreloadNextPages);
+
+        AppSettings defaults = AppSettings.CreateDefault();
+        Assert.True(defaults.ShowPixivInSidebar);
+        Assert.True(defaults.ShowMangaDexInSidebar);
+        Assert.Equal(["en", "vi"], defaults.MangaDexChapterLanguages);
+        Assert.Equal(["safe", "suggestive"], defaults.MangaDexContentRatings);
+        Assert.Equal(MangaDexReadingQuality.Original, defaults.MangaDexReadingQuality);
+        Assert.Equal(2, defaults.MangaDexPreloadNextPages);
     }
 }

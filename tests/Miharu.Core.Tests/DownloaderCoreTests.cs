@@ -11,7 +11,7 @@ public sealed class DownloaderCoreTests
     [InlineData("https://hitomi.la/galleries/2468135.html", DownloadSourceKind.Hitomi, "https://hitomi.la/galleries/2468135.html", "2468135", "Hitomi.la")]
     [InlineData("https://hitomi.la/doujinshi/sample-title-english-1357924.html", DownloadSourceKind.Hitomi, "https://hitomi.la/doujinshi/sample-title-english-1357924.html", "1357924", "Hitomi.la")]
     [InlineData("https://hitomi.la/reader/998877.html", DownloadSourceKind.Hitomi, "https://hitomi.la/reader/998877.html", "998877", "Hitomi.la")]
-    [InlineData("https://mangadex.org/title/a96676e5-8ae2-425e-b549-7f15dd34a6d8/kaguya-sama", DownloadSourceKind.MangaDex, "https://mangadex.org/title/a96676e5-8ae2-425e-b549-7f15dd34a6d8/kaguya-sama", "a96676e5-8ae2-425e-b549-7f15dd34a6d8", "MangaDex")]
+    [InlineData("https://mangadex.org/title/a96676e5-8ae2-425e-b549-7f15dd34a6d8/kaguya-sama", DownloadSourceKind.MangaDex, "https://mangadex.org/title/a96676e5-8ae2-425e-b549-7f15dd34a6d8", "a96676e5-8ae2-425e-b549-7f15dd34a6d8", "MangaDex")]
     [InlineData("https://danbooru.donmai.us/posts/7654321", DownloadSourceKind.GalleryDl, "https://danbooru.donmai.us/posts/7654321", "7654321", "danbooru.donmai.us")]
     public void DownloadUrlClassifier_ClassifiesSupportedSourcesAccurately(
         string input,

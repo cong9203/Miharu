@@ -4,7 +4,7 @@
 
 # Miharu
 
-A local manga and comic reader with built-in Pixiv browsing for Windows.
+A local manga and comic reader with built-in Pixiv, MangaDex, and download support for Windows.
 
 [![Latest Release](https://img.shields.io/github/v/release/cong9203/Miharu?style=plastic&logo=github)](https://github.com/cong9203/Miharu/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=plastic&logo=windows11&logoColor=white)](#download--install)
@@ -65,7 +65,7 @@ A local manga and comic reader with built-in Pixiv browsing for Windows.
 ## Features
 
 ### Local Library
-- Scan local folders containing **CBZ** / **ZIP** archives or loose image folders (**JPG**, **JPEG**, **PNG**, **WebP**).
+- Scan local folders containing **CBZ**, **ZIP**, **CBR**, **CB7**, **PDF**, or loose image folders (**JPG**, **JPEG**, **PNG**, **WebP**).
 - Browse by subfolder or view all series together with item counts and folder sizes.
 - Pick up where you left off from **Continue Reading**, and mark titles as **Favorites**.
 - Group series into up to **4 custom shelves** — create, rename, reorder, delete, and assign titles without moving files on disk.
@@ -75,9 +75,9 @@ A local manga and comic reader with built-in Pixiv browsing for Windows.
 - Edit series metadata (title, series, author, release year, tags, characters) with saved suggestions; edits are kept across rescans. Reads existing `ComicInfo.xml` details when available.
 
 ### Reader
-- Read **CBZ** and **ZIP** archives as well as folders of **JPG**, **JPEG**, **PNG**, and **WebP** images.
+- Read **CBZ**, **ZIP**, **CBR**, **CB7**, and **PDF** files as well as folders of **JPG**, **JPEG**, **PNG**, and **WebP** images.
 - Choose **Single Page**, **Double-Page Spread** (right-to-left or left-to-right, with an optional solo cover page), or vertical **Webtoon** scrolling.
-- Adjust page sizing (**Fit Height**, **Fit Width**, **Fit Best**) and background (**Theme**, **Dark**, or **Pure Black**).
+- Adjust page sizing (**Fit Height**, **Fit Width**, **Fit Best**), background (**Theme**, **Dark**, or **Pure Black**), automatic white-margin cropping, and live color filters (grayscale, brightness, saturation, contrast, sepia, and hue).
 - Switch chapters directly or with a prompt between chapters, toggle fullscreen, and hide or show the floating controls automatically.
 - Zoom with **Ctrl + mouse wheel**, double-click, or **`+` / `-` / `0`**.
 - Navigate with **`←` / `→`**, **`A` / `D`**, **`↑` / `↓`**, **`W` / `S`**, **`Space`**, **`PgUp` / `PgDn`**, and **`Home` / `End`**; press **`F`** or **`F11`** for fullscreen, **`H`** to toggle controls, and **`Esc`** to go back.
@@ -89,7 +89,12 @@ A local manga and comic reader with built-in Pixiv browsing for Windows.
 - Keep **Saved** artworks and artists locally inside Miharu, with filtering and sorting on **Saved**.
 - Search by **Tags**, **Title**, or **Artist**, or paste a Pixiv artwork, artist, or tag link directly into the search bar.
 - Open **Artwork Detail** pages with **Related Artworks** and **Artist Profiles**, and read artworks directly in the Reader with selectable image quality (**Fast**, **Good**, **Original**) and configurable next-page preloading (`0`–`5`).
-- Connect your account in **Settings → Pixiv** using a Pixiv refresh token.
+- Connect your account in **Settings → Online Sources** using a Pixiv refresh token.
+
+### MangaDex & Downloader
+- Browse MangaDex **Latest**, **Popular**, and **Search** feeds, view manga details and chapter lists, and stream chapters directly in the Reader.
+- Configure MangaDex chapter languages, content ratings, reading quality (**Data Saver** or **Original**), and sidebar visibility in **Settings → Online Sources**.
+- Download from **Pixiv**, **MangaDex**, **Hitomi.la**, and other `gallery-dl`-supported sites from the **Downloader** view with persistent pause/resume, per-source **Folder / ZIP / CBZ** packaging, subfolder templates, optional `ComicInfo.xml`, and automatic library rescanning.
 
 ### Customization & Data
 - Switch between **System**, **Light**, and **Dark** themes, with **7 accent colors**.
@@ -103,7 +108,7 @@ A local manga and comic reader with built-in Pixiv browsing for Windows.
 2. Download the Windows **Setup** `.exe` installer (Windows 10 or Windows 11, 64-bit).
 3. Run the installer. If Windows SmartScreen warns you, click **`More info`** → **`Run anyway`**.
 4. Open Miharu and click **`Add Folder`** to pick a folder with your manga or comics.
-5. *(Optional)* To browse Pixiv, open **Settings → Pixiv** and paste your Pixiv refresh token.
+5. *(Optional)* To configure Pixiv or MangaDex, open **Settings → Online Sources**.
 
 Release notes for each version are in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 

@@ -1,4 +1,5 @@
 using Miharu.Core.Downloads;
+using Miharu.Core.MangaDex;
 using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 using Miharu.Core.Theming;
@@ -52,10 +53,20 @@ public sealed record AppSettings
     // Updates
     public bool AutoCheckUpdatesOnStartup { get; init; } = true;
 
-    // Pixiv — Online
+    // Online Sources — Sidebar Visibility
+    public bool ShowPixivInSidebar { get; init; } = true;
+    public bool ShowMangaDexInSidebar { get; init; } = true;
+
+    // Online Sources — Pixiv
     public string PixivRefreshToken { get; init; } = string.Empty;
     public PixivReadingQuality PixivReadingQuality { get; init; } = PixivReadingQuality.Good;
     public int PixivPreloadNextPages { get; init; } = 2;
+
+    // Online Sources — MangaDex
+    public string[] MangaDexChapterLanguages { get; init; } = [.. MangaDexLanguage.DefaultCodes];
+    public string[] MangaDexContentRatings { get; init; } = [.. MangaDexContentRating.DefaultRatings];
+    public MangaDexReadingQuality MangaDexReadingQuality { get; init; } = MangaDexReadingQuality.Original;
+    public int MangaDexPreloadNextPages { get; init; } = 2;
 
     // Downloader — General & Per-Source Rules
     public string DownloadDirectory { get; init; } = GetDefaultDownloadDirectory();
@@ -132,6 +143,14 @@ public sealed record AppSettings
 
         int pixivPreload = PixivPreloadWindowCalculator.ClampPreloadCount(PixivPreloadNextPages);
         string pixivToken = PixivRefreshToken?.Trim() ?? string.Empty;
+
+        string[] mangaDexLangs = MangaDexLanguage.SanitizeCodes(MangaDexChapterLanguages, allowEmptyForAll: true);
+        string[] mangaDexRatings = MangaDexContentRating.SanitizeRatings(MangaDexContentRatings);
+        MangaDexReadingQuality mangaDexQuality = Enum.IsDefined(MangaDexReadingQuality)
+            ? MangaDexReadingQuality
+            : MangaDexReadingQuality.Original;
+        int mangaDexPreload = MangaDexPreloadHelper.ClampPreloadCount(MangaDexPreloadNextPages);
+
         BrowseViewMode viewMode = Enum.IsDefined(BrowseViewMode)
             ? BrowseViewMode
             : BrowseViewMode.Large;
@@ -161,6 +180,10 @@ public sealed record AppSettings
             PixivRefreshToken = pixivToken,
             PixivReadingQuality = pixivQuality,
             PixivPreloadNextPages = pixivPreload,
+            MangaDexChapterLanguages = mangaDexLangs,
+            MangaDexContentRatings = mangaDexRatings,
+            MangaDexReadingQuality = mangaDexQuality,
+            MangaDexPreloadNextPages = mangaDexPreload,
             DownloadDirectory = downloadDir,
             DownloadFileNamingFormat = namingFormat,
             DownloadMaxConcurrent = maxConcurrent,
@@ -169,6 +192,74 @@ public sealed record AppSettings
             HitomiDownloadRule = hitomiRule,
             OtherDownloadRule = otherRule
         };
+    }
+
+    public bool Equals(AppSettings? other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is null)
+        {
+            return false;
+        }
+
+        return ThemeMode == other.ThemeMode
+            && string.Equals(AccentHex, other.AccentHex, StringComparison.Ordinal)
+            && IsAdaptiveCoverTintEnabled == other.IsAdaptiveCoverTintEnabled
+            && IsGlassTransparencyEnabled == other.IsGlassTransparencyEnabled
+            && IsAmbientTintEnabled == other.IsAmbientTintEnabled
+            && StartMaximized == other.StartMaximized
+            && StartDirectlyInLastReading == other.StartDirectlyInLastReading
+            && StartInLastReadingLibraryOnly == other.StartInLastReadingLibraryOnly
+            && AutoScanOnStartup == other.AutoScanOnStartup
+            && DefaultSort == other.DefaultSort
+            && BrowseViewMode == other.BrowseViewMode
+            && DefaultReadingMode == other.DefaultReadingMode
+            && DefaultReadingDirection == other.DefaultReadingDirection
+            && DefaultOffsetFirstPage == other.DefaultOffsetFirstPage
+            && DefaultFitMode == other.DefaultFitMode
+            && DefaultReaderBackground == other.DefaultReaderBackground
+            && DefaultChapterTransition == other.DefaultChapterTransition
+            && IsHudAutoHideEnabled == other.IsHudAutoHideEnabled
+            && DefaultAutoCropWhiteMargins == other.DefaultAutoCropWhiteMargins
+            && StartReadingInFullscreen == other.StartReadingInFullscreen
+            && ReaderRamCacheLimitMb == other.ReaderRamCacheLimitMb
+            && AutoCheckUpdatesOnStartup == other.AutoCheckUpdatesOnStartup
+            && ShowPixivInSidebar == other.ShowPixivInSidebar
+            && ShowMangaDexInSidebar == other.ShowMangaDexInSidebar
+            && string.Equals(PixivRefreshToken, other.PixivRefreshToken, StringComparison.Ordinal)
+            && PixivReadingQuality == other.PixivReadingQuality
+            && PixivPreloadNextPages == other.PixivPreloadNextPages
+            && MangaDexChapterLanguages.SequenceEqual(other.MangaDexChapterLanguages, StringComparer.OrdinalIgnoreCase)
+            && MangaDexContentRatings.SequenceEqual(other.MangaDexContentRatings, StringComparer.OrdinalIgnoreCase)
+            && MangaDexReadingQuality == other.MangaDexReadingQuality
+            && MangaDexPreloadNextPages == other.MangaDexPreloadNextPages
+            && string.Equals(DownloadDirectory, other.DownloadDirectory, StringComparison.Ordinal)
+            && DownloadFileNamingFormat == other.DownloadFileNamingFormat
+            && DownloadGenerateComicInfoXml == other.DownloadGenerateComicInfoXml
+            && DownloadMaxConcurrent == other.DownloadMaxConcurrent
+            && Equals(PixivDownloadRule, other.PixivDownloadRule)
+            && Equals(MangaDexDownloadRule, other.MangaDexDownloadRule)
+            && Equals(HitomiDownloadRule, other.HitomiDownloadRule)
+            && Equals(OtherDownloadRule, other.OtherDownloadRule);
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ThemeMode);
+        hash.Add(AccentHex);
+        hash.Add(ShowPixivInSidebar);
+        hash.Add(ShowMangaDexInSidebar);
+        hash.Add(PixivRefreshToken);
+        hash.Add(MangaDexReadingQuality);
+        hash.Add(MangaDexPreloadNextPages);
+        hash.Add(DownloadDirectory);
+        hash.Add(DownloadMaxConcurrent);
+        return hash.ToHashCode();
     }
 
     private static DownloadSourceRule SanitizeRule(DownloadSourceRule? rule, DownloadSourceKind kind)

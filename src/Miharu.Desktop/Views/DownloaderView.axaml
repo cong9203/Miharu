@@ -81,7 +81,7 @@
                        Classes="pill search-pill"
                        Classes.has-clear="{Binding HasUrlInput}"
                        Text="{Binding UrlInput, Mode=TwoWay}"
-                       PlaceholderText="Paste Pixiv, Hitomi.la, or gallery-dl URL(s)..."
+                       PlaceholderText="Paste Pixiv, MangaDex, Hitomi.la, or gallery-dl URL(s)..."
                        MinHeight="38"
                        KeyDown="OnUrlInputKeyDown" />
               <controls:MiharuIcon Kind="DownloadSimple"

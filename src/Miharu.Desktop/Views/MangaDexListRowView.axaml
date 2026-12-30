@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.MangaDexListRowView"
+             x:DataType="vm:MangaDexCardViewModel">
+  <Border Classes="manga-card"
+          Background="{DynamicResource Brush.Surface.Card}"
+          BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+          BorderThickness="{StaticResource Border.Thin}"
+          CornerRadius="{StaticResource Radius.Card}"
+          Padding="10"
+          Cursor="Hand"
+          PointerPressed="OnRowPointerPressed">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <!-- Compact 2:3 Cover Thumbnail -->
+      <Border Grid.Column="0"
+              Width="48"
+              Height="68"
+              CornerRadius="8"
+              Background="{DynamicResource Brush.Card.Placeholder}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              ClipToBounds="True">
+        <Panel>
+          <controls:MiharuIcon Kind="BookOpenText"
+                               IconSize="20"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding !HasCover}" />
+          <Image Source="{Binding CoverBitmap}"
+                 Stretch="UniformToFill"
+                 RenderOptions.BitmapInterpolationMode="MediumQuality"
+                 IsVisible="{Binding HasCover}" />
+        </Panel>
+      </Border>
+
+      <!-- Center Title + Author/Year -->
+      <StackPanel Grid.Column="1"
+                  VerticalAlignment="Center"
+                  Spacing="3">
+        <TextBlock Text="{Binding Title}"
+                   FontSize="{StaticResource Font.Size.Body}"
+                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                   Foreground="{DynamicResource Brush.Text.Primary}"
+                   TextTrimming="CharacterEllipsis"
+                   MaxLines="1"
+                   ToolTip.Tip="{Binding Title}" />
+        <TextBlock Text="{Binding Subtitle}"
+                   FontSize="{StaticResource Font.Size.Caption}"
+                   Foreground="{DynamicResource Brush.Text.Muted}"
+                   TextTrimming="CharacterEllipsis"
+                   MaxLines="1" />
+      </StackPanel>
+
+      <!-- Right Vertically Centered Status & Rating Pills -->
+      <StackPanel Grid.Column="2"
+                  Orientation="Horizontal"
+                  Spacing="6"
+                  VerticalAlignment="Center">
+        <Border IsVisible="{Binding IsAdultRating}"
+                Background="{DynamicResource Brush.Status.Danger}"
+                CornerRadius="{StaticResource Radius.Capsule}"
+                Padding="8,3"
+                VerticalAlignment="Center">
+          <TextBlock Text="{Binding RatingLabel}"
+                     FontSize="10"
+                     FontWeight="{StaticResource Font.Weight.Bold}"
+                     Foreground="{DynamicResource Brush.Text.OnAccent}" />
+        </Border>
+
+        <Border Background="{DynamicResource Brush.Chip.Background}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                BorderThickness="{StaticResource Border.Thin}"
+                CornerRadius="{StaticResource Radius.Capsule}"
+                Padding="9,3"
+                VerticalAlignment="Center">
+          <TextBlock Text="{Binding StatusLabel}"
+                     FontSize="11"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}" />
+        </Border>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

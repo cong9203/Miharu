@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Miharu.Core.MangaDex;
 using Miharu.Core.Pixiv;
 
 namespace Miharu.Core.Downloads;
@@ -126,9 +127,21 @@ public static partial class DownloadUrlClassifier
             return true;
         }
 
-        // 3. MangaDex URLs (Brief #20 seam)
+        // 3. MangaDex URLs (/chapter/{uuid} and /title/{uuid})
         if (IsHostOrSubdomain(host, "mangadex.org"))
         {
+            if (MangaDexUrlParser.TryParse(trimmed, out MangaDexUrlTarget? mdTarget) && mdTarget is not null)
+            {
+                string prefix = mdTarget.Kind == MangaDexUrlKind.Chapter ? "MangaDex Chapter" : "MangaDex Title";
+                result = new ClassifiedDownloadUrl(
+                    SourceKind: DownloadSourceKind.MangaDex,
+                    CanonicalUrl: mdTarget.CanonicalUrl,
+                    SiteName: "MangaDex",
+                    ExternalItemId: mdTarget.Id,
+                    InitialTitle: $"{prefix} #{mdTarget.Id[..8]}");
+                return true;
+            }
+
             string? itemId = TryExtractMangaDexItemId(uri.AbsolutePath);
             string title = itemId is not null
                 ? $"MangaDex #{itemId}"

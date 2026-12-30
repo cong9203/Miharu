@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.MangaDexCardView"
+             x:DataType="vm:MangaDexCardViewModel"
+             ClipToBounds="False">
+  <UserControl.Styles>
+    <Style Selector="Border.manga-card">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.CardBorder}" />
+      <Setter Property="Padding" Value="10" />
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
+    <Style Selector="Border.manga-card.compact">
+      <Setter Property="Padding" Value="8" />
+    </Style>
+    <Style Selector="Border.manga-card:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.CardHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="RenderTransform" Value="translateY(-3px)" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="manga-card"
+          Classes.compact="{Binding IsSmallViewMode}"
+          CornerRadius="{StaticResource Radius.Card}"
+          BorderThickness="{StaticResource Border.Thin}"
+          HorizontalAlignment="Stretch"
+          ClipToBounds="False"
+          Cursor="Hand"
+          PointerPressed="OnCardPointerPressed">
+    <Border.Transitions>
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform"
+                                       Duration="{StaticResource Duration.Fast}"
+                                       Easing="CubicEaseOut" />
+        <BrushTransition Property="Background"
+                         Duration="{StaticResource Duration.Fast}"
+                         Easing="CubicEaseOut" />
+        <BrushTransition Property="BorderBrush"
+                         Duration="{StaticResource Duration.Fast}"
+                         Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+
+    <StackPanel Spacing="{StaticResource Space.2}" HorizontalAlignment="Stretch">
+      <controls:AspectRatioBox AspectRatio="0.6666667" HorizontalAlignment="Stretch">
+        <Border CornerRadius="8"
+                Background="{DynamicResource Brush.Card.Placeholder}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                BorderThickness="{StaticResource Border.Thin}"
+                ClipToBounds="True">
+          <Panel>
+            <controls:MiharuIcon Kind="BookOpenText"
+                                 IconSize="{StaticResource Icon.Size.Lg}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding !HasCover}" />
+            <Image Source="{Binding CoverBitmap}"
+                   Stretch="UniformToFill"
+                   RenderOptions.BitmapInterpolationMode="MediumQuality"
+                   IsVisible="{Binding HasCover}" />
+
+            <!-- Top-Left Status / Adult Rating Badges -->
+            <StackPanel Orientation="Horizontal"
+                        Spacing="4"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Margin="6,6,6,0"
+                        IsHitTestVisible="False">
+              <Border IsVisible="{Binding IsAdultRating}"
+                      Background="{DynamicResource Brush.Status.Danger}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="6,2">
+                <TextBlock Text="{Binding RatingLabel}"
+                           FontSize="10"
+                           FontWeight="{StaticResource Font.Weight.Bold}"
+                           Foreground="{DynamicResource Brush.Text.OnAccent}" />
+              </Border>
+
+              <Border Background="{DynamicResource Brush.Dropdown.Surface}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="6,2">
+                <TextBlock Text="{Binding StatusLabel}"
+                           FontSize="10"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Border>
+            </StackPanel>
+          </Panel>
+        </Border>
+      </controls:AspectRatioBox>
+
+      <!-- Footer: Single-Line Title + Author/Year Subtitle -->
+      <StackPanel Spacing="2" Margin="2,1,2,0">
+        <TextBlock Text="{Binding Title}"
+                   FontSize="{StaticResource Font.Size.Body}"
+                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                   Foreground="{DynamicResource Brush.Text.Primary}"
+                   TextTrimming="CharacterEllipsis"
+                   MaxLines="1"
+                   ToolTip.Tip="{Binding Title}" />
+        <TextBlock Text="{Binding Subtitle}"
+                   FontSize="{StaticResource Font.Size.Caption}"
+                   Foreground="{DynamicResource Brush.Text.Muted}"
+                   TextTrimming="CharacterEllipsis"
+                   MaxLines="1" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

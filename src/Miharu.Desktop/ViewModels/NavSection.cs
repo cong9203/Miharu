@@ -14,5 +14,6 @@ public enum NavSection
     PixivFavoriteTags = 6,
     PixivRankings = 7,
     PixivSearch = 8,
-    Downloader = 9
+    Downloader = 9,
+    MangaDex = 10
 }

@@ -638,6 +638,15 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnMangaDexSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _boundViewModel is not null)
+        {
+            _boundViewModel.SubmitMangaDexSearch();
+            e.Handled = true;
+        }
+    }
+
     private void OnShelfNameKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && _boundViewModel is not null)

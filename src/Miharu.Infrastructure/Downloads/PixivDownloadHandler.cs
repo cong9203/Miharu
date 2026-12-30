@@ -54,7 +54,7 @@ public sealed partial class PixivDownloadHandler : IDownloadSourceHandler
 
         if (!_authService.HasRefreshToken)
         {
-            throw new InvalidOperationException("Pixiv OAuth Refresh Token is required. Add it in Settings -> Pixiv.");
+            throw new InvalidOperationException("Pixiv OAuth Refresh Token is required. Add it in Settings -> Online Sources.");
         }
 
         long artworkId = ResolveArtworkId(job);

@@ -70,5 +70,6 @@ public enum MiharuIconKind
     FolderOpen,
     Eyedropper,
     ArrowCounterClockwise,
-    Pause
+    Pause,
+    Globe
 }

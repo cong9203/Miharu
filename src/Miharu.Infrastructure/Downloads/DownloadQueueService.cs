@@ -230,6 +230,45 @@ public sealed class DownloadQueueService : IDisposable
         }
     }
 
+    public DownloadJobStatus? GetMangaDexChapterStatus(string chapterId)
+    {
+        if (string.IsNullOrWhiteSpace(chapterId))
+        {
+            return null;
+        }
+
+        string trimmedId = chapterId.Trim();
+        string canonical = $"https://mangadex.org/chapter/{trimmedId}";
+
+        lock (_stateLock)
+        {
+            DownloadJob? best = null;
+            foreach (DownloadJob job in _jobs.Values)
+            {
+                if (job.SourceKind != DownloadSourceKind.MangaDex)
+                {
+                    continue;
+                }
+
+                bool matches =
+                    string.Equals(job.ExternalItemId, trimmedId, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(job.SourceUrl, canonical, StringComparison.OrdinalIgnoreCase);
+                if (!matches)
+                {
+                    continue;
+                }
+
+                if (best is null || GetStatusPriority(job.Status) > GetStatusPriority(best.Status) ||
+                    (GetStatusPriority(job.Status) == GetStatusPriority(best.Status) && job.UpdatedAtUtc > best.UpdatedAtUtc))
+                {
+                    best = job;
+                }
+            }
+
+            return best?.Status;
+        }
+    }
+
     /// <summary>
     /// Enqueues a newly classified download job, persists it to SQLite, and wakes the concurrency scheduler.
     /// Returns the existing active job if an identical unfinished URL is already in the queue.
@@ -240,6 +279,7 @@ public sealed class DownloadQueueService : IDisposable
         string? artistOverride = null,
         int? totalPagesOverride = null,
         IReadOnlyList<string>? tagsOverride = null,
+        string? chapterLabelOverride = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(classified);
@@ -273,7 +313,7 @@ public sealed class DownloadQueueService : IDisposable
             UpdatedAtUtc: now,
             CompletedAtUtc: null,
             ExternalItemId: classified.ExternalItemId,
-            ChapterLabel: null,
+            ChapterLabel: string.IsNullOrWhiteSpace(chapterLabelOverride) ? null : chapterLabelOverride.Trim(),
             SiteName: classified.SiteName,
             Summary: null);
 

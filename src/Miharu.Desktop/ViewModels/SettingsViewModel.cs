@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Downloads;
+using Miharu.Core.MangaDex;
 using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Controls;
@@ -27,7 +28,7 @@ public enum SettingsCategory
 {
     General,
     LibraryAndReader,
-    Pixiv,
+    OnlineSources,
     Downloader,
     StorageAndBackup,
     KeyboardShortcuts,
@@ -238,7 +239,14 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private string _updateStatusText = string.Empty;
 
-    // Pixiv — Online (future Downloads settings will sit cleanly alongside this group)
+    // Online Sources — Sidebar Visibility
+    [ObservableProperty]
+    private bool _showPixivInSidebar = true;
+
+    [ObservableProperty]
+    private bool _showMangaDexInSidebar = true;
+
+    // Online Sources — Pixiv
     [ObservableProperty]
     private string _pixivRefreshToken = string.Empty;
 
@@ -262,6 +270,43 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     [ObservableProperty]
     private double _pixivPreloadNextPages = 2.0;
+
+    // Online Sources — MangaDex
+    [ObservableProperty]
+    private bool _isMangaDexLangAll;
+
+    [ObservableProperty]
+    private bool _isMangaDexLangEn = true;
+
+    [ObservableProperty]
+    private bool _isMangaDexLangVi = true;
+
+    [ObservableProperty]
+    private bool _isMangaDexLangJa;
+
+    [ObservableProperty]
+    private bool _isMangaDexLangKo;
+
+    [ObservableProperty]
+    private bool _isMangaDexLangZh;
+
+    [ObservableProperty]
+    private bool _isMangaDexRatingSafe = true;
+
+    [ObservableProperty]
+    private bool _isMangaDexRatingSuggestive = true;
+
+    [ObservableProperty]
+    private bool _isMangaDexRatingErotica;
+
+    [ObservableProperty]
+    private bool _isMangaDexRatingPornographic;
+
+    [ObservableProperty]
+    private MangaDexReadingQuality _mangaDexReadingQuality = MangaDexReadingQuality.Original;
+
+    [ObservableProperty]
+    private double _mangaDexPreloadNextPages = 2.0;
 
     // Downloader — Location, gallery-dl.exe Manager, General Options & Per-Source Rules
     [ObservableProperty]
@@ -397,7 +442,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         [
             new SettingsCategoryItemViewModel(SettingsCategory.General, "General", MiharuIconKind.SlidersHorizontal, new RelayCommand(() => SelectCategory(SettingsCategory.General))) { IsSelected = true },
             new SettingsCategoryItemViewModel(SettingsCategory.LibraryAndReader, "Library & Reader", MiharuIconKind.BookOpenText, new RelayCommand(() => SelectCategory(SettingsCategory.LibraryAndReader))),
-            new SettingsCategoryItemViewModel(SettingsCategory.Pixiv, "Pixiv", MiharuIconKind.Palette, new RelayCommand(() => SelectCategory(SettingsCategory.Pixiv))),
+            new SettingsCategoryItemViewModel(SettingsCategory.OnlineSources, "Online Sources", MiharuIconKind.Globe, new RelayCommand(() => SelectCategory(SettingsCategory.OnlineSources))),
             new SettingsCategoryItemViewModel(SettingsCategory.Downloader, "Downloader", MiharuIconKind.DownloadSimple, new RelayCommand(() => SelectCategory(SettingsCategory.Downloader))),
             new SettingsCategoryItemViewModel(SettingsCategory.StorageAndBackup, "Storage & Backup", MiharuIconKind.Folder, new RelayCommand(() => SelectCategory(SettingsCategory.StorageAndBackup))),
             new SettingsCategoryItemViewModel(SettingsCategory.KeyboardShortcuts, "Keyboard Shortcuts", MiharuIconKind.List, new RelayCommand(() => SelectCategory(SettingsCategory.KeyboardShortcuts))),
@@ -567,7 +612,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     public bool IsGeneralSelected => SelectedCategory == SettingsCategory.General;
     public bool IsLibraryAndReaderSelected => SelectedCategory == SettingsCategory.LibraryAndReader;
-    public bool IsPixivSelected => SelectedCategory == SettingsCategory.Pixiv;
+    public bool IsOnlineSourcesSelected => SelectedCategory == SettingsCategory.OnlineSources;
     public bool IsDownloaderSelected => SelectedCategory == SettingsCategory.Downloader;
     public bool IsStorageAndBackupSelected => SelectedCategory == SettingsCategory.StorageAndBackup;
     public bool IsKeyboardShortcutsSelected => SelectedCategory == SettingsCategory.KeyboardShortcuts;
@@ -576,7 +621,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public string SelectedCategoryTitle => SelectedCategory switch
     {
         SettingsCategory.LibraryAndReader => "Library & Reader",
-        SettingsCategory.Pixiv => "Pixiv",
+        SettingsCategory.OnlineSources => "Online Sources",
         SettingsCategory.Downloader => "Downloader",
         SettingsCategory.StorageAndBackup => "Storage & Backup",
         SettingsCategory.KeyboardShortcuts => "Keyboard Shortcuts",
@@ -616,6 +661,22 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
     }
 
+    public bool IsMangaDexDataSaverQuality => MangaDexReadingQuality == MangaDexReadingQuality.DataSaver;
+    public bool IsMangaDexOriginalQuality => MangaDexReadingQuality == MangaDexReadingQuality.Original;
+    public string MangaDexPreloadValueLabel
+    {
+        get
+        {
+            int count = MangaDexPreloadHelper.ClampPreloadCount((int)Math.Round(MangaDexPreloadNextPages));
+            return count switch
+            {
+                0 => "Off",
+                1 => "1 page",
+                _ => $"{count} pages"
+            };
+        }
+    }
+
     public bool HasNoLibraryRoots => !HasLibraryRoots;
     public bool HasStorageStatus => !string.IsNullOrWhiteSpace(StorageStatusText);
     public bool CanInstallUpdate => HasPendingUpdate && !IsInstallingUpdate;
@@ -629,7 +690,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
         OnPropertyChanged(nameof(IsGeneralSelected));
         OnPropertyChanged(nameof(IsLibraryAndReaderSelected));
-        OnPropertyChanged(nameof(IsPixivSelected));
+        OnPropertyChanged(nameof(IsOnlineSourcesSelected));
         OnPropertyChanged(nameof(IsDownloaderSelected));
         OnPropertyChanged(nameof(IsStorageAndBackupSelected));
         OnPropertyChanged(nameof(IsKeyboardShortcutsSelected));
@@ -973,6 +1034,159 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
 
         _settingsService.Update(s => s with { PixivPreloadNextPages = clamped });
+    }
+
+    partial void OnShowPixivInSidebarChanged(bool value)
+    {
+        if (!_isSyncing)
+        {
+            _settingsService.Update(s => s with { ShowPixivInSidebar = value });
+        }
+    }
+
+    partial void OnShowMangaDexInSidebarChanged(bool value)
+    {
+        if (!_isSyncing)
+        {
+            _settingsService.Update(s => s with { ShowMangaDexInSidebar = value });
+        }
+    }
+
+    partial void OnMangaDexReadingQualityChanged(MangaDexReadingQuality value)
+    {
+        OnPropertyChanged(nameof(IsMangaDexDataSaverQuality));
+        OnPropertyChanged(nameof(IsMangaDexOriginalQuality));
+        if (!_isSyncing)
+        {
+            _settingsService.Update(s => s with { MangaDexReadingQuality = value });
+        }
+    }
+
+    partial void OnMangaDexPreloadNextPagesChanged(double value)
+    {
+        int clamped = MangaDexPreloadHelper.ClampPreloadCount((int)Math.Round(value));
+        if (Math.Abs(value - clamped) > 0.001)
+        {
+            MangaDexPreloadNextPages = clamped;
+            return;
+        }
+
+        OnPropertyChanged(nameof(MangaDexPreloadValueLabel));
+        if (!_isSyncing)
+        {
+            _settingsService.Update(s => s with { MangaDexPreloadNextPages = clamped });
+        }
+    }
+
+    [RelayCommand]
+    private void SelectMangaDexDataSaverQuality() => MangaDexReadingQuality = MangaDexReadingQuality.DataSaver;
+
+    [RelayCommand]
+    private void SelectMangaDexOriginalQuality() => MangaDexReadingQuality = MangaDexReadingQuality.Original;
+
+    [RelayCommand]
+    private void ToggleMangaDexLanguage(string? code)
+    {
+        if (string.Equals(code, "all", StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyMangaDexLanguages([]);
+            return;
+        }
+
+        string normalized = MangaDexLanguage.NormalizeCode(code);
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return;
+        }
+
+        var current = new List<string>(_settingsService.Current.MangaDexChapterLanguages);
+        int idx = current.FindIndex(c => string.Equals(c, normalized, StringComparison.OrdinalIgnoreCase));
+        if (idx >= 0)
+        {
+            current.RemoveAt(idx);
+        }
+        else
+        {
+            current.Add(normalized);
+        }
+
+        ApplyMangaDexLanguages(current);
+    }
+
+    [RelayCommand]
+    private void ToggleMangaDexContentRating(string? rating)
+    {
+        if (string.IsNullOrWhiteSpace(rating))
+        {
+            return;
+        }
+
+        string normalized = rating.Trim().ToLowerInvariant();
+        var current = new List<string>(_settingsService.Current.MangaDexContentRatings);
+        int idx = current.FindIndex(r => string.Equals(r, normalized, StringComparison.OrdinalIgnoreCase));
+        if (idx >= 0)
+        {
+            // Always keep at least one content rating selected.
+            if (current.Count <= 1)
+            {
+                SyncMangaDexRatingToggles(current);
+                return;
+            }
+
+            current.RemoveAt(idx);
+        }
+        else
+        {
+            current.Add(normalized);
+        }
+
+        string[] sanitized = MangaDexContentRating.SanitizeRatings(current);
+        SyncMangaDexRatingToggles(sanitized);
+        _settingsService.Update(s => s with { MangaDexContentRatings = sanitized });
+    }
+
+    private void ApplyMangaDexLanguages(IReadOnlyList<string> languages)
+    {
+        string[] sanitized = MangaDexLanguage.SanitizeCodes(languages, allowEmptyForAll: true);
+        SyncMangaDexLanguageToggles(sanitized);
+        _settingsService.Update(s => s with { MangaDexChapterLanguages = sanitized });
+    }
+
+    private void SyncMangaDexLanguageToggles(IReadOnlyList<string> languages)
+    {
+        bool prev = _isSyncing;
+        _isSyncing = true;
+        try
+        {
+            bool isAll = languages.Count == 0;
+            IsMangaDexLangAll = isAll;
+            IsMangaDexLangEn = !isAll && languages.Contains(MangaDexLanguage.English, StringComparer.OrdinalIgnoreCase);
+            IsMangaDexLangVi = !isAll && languages.Contains(MangaDexLanguage.Vietnamese, StringComparer.OrdinalIgnoreCase);
+            IsMangaDexLangJa = !isAll && languages.Contains(MangaDexLanguage.Japanese, StringComparer.OrdinalIgnoreCase);
+            IsMangaDexLangKo = !isAll && languages.Contains(MangaDexLanguage.Korean, StringComparer.OrdinalIgnoreCase);
+            IsMangaDexLangZh = !isAll && languages.Contains(MangaDexLanguage.Chinese, StringComparer.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            _isSyncing = prev;
+        }
+    }
+
+    private void SyncMangaDexRatingToggles(IReadOnlyList<string> ratings)
+    {
+        bool prev = _isSyncing;
+        _isSyncing = true;
+        try
+        {
+            IsMangaDexRatingSafe = ratings.Contains(MangaDexContentRating.Safe, StringComparer.OrdinalIgnoreCase);
+            IsMangaDexRatingSuggestive = ratings.Contains(MangaDexContentRating.Suggestive, StringComparer.OrdinalIgnoreCase);
+            IsMangaDexRatingErotica = ratings.Contains(MangaDexContentRating.Erotica, StringComparer.OrdinalIgnoreCase);
+            IsMangaDexRatingPornographic = ratings.Contains(MangaDexContentRating.Pornographic, StringComparer.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            _isSyncing = prev;
+        }
     }
 
     [RelayCommand]
@@ -1797,6 +2011,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             OnPropertyChanged(nameof(RamCacheLimitLabel));
             AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
 
+            ShowPixivInSidebar = s.ShowPixivInSidebar;
+            ShowMangaDexInSidebar = s.ShowMangaDexInSidebar;
+
             PixivRefreshToken = s.PixivRefreshToken;
             PixivReadingQuality = s.PixivReadingQuality;
             PixivPreloadNextPages = s.PixivPreloadNextPages;
@@ -1806,6 +2023,12 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
                 IsPixivAuthError = false;
                 PixivAuthStatusText = $"Logged in as {_pixivAuthService.CurrentUserName}";
             }
+
+            SyncMangaDexLanguageToggles(s.MangaDexChapterLanguages);
+            SyncMangaDexRatingToggles(s.MangaDexContentRatings);
+            MangaDexReadingQuality = s.MangaDexReadingQuality;
+            MangaDexPreloadNextPages = s.MangaDexPreloadNextPages;
+            OnPropertyChanged(nameof(MangaDexPreloadValueLabel));
 
             DownloadDirectory = s.DownloadDirectory;
             SelectedDownloadFileNamingFormat = FindOption(DownloadFileNamingOptions, s.DownloadFileNamingFormat);

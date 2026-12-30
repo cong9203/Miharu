@@ -53,5 +53,11 @@
     <DataTemplate DataType="vm:PixivArtistProfileViewModel">
       <views:PixivArtistProfileView />
     </DataTemplate>
+    <DataTemplate DataType="vm:MangaDexViewModel">
+      <views:MangaDexView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:MangaDexDetailViewModel">
+      <views:MangaDexDetailView />
+    </DataTemplate>
   </Application.DataTemplates>
 </Application>

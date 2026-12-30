@@ -892,10 +892,58 @@
               </StackPanel>
             </StackPanel>
 
-            <!-- 3. PIXIV (Online section; cleanly structured for future Downloads section) -->
-            <StackPanel IsVisible="{Binding IsPixivSelected}" Spacing="{StaticResource Space.5}">
+            <!-- 3. ONLINE SOURCES (Sidebar Visibility + Pixiv + MangaDex) -->
+            <StackPanel IsVisible="{Binding IsOnlineSourcesSelected}" Spacing="{StaticResource Space.5}">
+              <!-- Card 1: Sidebar Visibility -->
               <StackPanel Spacing="{StaticResource Space.3}">
-                <TextBlock Text="Online"
+                <TextBlock Text="Sidebar Visibility"
+                           FontSize="{StaticResource Font.Size.Subtitle}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           Margin="2,0,0,0" />
+
+                <Border Padding="{StaticResource Padding.Card}"
+                        CornerRadius="{StaticResource Radius.Card}"
+                        Background="{DynamicResource Brush.Surface.Card}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                        BorderThickness="{StaticResource Border.Thin}">
+                  <StackPanel Spacing="{StaticResource Space.4}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Show Pixiv in Sidebar"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Display the Pixiv navigation group in the sidebar."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding ShowPixivInSidebar, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Show MangaDex in Sidebar"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Display the MangaDex navigation item in the sidebar."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding ShowMangaDexInSidebar, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <!-- Card 2: Pixiv (Preserved Existing Layout) -->
+              <StackPanel Spacing="{StaticResource Space.3}">
+                <TextBlock Text="Pixiv"
                            FontSize="{StaticResource Font.Size.Subtitle}"
                            FontWeight="{StaticResource Font.Weight.SemiBold}"
                            Foreground="{DynamicResource Brush.Text.Primary}"
@@ -1044,6 +1092,181 @@
                               TickFrequency="1"
                               IsSnapToTickEnabled="True"
                               Value="{Binding PixivPreloadNextPages, Mode=TwoWay}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <!-- Card 3: MangaDex -->
+              <StackPanel Spacing="{StaticResource Space.3}">
+                <TextBlock Text="MangaDex"
+                           FontSize="{StaticResource Font.Size.Subtitle}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           Margin="2,0,0,0" />
+
+                <Border Padding="{StaticResource Padding.Card}"
+                        CornerRadius="{StaticResource Radius.Card}"
+                        Background="{DynamicResource Brush.Surface.Card}"
+                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                        BorderThickness="{StaticResource Border.Thin}">
+                  <StackPanel Spacing="{StaticResource Space.4}">
+                    <!-- Chapter Languages -->
+                    <StackPanel Spacing="{StaticResource Space.2}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="Chapter Languages"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Filter MangaDex browse feeds, chapter lists, and batch downloads by language."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+
+                      <WrapPanel Orientation="Horizontal">
+                        <ToggleButton IsChecked="{Binding IsMangaDexLangAll, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexLanguageCommand}"
+                                      CommandParameter="all"
+                                      Content="All"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                        <ToggleButton IsChecked="{Binding IsMangaDexLangEn, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexLanguageCommand}"
+                                      CommandParameter="en"
+                                      Content="English (en)"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                        <ToggleButton IsChecked="{Binding IsMangaDexLangVi, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexLanguageCommand}"
+                                      CommandParameter="vi"
+                                      Content="Vietnamese (vi)"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                        <ToggleButton IsChecked="{Binding IsMangaDexLangJa, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexLanguageCommand}"
+                                      CommandParameter="ja"
+                                      Content="Japanese (ja)"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                        <ToggleButton IsChecked="{Binding IsMangaDexLangKo, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexLanguageCommand}"
+                                      CommandParameter="ko"
+                                      Content="Korean (ko)"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                        <ToggleButton IsChecked="{Binding IsMangaDexLangZh, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexLanguageCommand}"
+                                      CommandParameter="zh"
+                                      Content="Chinese (zh)"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                      </WrapPanel>
+                    </StackPanel>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Content Rating -->
+                    <StackPanel Spacing="{StaticResource Space.2}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="Content Rating"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Select which MangaDex content ratings appear in browse and chapter feeds."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+
+                      <WrapPanel Orientation="Horizontal">
+                        <ToggleButton IsChecked="{Binding IsMangaDexRatingSafe, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexContentRatingCommand}"
+                                      CommandParameter="safe"
+                                      Content="Safe"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                        <ToggleButton IsChecked="{Binding IsMangaDexRatingSuggestive, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexContentRatingCommand}"
+                                      CommandParameter="suggestive"
+                                      Content="Suggestive"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                        <ToggleButton IsChecked="{Binding IsMangaDexRatingErotica, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexContentRatingCommand}"
+                                      CommandParameter="erotica"
+                                      Content="Erotica"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                        <ToggleButton IsChecked="{Binding IsMangaDexRatingPornographic, Mode=OneWay}"
+                                      Command="{Binding ToggleMangaDexContentRatingCommand}"
+                                      CommandParameter="pornographic"
+                                      Content="Pornographic"
+                                      Classes="size-sm"
+                                      Margin="0,0,6,6" />
+                      </WrapPanel>
+                    </StackPanel>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Reading Quality (2-Way 120Hz Sliding Segment Pill: Data Saver | Original) -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Reading Quality"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Data Saver (compressed) or Original full resolution from MangaDex@Home."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+
+                      <controls:SegmentPill Grid.Column="1" VerticalAlignment="Center">
+                        <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                                Classes.active="{Binding IsMangaDexDataSaverQuality}"
+                                Command="{Binding SelectMangaDexDataSaverQualityCommand}"
+                                Content="Data Saver"
+                                ToolTip.Tip="Compressed MangaDex@Home images" />
+                        <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                                Classes.active="{Binding IsMangaDexOriginalQuality}"
+                                Command="{Binding SelectMangaDexOriginalQualityCommand}"
+                                Content="Original"
+                                ToolTip.Tip="Original full-resolution MangaDex@Home images" />
+                      </controls:SegmentPill>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Preload Next Pages (Tick Slider 0..4) -->
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                          <TextBlock Text="Preload Next Pages"
+                                     FontWeight="{StaticResource Font.Weight.Medium}"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" />
+                          <TextBlock Text="Upcoming pages prefetched in memory while reading MangaDex chapters."
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     Foreground="{DynamicResource Brush.Text.Muted}" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="{DynamicResource Brush.Chip.Background}"
+                                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                                BorderThickness="{StaticResource Border.Thin}"
+                                CornerRadius="{StaticResource Radius.Capsule}"
+                                Padding="10,4"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="{Binding MangaDexPreloadValueLabel}"
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                     FontFeatures="+tnum"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" />
+                        </Border>
+                      </Grid>
+
+                      <Slider Theme="{StaticResource TickSliderTheme}"
+                              Minimum="0"
+                              Maximum="4"
+                              TickFrequency="1"
+                              IsSnapToTickEnabled="True"
+                              Value="{Binding MangaDexPreloadNextPages, Mode=TwoWay}" />
                     </StackPanel>
                   </StackPanel>
                 </Border>

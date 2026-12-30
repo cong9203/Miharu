@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Downloads;
+using Miharu.Core.MangaDex;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 using Miharu.Infrastructure.Downloads;
@@ -31,6 +32,9 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
 {
     private readonly DownloadQueueService _queueService;
     private readonly IGalleryDlToolManager _galleryDlManager;
+    private readonly IMangaDexApiClient _mangaDexApiClient;
+    private readonly MangaDexDownloadBridge _mangaDexDownloadBridge;
+    private readonly AppSettingsService _settingsService;
     private readonly ThemeService _themeService;
     private readonly Action _openDownloaderSettings;
 
@@ -88,20 +92,29 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
     public DownloaderViewModel(
         DownloadQueueService queueService,
         IGalleryDlToolManager galleryDlManager,
+        IMangaDexApiClient mangaDexApiClient,
+        MangaDexDownloadBridge mangaDexDownloadBridge,
+        AppSettingsService settingsService,
         ThemeService themeService,
         Action openDownloaderSettings)
         : base(
             NavSection.Downloader,
             "Downloader",
-            "Download manga and artworks from Pixiv, Hitomi.la, and gallery-dl.")
+            "Download manga and artworks from Pixiv, MangaDex, Hitomi.la, and gallery-dl.")
     {
         ArgumentNullException.ThrowIfNull(queueService);
         ArgumentNullException.ThrowIfNull(galleryDlManager);
+        ArgumentNullException.ThrowIfNull(mangaDexApiClient);
+        ArgumentNullException.ThrowIfNull(mangaDexDownloadBridge);
+        ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(openDownloaderSettings);
 
         _queueService = queueService;
         _galleryDlManager = galleryDlManager;
+        _mangaDexApiClient = mangaDexApiClient;
+        _mangaDexDownloadBridge = mangaDexDownloadBridge;
+        _settingsService = settingsService;
         _themeService = themeService;
         _openDownloaderSettings = openDownloaderSettings;
 
@@ -240,7 +253,7 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
         IReadOnlyList<string> candidates = DownloadUrlClassifier.ExtractCandidateUrls(UrlInput);
         if (candidates.Count == 0)
         {
-            SetFeedback("Paste one or more Pixiv, Hitomi.la, or gallery-dl URLs first.", isError: true);
+            SetFeedback("Paste one or more Pixiv, MangaDex, Hitomi.la, or gallery-dl URLs first.", isError: true);
             return;
         }
 
@@ -248,7 +261,7 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
         int duplicateCount = 0;
         int invalidCount = 0;
         int blockedMissingGalleryDlCount = 0;
-        bool hasMangaDexUrl = false;
+        int emptyMangaDexTitleCount = 0;
 
         foreach (string candidate in candidates)
         {
@@ -266,9 +279,40 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
                 continue;
             }
 
-            if (classified.SourceKind == DownloadSourceKind.MangaDex)
+            // Expand MangaDex /title/{uuid} URLs into individual readable chapter jobs matching user settings.
+            if (classified.SourceKind == DownloadSourceKind.MangaDex &&
+                MangaDexUrlParser.TryParse(candidate, out MangaDexUrlTarget? mdTarget) &&
+                mdTarget is { Kind: MangaDexUrlKind.Manga })
             {
-                hasMangaDexUrl = true;
+                try
+                {
+                    SetFeedback("Resolving MangaDex chapters...", isError: false);
+                    AppSettings settings = _settingsService.Current;
+                    MangaDexManga manga = await _mangaDexApiClient.GetMangaDetailAsync(mdTarget.Id).ConfigureAwait(true);
+                    IReadOnlyList<MangaDexChapter> readableChapters = await _mangaDexApiClient
+                        .GetAllReadableChaptersAsync(mdTarget.Id, settings.MangaDexChapterLanguages, settings.MangaDexContentRatings)
+                        .ConfigureAwait(true);
+
+                    if (readableChapters.Count == 0)
+                    {
+                        emptyMangaDexTitleCount++;
+                        continue;
+                    }
+
+                    (int mdAdded, int mdDuplicates) = await _mangaDexDownloadBridge
+                        .EnqueueChaptersBatchAsync(manga, readableChapters)
+                        .ConfigureAwait(true);
+
+                    addedCount += mdAdded;
+                    duplicateCount += mdDuplicates;
+                }
+                catch (Exception ex)
+                {
+                    CrashLogger.LogException("DownloaderViewModel.AddUrlsAsync.MangaDexTitle", ex, $"Url={candidate}");
+                    invalidCount++;
+                }
+
+                continue;
             }
 
             try
@@ -290,7 +334,7 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
             }
         }
 
-        if (addedCount > 0 || (duplicateCount > 0 && blockedMissingGalleryDlCount == 0 && invalidCount == 0))
+        if (addedCount > 0 || (duplicateCount > 0 && blockedMissingGalleryDlCount == 0 && invalidCount == 0 && emptyMangaDexTitleCount == 0))
         {
             UrlInput = string.Empty;
         }
@@ -315,12 +359,16 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
                 message += string.Create(CultureInfo.InvariantCulture, $" ({blockedMissingGalleryDlCount} skipped — gallery-dl.exe not installed.)");
             }
 
-            if (hasMangaDexUrl)
+            if (emptyMangaDexTitleCount > 0)
             {
-                message += " MangaDex downloads will be enabled in the next update.";
+                message += string.Create(CultureInfo.InvariantCulture, $" ({emptyMangaDexTitleCount} MangaDex title had no matching readable chapters.)");
             }
 
             SetFeedback(message, isError: false);
+        }
+        else if (emptyMangaDexTitleCount > 0)
+        {
+            SetFeedback("No readable MangaDex chapters matched your configured Chapter Languages and Content Rating.", isError: true);
         }
         else if (duplicateCount > 0)
         {

@@ -1,5 +1,6 @@
 using Miharu.Core.Abstractions;
 using Miharu.Core.Downloads;
+using Miharu.Core.MangaDex;
 using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Theme;
@@ -7,6 +8,7 @@ using Miharu.Desktop.ViewModels;
 using Miharu.Infrastructure.Archives;
 using Miharu.Infrastructure.Downloads;
 using Miharu.Infrastructure.Imaging;
+using Miharu.Infrastructure.MangaDex;
 using Miharu.Infrastructure.Metadata;
 using Miharu.Infrastructure.Persistence;
 using Miharu.Infrastructure.Pixiv;
@@ -76,7 +78,12 @@ public sealed class AppServices : IDisposable
         PixivImageClient = new PixivImageClient();
         PixivRemoteImageLoader = new PixivRemoteImageLoader(PixivImageClient, DominantColorExtractor);
 
-        // Hybrid Downloader subsystem (native C# Pixiv + gallery-dl.exe sidecar + Brief #20 MangaDex seam)
+        // Strictly decoupled Online MangaDex subsystem (rate-limited REST v5 + MangaDex@Home streaming)
+        MangaDexApiClient = new MangaDexApiClient();
+        MangaDexImageClient = new MangaDexImageClient();
+        MangaDexRemoteImageLoader = new MangaDexRemoteImageLoader(MangaDexImageClient, DominantColorExtractor);
+
+        // Hybrid Downloader subsystem (native C# Pixiv + MangaDex + gallery-dl.exe sidecar)
         DownloadQueueRepository = new SqliteDownloadQueueRepository(ConnectionFactory);
         DownloadThumbnailHelper = new DownloadThumbnailHelper(pageDecoder: PageDecoder);
         GalleryDlToolManager = new GalleryDlToolManager();
@@ -86,7 +93,11 @@ public sealed class AppServices : IDisposable
         [
             new PixivDownloadHandler(PixivAuthService, PixivApiClient, PixivImageClient, DownloadThumbnailHelper),
             new GalleryDlDownloadHandler(GalleryDlToolManager, DownloadThumbnailHelper),
-            new MangaDexDownloadHandler()
+            new MangaDexDownloadHandler(
+                MangaDexApiClient,
+                MangaDexImageClient,
+                DownloadThumbnailHelper,
+                () => SettingsService.Current.MangaDexReadingQuality)
         ];
 
         DownloadQueueService = new DownloadQueueService(
@@ -97,6 +108,7 @@ public sealed class AppServices : IDisposable
 
         PixivDownloadBridge = new PixivDownloadBridge(DownloadQueueService);
         PixivDataSyncBus.AttachDownloadBridge(PixivDownloadBridge);
+        MangaDexDownloadBridge = new MangaDexDownloadBridge(DownloadQueueService);
 
         SettingsService.SettingsChanged += OnSettingsChangedForDownloader;
         DownloadQueueService.JobCompleted += OnDownloadJobCompleted;
@@ -134,7 +146,11 @@ public sealed class AppServices : IDisposable
             PixivDataSyncBus,
             DownloadQueueService,
             GalleryDlToolManager,
-            PixivDownloadBridge);
+            PixivDownloadBridge,
+            MangaDexApiClient,
+            MangaDexImageClient,
+            MangaDexRemoteImageLoader,
+            MangaDexDownloadBridge);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }
@@ -167,12 +183,16 @@ public sealed class AppServices : IDisposable
     public PixivApiClient PixivApiClient { get; }
     public PixivImageClient PixivImageClient { get; }
     public PixivRemoteImageLoader PixivRemoteImageLoader { get; }
+    public MangaDexApiClient MangaDexApiClient { get; }
+    public MangaDexImageClient MangaDexImageClient { get; }
+    public MangaDexRemoteImageLoader MangaDexRemoteImageLoader { get; }
     public IDownloadQueueRepository DownloadQueueRepository { get; }
     public DownloadThumbnailHelper DownloadThumbnailHelper { get; }
     public GalleryDlToolManager GalleryDlToolManager { get; }
     public IDownloadPostProcessor DownloadPostProcessor { get; }
     public DownloadQueueService DownloadQueueService { get; }
     public PixivDownloadBridge PixivDownloadBridge { get; }
+    public MangaDexDownloadBridge MangaDexDownloadBridge { get; }
     public SettingsViewModel SettingsViewModel { get; }
     public MainWindowViewModel MainWindowViewModel { get; }
 
@@ -206,11 +226,15 @@ public sealed class AppServices : IDisposable
 
         DownloadQueueService.Dispose();
         PixivDownloadBridge.Dispose();
+        MangaDexDownloadBridge.Dispose();
         GalleryDlToolManager.Dispose();
 
         MainWindowViewModel.Dispose();
         SettingsViewModel.Dispose();
         LibraryOrchestrator.Dispose();
+        MangaDexRemoteImageLoader.Dispose();
+        MangaDexImageClient.Dispose();
+        MangaDexApiClient.Dispose();
         PixivRemoteImageLoader.Dispose();
         PixivImageClient.Dispose();
         PixivApiClient.Dispose();
