@@ -1,0 +1,373 @@
+using System.IO.Compression;
+using Microsoft.Data.Sqlite;
+using Miharu.Core.Downloads;
+using Miharu.Core.Models;
+using Miharu.Infrastructure.Downloads;
+using Miharu.Infrastructure.Metadata;
+using Miharu.Infrastructure.Persistence;
+
+namespace Miharu.Infrastructure.Tests;
+
+public sealed class DownloaderInfrastructureTests : IAsyncLifetime
+{
+    private readonly string _tempDir;
+    private readonly string _dbPath;
+    private SqliteConnectionFactory _connectionFactory = null!;
+    private SqliteDatabaseInitializer _initializer = null!;
+    private SqliteDownloadQueueRepository _repository = null!;
+
+    public DownloaderInfrastructureTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"miharu-downloader-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+        _dbPath = Path.Combine(_tempDir, "miharu.db");
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        var pathProvider = DefaultDatabasePathProvider.ForPath(_dbPath, StorageMode.Portable);
+        _connectionFactory = new SqliteConnectionFactory(pathProvider, pooling: false);
+        _initializer = new SqliteDatabaseInitializer(_connectionFactory);
+        await _initializer.InitializeAsync(TestContext.Current.CancellationToken);
+        _repository = new SqliteDownloadQueueRepository(_connectionFactory);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_tempDir))
+        {
+            Directory.Delete(_tempDir, recursive: true);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async ValueTask SqliteRepository_CrudAndStartupRecovery_TransitionsInterruptedJobsToPaused()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        DownloadJob downloadingJob = CreateSampleJob(DownloadJobStatus.Downloading, now.AddMinutes(-3), tags: ["Original", "Fantasy"]);
+        DownloadJob packagingJob = CreateSampleJob(DownloadJobStatus.Packaging, now.AddMinutes(-2));
+        DownloadJob queuedJob = CreateSampleJob(DownloadJobStatus.Queued, now.AddMinutes(-1));
+        DownloadJob completedJob = CreateSampleJob(DownloadJobStatus.Completed, now) with
+        {
+            OutputPath = Path.Combine(_tempDir, "done.cbz"),
+            CompletedAtUtc = now
+        };
+
+        await _repository.InsertJobAsync(downloadingJob, ct);
+        await _repository.InsertJobAsync(packagingJob, ct);
+        await _repository.InsertJobAsync(queuedJob, ct);
+        await _repository.InsertJobAsync(completedJob, ct);
+
+        int recovered = await _repository.TransitionInterruptedJobsToPausedAsync(ct);
+        Assert.Equal(2, recovered);
+
+        DownloadJob? reloadedDownloading = await _repository.GetJobByIdAsync(downloadingJob.Id, ct);
+        DownloadJob? reloadedPackaging = await _repository.GetJobByIdAsync(packagingJob.Id, ct);
+        DownloadJob? reloadedQueued = await _repository.GetJobByIdAsync(queuedJob.Id, ct);
+        DownloadJob? reloadedCompleted = await _repository.GetJobByIdAsync(completedJob.Id, ct);
+
+        Assert.NotNull(reloadedDownloading);
+        Assert.Equal(DownloadJobStatus.Paused, reloadedDownloading.Status);
+        Assert.Equal(["Original", "Fantasy"], reloadedDownloading.Tags);
+
+        Assert.NotNull(reloadedPackaging);
+        Assert.Equal(DownloadJobStatus.Paused, reloadedPackaging.Status);
+
+        Assert.NotNull(reloadedQueued);
+        Assert.Equal(DownloadJobStatus.Queued, reloadedQueued.Status);
+
+        Assert.NotNull(reloadedCompleted);
+        Assert.Equal(DownloadJobStatus.Completed, reloadedCompleted.Status);
+
+        int clearedCompleted = await _repository.DeleteCompletedJobsAsync(ct);
+        Assert.Equal(1, clearedCompleted);
+        Assert.Null(await _repository.GetJobByIdAsync(completedJob.Id, ct));
+        Assert.Equal(3, (await _repository.GetAllJobsAsync(ct)).Count);
+
+        await _repository.DeleteJobAsync(queuedJob.Id, ct);
+        Assert.Equal(2, (await _repository.GetAllJobsAsync(ct)).Count);
+    }
+
+    [Theory]
+    [InlineData(DownloadOutputFormat.Cbz, ".cbz")]
+    [InlineData(DownloadOutputFormat.Zip, ".zip")]
+    public async ValueTask DownloadPostProcessor_PackagesStoreArchiveWithComicInfoXmlAndCleansStaging(
+        DownloadOutputFormat format,
+        string expectedExtension)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string stagingDir = Path.Combine(_tempDir, $"stage-{Guid.NewGuid():N}");
+        string outputRoot = Path.Combine(_tempDir, $"out-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(stagingDir);
+
+        byte[] page1Bytes = [0xFF, 0xD8, 0xFF, 0xE0, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08];
+        byte[] page2Bytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x10, 0x20, 0x30, 0x40];
+        string staged1 = Path.Combine(stagingDir, "p1.jpg");
+        string staged2 = Path.Combine(stagingDir, "p2.png");
+        await File.WriteAllBytesAsync(staged1, page1Bytes, ct);
+        await File.WriteAllBytesAsync(staged2, page2Bytes, ct);
+
+        DownloadJob job = CreateSampleJob(DownloadJobStatus.Packaging, DateTimeOffset.UtcNow) with
+        {
+            WorkingDirectory = stagingDir,
+            Title = "Test: Gallery *01*",
+            Artist = "Sample Artist",
+            Tags = ["Sci-Fi", "Mecha"],
+            ExternalItemId = "998877",
+            SiteName = "Hitomi.la",
+            Summary = "Short test description."
+        };
+
+        var executionResult = new DownloadSourceExecutionResult(
+            StagedFiles:
+            [
+                new DownloadStagedFile(staged1, "first_page.jpg"),
+                new DownloadStagedFile(staged2, "second_page.png")
+            ],
+            Title: job.Title,
+            Artist: job.Artist,
+            Tags: job.Tags,
+            ExternalItemId: job.ExternalItemId,
+            SiteName: job.SiteName,
+            Summary: job.Summary);
+
+        var postProcessor = new DownloadPostProcessor();
+        var options = new DownloadPostProcessOptions(
+            BaseDownloadDirectory: outputRoot,
+            FileNamingFormat: DownloadFileNamingFormat.NumberPlusOriginal,
+            GenerateComicInfoXml: true,
+            OutputFormat: format,
+            SubfolderPattern: "{Artist}/{Id} - {Title}");
+
+        string archivePath = await postProcessor.ProcessAsync(job, executionResult, options, ct);
+
+        Assert.True(File.Exists(archivePath));
+        Assert.EndsWith(expectedExtension, archivePath, StringComparison.OrdinalIgnoreCase);
+        Assert.False(Directory.Exists(stagingDir));
+
+        await using var stream = File.OpenRead(archivePath);
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        Assert.Equal(3, archive.Entries.Count);
+
+        ZipArchiveEntry? entry1 = archive.GetEntry("001 - first_page.jpg");
+        ZipArchiveEntry? entry2 = archive.GetEntry("002 - second_page.png");
+        ZipArchiveEntry? comicEntry = archive.GetEntry("ComicInfo.xml");
+
+        Assert.NotNull(entry1);
+        Assert.NotNull(entry2);
+        Assert.NotNull(comicEntry);
+
+        // Store mode (CompressionLevel.NoCompression) stores exact uncompressed byte length.
+        Assert.Equal(page1Bytes.Length, entry1.Length);
+        Assert.Equal(entry1.Length, entry1.CompressedLength);
+        Assert.Equal(page2Bytes.Length, entry2.Length);
+        Assert.Equal(entry2.Length, entry2.CompressedLength);
+
+        var parser = new ComicInfoXmlParser();
+        await using Stream xmlStream = comicEntry.Open();
+        ComicInfoMetadata? parsed = parser.Parse(xmlStream);
+        Assert.NotNull(parsed);
+        Assert.Equal("Test: Gallery *01*", parsed.Title);
+        Assert.Equal("Sample Artist", parsed.Writer);
+        Assert.Equal("Sample Artist", parsed.Penciller);
+        Assert.Equal("Sci-Fi, Mecha", parsed.Tags);
+        Assert.Equal(2, parsed.PageCount);
+        Assert.Equal("Short test description.", parsed.Summary);
+    }
+
+    [Fact]
+    public async ValueTask DownloadPostProcessor_NoCompression_DisambiguatesCollisionWithoutClobbering()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string outputRoot = Path.Combine(_tempDir, $"uncompressed-{Guid.NewGuid():N}");
+        var postProcessor = new DownloadPostProcessor();
+
+        string stage1 = Path.Combine(_tempDir, $"stage-a-{Guid.NewGuid():N}");
+        string stage2 = Path.Combine(_tempDir, $"stage-b-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(stage1);
+        Directory.CreateDirectory(stage2);
+
+        string file1 = Path.Combine(stage1, "a.jpg");
+        string file2 = Path.Combine(stage2, "b.jpg");
+        await File.WriteAllBytesAsync(file1, [1, 2, 3, 4], ct);
+        await File.WriteAllBytesAsync(file2, [5, 6, 7, 8], ct);
+
+        var options = new DownloadPostProcessOptions(
+            BaseDownloadDirectory: outputRoot,
+            FileNamingFormat: DownloadFileNamingFormat.Number,
+            GenerateComicInfoXml: false,
+            OutputFormat: DownloadOutputFormat.NoCompression,
+            SubfolderPattern: "{Title}");
+
+        DownloadJob job1 = CreateSampleJob(DownloadJobStatus.Packaging, DateTimeOffset.UtcNow) with
+        {
+            WorkingDirectory = stage1,
+            Title = "Same Title"
+        };
+        string firstDir = await postProcessor.ProcessAsync(
+            job1,
+            new DownloadSourceExecutionResult([new DownloadStagedFile(file1, "a.jpg")], "Same Title", null, []),
+            options,
+            ct);
+
+        DownloadJob job2 = CreateSampleJob(DownloadJobStatus.Packaging, DateTimeOffset.UtcNow) with
+        {
+            WorkingDirectory = stage2,
+            Title = "Same Title"
+        };
+        string secondDir = await postProcessor.ProcessAsync(
+            job2,
+            new DownloadSourceExecutionResult([new DownloadStagedFile(file2, "b.jpg")], "Same Title", null, []),
+            options,
+            ct);
+
+        Assert.NotEqual(firstDir, secondDir);
+        Assert.True(File.Exists(Path.Combine(firstDir, "001.jpg")));
+        Assert.True(File.Exists(Path.Combine(secondDir, "001.jpg")));
+        Assert.EndsWith(" (2)", secondDir, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GalleryDlDownloadHandler_ParseProbeJson_ExtractsUnicodeMetadataAndCount()
+    {
+        const string probeJson = """
+            [
+              [2, {
+                "category": "hitomi",
+                "gallery_id": 2910455,
+                "title": "テスト作品タイトル",
+                "artist": ["Artist One", "Artist Two"],
+                "tags": ["fantasy", "full color"],
+                "count": 24
+              }],
+              [3, "https://example.invalid/1.webp", {"num": 1}],
+              [3, "https://example.invalid/2.webp", {"num": 2}]
+            ]
+            """;
+
+        GalleryDlDownloadHandler.ProbeMetadata? metadata = GalleryDlDownloadHandler.ParseProbeJson(probeJson);
+        Assert.NotNull(metadata);
+        Assert.Equal("テスト作品タイトル", metadata.Title);
+        Assert.Equal("Artist One, Artist Two", metadata.Artist);
+        Assert.Equal(["fantasy", "full color"], metadata.Tags);
+        Assert.Equal(24, metadata.TotalPages);
+        Assert.Equal("2910455", metadata.ExternalItemId);
+        Assert.Equal("hitomi", metadata.SiteName);
+    }
+
+    [Fact]
+    public async ValueTask DownloadQueueService_CompletesJobAndPreservesCompletedFilesUnlessExplicitlyConfirmed()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string stagingRoot = Path.Combine(_tempDir, "queue-staging");
+        string downloadRoot = Path.Combine(_tempDir, "queue-output");
+        var postProcessor = new DownloadPostProcessor();
+        var completedTcs = new TaskCompletionSource<DownloadJob>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        int configuredConcurrency = 1;
+        using var queueService = new DownloadQueueService(
+            _repository,
+            [new FakeSourceHandler()],
+            postProcessor,
+            () => new DownloadRuntimeSettings(
+                BaseDownloadDirectory: downloadRoot,
+                FileNamingFormat: DownloadFileNamingFormat.Number,
+                GenerateComicInfoXml: true,
+                MaxConcurrentDownloads: configuredConcurrency,
+                PixivRule: DownloadPathTemplateResolver.GetDefaultRule(DownloadSourceKind.Pixiv),
+                MangaDexRule: DownloadPathTemplateResolver.GetDefaultRule(DownloadSourceKind.MangaDex),
+                HitomiRule: DownloadPathTemplateResolver.GetDefaultRule(DownloadSourceKind.Hitomi),
+                OtherRule: DownloadPathTemplateResolver.GetDefaultRule(DownloadSourceKind.GalleryDl)),
+            stagingRootDirectory: stagingRoot);
+
+        queueService.JobCompleted += (_, completed) => completedTcs.TrySetResult(completed);
+        await queueService.InitializeAsync(ct);
+
+        // Live concurrency update must never throw SemaphoreFullException.
+        configuredConcurrency = 6;
+        queueService.NotifySettingsChanged();
+        configuredConcurrency = 2;
+        queueService.NotifySettingsChanged();
+
+        Assert.True(DownloadUrlClassifier.TryClassify("https://www.pixiv.net/artworks/777888", out ClassifiedDownloadUrl? classified));
+        (DownloadJob enqueued, bool duplicate) = await queueService.EnqueueAsync(classified!, cancellationToken: ct);
+        Assert.False(duplicate);
+
+        DownloadJob finished = await completedTcs.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+        Assert.Equal(enqueued.Id, finished.Id);
+        Assert.Equal(DownloadJobStatus.Completed, finished.Status);
+        Assert.NotNull(finished.OutputPath);
+        Assert.True(Directory.Exists(finished.OutputPath));
+        Assert.True(File.Exists(Path.Combine(finished.OutputPath, "001.jpg")));
+
+        // Removing completed history row with deleteCompletedOutputFiles=false MUST keep files on disk.
+        await queueService.CancelOrRemoveAsync(finished.Id, deleteCompletedOutputFiles: false, cancellationToken: ct);
+        Assert.Null(await _repository.GetJobByIdAsync(finished.Id, ct));
+        Assert.True(Directory.Exists(finished.OutputPath));
+    }
+
+    private DownloadJob CreateSampleJob(
+        DownloadJobStatus status,
+        DateTimeOffset createdUtc,
+        IReadOnlyList<string>? tags = null)
+    {
+        Guid id = Guid.NewGuid();
+        return new DownloadJob(
+            Id: id,
+            SourceKind: DownloadSourceKind.Pixiv,
+            SourceUrl: $"https://www.pixiv.net/artworks/{Random.Shared.Next(100000, 999999)}",
+            Title: "Sample Job",
+            Artist: "Sample Artist",
+            Tags: tags ?? [],
+            ThumbnailPath: null,
+            WorkingDirectory: Path.Combine(_tempDir, $"work-{id:N}"),
+            OutputPath: null,
+            Status: status,
+            TotalPages: 10,
+            CompletedPages: 3,
+            DownloadedBytes: 512_000,
+            ErrorMessage: null,
+            CreatedAtUtc: createdUtc,
+            UpdatedAtUtc: createdUtc,
+            CompletedAtUtc: null,
+            ExternalItemId: "12345",
+            ChapterLabel: null,
+            SiteName: "Pixiv",
+            Summary: null);
+    }
+
+    private sealed class FakeSourceHandler : IDownloadSourceHandler
+    {
+        public DownloadSourceKind SourceKind => DownloadSourceKind.Pixiv;
+
+        public bool CanHandle(DownloadSourceKind sourceKind) => sourceKind == DownloadSourceKind.Pixiv;
+
+        public async Task<DownloadSourceExecutionResult> DownloadToStagingAsync(
+            DownloadJob job,
+            string stagingDirectory,
+            DownloadExecutionCallbacks callbacks,
+            CancellationToken cancellationToken = default)
+        {
+            Directory.CreateDirectory(stagingDirectory);
+            string filePath = Path.Combine(stagingDirectory, "page_00001_sample.jpg");
+            await File.WriteAllBytesAsync(filePath, [0xFF, 0xD8, 0xFF, 0xD9], cancellationToken).ConfigureAwait(false);
+
+            callbacks.OnMetadataResolved(new DownloadMetadataUpdate("Mock Artwork", "Mock Artist", ["TagA"], 1, "777888", null, "Pixiv", "Summary"));
+            callbacks.OnProgress(new DownloadProgressUpdate(1, 1, 4, 4096));
+
+            return new DownloadSourceExecutionResult(
+                StagedFiles: [new DownloadStagedFile(filePath, "sample.jpg")],
+                Title: "Mock Artwork",
+                Artist: "Mock Artist",
+                Tags: ["TagA"],
+                ExternalItemId: "777888",
+                SiteName: "Pixiv",
+                Summary: "Summary");
+        }
+    }
+}

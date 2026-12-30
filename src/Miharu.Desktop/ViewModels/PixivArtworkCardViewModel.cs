@@ -3,7 +3,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Downloads;
 using Miharu.Core.Pixiv;
+using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.Services;
 
 namespace Miharu.Desktop.ViewModels;
@@ -18,6 +20,7 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
     private readonly Action<PixivArtwork?, long> _openArtwork;
     private readonly Action<PixivArtwork?, long>? _readArtwork;
     private readonly Func<PixivArtworkCardViewModel, Task> _toggleSave;
+    private readonly PixivDownloadBridge? _downloadBridge;
     private int _coverRequested;
 
     [ObservableProperty]
@@ -32,6 +35,9 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
     [ObservableProperty]
     private double _progressPercent;
 
+    [ObservableProperty]
+    private DownloadJobStatus? _downloadStatus;
+
     public PixivArtworkCardViewModel(
         PixivArtwork artwork,
         bool isSaved,
@@ -41,7 +47,8 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
         int? rankPosition = null,
         Action<PixivArtwork?, long>? readArtwork = null,
         int originalOrderIndex = 0,
-        bool isSmallView = false)
+        bool isSmallView = false,
+        PixivDownloadBridge? downloadBridge = null)
     {
         ArgumentNullException.ThrowIfNull(artwork);
         ArgumentNullException.ThrowIfNull(imageLoader);
@@ -67,6 +74,8 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
         _openArtwork = openArtwork;
         _readArtwork = readArtwork;
         _toggleSave = toggleSave;
+        _downloadBridge = downloadBridge;
+        _downloadStatus = downloadBridge?.GetArtworkDownloadStatus(artwork.Id);
 
         BeginLoadCover();
     }
@@ -78,7 +87,8 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
         Func<PixivArtworkCardViewModel, Task> toggleSave,
         Action<PixivArtwork?, long>? readArtwork = null,
         int originalOrderIndex = 0,
-        bool isSmallView = false)
+        bool isSmallView = false,
+        PixivDownloadBridge? downloadBridge = null)
     {
         ArgumentNullException.ThrowIfNull(savedRecord);
         ArgumentNullException.ThrowIfNull(imageLoader);
@@ -103,6 +113,8 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
         _openArtwork = openArtwork;
         _readArtwork = readArtwork;
         _toggleSave = toggleSave;
+        _downloadBridge = downloadBridge;
+        _downloadStatus = downloadBridge?.GetArtworkDownloadStatus(savedRecord.ArtworkId);
 
         BeginLoadCover();
     }
@@ -131,6 +143,35 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
     public string SaveTooltip => IsSaved ? "Remove from Saved" : "Save artwork in Miharu";
     public string SaveButtonText => IsSaved ? "Saved" : "Save";
 
+    public bool IsDownloadActiveOrQueued =>
+        DownloadStatus is DownloadJobStatus.Queued or DownloadJobStatus.Downloading or DownloadJobStatus.Packaging;
+
+    public bool IsDownloadCompleted => DownloadStatus == DownloadJobStatus.Completed;
+
+    public bool IsDownloadHighlighted => IsDownloadActiveOrQueued || IsDownloadCompleted;
+
+    public MiharuIconKind DownloadIcon => IsDownloadCompleted
+        ? MiharuIconKind.Check
+        : MiharuIconKind.DownloadSimple;
+
+    public string DownloadButtonText => DownloadStatus switch
+    {
+        DownloadJobStatus.Queued => "Queued",
+        DownloadJobStatus.Downloading or DownloadJobStatus.Packaging => "Downloading",
+        DownloadJobStatus.Paused => "Paused",
+        DownloadJobStatus.Completed => "Downloaded",
+        _ => "Download"
+    };
+
+    public string DownloadTooltip => DownloadStatus switch
+    {
+        DownloadJobStatus.Queued => "Queued — click to view in Downloader",
+        DownloadJobStatus.Downloading or DownloadJobStatus.Packaging => "Downloading — click to view in Downloader",
+        DownloadJobStatus.Paused => "Paused — click to view in Downloader",
+        DownloadJobStatus.Completed => "Downloaded — click to download again",
+        _ => "Download artwork"
+    };
+
     public PixivSavedArtworkRecord ToSavedRecord() =>
         new(
             ArtworkId: ArtworkId,
@@ -152,6 +193,16 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
 
     partial void OnProgressPercentChanged(double value) => OnPropertyChanged(nameof(HasProgress));
 
+    partial void OnDownloadStatusChanged(DownloadJobStatus? value)
+    {
+        OnPropertyChanged(nameof(IsDownloadActiveOrQueued));
+        OnPropertyChanged(nameof(IsDownloadCompleted));
+        OnPropertyChanged(nameof(IsDownloadHighlighted));
+        OnPropertyChanged(nameof(DownloadIcon));
+        OnPropertyChanged(nameof(DownloadButtonText));
+        OnPropertyChanged(nameof(DownloadTooltip));
+    }
+
     [RelayCommand]
     private void Open() => _openArtwork(Artwork, ArtworkId);
 
@@ -169,6 +220,11 @@ public sealed partial class PixivArtworkCardViewModel : ObservableObject
 
     [RelayCommand]
     private Task ToggleSaveAsync() => _toggleSave(this);
+
+    [RelayCommand]
+    private Task DownloadAsync() =>
+        _downloadBridge?.EnqueuePixivArtworkAsync(Artwork, ArtworkId, Title, ArtistName, PageCount)
+        ?? Task.CompletedTask;
 
     private static IReadOnlyList<string> ExtractTagNames(IReadOnlyList<PixivTag> tags)
     {

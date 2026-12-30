@@ -146,6 +146,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         _syncBus.FavoriteTagsChanged += OnFavoriteTagsChanged;
         _syncBus.SavedArtworksChanged += OnSavedArtworksChanged;
         _syncBus.AuthStateChanged += OnAuthStateChanged;
+        _syncBus.DownloadStatesChanged += OnDownloadStatesChanged;
     }
 
     public event EventHandler? FilterOptionsChanged;
@@ -348,7 +349,8 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
                         ToggleArtworkSaveAsync,
                         readArtwork: _readArtwork,
                         originalOrderIndex: nextIndex++,
-                        isSmallView: isSmall);
+                        isSmallView: isSmall,
+                        downloadBridge: _syncBus.DownloadBridge);
                     _rawArtworks.Add(card);
                     if (directAppend)
                     {
@@ -512,7 +514,8 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
                     ToggleArtworkSaveAsync,
                     readArtwork: _readArtwork,
                     originalOrderIndex: orderIndex++,
-                    isSmallView: isSmall));
+                    isSmallView: isSmall,
+                    downloadBridge: _syncBus.DownloadBridge));
             }
 
             _nextUrl = page.NextUrl;
@@ -647,6 +650,22 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         }
     }
 
+    private void OnDownloadStatesChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed || _syncBus.DownloadBridge is not { } bridge)
+            {
+                return;
+            }
+
+            foreach (PixivArtworkCardViewModel card in _rawArtworks)
+            {
+                card.DownloadStatus = bridge.GetArtworkDownloadStatus(card.ArtworkId);
+            }
+        });
+    }
+
     private void OnSavedArtworksChanged(object? sender, EventArgs e)
     {
         if (_hasActivated)
@@ -692,6 +711,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         _syncBus.FavoriteTagsChanged -= OnFavoriteTagsChanged;
         _syncBus.SavedArtworksChanged -= OnSavedArtworksChanged;
         _syncBus.AuthStateChanged -= OnAuthStateChanged;
+        _syncBus.DownloadStatesChanged -= OnDownloadStatesChanged;
 
         CancellationTokenSource? cts = Interlocked.Exchange(ref _loadCts, null);
         cts?.Cancel();

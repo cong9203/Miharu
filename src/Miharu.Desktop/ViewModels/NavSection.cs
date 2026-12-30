@@ -13,5 +13,6 @@ public enum NavSection
     PixivFollowing = 5,
     PixivFavoriteTags = 6,
     PixivRankings = 7,
-    PixivSearch = 8
+    PixivSearch = 8,
+    Downloader = 9
 }

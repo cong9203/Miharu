@@ -5,12 +5,14 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Downloads;
 using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Reader;
 using Miharu.Desktop.Services;
+using Miharu.Infrastructure.Downloads;
 using Miharu.Infrastructure.Imaging;
 using Miharu.Infrastructure.Persistence;
 using Miharu.ReadingEngine.Layout;
@@ -26,6 +28,7 @@ public enum SettingsCategory
     General,
     LibraryAndReader,
     Pixiv,
+    Downloader,
     StorageAndBackup,
     KeyboardShortcuts,
     About
@@ -124,8 +127,11 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private readonly AppUpdateService _updateService;
     private readonly IPixivAuthService _pixivAuthService;
     private readonly PixivDataSyncBus _pixivSyncBus;
+    private readonly IGalleryDlToolManager _galleryDlToolManager;
+    private readonly DownloadQueueService _downloadQueueService;
 
     private CancellationTokenSource? _pixivCheckCts;
+    private CancellationTokenSource? _galleryDlCts;
     private bool _isSyncing;
     private bool _disposed;
     private Func<Task>? _pendingConfirmationAction;
@@ -257,6 +263,67 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private double _pixivPreloadNextPages = 2.0;
 
+    // Downloader — Location, gallery-dl.exe Manager, General Options & Per-Source Rules
+    [ObservableProperty]
+    private string _downloadDirectory = AppSettings.GetDefaultDownloadDirectory();
+
+    [ObservableProperty]
+    private GalleryDlInstallState _galleryDlState = GalleryDlInstallState.NotInstalled;
+
+    [ObservableProperty]
+    private string _galleryDlVersionLabel = "Not installed";
+
+    [ObservableProperty]
+    private string _galleryDlLatestVersionLabel = string.Empty;
+
+    [ObservableProperty]
+    private string _galleryDlStatusMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _isGalleryDlError;
+
+    [ObservableProperty]
+    private bool _isGalleryDlBusy;
+
+    [ObservableProperty]
+    private bool _isGalleryDlDownloading;
+
+    [ObservableProperty]
+    private double _galleryDlDownloadProgress;
+
+    [ObservableProperty]
+    private SettingsOptionItem<DownloadFileNamingFormat> _selectedDownloadFileNamingFormat;
+
+    [ObservableProperty]
+    private bool _downloadGenerateComicInfoXml = true;
+
+    [ObservableProperty]
+    private SettingsOptionItem<int> _selectedMaxConcurrentDownloads;
+
+    [ObservableProperty]
+    private SettingsOptionItem<DownloadOutputFormat> _selectedPixivOutputFormat;
+
+    [ObservableProperty]
+    private string _pixivSubfolderPattern = DownloadPathTemplateResolver.DefaultPixivPattern;
+
+    [ObservableProperty]
+    private SettingsOptionItem<DownloadOutputFormat> _selectedMangaDexOutputFormat;
+
+    [ObservableProperty]
+    private string _mangaDexSubfolderPattern = DownloadPathTemplateResolver.DefaultMangaDexPattern;
+
+    [ObservableProperty]
+    private SettingsOptionItem<DownloadOutputFormat> _selectedHitomiOutputFormat;
+
+    [ObservableProperty]
+    private string _hitomiSubfolderPattern = DownloadPathTemplateResolver.DefaultHitomiPattern;
+
+    [ObservableProperty]
+    private SettingsOptionItem<DownloadOutputFormat> _selectedOtherOutputFormat;
+
+    [ObservableProperty]
+    private string _otherSubfolderPattern = DownloadPathTemplateResolver.DefaultOtherPattern;
+
     // In-view Confirmation & Third-Party Licenses Overlays
     [ObservableProperty]
     private bool _isConfirmationOpen;
@@ -286,11 +353,13 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         IFolderPickerService folderPicker,
         AppUpdateService updateService,
         IPixivAuthService pixivAuthService,
-        PixivDataSyncBus pixivSyncBus)
+        PixivDataSyncBus pixivSyncBus,
+        IGalleryDlToolManager galleryDlToolManager,
+        DownloadQueueService downloadQueueService)
         : base(
             NavSection.Settings,
             "Settings",
-            "Customize appearance, library, reader, Pixiv, and storage.")
+            "Customize appearance, library, reader, Pixiv, downloader, and storage.")
     {
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
@@ -302,6 +371,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         ArgumentNullException.ThrowIfNull(updateService);
         ArgumentNullException.ThrowIfNull(pixivAuthService);
         ArgumentNullException.ThrowIfNull(pixivSyncBus);
+        ArgumentNullException.ThrowIfNull(galleryDlToolManager);
+        ArgumentNullException.ThrowIfNull(downloadQueueService);
 
         _settingsService = settingsService;
         _themeService = themeService;
@@ -313,6 +384,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _updateService = updateService;
         _pixivAuthService = pixivAuthService;
         _pixivSyncBus = pixivSyncBus;
+        _galleryDlToolManager = galleryDlToolManager;
+        _downloadQueueService = downloadQueueService;
 
         AppVersionLabel = updateService.CurrentVersionLabel;
         StorageModeLabel = databasePathProvider.Mode.ToString();
@@ -325,6 +398,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new SettingsCategoryItemViewModel(SettingsCategory.General, "General", MiharuIconKind.SlidersHorizontal, new RelayCommand(() => SelectCategory(SettingsCategory.General))) { IsSelected = true },
             new SettingsCategoryItemViewModel(SettingsCategory.LibraryAndReader, "Library & Reader", MiharuIconKind.BookOpenText, new RelayCommand(() => SelectCategory(SettingsCategory.LibraryAndReader))),
             new SettingsCategoryItemViewModel(SettingsCategory.Pixiv, "Pixiv", MiharuIconKind.Palette, new RelayCommand(() => SelectCategory(SettingsCategory.Pixiv))),
+            new SettingsCategoryItemViewModel(SettingsCategory.Downloader, "Downloader", MiharuIconKind.DownloadSimple, new RelayCommand(() => SelectCategory(SettingsCategory.Downloader))),
             new SettingsCategoryItemViewModel(SettingsCategory.StorageAndBackup, "Storage & Backup", MiharuIconKind.Folder, new RelayCommand(() => SelectCategory(SettingsCategory.StorageAndBackup))),
             new SettingsCategoryItemViewModel(SettingsCategory.KeyboardShortcuts, "Keyboard Shortcuts", MiharuIconKind.List, new RelayCommand(() => SelectCategory(SettingsCategory.KeyboardShortcuts))),
             new SettingsCategoryItemViewModel(SettingsCategory.About, "About", MiharuIconKind.Info, new RelayCommand(() => SelectCategory(SettingsCategory.About)))
@@ -382,6 +456,24 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Seamless, "Direct")
         ];
 
+        DownloadFileNamingOptions =
+        [
+            new SettingsOptionItem<DownloadFileNamingFormat>(DownloadFileNamingFormat.Original, "Original"),
+            new SettingsOptionItem<DownloadFileNamingFormat>(DownloadFileNamingFormat.Number, "Number (001.jpg)"),
+            new SettingsOptionItem<DownloadFileNamingFormat>(DownloadFileNamingFormat.NumberPlusOriginal, "Number + Original (001 - name.jpg)")
+        ];
+
+        DownloadOutputFormatOptions =
+        [
+            new SettingsOptionItem<DownloadOutputFormat>(DownloadOutputFormat.NoCompression, "No Compression"),
+            new SettingsOptionItem<DownloadOutputFormat>(DownloadOutputFormat.Zip, "ZIP"),
+            new SettingsOptionItem<DownloadOutputFormat>(DownloadOutputFormat.Cbz, "CBZ")
+        ];
+
+        MaxConcurrentDownloadOptions = AppSettings.SupportedConcurrentDownloadCounts
+            .Select(static n => new SettingsOptionItem<int>(n, n.ToString(CultureInfo.InvariantCulture)))
+            .ToArray();
+
         NavigationShortcuts =
         [
             new("← / →", "Previous / Next page (respects reading direction)"),
@@ -423,6 +515,13 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _selectedDefaultChapterTransition = ChapterTransitionOptions[0];
         _ramCacheLimitIndex = 1.0;
 
+        _selectedDownloadFileNamingFormat = DownloadFileNamingOptions[1];
+        _selectedMaxConcurrentDownloads = MaxConcurrentDownloadOptions[1];
+        _selectedPixivOutputFormat = DownloadOutputFormatOptions[0];
+        _selectedMangaDexOutputFormat = DownloadOutputFormatOptions[2];
+        _selectedHitomiOutputFormat = DownloadOutputFormatOptions[2];
+        _selectedOtherOutputFormat = DownloadOutputFormatOptions[0];
+
         SyncFromServices();
         _themeService.ThemeChanged += OnThemeChanged;
         _settingsService.SettingsChanged += OnSettingsChanged;
@@ -445,6 +544,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public IReadOnlyList<SettingsOptionItem<FitMode>> FitModeOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ReaderBackgroundTone>> ReaderBackgroundOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ChapterTransitionMode>> ChapterTransitionOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<DownloadFileNamingFormat>> DownloadFileNamingOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<DownloadOutputFormat>> DownloadOutputFormatOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<int>> MaxConcurrentDownloadOptions { get; }
     public IReadOnlyList<KeyboardShortcutEntry> NavigationShortcuts { get; }
     public IReadOnlyList<KeyboardShortcutEntry> ReaderShortcuts { get; }
     public IReadOnlyList<ThirdPartyLicenseEntry> ThirdPartyLicenses { get; }
@@ -466,6 +568,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public bool IsGeneralSelected => SelectedCategory == SettingsCategory.General;
     public bool IsLibraryAndReaderSelected => SelectedCategory == SettingsCategory.LibraryAndReader;
     public bool IsPixivSelected => SelectedCategory == SettingsCategory.Pixiv;
+    public bool IsDownloaderSelected => SelectedCategory == SettingsCategory.Downloader;
     public bool IsStorageAndBackupSelected => SelectedCategory == SettingsCategory.StorageAndBackup;
     public bool IsKeyboardShortcutsSelected => SelectedCategory == SettingsCategory.KeyboardShortcuts;
     public bool IsAboutSelected => SelectedCategory == SettingsCategory.About;
@@ -474,11 +577,22 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     {
         SettingsCategory.LibraryAndReader => "Library & Reader",
         SettingsCategory.Pixiv => "Pixiv",
+        SettingsCategory.Downloader => "Downloader",
         SettingsCategory.StorageAndBackup => "Storage & Backup",
         SettingsCategory.KeyboardShortcuts => "Keyboard Shortcuts",
         SettingsCategory.About => "About",
         _ => "General"
     };
+
+    public bool IsGalleryDlInstalledUpToDate => GalleryDlState == GalleryDlInstallState.UpToDate;
+    public bool IsGalleryDlUpdateAvailable => GalleryDlState == GalleryDlInstallState.UpdateAvailable;
+    public bool IsGalleryDlNotInstalled => GalleryDlState == GalleryDlInstallState.NotInstalled;
+    public bool HasGalleryDlLatestVersion => !string.IsNullOrWhiteSpace(GalleryDlLatestVersionLabel);
+    public bool HasGalleryDlStatusMessage => !string.IsNullOrWhiteSpace(GalleryDlStatusMessage);
+    public bool ShowGalleryDlPrimaryInstallButton => GalleryDlState != GalleryDlInstallState.UpToDate;
+    public string GalleryDlPrimaryActionLabel => GalleryDlState == GalleryDlInstallState.UpdateAvailable ? "Update" : "Download";
+    public string GalleryDlDownloadProgressLabel =>
+        string.Create(CultureInfo.InvariantCulture, $"{(int)Math.Round(GalleryDlDownloadProgress)}%");
 
     public bool HasPixivAuthStatus => !string.IsNullOrWhiteSpace(PixivAuthStatusText);
     public bool IsPixivAuthNeutral => HasPixivAuthStatus && !IsPixivAuthSuccess && !IsPixivAuthError;
@@ -516,6 +630,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         OnPropertyChanged(nameof(IsGeneralSelected));
         OnPropertyChanged(nameof(IsLibraryAndReaderSelected));
         OnPropertyChanged(nameof(IsPixivSelected));
+        OnPropertyChanged(nameof(IsDownloaderSelected));
         OnPropertyChanged(nameof(IsStorageAndBackupSelected));
         OnPropertyChanged(nameof(IsKeyboardShortcutsSelected));
         OnPropertyChanged(nameof(IsAboutSelected));
@@ -524,6 +639,10 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         if (value == SettingsCategory.StorageAndBackup)
         {
             _ = RefreshCoverCacheSizeAsync();
+        }
+        else if (value == SettingsCategory.Downloader)
+        {
+            _ = RefreshGalleryDlInstalledStatusAsync();
         }
     }
 
@@ -950,6 +1069,319 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         {
             _ = RefreshCoverCacheSizeAsync();
         }
+        else if (SelectedCategory == SettingsCategory.Downloader)
+        {
+            _ = RefreshGalleryDlInstalledStatusAsync();
+        }
+    }
+
+    partial void OnGalleryDlStateChanged(GalleryDlInstallState value)
+    {
+        OnPropertyChanged(nameof(IsGalleryDlInstalledUpToDate));
+        OnPropertyChanged(nameof(IsGalleryDlUpdateAvailable));
+        OnPropertyChanged(nameof(IsGalleryDlNotInstalled));
+        OnPropertyChanged(nameof(ShowGalleryDlPrimaryInstallButton));
+        OnPropertyChanged(nameof(GalleryDlPrimaryActionLabel));
+    }
+
+    partial void OnGalleryDlLatestVersionLabelChanged(string value) =>
+        OnPropertyChanged(nameof(HasGalleryDlLatestVersion));
+
+    partial void OnGalleryDlStatusMessageChanged(string value) =>
+        OnPropertyChanged(nameof(HasGalleryDlStatusMessage));
+
+    partial void OnIsGalleryDlBusyChanged(bool value)
+    {
+        CheckGalleryDlCommand.NotifyCanExecuteChanged();
+        DownloadOrUpdateGalleryDlCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnGalleryDlDownloadProgressChanged(double value) =>
+        OnPropertyChanged(nameof(GalleryDlDownloadProgressLabel));
+
+    partial void OnSelectedDownloadFileNamingFormatChanged(SettingsOptionItem<DownloadFileNamingFormat> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DownloadFileNamingFormat = value.Value });
+    }
+
+    partial void OnDownloadGenerateComicInfoXmlChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DownloadGenerateComicInfoXml = value });
+    }
+
+    partial void OnSelectedMaxConcurrentDownloadsChanged(SettingsOptionItem<int> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DownloadMaxConcurrent = value.Value });
+        _downloadQueueService.NotifySettingsChanged();
+    }
+
+    partial void OnSelectedPixivOutputFormatChanged(SettingsOptionItem<DownloadOutputFormat> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { PixivDownloadRule = s.PixivDownloadRule with { OutputFormat = value.Value } });
+    }
+
+    partial void OnPixivSubfolderPatternChanged(string value)
+    {
+        if (_isSyncing || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { PixivDownloadRule = s.PixivDownloadRule with { SubfolderPattern = value.Trim() } });
+    }
+
+    partial void OnSelectedMangaDexOutputFormatChanged(SettingsOptionItem<DownloadOutputFormat> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { MangaDexDownloadRule = s.MangaDexDownloadRule with { OutputFormat = value.Value } });
+    }
+
+    partial void OnMangaDexSubfolderPatternChanged(string value)
+    {
+        if (_isSyncing || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { MangaDexDownloadRule = s.MangaDexDownloadRule with { SubfolderPattern = value.Trim() } });
+    }
+
+    partial void OnSelectedHitomiOutputFormatChanged(SettingsOptionItem<DownloadOutputFormat> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { HitomiDownloadRule = s.HitomiDownloadRule with { OutputFormat = value.Value } });
+    }
+
+    partial void OnHitomiSubfolderPatternChanged(string value)
+    {
+        if (_isSyncing || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { HitomiDownloadRule = s.HitomiDownloadRule with { SubfolderPattern = value.Trim() } });
+    }
+
+    partial void OnSelectedOtherOutputFormatChanged(SettingsOptionItem<DownloadOutputFormat> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { OtherDownloadRule = s.OtherDownloadRule with { OutputFormat = value.Value } });
+    }
+
+    partial void OnOtherSubfolderPatternChanged(string value)
+    {
+        if (_isSyncing || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { OtherDownloadRule = s.OtherDownloadRule with { SubfolderPattern = value.Trim() } });
+    }
+
+    [RelayCommand]
+    private async Task BrowseDownloadDirectoryAsync()
+    {
+        string? folder = await _folderPicker.PickFolderAsync("Select Default Download Folder").ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return;
+        }
+
+        DownloadDirectory = folder;
+        _settingsService.Update(s => s with { DownloadDirectory = folder });
+    }
+
+    [RelayCommand]
+    private void OpenDownloadDirectory() => OpenDirectoryInExplorer(DownloadDirectory);
+
+    [RelayCommand(CanExecute = nameof(CanRunGalleryDlAction))]
+    private async Task CheckGalleryDlAsync()
+    {
+        CancellationTokenSource nextCts = ResetGalleryDlCts();
+        CancellationToken ct = nextCts.Token;
+
+        IsGalleryDlBusy = true;
+        IsGalleryDlError = false;
+        GalleryDlStatusMessage = "Checking GitHub Releases for gallery-dl.exe...";
+
+        try
+        {
+            GalleryDlToolStatus status = await _galleryDlToolManager.CheckLatestReleaseAsync(ct).ConfigureAwait(true);
+            if (ct.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            ApplyGalleryDlStatus(status, isError: status.LatestVersion is null && status.StatusMessage.Contains("Unable", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded or disposed.
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsViewModel.CheckGalleryDlAsync", ex);
+            if (!_disposed)
+            {
+                IsGalleryDlError = true;
+                GalleryDlStatusMessage = ex.Message;
+            }
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                IsGalleryDlBusy = false;
+            }
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRunGalleryDlAction))]
+    private async Task DownloadOrUpdateGalleryDlAsync()
+    {
+        if (_downloadQueueService.HasActiveGalleryDlJobs())
+        {
+            IsGalleryDlError = true;
+            GalleryDlStatusMessage = "Pause or wait for active Hitomi.la / gallery-dl downloads before updating gallery-dl.exe.";
+            return;
+        }
+
+        CancellationTokenSource nextCts = ResetGalleryDlCts();
+        CancellationToken ct = nextCts.Token;
+
+        IsGalleryDlBusy = true;
+        IsGalleryDlDownloading = true;
+        IsGalleryDlError = false;
+        GalleryDlDownloadProgress = 0;
+        GalleryDlStatusMessage = "Downloading gallery-dl.exe from official mikf/gallery-dl releases...";
+
+        var progress = new Progress<double>(percent =>
+        {
+            if (!_disposed)
+            {
+                GalleryDlDownloadProgress = percent;
+            }
+        });
+
+        try
+        {
+            GalleryDlToolStatus status = await _galleryDlToolManager
+                .DownloadOrUpdateAsync(progress, _downloadQueueService.HasActiveGalleryDlJobs, ct)
+                .ConfigureAwait(true);
+
+            if (ct.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            ApplyGalleryDlStatus(status, isError: false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded or disposed.
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsViewModel.DownloadOrUpdateGalleryDlAsync", ex);
+            if (!_disposed)
+            {
+                IsGalleryDlError = true;
+                GalleryDlStatusMessage = ex.Message;
+            }
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                IsGalleryDlDownloading = false;
+                IsGalleryDlBusy = false;
+            }
+        }
+    }
+
+    private bool CanRunGalleryDlAction() => !IsGalleryDlBusy;
+
+    private async Task RefreshGalleryDlInstalledStatusAsync()
+    {
+        if (_disposed || IsGalleryDlBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            GalleryDlToolStatus status = await _galleryDlToolManager.GetInstalledStatusAsync().ConfigureAwait(true);
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (GalleryDlState == GalleryDlInstallState.UpdateAvailable && status.State == GalleryDlInstallState.UpToDate && !string.IsNullOrWhiteSpace(GalleryDlLatestVersionLabel))
+            {
+                // Preserve already-known UpdateAvailable state until updated or rechecked.
+                return;
+            }
+
+            ApplyGalleryDlStatus(status, isError: false);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsViewModel.RefreshGalleryDlInstalledStatusAsync", ex);
+        }
+    }
+
+    private void ApplyGalleryDlStatus(GalleryDlToolStatus status, bool isError)
+    {
+        GalleryDlState = status.State;
+        GalleryDlVersionLabel = string.IsNullOrWhiteSpace(status.InstalledVersion)
+            ? (status.State == GalleryDlInstallState.NotInstalled ? "Not installed" : "Installed")
+            : $"v{status.InstalledVersion}";
+        GalleryDlLatestVersionLabel = string.IsNullOrWhiteSpace(status.LatestVersion)
+            ? string.Empty
+            : $"Latest: v{status.LatestVersion}";
+        GalleryDlStatusMessage = status.StatusMessage;
+        IsGalleryDlError = isError;
+    }
+
+    private CancellationTokenSource ResetGalleryDlCts()
+    {
+        var next = new CancellationTokenSource();
+        CancellationTokenSource? prev = Interlocked.Exchange(ref _galleryDlCts, next);
+        prev?.Cancel();
+        prev?.Dispose();
+        return next;
     }
 
     public void ApplySnapshot(LibrarySnapshot snapshot)
@@ -1142,7 +1574,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     {
         OpenConfirmation(
             title: "Reset Settings",
-            message: "Reset appearance, library, and reader preferences to defaults? Your library folders and reading progress will not be affected.",
+            message: "Reset appearance, library, reader, and downloader preferences to defaults? Your library folders, downloaded files, and reading progress will not be affected.",
             confirmLabel: "Reset to Defaults",
             isDestructive: true,
             onConfirm: () =>
@@ -1154,6 +1586,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
                     defaults.IsAdaptiveCoverTintEnabled,
                     defaults.IsGlassTransparencyEnabled,
                     defaults.IsAmbientTintEnabled);
+                _downloadQueueService.NotifySettingsChanged();
                 return Task.CompletedTask;
             });
     }
@@ -1223,6 +1656,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         CancellationTokenSource? pixivCts = Interlocked.Exchange(ref _pixivCheckCts, null);
         pixivCts?.Cancel();
         pixivCts?.Dispose();
+        CancellationTokenSource? gdlCts = Interlocked.Exchange(ref _galleryDlCts, null);
+        gdlCts?.Cancel();
+        gdlCts?.Dispose();
         _themeService.ThemeChanged -= OnThemeChanged;
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _orchestrator.ScanStateChanged -= OnScanStateChanged;
@@ -1370,6 +1806,20 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
                 IsPixivAuthError = false;
                 PixivAuthStatusText = $"Logged in as {_pixivAuthService.CurrentUserName}";
             }
+
+            DownloadDirectory = s.DownloadDirectory;
+            SelectedDownloadFileNamingFormat = FindOption(DownloadFileNamingOptions, s.DownloadFileNamingFormat);
+            DownloadGenerateComicInfoXml = s.DownloadGenerateComicInfoXml;
+            SelectedMaxConcurrentDownloads = FindOption(MaxConcurrentDownloadOptions, s.DownloadMaxConcurrent);
+
+            SelectedPixivOutputFormat = FindOption(DownloadOutputFormatOptions, s.PixivDownloadRule.OutputFormat);
+            PixivSubfolderPattern = s.PixivDownloadRule.SubfolderPattern;
+            SelectedMangaDexOutputFormat = FindOption(DownloadOutputFormatOptions, s.MangaDexDownloadRule.OutputFormat);
+            MangaDexSubfolderPattern = s.MangaDexDownloadRule.SubfolderPattern;
+            SelectedHitomiOutputFormat = FindOption(DownloadOutputFormatOptions, s.HitomiDownloadRule.OutputFormat);
+            HitomiSubfolderPattern = s.HitomiDownloadRule.SubfolderPattern;
+            SelectedOtherOutputFormat = FindOption(DownloadOutputFormatOptions, s.OtherDownloadRule.OutputFormat);
+            OtherSubfolderPattern = s.OtherDownloadRule.SubfolderPattern;
         }
         finally
         {

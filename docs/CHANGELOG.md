@@ -10,12 +10,19 @@ All notable changes to Miharu are documented in this file.
 - Added automatic white-margin cropping in the Reader and global preferences.
 - Added independent Reader settings saved per manga and per saved Pixiv artwork.
 - Added startup options to launch maximized, resume the last read item, or open chapters in fullscreen.
+- Added a dedicated Downloader view with persistent queue and pause, resume, and retry controls.
+- Added native Pixiv artwork downloading from browse cards, list rows, and artwork details.
+- Added on-demand gallery-dl support for Hitomi.la and other supported sites.
+- Added per-source output formats (folder, ZIP, CBZ), subfolder templates, file naming, and ComicInfo.xml generation.
+- Added automatic library rescanning when downloads save inside a library folder.
+- Added a Downloader tab in Settings to manage download preferences and gallery-dl.
 
 ### Changed
 - Redesigned the Reader menu into a docked side panel with settings and color filter tabs.
 - Enabled view switching across all Pixiv tabs and defaulted Pixiv search to tags.
 - Replaced the Reader RAM cache selector with a four-step slider up to 1024 MB.
 - Moved Reset Settings into General and reordered Reader preferences.
+- Replaced the sidebar theme button with a Downloader shortcut; theme switching remains in Settings.
 - Minor UI, hover feedback, and layout polish.
 
 ### Fixed

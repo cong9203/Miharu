@@ -4,7 +4,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Downloads;
 using Miharu.Core.Pixiv;
+using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 using Miharu.Infrastructure.Pixiv;
@@ -107,6 +109,9 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     [ObservableProperty]
     private string? _relatedErrorMessage;
 
+    [ObservableProperty]
+    private DownloadJobStatus? _downloadStatus;
+
     public PixivArtworkDetailViewModel(
         PixivArtwork? initialArtwork,
         long artworkId,
@@ -145,6 +150,8 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
         _syncBus.SavedArtworksChanged += OnSavedArtworksChanged;
         _syncBus.SavedArtistsChanged += OnSavedArtistsChanged;
         _syncBus.FavoriteTagsChanged += OnFavoriteTagsChanged;
+        _syncBus.DownloadStatesChanged += OnDownloadStatesChanged;
+        _downloadStatus = _syncBus.DownloadBridge?.GetArtworkDownloadStatus(_artworkId);
 
         _ = LoadAsync();
     }
@@ -190,6 +197,34 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     public string SaveArtworkLabel => IsArtworkSaved ? "Saved Artwork" : "Save Artwork";
     public string SaveArtistLabel => IsArtistSaved ? "Saved Artist" : "Save Artist";
 
+    public bool IsDownloadActiveOrQueued =>
+        DownloadStatus is DownloadJobStatus.Queued or DownloadJobStatus.Downloading or DownloadJobStatus.Packaging;
+
+    public bool IsDownloadCompleted => DownloadStatus == DownloadJobStatus.Completed;
+    public bool IsDownloadHighlighted => IsDownloadActiveOrQueued || IsDownloadCompleted;
+
+    public MiharuIconKind DownloadIcon => IsDownloadCompleted
+        ? MiharuIconKind.Check
+        : MiharuIconKind.DownloadSimple;
+
+    public string DownloadButtonLabel => DownloadStatus switch
+    {
+        DownloadJobStatus.Queued => "Queued",
+        DownloadJobStatus.Downloading or DownloadJobStatus.Packaging => "Downloading",
+        DownloadJobStatus.Paused => "Paused",
+        DownloadJobStatus.Completed => "Downloaded",
+        _ => "Download"
+    };
+
+    public string DownloadTooltip => DownloadStatus switch
+    {
+        DownloadJobStatus.Queued => "Queued — click to view in Downloader",
+        DownloadJobStatus.Downloading or DownloadJobStatus.Packaging => "Downloading — click to view in Downloader",
+        DownloadJobStatus.Paused => "Paused — click to view in Downloader",
+        DownloadJobStatus.Completed => "Downloaded — click to download again",
+        _ => "Download artwork"
+    };
+
     partial void OnArtworkChanged(PixivArtwork? value)
     {
         OnPropertyChanged(nameof(HasArtwork));
@@ -205,6 +240,7 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
         OnPropertyChanged(nameof(BookmarksBadgeText));
         OnPropertyChanged(nameof(CreatedDateBadgeText));
         ReadOnlineCommand.NotifyCanExecuteChanged();
+        DownloadArtworkCommand.NotifyCanExecuteChanged();
         OpenArtistProfileCommand.NotifyCanExecuteChanged();
     }
 
@@ -213,6 +249,16 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
     partial void OnIsArtworkSavedChanged(bool value) => OnPropertyChanged(nameof(SaveArtworkLabel));
     partial void OnIsArtistSavedChanged(bool value) => OnPropertyChanged(nameof(SaveArtistLabel));
+
+    partial void OnDownloadStatusChanged(DownloadJobStatus? value)
+    {
+        OnPropertyChanged(nameof(IsDownloadActiveOrQueued));
+        OnPropertyChanged(nameof(IsDownloadCompleted));
+        OnPropertyChanged(nameof(IsDownloadHighlighted));
+        OnPropertyChanged(nameof(DownloadIcon));
+        OnPropertyChanged(nameof(DownloadButtonLabel));
+        OnPropertyChanged(nameof(DownloadTooltip));
+    }
     partial void OnIsLoadingRelatedChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyRelated));
     partial void OnRelatedErrorMessageChanged(string? value)
     {
@@ -236,6 +282,22 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
     }
 
     private bool CanReadOnline() => Artwork is not null;
+
+    [RelayCommand(CanExecute = nameof(CanReadOnline))]
+    private Task DownloadArtworkAsync()
+    {
+        if (Artwork is null || _syncBus.DownloadBridge is not { } bridge)
+        {
+            return Task.CompletedTask;
+        }
+
+        return bridge.EnqueuePixivArtworkAsync(
+            Artwork,
+            Artwork.Id,
+            Artwork.Title,
+            Artwork.Artist?.Name,
+            Artwork.PageCount);
+    }
 
     [RelayCommand(CanExecute = nameof(CanOpenArtist))]
     private void OpenArtistProfile()
@@ -351,7 +413,8 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
                             {
                                 _readOnline(art);
                             }
-                        }));
+                        },
+                        downloadBridge: _syncBus.DownloadBridge));
                 }
             }
 
@@ -525,7 +588,8 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
                             {
                                 _readOnline(art);
                             }
-                        }));
+                        },
+                        downloadBridge: _syncBus.DownloadBridge));
                 }
             }
 
@@ -605,6 +669,23 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
         _syncBus.NotifySavedArtworksChanged();
     }
 
+    private void OnDownloadStatesChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed || _syncBus.DownloadBridge is not { } bridge)
+            {
+                return;
+            }
+
+            DownloadStatus = bridge.GetArtworkDownloadStatus(Artwork?.Id ?? _artworkId);
+            foreach (PixivArtworkCardViewModel card in RelatedArtworks)
+            {
+                card.DownloadStatus = bridge.GetArtworkDownloadStatus(card.ArtworkId);
+            }
+        });
+    }
+
     private void OnSavedArtworksChanged(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = RefreshSavedArtworkFlagsAsync());
 
@@ -664,6 +745,7 @@ public sealed partial class PixivArtworkDetailViewModel : ObservableObject, IDis
         _syncBus.SavedArtworksChanged -= OnSavedArtworksChanged;
         _syncBus.SavedArtistsChanged -= OnSavedArtistsChanged;
         _syncBus.FavoriteTagsChanged -= OnFavoriteTagsChanged;
+        _syncBus.DownloadStatesChanged -= OnDownloadStatesChanged;
 
         CancellationTokenSource? cts = Interlocked.Exchange(ref _loadCts, null);
         cts?.Cancel();

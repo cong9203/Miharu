@@ -168,21 +168,20 @@
           </StackPanel>
         </Button>
 
-        <!-- Transparent wrapper guarantees "Coming in v0.4.0" tooltip on disabled button -->
-        <Border Background="Transparent"
-                ToolTip.Tip="Coming in v0.4.0">
-          <Button Theme="{StaticResource CardActionButtonTheme}"
-                  IsEnabled="False"
-                  MinWidth="96"
-                  Padding="10,0"
-                  ToolTip.ShowOnDisabled="True"
-                  ToolTip.Tip="Coming in v0.4.0">
-            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-              <controls:MiharuIcon Kind="DownloadSimple" IconSize="13" VerticalAlignment="Center" />
-              <TextBlock Text="Download" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </Border>
+        <Button Theme="{StaticResource CardActionButtonTheme}"
+                Classes.active="{Binding IsDownloadHighlighted}"
+                Command="{Binding DownloadCommand}"
+                MinWidth="96"
+                Padding="10,0"
+                ToolTip.Tip="{Binding DownloadTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="{Binding DownloadIcon}"
+                                 IsFilled="{Binding IsDownloadActiveOrQueued}"
+                                 IconSize="13"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="{Binding DownloadButtonText}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
       </StackPanel>
     </Grid>
   </Border>

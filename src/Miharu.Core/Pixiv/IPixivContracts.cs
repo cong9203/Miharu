@@ -77,6 +77,12 @@ public interface IPixivApiClient
 public interface IPixivImageClient
 {
     Task<Stream> OpenImageStreamAsync(string imageUrl, CancellationToken cancellationToken = default);
+
+    Task<long> DownloadImageToFileAsync(
+        string imageUrl,
+        string destinationPath,
+        Action<long>? onBytesReceived = null,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>

@@ -92,6 +92,7 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
 
         _syncBus.SavedArtworksChanged += OnSavedArtworksChanged;
         _syncBus.SavedArtistsChanged += OnSavedArtistsChanged;
+        _syncBus.DownloadStatesChanged += OnDownloadStatesChanged;
 
         _ = LoadAsync();
     }
@@ -202,7 +203,8 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
                         _imageLoader,
                         _openArtwork,
                         ToggleArtworkSaveAsync,
-                        readArtwork: _readArtwork));
+                        readArtwork: _readArtwork,
+                        downloadBridge: _syncBus.DownloadBridge));
                 }
             }
 
@@ -262,7 +264,8 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
                     _imageLoader,
                     _openArtwork,
                     ToggleArtworkSaveAsync,
-                    readArtwork: _readArtwork));
+                    readArtwork: _readArtwork,
+                    downloadBridge: _syncBus.DownloadBridge));
             }
 
             _nextUrl = artworksTask.Result.NextUrl;
@@ -323,6 +326,22 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
         _syncBus.NotifySavedArtworksChanged();
     }
 
+    private void OnDownloadStatesChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed || _syncBus.DownloadBridge is not { } bridge)
+            {
+                return;
+            }
+
+            foreach (PixivArtworkCardViewModel card in Artworks)
+            {
+                card.DownloadStatus = bridge.GetArtworkDownloadStatus(card.ArtworkId);
+            }
+        });
+    }
+
     private void OnSavedArtworksChanged(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => _ = SyncSavedArtworksAsync());
 
@@ -363,6 +382,7 @@ public sealed partial class PixivArtistProfileViewModel : ObservableObject, IDis
         _disposed = true;
         _syncBus.SavedArtworksChanged -= OnSavedArtworksChanged;
         _syncBus.SavedArtistsChanged -= OnSavedArtistsChanged;
+        _syncBus.DownloadStatesChanged -= OnDownloadStatesChanged;
 
         CancellationTokenSource? cts = Interlocked.Exchange(ref _loadCts, null);
         cts?.Cancel();

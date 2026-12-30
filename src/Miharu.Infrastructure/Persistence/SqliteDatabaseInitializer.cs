@@ -188,6 +188,37 @@ public sealed class SqliteDatabaseInitializer
                     PageIndex INTEGER NOT NULL DEFAULT 0,
                     UpdatedAtUtc TEXT NOT NULL
                 );
+                """),
+        new(
+            Version: 7,
+            Name: "v007_DownloaderQueue",
+            Sql: """
+                CREATE TABLE IF NOT EXISTS DownloadJobs (
+                    Id TEXT PRIMARY KEY,
+                    SourceKind INTEGER NOT NULL,
+                    SourceUrl TEXT NOT NULL,
+                    Title TEXT NOT NULL,
+                    Artist TEXT NULL,
+                    TagsJson TEXT NULL,
+                    ThumbnailPath TEXT NULL,
+                    WorkingDirectory TEXT NOT NULL,
+                    OutputPath TEXT NULL,
+                    Status INTEGER NOT NULL,
+                    TotalPages INTEGER NOT NULL DEFAULT 0,
+                    CompletedPages INTEGER NOT NULL DEFAULT 0,
+                    DownloadedBytes INTEGER NOT NULL DEFAULT 0,
+                    ErrorMessage TEXT NULL,
+                    ExternalItemId TEXT NULL,
+                    ChapterLabel TEXT NULL,
+                    SiteName TEXT NULL,
+                    Summary TEXT NULL,
+                    CreatedAtUtc TEXT NOT NULL,
+                    UpdatedAtUtc TEXT NOT NULL,
+                    CompletedAtUtc TEXT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS IX_DownloadJobs_Status ON DownloadJobs(Status);
+                CREATE INDEX IF NOT EXISTS IX_DownloadJobs_CreatedAtUtc ON DownloadJobs(CreatedAtUtc DESC);
                 """)
     ];
 

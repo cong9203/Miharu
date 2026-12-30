@@ -1,8 +1,11 @@
 using Miharu.Core.Abstractions;
+using Miharu.Core.Downloads;
+using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.ViewModels;
 using Miharu.Infrastructure.Archives;
+using Miharu.Infrastructure.Downloads;
 using Miharu.Infrastructure.Imaging;
 using Miharu.Infrastructure.Metadata;
 using Miharu.Infrastructure.Persistence;
@@ -18,6 +21,11 @@ namespace Miharu.Desktop.Services;
 /// </summary>
 public sealed class AppServices : IDisposable
 {
+    private readonly Lock _autoRescanLock = new();
+    private readonly List<string> _pendingAutoRescanPaths = [];
+    private CancellationTokenSource? _autoRescanDebounceCts;
+    private bool _disposed;
+
     public AppServices()
     {
         DatabasePathProvider = DefaultDatabasePathProvider.Create();
@@ -68,6 +76,31 @@ public sealed class AppServices : IDisposable
         PixivImageClient = new PixivImageClient();
         PixivRemoteImageLoader = new PixivRemoteImageLoader(PixivImageClient, DominantColorExtractor);
 
+        // Hybrid Downloader subsystem (native C# Pixiv + gallery-dl.exe sidecar + Brief #20 MangaDex seam)
+        DownloadQueueRepository = new SqliteDownloadQueueRepository(ConnectionFactory);
+        DownloadThumbnailHelper = new DownloadThumbnailHelper(pageDecoder: PageDecoder);
+        GalleryDlToolManager = new GalleryDlToolManager();
+        DownloadPostProcessor = new DownloadPostProcessor();
+
+        IDownloadSourceHandler[] downloadHandlers =
+        [
+            new PixivDownloadHandler(PixivAuthService, PixivApiClient, PixivImageClient, DownloadThumbnailHelper),
+            new GalleryDlDownloadHandler(GalleryDlToolManager, DownloadThumbnailHelper),
+            new MangaDexDownloadHandler()
+        ];
+
+        DownloadQueueService = new DownloadQueueService(
+            DownloadQueueRepository,
+            downloadHandlers,
+            DownloadPostProcessor,
+            () => SettingsService.Current.ToDownloadRuntimeSettings());
+
+        PixivDownloadBridge = new PixivDownloadBridge(DownloadQueueService);
+        PixivDataSyncBus.AttachDownloadBridge(PixivDownloadBridge);
+
+        SettingsService.SettingsChanged += OnSettingsChangedForDownloader;
+        DownloadQueueService.JobCompleted += OnDownloadJobCompleted;
+
         SettingsViewModel = new SettingsViewModel(
             SettingsService,
             ThemeService,
@@ -78,7 +111,9 @@ public sealed class AppServices : IDisposable
             FolderPickerService,
             UpdateService,
             PixivAuthService,
-            PixivDataSyncBus);
+            PixivDataSyncBus,
+            GalleryDlToolManager,
+            DownloadQueueService);
 
         MainWindowViewModel = new MainWindowViewModel(
             SettingsService,
@@ -96,7 +131,10 @@ public sealed class AppServices : IDisposable
             PixivApiClient,
             PixivImageClient,
             PixivRemoteImageLoader,
-            PixivDataSyncBus);
+            PixivDataSyncBus,
+            DownloadQueueService,
+            GalleryDlToolManager,
+            PixivDownloadBridge);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }
@@ -129,6 +167,12 @@ public sealed class AppServices : IDisposable
     public PixivApiClient PixivApiClient { get; }
     public PixivImageClient PixivImageClient { get; }
     public PixivRemoteImageLoader PixivRemoteImageLoader { get; }
+    public IDownloadQueueRepository DownloadQueueRepository { get; }
+    public DownloadThumbnailHelper DownloadThumbnailHelper { get; }
+    public GalleryDlToolManager GalleryDlToolManager { get; }
+    public IDownloadPostProcessor DownloadPostProcessor { get; }
+    public DownloadQueueService DownloadQueueService { get; }
+    public PixivDownloadBridge PixivDownloadBridge { get; }
     public SettingsViewModel SettingsViewModel { get; }
     public MainWindowViewModel MainWindowViewModel { get; }
 
@@ -140,6 +184,30 @@ public sealed class AppServices : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        SettingsService.SettingsChanged -= OnSettingsChangedForDownloader;
+        DownloadQueueService.JobCompleted -= OnDownloadJobCompleted;
+
+        CancellationTokenSource? debounceCts;
+        lock (_autoRescanLock)
+        {
+            debounceCts = _autoRescanDebounceCts;
+            _autoRescanDebounceCts = null;
+            _pendingAutoRescanPaths.Clear();
+        }
+
+        debounceCts?.Cancel();
+        debounceCts?.Dispose();
+
+        DownloadQueueService.Dispose();
+        PixivDownloadBridge.Dispose();
+        GalleryDlToolManager.Dispose();
+
         MainWindowViewModel.Dispose();
         SettingsViewModel.Dispose();
         LibraryOrchestrator.Dispose();
@@ -149,5 +217,84 @@ public sealed class AppServices : IDisposable
         PixivAuthService.Dispose();
         CoverImageLoader.Dispose();
         SettingsService.Dispose();
+    }
+
+    private void OnSettingsChangedForDownloader(object? sender, AppSettings settings)
+    {
+        if (!_disposed)
+        {
+            DownloadQueueService.NotifySettingsChanged();
+        }
+    }
+
+    private void OnDownloadJobCompleted(object? sender, DownloadJob completedJob)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(completedJob.OutputPath))
+        {
+            return;
+        }
+
+        CancellationTokenSource nextCts;
+        CancellationTokenSource? prevCts;
+
+        lock (_autoRescanLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _pendingAutoRescanPaths.Add(completedJob.OutputPath);
+            prevCts = _autoRescanDebounceCts;
+            nextCts = new CancellationTokenSource();
+            _autoRescanDebounceCts = nextCts;
+        }
+
+        prevCts?.Cancel();
+        prevCts?.Dispose();
+
+        _ = RunDebouncedAutoRescanAsync(nextCts.Token);
+    }
+
+    private async Task RunDebouncedAutoRescanAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(1500), cancellationToken).ConfigureAwait(false);
+
+            List<string> completedPaths;
+            lock (_autoRescanLock)
+            {
+                completedPaths = [.. _pendingAutoRescanPaths];
+                _pendingAutoRescanPaths.Clear();
+            }
+
+            if (completedPaths.Count == 0 || _disposed)
+            {
+                return;
+            }
+
+            IReadOnlyList<LibraryRoot> roots = await LibraryRepository.GetLibraryRootsAsync(cancellationToken).ConfigureAwait(false);
+            if (roots.Count == 0 || _disposed)
+            {
+                return;
+            }
+
+            string[] rootPaths = roots.Select(static r => r.Path).ToArray();
+            bool anyInsideLibrary = completedPaths.Any(path => DownloadPathTemplateResolver.IsPathInsideAnyLibraryRoot(path, rootPaths));
+
+            if (anyInsideLibrary && !_disposed)
+            {
+                await LibraryOrchestrator.RescanAllAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Debounced by a newer completion or shutdown.
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("AppServices.RunDebouncedAutoRescanAsync", ex);
+        }
     }
 }

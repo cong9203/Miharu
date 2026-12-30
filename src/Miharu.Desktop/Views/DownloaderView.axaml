@@ -1,0 +1,337 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:views="using:Miharu.Desktop.Views"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.DownloaderView"
+             x:DataType="vm:DownloaderViewModel">
+  <Panel>
+    <Grid RowDefinitions="Auto,*">
+      <!-- Top Action Strip: Header + Filter/Batch Controls + Pill URL Input + Inline Missing-Tool Warning -->
+      <Border Grid.Row="0"
+              Padding="20,16,20,14"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="0,0,0,1">
+        <StackPanel Spacing="{StaticResource Space.3}">
+          <!-- Row 1: Title + Status Summary + Batch Actions -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <StackPanel Grid.Column="0"
+                        Orientation="Horizontal"
+                        Spacing="{StaticResource Space.3}"
+                        VerticalAlignment="Center">
+              <TextBlock Text="Downloader"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         VerticalAlignment="Center" />
+
+              <Border Background="{DynamicResource Brush.Chip.Background}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,3"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding StatusSummaryText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+              </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
+              <Button Classes="size-sm"
+                      Command="{Binding PauseAllCommand}"
+                      IsEnabled="{Binding CanPauseAll}"
+                      ToolTip.Tip="Pause all active downloads">
+                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                  <controls:MiharuIcon Kind="Pause" IconSize="12" VerticalAlignment="Center" />
+                  <TextBlock Text="Pause All" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <Button Classes="size-sm"
+                      Command="{Binding ResumeAllCommand}"
+                      IsEnabled="{Binding CanResumeAll}"
+                      ToolTip.Tip="Resume all paused downloads">
+                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                  <controls:MiharuIcon Kind="Play" IsFilled="True" IconSize="11" VerticalAlignment="Center" />
+                  <TextBlock Text="Resume All" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <Button Classes="size-sm"
+                      Command="{Binding RequestClearCompletedCommand}"
+                      IsEnabled="{Binding CanClearCompleted}"
+                      ToolTip.Tip="Clear completed items from list">
+                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                  <controls:MiharuIcon Kind="Broom" IconSize="13" VerticalAlignment="Center" />
+                  <TextBlock Text="Clear Completed" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <!-- Row 2: Pill URL Input (Single or Multi-Line Paste) + Primary Pill Add Button + Filter SegmentPill -->
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+            <Grid Grid.Column="0">
+              <TextBox x:Name="PART_UrlInputTextBox"
+                       Classes="pill search-pill"
+                       Classes.has-clear="{Binding HasUrlInput}"
+                       Text="{Binding UrlInput, Mode=TwoWay}"
+                       PlaceholderText="Paste Pixiv, Hitomi.la, or gallery-dl URL(s)..."
+                       MinHeight="38"
+                       KeyDown="OnUrlInputKeyDown" />
+              <controls:MiharuIcon Kind="DownloadSimple"
+                                   IconSize="{StaticResource Icon.Size.Sm}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   Margin="14,0,0,0"
+                                   IsHitTestVisible="False" />
+              <Button Theme="{StaticResource SearchClearButtonTheme}"
+                      Command="{Binding ClearUrlInputCommand}"
+                      IsVisible="{Binding HasUrlInput}"
+                      ToolTip.Tip="Clear input"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Center"
+                      Margin="0,0,8,0">
+                <controls:MiharuIcon Kind="X" IconSize="11" />
+              </Button>
+            </Grid>
+
+            <Button Grid.Column="1"
+                    Theme="{StaticResource PrimaryButtonTheme}"
+                    Command="{Binding AddUrlsCommand}"
+                    MinWidth="88"
+                    MinHeight="38"
+                    Padding="18,0"
+                    ToolTip.Tip="Add URL(s) to download queue (Enter)">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="Plus" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                <TextBlock Text="Add" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <controls:SegmentPill Grid.Column="2" VerticalAlignment="Center">
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsFilterAllSelected}"
+                      Command="{Binding SelectFilterAllCommand}"
+                      Content="All" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsFilterActiveSelected}"
+                      Command="{Binding SelectFilterActiveCommand}"
+                      Content="Active" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsFilterCompletedSelected}"
+                      Command="{Binding SelectFilterCompletedCommand}"
+                      Content="Completed" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsFilterFailedSelected}"
+                      Command="{Binding SelectFilterFailedCommand}"
+                      Content="Failed" />
+            </controls:SegmentPill>
+          </Grid>
+
+          <!-- Subtle Inline Warning Banner When gallery-dl.exe Is Missing -->
+          <Border IsVisible="{Binding ShowGalleryDlMissingBanner}"
+                  Padding="12,9"
+                  CornerRadius="{StaticResource Radius.Card}"
+                  Background="{DynamicResource Brush.Status.WarningSubtle}"
+                  BorderBrush="{DynamicResource Brush.Status.WarningBorder}"
+                  BorderThickness="{StaticResource Border.Thin}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+              <controls:MiharuIcon Grid.Column="0"
+                                   Kind="WarningCircle"
+                                   IconSize="{StaticResource Icon.Size.Md}"
+                                   Foreground="{DynamicResource Brush.Status.Warning}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1"
+                         Text="{Binding GalleryDlBannerMessage}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         TextWrapping="Wrap"
+                         VerticalAlignment="Center" />
+              <Button Grid.Column="2"
+                      Classes="size-sm"
+                      Theme="{StaticResource PrimaryButtonTheme}"
+                      Command="{Binding OpenDownloaderSettingsCommand}"
+                      Content="Downloader Settings"
+                      VerticalAlignment="Center" />
+              <Button Grid.Column="3"
+                      Theme="{StaticResource IconButtonTheme}"
+                      Command="{Binding DismissGalleryDlBannerCommand}"
+                      ToolTip.Tip="Dismiss"
+                      MinWidth="26"
+                      MinHeight="26"
+                      Padding="2"
+                      VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="X" IconSize="12" />
+              </Button>
+            </Grid>
+          </Border>
+
+          <!-- Transient Input Feedback -->
+          <TextBlock IsVisible="{Binding HasInputFeedback}"
+                     Text="{Binding InputFeedbackText}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
+      <!-- Main Body: Height-Constrained Virtualized Job Cards List + Empty States -->
+      <Panel Grid.Row="1">
+        <!-- Empty State: No Jobs Yet -->
+        <Border IsVisible="{Binding ShowEmptyQueueState}"
+                Padding="{StaticResource Padding.EmptyCard}"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                BorderThickness="{StaticResource Border.Thin}"
+                MaxWidth="460"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Margin="24">
+          <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+            <controls:MiharuIcon Kind="DownloadSimple"
+                                 IconSize="{StaticResource Icon.Size.Hero}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 HorizontalAlignment="Center" />
+            <TextBlock Text="No downloads yet"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       HorizontalAlignment="Center" />
+            <TextBlock Text="Paste Pixiv, Hitomi.la, or gallery-dl URLs above, or click Download on any Pixiv artwork card to start downloading."
+                       FontSize="{StaticResource Font.Size.Body}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center" />
+            <Button Command="{Binding OpenDownloaderSettingsCommand}"
+                    HorizontalAlignment="Center"
+                    Margin="0,4,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <controls:MiharuIcon Kind="GearSix" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                <TextBlock Text="Downloader Settings" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
+
+        <!-- Empty State: Active Filter Has Zero Matches -->
+        <Border IsVisible="{Binding ShowEmptyFilterState}"
+                Padding="{StaticResource Padding.EmptyCard}"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                BorderThickness="{StaticResource Border.Thin}"
+                MaxWidth="400"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Margin="24">
+          <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+            <controls:MiharuIcon Kind="Funnel"
+                                 IconSize="{StaticResource Icon.Size.Hero}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 HorizontalAlignment="Center" />
+            <TextBlock Text="No downloads in this filter"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       HorizontalAlignment="Center" />
+            <Button Command="{Binding SelectFilterAllCommand}"
+                    Content="Show All"
+                    HorizontalAlignment="Center" />
+          </StackPanel>
+        </Border>
+
+        <!-- Virtualized Download Job Cards (60+ FPS via Height-Constrained VirtualizingStackPanel) -->
+        <ScrollViewer IsVisible="{Binding HasVisibleJobs}"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto"
+                      controls:SmoothScrollBehavior.IsEnabled="True"
+                      Padding="20,14,20,20">
+          <ItemsControl ItemsSource="{Binding VisibleJobs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DownloadJobItemViewModel">
+                <views:DownloadJobCardView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Panel>
+    </Grid>
+
+    <!-- Mandatory ConfirmDialog Modal Overlay (Cancel Active/Paused Job, Remove Item, Clear Completed) -->
+    <Border IsVisible="{Binding IsConfirmationOpen}"
+            Background="{DynamicResource Brush.Modal.Scrim}"
+            Padding="24">
+      <Border Background="{DynamicResource Brush.Surface.Primary}"
+              BorderBrush="{DynamicResource Brush.Border.Strong}"
+              BorderThickness="{StaticResource Border.Thin}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              BoxShadow="{DynamicResource Shadow.Popover}"
+              Padding="24"
+              MaxWidth="440"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="{StaticResource Space.4}">
+          <TextBlock Text="{Binding ConfirmationTitle}"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}" />
+
+          <TextBlock Text="{Binding ConfirmationMessage}"
+                     FontSize="{StaticResource Font.Size.Body}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     TextWrapping="Wrap" />
+
+          <!-- Explicit Opt-In Toggle for Completed Jobs Only (Default OFF) -->
+          <Border IsVisible="{Binding ShowDeleteCompletedFilesOption}"
+                  Padding="12,10"
+                  CornerRadius="{StaticResource Radius.Card}"
+                  Background="{DynamicResource Brush.Surface.Card}"
+                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                  BorderThickness="{StaticResource Border.Thin}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Also delete downloaded files from disk"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+                <TextBlock Text="Permanently deletes the saved folder or archive."
+                           FontSize="{StaticResource Font.Size.Micro}"
+                           Foreground="{DynamicResource Brush.Text.Muted}" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1"
+                            IsChecked="{Binding DeleteCompletedFilesFromDisk, Mode=TwoWay}"
+                            VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+
+          <StackPanel Orientation="Horizontal"
+                      Spacing="{StaticResource Space.2}"
+                      HorizontalAlignment="Right">
+            <Button Command="{Binding CancelDialogCommand}" Content="Cancel" />
+            <Button Theme="{StaticResource PrimaryButtonTheme}"
+                    IsVisible="{Binding !IsConfirmationDestructive}"
+                    Command="{Binding ConfirmDialogCommand}"
+                    Content="{Binding ConfirmationConfirmLabel}" />
+            <Button Theme="{StaticResource DestructiveButtonTheme}"
+                    IsVisible="{Binding IsConfirmationDestructive}"
+                    Command="{Binding ConfirmDialogCommand}"
+                    Content="{Binding ConfirmationConfirmLabel}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Panel>
+</UserControl>

@@ -429,7 +429,7 @@
               </StackPanel>
             </ScrollViewer>
 
-            <!-- Bottom Pinned Footer: Settings + Subtle Vertical Divider + Light/Dark Theme Toggle -->
+            <!-- Bottom Pinned Footer: Settings + Subtle Vertical Divider + Downloader Navigation Button -->
             <Panel Grid.Row="2">
               <!-- Expanded Footer -->
               <Grid IsVisible="{Binding !IsSidebarCollapsed}"
@@ -463,14 +463,38 @@
                         VerticalAlignment="Center" />
 
                 <Button Grid.Column="2"
-                        Theme="{StaticResource IconButtonTheme}"
-                        Command="{Binding ToggleThemeCommand}"
-                        ToolTip.Tip="{Binding ThemeToggleTooltip}"
-                        MinWidth="34"
-                        MinHeight="34"
+                        Theme="{StaticResource NavItemButtonTheme}"
+                        Classes.active="{Binding IsDownloaderTabActive}"
+                        Command="{Binding SelectDownloaderCommand}"
+                        ToolTip.Tip="Downloader"
+                        HorizontalAlignment="Right"
+                        HorizontalContentAlignment="Center"
+                        MinWidth="38"
+                        Padding="9,8"
                         VerticalAlignment="Center">
-                  <controls:MiharuIcon Kind="{Binding ThemeToggleIcon}"
-                                       IconSize="{StaticResource Icon.Size.Md}" />
+                  <StackPanel Orientation="Horizontal"
+                              Spacing="5"
+                              VerticalAlignment="Center">
+                    <controls:MiharuIcon Kind="DownloadSimple"
+                                         IsFilled="{Binding IsDownloaderTabActive}"
+                                         IconSize="{StaticResource Icon.Size.Md}"
+                                         VerticalAlignment="Center" />
+                    <Border IsVisible="{Binding HasActiveDownloads}"
+                            Background="{DynamicResource Brush.Accent.Primary}"
+                            CornerRadius="{StaticResource Radius.Capsule}"
+                            MinWidth="18"
+                            Height="18"
+                            Padding="5,0"
+                            VerticalAlignment="Center">
+                      <TextBlock Text="{Binding ActiveDownloadBadgeText}"
+                                 FontSize="10"
+                                 FontWeight="{StaticResource Font.Weight.Bold}"
+                                 FontFeatures="+tnum"
+                                 Foreground="{DynamicResource Brush.Text.OnAccent}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </Border>
+                  </StackPanel>
                 </Button>
               </Grid>
 
@@ -492,15 +516,36 @@
                                        VerticalAlignment="Center" />
                 </Button>
 
-                <Button Theme="{StaticResource IconButtonTheme}"
-                        Command="{Binding ToggleThemeCommand}"
-                        ToolTip.Tip="{Binding ThemeToggleTooltip}"
-                        HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Center"
-                        Padding="0,8">
-                  <controls:MiharuIcon Kind="{Binding ThemeToggleIcon}"
-                                       IconSize="{StaticResource Icon.Size.Md}"
-                                       HorizontalAlignment="Center" />
+                <Button Theme="{StaticResource NavItemButtonTheme}"
+                        Classes.active="{Binding IsDownloaderTabActive}"
+                        Classes.collapsed="True"
+                        Command="{Binding SelectDownloaderCommand}"
+                        ToolTip.Tip="Downloader">
+                  <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <controls:MiharuIcon Kind="DownloadSimple"
+                                         IsFilled="{Binding IsDownloaderTabActive}"
+                                         IconSize="{StaticResource Icon.Size.Md}"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Center" />
+                    <Border IsVisible="{Binding HasActiveDownloads}"
+                            Background="{DynamicResource Brush.Accent.Primary}"
+                            CornerRadius="{StaticResource Radius.Capsule}"
+                            MinWidth="15"
+                            Height="15"
+                            Padding="3,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Margin="0,-5,-8,0"
+                            IsHitTestVisible="False">
+                      <TextBlock Text="{Binding ActiveDownloadBadgeText}"
+                                 FontSize="9"
+                                 FontWeight="{StaticResource Font.Weight.Bold}"
+                                 FontFeatures="+tnum"
+                                 Foreground="{DynamicResource Brush.Text.OnAccent}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </Border>
+                  </Panel>
                 </Button>
               </StackPanel>
             </Panel>
@@ -1075,6 +1120,10 @@
                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsPixivSearchTabActive}" />
             <ContentControl Content="{Binding ActivePixivDetail}"
                             IsVisible="{Binding IsViewingPixivDetail}" />
+
+            <!-- Dedicated Full-Frame Hybrid Downloader View -->
+            <views:DownloaderView DataContext="{Binding DownloaderSection}"
+                                  IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloaderTabActive}" />
           </Panel>
         </controls:GlassSurface>
       </Panel>

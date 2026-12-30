@@ -76,6 +76,89 @@ public sealed class PixivImageClient : IPixivImageClient, IDisposable
         }
     }
 
+    public async Task<long> DownloadImageToFileAsync(
+        string imageUrl,
+        string destinationPath,
+        Action<long>? onBytesReceived = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(imageUrl);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+
+        string? directory = Path.GetDirectoryName(destinationPath);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, imageUrl);
+        request.Headers.TryAddWithoutValidation("Referer", PixivApiConstants.AppApiReferer);
+        request.Headers.TryAddWithoutValidation("User-Agent", PixivApiConstants.AppUserAgent);
+
+        using HttpResponseMessage response = await _httpClient
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+
+        response.EnsureSuccessStatusCode();
+
+        long? contentLength = response.Content.Headers.ContentLength;
+        if (contentLength.HasValue && contentLength.Value > MaxImageBytes)
+        {
+            throw new InvalidDataException($"Image size ({contentLength.Value} bytes) exceeds safety limit.");
+        }
+
+        string partPath = $"{destinationPath}.part";
+        long totalWritten = 0;
+
+        try
+        {
+            await using (Stream networkStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+            await using (var fileStream = new FileStream(
+                partPath,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 16 * 1024,
+                useAsync: true))
+            {
+                byte[] buffer = new byte[16 * 1024];
+                int read;
+                while ((read = await networkStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    totalWritten += read;
+                    if (totalWritten > MaxImageBytes)
+                    {
+                        throw new InvalidDataException("Image stream exceeded maximum allowed size.");
+                    }
+
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    onBytesReceived?.Invoke(read);
+                }
+
+                await fileStream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            File.Move(partPath, destinationPath, overwrite: true);
+            return totalWritten;
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(partPath))
+                {
+                    File.Delete(partPath);
+                }
+            }
+            catch
+            {
+                // Ignore best-effort cleanup failure.
+            }
+
+            throw;
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)

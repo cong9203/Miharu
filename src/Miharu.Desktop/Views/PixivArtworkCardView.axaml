@@ -203,7 +203,7 @@
         </StackPanel>
       </Button>
 
-      <!-- 2 Equal-Width Side-by-Side Action Buttons: Save & Download (v0.4.0 Placeholder) -->
+      <!-- 2 Equal-Width Side-by-Side Action Buttons: Save & Download -->
       <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
         <Button Grid.Column="0"
                 Theme="{StaticResource CardActionButtonTheme}"
@@ -221,24 +221,21 @@
           </StackPanel>
         </Button>
 
-        <!-- Transparent wrapper guarantees "Coming in v0.4.0" tooltip on disabled button -->
-        <Border Grid.Column="1"
-                Background="Transparent"
-                ToolTip.Tip="Coming in v0.4.0">
-          <Button Theme="{StaticResource CardActionButtonTheme}"
-                  IsEnabled="False"
-                  ToolTip.ShowOnDisabled="True"
-                  ToolTip.Tip="Coming in v0.4.0">
-            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-              <controls:MiharuIcon Kind="DownloadSimple"
-                                   IconSize="13"
-                                   VerticalAlignment="Center" />
-              <TextBlock Text="Download"
-                         IsVisible="{Binding !IsSmallView}"
-                         VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </Border>
+        <Button Grid.Column="1"
+                Theme="{StaticResource CardActionButtonTheme}"
+                Classes.active="{Binding IsDownloadHighlighted}"
+                Command="{Binding DownloadCommand}"
+                ToolTip.Tip="{Binding DownloadTooltip}">
+          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <controls:MiharuIcon Kind="{Binding DownloadIcon}"
+                                 IsFilled="{Binding IsDownloadActiveOrQueued}"
+                                 IconSize="13"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="{Binding DownloadButtonText}"
+                       IsVisible="{Binding !IsSmallView}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
       </Grid>
     </StackPanel>
   </Border>

@@ -144,6 +144,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.Escape && _boundViewModel is { IsDownloaderTabActive: true, DownloaderSection.IsConfirmationOpen: true } dlVm)
+        {
+            dlVm.DownloaderSection.CancelDialogCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && _boundViewModel is { IsSettingsOpen: true } vm)
         {
             vm.CloseSettingsCommand.Execute(null);

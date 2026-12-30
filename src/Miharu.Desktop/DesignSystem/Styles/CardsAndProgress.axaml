@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Thin Subtle ProgressBar -->
+  <!-- Thin Subtle ProgressBar (Determinate & Indeterminate) -->
   <ControlTheme x:Key="{x:Type ProgressBar}" TargetType="ProgressBar">
     <Setter Property="Background" Value="{DynamicResource Brush.Track.Inactive}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
@@ -13,10 +13,18 @@
                 Background="{TemplateBinding Background}"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 ClipToBounds="True">
-          <Border x:Name="PART_Indicator"
-                  HorizontalAlignment="Left"
-                  Background="{TemplateBinding Foreground}"
-                  CornerRadius="{TemplateBinding CornerRadius}" />
+          <Panel>
+            <Border x:Name="PART_Indicator"
+                    HorizontalAlignment="Left"
+                    Background="{TemplateBinding Foreground}"
+                    CornerRadius="{TemplateBinding CornerRadius}" />
+            <Border x:Name="PART_IndeterminateBar"
+                    IsVisible="False"
+                    HorizontalAlignment="Stretch"
+                    Background="{TemplateBinding Foreground}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Opacity="0.65" />
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>
@@ -25,6 +33,38 @@
       <Setter Property="MinHeight" Value="4" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Background" Value="{DynamicResource Brush.Card.ProgressTrack}" />
+    </Style>
+    <Style Selector="^.download-progress">
+      <Setter Property="Height" Value="5" />
+      <Setter Property="MinHeight" Value="5" />
+    </Style>
+    <Style Selector="^.completed">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Success}" />
+    </Style>
+    <Style Selector="^.paused">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Warning}" />
+    </Style>
+    <Style Selector="^.failed">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Danger}" />
+    </Style>
+    <Style Selector="^:indeterminate /template/ Border#PART_Indicator">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:indeterminate /template/ Border#PART_IndeterminateBar">
+      <Setter Property="IsVisible" Value="True" />
+      <Style.Animations>
+        <Animation Duration="0:0:1.2" IterationCount="Infinite" Easing="SineEaseInOut">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.25" />
+          </KeyFrame>
+          <KeyFrame Cue="50%">
+            <Setter Property="Opacity" Value="0.85" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="0.25" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
     </Style>
   </ControlTheme>
 

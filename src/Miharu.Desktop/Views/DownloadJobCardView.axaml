@@ -1,0 +1,238 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.DownloadJobCardView"
+             x:DataType="vm:DownloadJobItemViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.download-job-card">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Card}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Surface.CardBorder}" />
+    </Style>
+    <Style Selector="Border.download-job-card:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.CardHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+
+    <Style Selector="Border.download-state-pill">
+      <Setter Property="Background" Value="{DynamicResource Brush.Chip.Background}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    </Style>
+    <Style Selector="Border.download-state-pill.active">
+      <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="Border.download-state-pill.completed">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.SuccessSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Success}" />
+    </Style>
+    <Style Selector="Border.download-state-pill.paused">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.WarningSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.WarningBorder}" />
+    </Style>
+    <Style Selector="Border.download-state-pill.failed">
+      <Setter Property="Background" Value="{DynamicResource Brush.Status.DangerSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.DangerBorder}" />
+    </Style>
+
+    <Style Selector="TextBlock.download-state-text">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    </Style>
+    <Style Selector="TextBlock.download-state-text.active">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="TextBlock.download-state-text.completed">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Success}" />
+    </Style>
+    <Style Selector="TextBlock.download-state-text.paused">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Warning}" />
+    </Style>
+    <Style Selector="TextBlock.download-state-text.failed">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Danger}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="download-job-card"
+          Margin="0,0,0,8"
+          Padding="12"
+          CornerRadius="{StaticResource Radius.Card}"
+          BorderThickness="{StaticResource Border.Thin}"
+          HorizontalAlignment="Stretch">
+    <Border.Transitions>
+      <Transitions>
+        <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+        <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+      <!-- Left: Rounded First-Page Thumbnail (UniformToFill, Fallback Placeholder Icon) -->
+      <Border Grid.Column="0"
+              Width="56"
+              Height="78"
+              CornerRadius="8"
+              Background="{DynamicResource Brush.Card.Placeholder}"
+              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+              BorderThickness="{StaticResource Border.Thin}"
+              ClipToBounds="True"
+              VerticalAlignment="Center">
+        <Panel>
+          <controls:MiharuIcon Kind="Images"
+                               IconSize="{StaticResource Icon.Size.Md}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding !HasThumbnail}" />
+          <Image Source="{Binding ThumbnailBitmap}"
+                 Stretch="UniformToFill"
+                 RenderOptions.BitmapInterpolationMode="MediumQuality"
+                 IsVisible="{Binding HasThumbnail}" />
+        </Panel>
+      </Border>
+
+      <!-- Center: Title + Source/State Pills + Progress Bar + Tabular Telemetry Line -->
+      <StackPanel Grid.Column="1"
+                  Spacing="7"
+                  VerticalAlignment="Center">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Grid.Column="0"
+                     Text="{Binding Title}"
+                     ToolTip.Tip="{Binding Title}"
+                     FontSize="{StaticResource Font.Size.CardTitle}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     MaxLines="1"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+
+          <StackPanel Grid.Column="1"
+                      Orientation="Horizontal"
+                      Spacing="6"
+                      VerticalAlignment="Center">
+            <!-- Source Pill -->
+            <Border Background="{DynamicResource Brush.Chip.Background}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Text="{Binding SourceBadgeText}"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+            </Border>
+
+            <!-- State Pill -->
+            <Border Classes="download-state-pill"
+                    Classes.active="{Binding IsDownloading}"
+                    Classes.completed="{Binding IsCompleted}"
+                    Classes.paused="{Binding IsPaused}"
+                    Classes.failed="{Binding IsFailed}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="8,2">
+              <TextBlock Classes="download-state-text"
+                         Classes.active="{Binding IsDownloading}"
+                         Classes.completed="{Binding IsCompleted}"
+                         Classes.paused="{Binding IsPaused}"
+                         Classes.failed="{Binding IsFailed}"
+                         Text="{Binding StatusBadgeText}"
+                         FontSize="{StaticResource Font.Size.Micro}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}" />
+            </Border>
+          </StackPanel>
+        </Grid>
+
+        <!-- Smooth Determinate / Indeterminate Progress Bar -->
+        <ProgressBar Classes="download-progress"
+                     Classes.completed="{Binding IsCompleted}"
+                     Classes.paused="{Binding IsPaused}"
+                     Classes.failed="{Binding IsFailed}"
+                     Minimum="0"
+                     Maximum="100"
+                     Value="{Binding ProgressPercent}"
+                     IsIndeterminate="{Binding IsProgressIndeterminate}"
+                     HorizontalAlignment="Stretch" />
+
+        <!-- Tabular Telemetry & Optional Error Line -->
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+          <TextBlock Grid.Column="0"
+                     Text="{Binding TelemetryLine}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     FontFeatures="+tnum"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     VerticalAlignment="Center" />
+
+          <TextBlock Grid.Column="1"
+                     IsVisible="{Binding HasError}"
+                     Text="{Binding ErrorMessage}"
+                     ToolTip.Tip="{Binding ErrorMessage}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Status.Danger}"
+                     MaxLines="1"
+                     TextTrimming="CharacterEllipsis"
+                     VerticalAlignment="Center" />
+        </Grid>
+      </StackPanel>
+
+      <!-- Right: Pill Icon Action Buttons with Tooltips -->
+      <StackPanel Grid.Column="2"
+                  Orientation="Horizontal"
+                  Spacing="6"
+                  VerticalAlignment="Center">
+        <!-- Pause -->
+        <Button IsVisible="{Binding CanPause}"
+                Theme="{StaticResource IconButtonTheme}"
+                Command="{Binding PauseCommand}"
+                ToolTip.Tip="Pause"
+                Width="34"
+                Height="34"
+                Padding="0">
+          <controls:MiharuIcon Kind="Pause" IconSize="{StaticResource Icon.Size.Sm}" />
+        </Button>
+
+        <!-- Resume -->
+        <Button IsVisible="{Binding CanResume}"
+                Theme="{StaticResource IconButtonTheme}"
+                Command="{Binding ResumeCommand}"
+                ToolTip.Tip="Resume"
+                Width="34"
+                Height="34"
+                Padding="0">
+          <controls:MiharuIcon Kind="Play" IsFilled="True" IconSize="13" />
+        </Button>
+
+        <!-- Retry -->
+        <Button IsVisible="{Binding CanRetry}"
+                Theme="{StaticResource IconButtonTheme}"
+                Command="{Binding RetryCommand}"
+                ToolTip.Tip="Retry download"
+                Width="34"
+                Height="34"
+                Padding="0">
+          <controls:MiharuIcon Kind="ArrowCounterClockwise" IconSize="{StaticResource Icon.Size.Sm}" />
+        </Button>
+
+        <!-- Open Folder -->
+        <Button IsVisible="{Binding CanOpenFolder}"
+                Theme="{StaticResource IconButtonTheme}"
+                Command="{Binding OpenFolderCommand}"
+                ToolTip.Tip="Open folder in Explorer"
+                Width="34"
+                Height="34"
+                Padding="0">
+          <controls:MiharuIcon Kind="FolderOpen" IconSize="{StaticResource Icon.Size.Sm}" />
+        </Button>
+
+        <!-- Cancel / Remove (Mandatory ConfirmDialog) -->
+        <Button Theme="{StaticResource DangerIconButtonTheme}"
+                Command="{Binding RequestCancelOrRemoveCommand}"
+                ToolTip.Tip="{Binding CancelRemoveTooltip}"
+                Width="34"
+                Height="34"
+                Padding="0">
+          <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+        </Button>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Miharu.Core.Downloads;
 using Miharu.Core.Models;
 using Miharu.Desktop.Services;
 
@@ -110,5 +111,71 @@ public sealed class AppSettingsSerializationTests
         Assert.Equal("Miharu", typeof(App).Assembly.GetName().Name);
         Assert.Equal("Miharu", typeof(Program).Assembly.GetName().Name);
         Assert.Equal("Miharu.Desktop", typeof(App).Namespace);
+    }
+
+    [Fact]
+    public void AppSettingsJsonContext_RoundTripsBrief19DownloaderAndPerSourceRules()
+    {
+        AppSettings original = AppSettings.CreateDefault() with
+        {
+            DownloadDirectory = @"D:\Comics\Downloads",
+            DownloadFileNamingFormat = DownloadFileNamingFormat.NumberPlusOriginal,
+            DownloadGenerateComicInfoXml = false,
+            DownloadMaxConcurrent = 6,
+            PixivDownloadRule = new DownloadSourceRule(DownloadOutputFormat.Cbz, "{Artist}/{Title}"),
+            MangaDexDownloadRule = new DownloadSourceRule(DownloadOutputFormat.Zip, "{Title}/Ch {Chapter}"),
+            HitomiDownloadRule = new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Id} - {Title}"),
+            OtherDownloadRule = new DownloadSourceRule(DownloadOutputFormat.Cbz, "{Site}/{Artist}/{Title}")
+        };
+
+        string json = JsonSerializer.Serialize(original, AppSettingsJsonContext.Default.AppSettings);
+        Assert.Contains("\"NumberPlusOriginal\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"Cbz\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"Zip\"", json, StringComparison.Ordinal);
+
+        AppSettings? deserialized = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
+        Assert.NotNull(deserialized);
+
+        AppSettings sanitized = deserialized.Sanitize();
+        Assert.Equal(@"D:\Comics\Downloads", sanitized.DownloadDirectory);
+        Assert.Equal(DownloadFileNamingFormat.NumberPlusOriginal, sanitized.DownloadFileNamingFormat);
+        Assert.False(sanitized.DownloadGenerateComicInfoXml);
+        Assert.Equal(6, sanitized.DownloadMaxConcurrent);
+        Assert.Equal(new DownloadSourceRule(DownloadOutputFormat.Cbz, "{Artist}/{Title}"), sanitized.PixivDownloadRule);
+        Assert.Equal(new DownloadSourceRule(DownloadOutputFormat.Zip, "{Title}/Ch {Chapter}"), sanitized.MangaDexDownloadRule);
+        Assert.Equal(new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Id} - {Title}"), sanitized.HitomiDownloadRule);
+        Assert.Equal(new DownloadSourceRule(DownloadOutputFormat.Cbz, "{Site}/{Artist}/{Title}"), sanitized.OtherDownloadRule);
+    }
+
+    [Fact]
+    public void AppSettings_SanitizeAndReset_ClampsDownloaderBoundsAndRestoresPerSourceDefaults()
+    {
+        AppSettings outOfRange = AppSettings.CreateDefault() with
+        {
+            DownloadDirectory = "   ",
+            DownloadFileNamingFormat = (DownloadFileNamingFormat)99,
+            DownloadMaxConcurrent = 99,
+            PixivDownloadRule = new DownloadSourceRule((DownloadOutputFormat)99, "   "),
+            HitomiDownloadRule = new DownloadSourceRule(DownloadOutputFormat.Zip, "")
+        };
+
+        AppSettings sanitized = outOfRange.Sanitize();
+        Assert.False(string.IsNullOrWhiteSpace(sanitized.DownloadDirectory));
+        Assert.Equal(DownloadFileNamingFormat.Number, sanitized.DownloadFileNamingFormat);
+        Assert.Equal(8, sanitized.DownloadMaxConcurrent);
+        Assert.Equal(DownloadPathTemplateResolver.GetDefaultRule(DownloadSourceKind.Pixiv), sanitized.PixivDownloadRule);
+        Assert.Equal(DownloadOutputFormat.Zip, sanitized.HitomiDownloadRule.OutputFormat);
+        Assert.Equal(DownloadPathTemplateResolver.DefaultHitomiPattern, sanitized.HitomiDownloadRule.SubfolderPattern);
+
+        AppSettings tooLow = AppSettings.CreateDefault() with { DownloadMaxConcurrent = 0 };
+        Assert.Equal(1, tooLow.Sanitize().DownloadMaxConcurrent);
+
+        AppSettings defaults = AppSettings.CreateDefault();
+        Assert.Equal(2, defaults.DownloadMaxConcurrent);
+        Assert.True(defaults.DownloadGenerateComicInfoXml);
+        Assert.Equal(DownloadPathTemplateResolver.DefaultPixivPattern, defaults.PixivDownloadRule.SubfolderPattern);
+        Assert.Equal(DownloadPathTemplateResolver.DefaultMangaDexPattern, defaults.MangaDexDownloadRule.SubfolderPattern);
+        Assert.Equal(DownloadPathTemplateResolver.DefaultHitomiPattern, defaults.HitomiDownloadRule.SubfolderPattern);
+        Assert.Equal(DownloadPathTemplateResolver.DefaultOtherPattern, defaults.OtherDownloadRule.SubfolderPattern);
     }
 }

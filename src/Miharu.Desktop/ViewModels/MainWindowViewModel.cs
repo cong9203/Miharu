@@ -6,11 +6,13 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Abstractions;
+using Miharu.Core.Downloads;
 using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
+using Miharu.Infrastructure.Downloads;
 using Miharu.Infrastructure.Imaging;
 using Miharu.Infrastructure.Pixiv;
 
@@ -43,6 +45,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly IPixivImageClient _pixivImageClient;
     private readonly PixivRemoteImageLoader _pixivImageLoader;
     private readonly PixivDataSyncBus _pixivSyncBus;
+    private readonly DownloadQueueService _downloadQueueService;
+    private readonly PixivDownloadBridge _pixivDownloadBridge;
     private readonly IReadOnlyDictionary<NavSection, SectionViewModelBase> _sections;
     private readonly Stack<ObservableObject> _pixivDetailStack = new();
 
@@ -144,6 +148,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private SettingsOptionItem<ReadingStatusFilter> _draftFilterReadingStatus;
 
+    [ObservableProperty]
+    private int _activeDownloadCount;
+
     public MainWindowViewModel(
         AppSettingsService settingsService,
         ThemeService themeService,
@@ -160,7 +167,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IPixivApiClient pixivApiClient,
         IPixivImageClient pixivImageClient,
         PixivRemoteImageLoader pixivImageLoader,
-        PixivDataSyncBus pixivSyncBus)
+        PixivDataSyncBus pixivSyncBus,
+        DownloadQueueService downloadQueueService,
+        IGalleryDlToolManager galleryDlToolManager,
+        PixivDownloadBridge pixivDownloadBridge)
     {
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
@@ -178,6 +188,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(pixivImageClient);
         ArgumentNullException.ThrowIfNull(pixivImageLoader);
         ArgumentNullException.ThrowIfNull(pixivSyncBus);
+        ArgumentNullException.ThrowIfNull(downloadQueueService);
+        ArgumentNullException.ThrowIfNull(galleryDlToolManager);
+        ArgumentNullException.ThrowIfNull(pixivDownloadBridge);
 
         _settingsService = settingsService;
         _themeService = themeService;
@@ -194,6 +207,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _pixivImageClient = pixivImageClient;
         _pixivImageLoader = pixivImageLoader;
         _pixivSyncBus = pixivSyncBus;
+        _downloadQueueService = downloadQueueService;
+        _pixivDownloadBridge = pixivDownloadBridge;
+
+        _pixivDownloadBridge.AttachNavigateToDownloader(() => Dispatcher.UIThread.Post(() => SelectSection(NavSection.Downloader)));
 
         LibraryNavItem = new NavItemViewModel(NavSection.Library, "Library", MiharuIconKind.Books, new RelayCommand(() => SelectSection(NavSection.Library))) { IsSelected = true };
         ContinueReadingNavItem = new NavItemViewModel(NavSection.ContinueReading, "Continue Reading", MiharuIconKind.ClockCounterClockwise, new RelayCommand(() => SelectSection(NavSection.ContinueReading)));
@@ -241,6 +258,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
             OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, initialViewMode);
 
+        DownloaderSection = new DownloaderViewModel(
+            downloadQueueService,
+            galleryDlToolManager,
+            themeService,
+            OpenDownloaderSettings);
+
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
             [NavSection.Library] = LibrarySection,
@@ -251,7 +274,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             [NavSection.PixivFollowing] = PixivFollowingSection,
             [NavSection.PixivFavoriteTags] = PixivFavoriteTagsSection,
             [NavSection.PixivRankings] = PixivRankingsSection,
-            [NavSection.PixivSearch] = PixivSearchSection
+            [NavSection.PixivSearch] = PixivSearchSection,
+            [NavSection.Downloader] = DownloaderSection
         };
 
         _currentContent = _sections[NavSection.Library];
@@ -275,6 +299,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SyncThemeProperties();
         _themeService.ThemeChanged += OnThemeChanged;
         _orchestrator.LibraryDataChanged += OnLibraryDataChanged;
+        _downloadQueueService.JobsChanged += OnDownloadQueueChanged;
+        _downloadQueueService.JobUpdated += OnDownloadQueueJobUpdated;
     }
 
     public event EventHandler<bool>? FullscreenRequested;
@@ -312,6 +338,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public PixivFavoriteTagsViewModel PixivFavoriteTagsSection { get; }
     public PixivRankingsViewModel PixivRankingsSection { get; }
     public PixivSearchViewModel PixivSearchSection { get; }
+    public DownloaderViewModel DownloaderSection { get; }
+
+    public bool HasActiveDownloads => ActiveDownloadCount > 0;
+
+    public string ActiveDownloadBadgeText => ActiveDownloadCount > 99
+        ? "99+"
+        : ActiveDownloadCount.ToString(CultureInfo.InvariantCulture);
 
     public string AppVersionLabel => _updateService.CurrentVersionLabel;
 
@@ -340,6 +373,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsPixivRankingsTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, PixivRankingsSection);
 
     public bool IsPixivSearchTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, PixivSearchSection);
+
+    public bool IsDownloaderTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, DownloaderSection);
 
     public bool IsOnPixivBrowseSection =>
         IsPixivSavedTabActive
@@ -478,10 +513,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public double SidebarWidth => IsSidebarCollapsed ? CollapsedSidebarWidth : ExpandedSidebarWidth;
 
-    public MiharuIconKind ThemeToggleIcon => IsDarkTheme ? MiharuIconKind.Sun : MiharuIconKind.Moon;
-
-    public string ThemeToggleTooltip => IsDarkTheme ? "Switch to Light mode" : "Switch to Dark mode";
-
     public MiharuIconKind MaximizeRestoreIcon => IsMaximized ? MiharuIconKind.Copy : MiharuIconKind.Square;
 
     public string MaximizeRestoreTooltip => IsMaximized ? "Restore" : "Maximize";
@@ -586,6 +617,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsPixivFavoriteTagsTabActive));
         OnPropertyChanged(nameof(IsPixivRankingsTabActive));
         OnPropertyChanged(nameof(IsPixivSearchTabActive));
+        OnPropertyChanged(nameof(IsDownloaderTabActive));
         OnPropertyChanged(nameof(IsOnPixivBrowseSection));
         OnPropertyChanged(nameof(IsPixivGroupActive));
         OnPropertyChanged(nameof(IsTopCardVisible));
@@ -946,10 +978,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SettingsNavItem.IsExpanded = expanded;
     }
 
-    partial void OnIsDarkThemeChanged(bool value)
+    partial void OnActiveDownloadCountChanged(int value)
     {
-        OnPropertyChanged(nameof(ThemeToggleIcon));
-        OnPropertyChanged(nameof(ThemeToggleTooltip));
+        OnPropertyChanged(nameof(HasActiveDownloads));
+        OnPropertyChanged(nameof(ActiveDownloadBadgeText));
     }
 
     partial void OnIsMaximizedChanged(bool value)
@@ -1095,6 +1127,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SettingsSection.OpenCategory(SettingsCategory.Pixiv);
         IsSettingsOpen = true;
     }
+
+    private void OpenDownloaderSettings()
+    {
+        if (IsInReaderMode)
+        {
+            return;
+        }
+
+        CloseAllToolbarPopups();
+        SettingsSection.OpenCategory(SettingsCategory.Downloader);
+        IsSettingsOpen = true;
+    }
+
+    [RelayCommand]
+    private void SelectDownloader() => SelectSection(NavSection.Downloader);
 
     [RelayCommand]
     private void SelectSection(NavSection section)
@@ -1351,13 +1398,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleSidebar() => IsSidebarCollapsed = !IsSidebarCollapsed;
 
-    [RelayCommand]
-    private void ToggleTheme()
-    {
-        _themeService.ToggleLightDark();
-        _settingsService.Update(s => s with { ThemeMode = _themeService.Preference });
-    }
-
     public void NotifyDatabaseReady()
     {
         _settingsViewModel.UpdateDatabaseStatus("Ready (SQLite WAL mode active)");
@@ -1428,6 +1468,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _themeService.ThemeChanged -= OnThemeChanged;
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _orchestrator.LibraryDataChanged -= OnLibraryDataChanged;
+        _downloadQueueService.JobsChanged -= OnDownloadQueueChanged;
+        _downloadQueueService.JobUpdated -= OnDownloadQueueJobUpdated;
         LibrarySection.SeriesOpenRequested -= OnLibrarySeriesOpenRequested;
         LibrarySection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         LibrarySection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
@@ -1466,6 +1508,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PixivFavoriteTagsSection.Dispose();
         PixivRankingsSection.Dispose();
         PixivSearchSection.Dispose();
+        DownloaderSection.Dispose();
     }
 
     private async Task RefreshLibrarySnapshotAndRunStartupTasksAsync()
@@ -1478,6 +1521,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         _startupTasksTriggered = true;
+
+        try
+        {
+            await _downloadQueueService.InitializeAsync().ConfigureAwait(false);
+            if (!_disposed)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!_disposed)
+                    {
+                        DownloaderSection.RefreshFromQueue();
+                        ActiveDownloadCount = _downloadQueueService.GetActiveDownloadCount();
+                    }
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.StartupDownloaderInit", ex);
+        }
+
         AppSettings settings = _settingsService.Current;
 
         if (settings.StartDirectlyInLastReading)
@@ -2364,6 +2428,33 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void OnThemeChanged(object? sender, EventArgs e) => SyncThemeProperties();
 
     private void OnLibraryDataChanged(object? sender, EventArgs e) => _ = RefreshLibrarySnapshotAsync();
+
+    private void OnDownloadQueueChanged(object? sender, EventArgs e)
+    {
+        int active = _downloadQueueService.GetActiveDownloadCount();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed)
+            {
+                ActiveDownloadCount = active;
+            }
+        });
+    }
+
+    private void OnDownloadQueueJobUpdated(object? sender, DownloadJobUpdateEventArgs e)
+    {
+        int active = _downloadQueueService.GetActiveDownloadCount();
+        if (active != ActiveDownloadCount)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_disposed)
+                {
+                    ActiveDownloadCount = active;
+                }
+            });
+        }
+    }
 
     private void SyncThemeProperties()
     {

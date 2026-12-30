@@ -533,6 +533,18 @@ public sealed class PixivJsonAndStorageTests : IAsyncLifetime
     {
         public Task<Stream> OpenImageStreamAsync(string imageUrl, CancellationToken cancellationToken = default) =>
             Task.FromResult<Stream>(new MemoryStream([1, 2, 3, 4]));
+
+        public async Task<long> DownloadImageToFileAsync(
+            string imageUrl,
+            string destinationPath,
+            Action<long>? onBytesReceived = null,
+            CancellationToken cancellationToken = default)
+        {
+            byte[] payload = [1, 2, 3, 4];
+            await File.WriteAllBytesAsync(destinationPath, payload, cancellationToken).ConfigureAwait(false);
+            onBytesReceived?.Invoke(payload.Length);
+            return payload.Length;
+        }
     }
 
     private sealed class StubPixivAuthService : IPixivAuthService

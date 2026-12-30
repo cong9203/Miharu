@@ -69,5 +69,6 @@ public enum MiharuIconKind
     Broom,
     FolderOpen,
     Eyedropper,
-    ArrowCounterClockwise
+    ArrowCounterClockwise,
+    Pause
 }
