@@ -454,12 +454,11 @@
               </StackPanel>
             </ScrollViewer>
 
-            <!-- Bottom Pinned Footer: Strict 50-50 Split (Settings | Downloader) -->
+            <!-- Bottom Pinned Footer: Compact Settings Icon | Vertical Divider | Elongated Downloader -->
             <Panel Grid.Row="2">
-              <!-- Expanded Footer (50-50 Equal Grid, Zero Label Clipping even with Badge) -->
+              <!-- Expanded Footer -->
               <Grid IsVisible="{Binding !IsSidebarCollapsed}"
-                    ColumnDefinitions="*,*"
-                    ColumnSpacing="4"
+                    ColumnDefinitions="Auto,Auto,*"
                     VerticalAlignment="Center">
                 <Button Grid.Column="0"
                         Theme="{StaticResource NavItemButtonTheme}"
@@ -467,63 +466,62 @@
                         x:DataType="vm:NavItemViewModel"
                         Classes.active="{Binding IsSelected}"
                         Command="{Binding SelectCommand}"
-                        HorizontalAlignment="Stretch"
+                        Width="36"
+                        Height="36"
+                        MinWidth="36"
+                        MinHeight="36"
+                        Padding="0"
                         HorizontalContentAlignment="Center"
-                        Padding="4,8"
-                        ToolTip.Tip="{Binding Title}">
-                  <StackPanel Orientation="Horizontal"
-                              Spacing="4"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center">
-                    <controls:MiharuIcon Kind="{Binding Icon}"
-                                         IsFilled="{Binding IsSelected}"
-                                         IconSize="14"
-                                         VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Title}"
-                               FontSize="11.5"
-                               VerticalAlignment="Center" />
-                  </StackPanel>
+                        VerticalContentAlignment="Center"
+                        ToolTip.Tip="Settings">
+                  <controls:MiharuIcon Kind="{Binding Icon}"
+                                       IsFilled="{Binding IsSelected}"
+                                       IconSize="{StaticResource Icon.Size.Md}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
                 </Button>
 
-                <Button Grid.Column="1"
+                <Border Grid.Column="1"
+                        Width="1"
+                        Height="20"
+                        Margin="6,0"
+                        Background="{DynamicResource Brush.Border.Subtle}"
+                        VerticalAlignment="Center" />
+
+                <Button Grid.Column="2"
                         Theme="{StaticResource NavItemButtonTheme}"
                         Classes.active="{Binding IsDownloaderTabActive}"
                         Command="{Binding SelectDownloaderCommand}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"
-                        Padding="4,8"
+                        Padding="10,8"
                         ToolTip.Tip="Downloader">
                   <StackPanel Orientation="Horizontal"
-                              Spacing="4"
+                              Spacing="6"
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center">
-                    <Panel VerticalAlignment="Center">
-                      <controls:MiharuIcon Kind="DownloadSimple"
-                                           IsFilled="{Binding IsDownloaderTabActive}"
-                                           IconSize="14"
-                                           VerticalAlignment="Center" />
-                      <Border IsVisible="{Binding HasActiveDownloads}"
-                              Background="{DynamicResource Brush.Accent.Primary}"
-                              CornerRadius="{StaticResource Radius.Capsule}"
-                              MinWidth="14"
-                              Height="14"
-                              Padding="3,0"
-                              HorizontalAlignment="Right"
-                              VerticalAlignment="Top"
-                              Margin="0,-6,-6,0"
-                              IsHitTestVisible="False">
-                        <TextBlock Text="{Binding ActiveDownloadBadgeText}"
-                                   FontSize="8.5"
-                                   FontWeight="{StaticResource Font.Weight.Bold}"
-                                   FontFeatures="+tnum"
-                                   Foreground="{DynamicResource Brush.Text.OnAccent}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                      </Border>
-                    </Panel>
+                    <controls:MiharuIcon Kind="DownloadSimple"
+                                         IsFilled="{Binding IsDownloaderTabActive}"
+                                         IconSize="{StaticResource Icon.Size.Md}"
+                                         VerticalAlignment="Center" />
                     <TextBlock Text="Downloader"
-                               FontSize="11.5"
                                VerticalAlignment="Center" />
+                    <Border IsVisible="{Binding HasActiveDownloads}"
+                            Background="{DynamicResource Brush.Accent.Primary}"
+                            CornerRadius="{StaticResource Radius.Capsule}"
+                            MinWidth="18"
+                            Height="18"
+                            Padding="5,0"
+                            VerticalAlignment="Center"
+                            IsHitTestVisible="False">
+                      <TextBlock Text="{Binding ActiveDownloadBadgeText}"
+                                 FontSize="10"
+                                 FontWeight="{StaticResource Font.Weight.Bold}"
+                                 FontFeatures="+tnum"
+                                 Foreground="{DynamicResource Brush.Text.OnAccent}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </Border>
                   </StackPanel>
                 </Button>
               </Grid>

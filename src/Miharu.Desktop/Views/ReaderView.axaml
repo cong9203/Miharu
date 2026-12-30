@@ -11,7 +11,7 @@
   <UserControl.Styles>
     <Style Selector="Border#PART_SettingsDrawer">
       <Setter Property="Opacity" Value="0" />
-      <Setter Property="RenderTransform" Value="translateX(350px)" />
+      <Setter Property="RenderTransform" Value="translateX(366px)" />
     </Style>
     <Style Selector="Border#PART_SettingsDrawer.open">
       <Setter Property="Opacity" Value="1" />
@@ -187,19 +187,19 @@
               WindowDecorationProperties.ElementRole="TitleBar" />
     </Grid>
 
-    <!-- Layer 4: Right-Docked Solid Slide-Over Menu (Flush Right-Center, 2 Tabs via SegmentPill, Zero Blur, Non-Blocking When Closed) -->
+    <!-- Layer 4: Floating Solid Slide-Over Menu (2 Tabs via SegmentPill, Zero Blur, Non-Blocking When Closed) -->
     <Border x:Name="PART_SettingsDrawer"
             Classes.open="{Binding IsSettingsOpen}"
             IsHitTestVisible="{Binding IsSettingsOpen}"
             HorizontalAlignment="Right"
             VerticalAlignment="Center"
-            Margin="0,72,0,72"
+            Margin="0,16,16,16"
             Width="326"
             MaxHeight="590"
             Background="{DynamicResource Brush.Surface.Primary}"
             BorderBrush="{DynamicResource Brush.Border.Strong}"
-            BorderThickness="1,1,0,1"
-            CornerRadius="16,0,0,16"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.Lg}"
             BoxShadow="{DynamicResource Shadow.Popover}"
             ClipToBounds="True">
       <Border.Transitions>
