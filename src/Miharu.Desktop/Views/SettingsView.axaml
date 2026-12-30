@@ -1389,7 +1389,7 @@
                                      VerticalAlignment="Center" />
                         </StackPanel>
 
-                        <TextBlock Text="Used on demand for Hitomi.la and other supported sites. Downloaded directly from official mikf/gallery-dl GitHub Releases."
+                        <TextBlock Text="Used on demand for Hitomi.la and other supported sites. Downloaded directly from official mikf/gallery-dl Codeberg Releases."
                                    FontSize="{StaticResource Font.Size.Caption}"
                                    Foreground="{DynamicResource Brush.Text.Muted}"
                                    TextWrapping="Wrap" />

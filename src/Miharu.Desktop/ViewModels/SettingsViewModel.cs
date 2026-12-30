@@ -548,7 +548,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new("Velopack", "MIT", "Desktop packaging and GitHub Releases auto-update framework."),
             new("SharpCompress", "MIT", "Pure C# decompression engine for CBR (RAR/RAR5) and CB7 (7-Zip) comic archives."),
             new("PDFium", "Apache-2.0", "Open-source PDF rendering engine (via bblanchon/pdfium-binaries) for high-DPI PDF pages."),
-            new("Phosphor Icons", "MIT", "Official Bold and Fill SVG icon geometry rendered via MiharuIcon.")
+            new("Phosphor Icons", "MIT", "Official Bold and Fill SVG icon geometry rendered via MiharuIcon."),
+            new("gallery-dl (External Tool)", "GPL-2.0", "Optional on-demand sidecar downloaded directly from https://codeberg.org/mikf/gallery-dl (never bundled).")
         ];
 
         _selectedThemePreference = _themeService.Preference;
@@ -1448,7 +1449,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
         IsGalleryDlBusy = true;
         IsGalleryDlError = false;
-        GalleryDlStatusMessage = "Checking GitHub Releases for gallery-dl.exe...";
+        GalleryDlStatusMessage = "Checking Codeberg Releases for gallery-dl.exe...";
 
         try
         {
@@ -1499,7 +1500,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         IsGalleryDlDownloading = true;
         IsGalleryDlError = false;
         GalleryDlDownloadProgress = 0;
-        GalleryDlStatusMessage = "Downloading gallery-dl.exe from official mikf/gallery-dl releases...";
+        GalleryDlStatusMessage = "Downloading gallery-dl.exe from official mikf/gallery-dl Codeberg releases...";
 
         var progress = new Progress<double>(percent =>
         {

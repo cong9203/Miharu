@@ -23,6 +23,12 @@ The components listed in Miharu's in-app **Settings → About → Acknowledgment
 | SQLitePCLRaw (`SQLitePCLRaw.core`, `SQLitePCLRaw.bundle_e_sqlite3`, `SQLitePCLRaw.config.e_sqlite3`, `SQLitePCLRaw.provider.e_sqlite3`) | `3.0.5` | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
 | SQLite (`SQLite`) | `3.53.4` | Public Domain | https://sqlite.org/copyright.html |
 
+## Optional On-Demand External Tools (Not Bundled)
+
+| Component | License | Source / Project Link | Notes |
+| :--- | :--- | :--- | :--- |
+| `gallery-dl` (`mikf/gallery-dl`) | GPL-2.0 | https://codeberg.org/mikf/gallery-dl | Never bundled with Miharu. Downloaded on demand directly from official Codeberg Releases into `%LocalAppData%\Miharu\tools\gallery-dl.exe` only when requested by the user. |
+
 ---
 
 ## License Notices & Texts

@@ -10,11 +10,12 @@ namespace Miharu.Infrastructure.Downloads;
 /// <summary>
 /// Manages the on-demand <c>gallery-dl.exe</c> sidecar binary under
 /// <c>%LocalAppData%\Miharu\tools\gallery-dl.exe</c> via official <c>mikf/gallery-dl</c>
-/// GitHub Releases (never bundled with Miharu's installer).
+/// Codeberg Releases (never bundled with Miharu's installer).
 /// </summary>
 public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
 {
-    public const string LatestReleaseApiUrl = "https://api.github.com/repos/mikf/gallery-dl/releases/latest";
+    public const string RepositoryUrl = "https://codeberg.org/mikf/gallery-dl";
+    public const string LatestReleaseApiUrl = "https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest";
     private const long MinValidExecutableBytes = 1024L * 1024L;
 
     private readonly HttpClient _httpClient;
@@ -150,7 +151,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
-                request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Miharu", "0.4.0"));
+                request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Miharu", "0.5.0"));
 
                 using HttpResponseMessage response = await _httpClient
                     .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -263,8 +264,8 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
     private async Task<(string Version, string DownloadUrl)> FetchLatestReleaseAsync(CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApiUrl);
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Miharu", "0.4.0"));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Miharu", "0.5.0"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using HttpResponseMessage response = await _httpClient
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -273,7 +274,14 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
         response.EnsureSuccessStatusCode();
 
         await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using JsonDocument doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await ParseLatestReleasePayloadAsync(stream, cancellationToken).ConfigureAwait(false);
+    }
+
+    public static async Task<(string Version, string DownloadUrl)> ParseLatestReleasePayloadAsync(
+        Stream jsonStream,
+        CancellationToken cancellationToken = default)
+    {
+        using JsonDocument doc = await JsonDocument.ParseAsync(jsonStream, cancellationToken: cancellationToken).ConfigureAwait(false);
         JsonElement root = doc.RootElement;
 
         string tagName = root.TryGetProperty("tag_name", out JsonElement tagEl) && tagEl.ValueKind == JsonValueKind.String
@@ -299,6 +307,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
                     continue;
                 }
 
+                // Match the x64 standalone executable strictly; ignore gallery-dl_x86.exe, .sig, and .bin assets.
                 if (string.Equals(name, "gallery-dl.exe", StringComparison.OrdinalIgnoreCase))
                 {
                     exactAssetUrl = url;
@@ -315,7 +324,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
         string? resolvedUrl = exactAssetUrl ?? fallbackAssetUrl;
         if (string.IsNullOrWhiteSpace(resolvedUrl))
         {
-            throw new InvalidDataException("Latest mikf/gallery-dl release does not contain a gallery-dl.exe Windows asset.");
+            throw new InvalidDataException("Latest mikf/gallery-dl Codeberg release does not contain a gallery-dl.exe Windows x64 asset.");
         }
 
         return (string.IsNullOrWhiteSpace(tagName) ? "latest" : tagName, resolvedUrl);
@@ -424,10 +433,10 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
         {
             if (httpEx.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
             {
-                return "GitHub API rate limit reached. Try again in a few minutes.";
+                return "Codeberg API rate limit reached. Try again in a few minutes.";
             }
 
-            return "Unable to reach GitHub Releases. Check your internet connection.";
+            return "Unable to reach Codeberg Releases. Check your internet connection.";
         }
 
         return ex.Message;

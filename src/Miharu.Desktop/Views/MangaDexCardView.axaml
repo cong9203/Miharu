@@ -91,24 +91,63 @@
                            Foreground="{DynamicResource Brush.Text.Primary}" />
               </Border>
             </StackPanel>
+
+            <!-- Top-Right Unread Chapter Count Badge -->
+            <Border IsVisible="{Binding HasUnreadBadge}"
+                    Background="{DynamicResource Brush.Accent.Primary}"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Padding="7,2"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,6,6,0"
+                    IsHitTestVisible="False">
+              <TextBlock Text="{Binding UnreadBadgeText}"
+                         FontSize="10"
+                         FontWeight="{StaticResource Font.Weight.Bold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Text.OnAccent}" />
+            </Border>
           </Panel>
         </Border>
       </controls:AspectRatioBox>
 
-      <!-- Footer: Single-Line Title + Author/Year Subtitle -->
-      <StackPanel Spacing="2" Margin="2,1,2,0">
-        <TextBlock Text="{Binding Title}"
-                   FontSize="{StaticResource Font.Size.Body}"
-                   FontWeight="{StaticResource Font.Weight.SemiBold}"
-                   Foreground="{DynamicResource Brush.Text.Primary}"
-                   TextTrimming="CharacterEllipsis"
-                   MaxLines="1"
-                   ToolTip.Tip="{Binding Title}" />
-        <TextBlock Text="{Binding Subtitle}"
-                   FontSize="{StaticResource Font.Size.Caption}"
-                   Foreground="{DynamicResource Brush.Text.Muted}"
-                   TextTrimming="CharacterEllipsis"
-                   MaxLines="1" />
+      <!-- Footer: Single-Line Title + Author/Year Subtitle + Quick Save Pill -->
+      <StackPanel Spacing="6" Margin="2,1,2,0">
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding Title}"
+                     FontSize="{StaticResource Font.Size.Body}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     TextTrimming="CharacterEllipsis"
+                     MaxLines="1"
+                     ToolTip.Tip="{Binding Title}" />
+          <TextBlock Text="{Binding Subtitle}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Text.Muted}"
+                     TextTrimming="CharacterEllipsis"
+                     MaxLines="1" />
+        </StackPanel>
+
+        <!-- Click-Isolated Quick Save / Saved Action -->
+        <Button IsVisible="{Binding CanToggleSave}"
+                Classes="size-sm"
+                Classes.active="{Binding IsSaved}"
+                Command="{Binding ToggleSaveCommand}"
+                IsEnabled="{Binding !IsSaving}"
+                ToolTip.Tip="{Binding SaveTooltip}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                Click="OnActionButtonClick">
+          <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+            <controls:MiharuIcon Kind="BookmarkSimple"
+                                 IsFilled="{Binding IsSaved}"
+                                 IconSize="13"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="{Binding SaveButtonLabel}"
+                       IsVisible="{Binding !IsSmallViewMode}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
       </StackPanel>
     </StackPanel>
   </Border>

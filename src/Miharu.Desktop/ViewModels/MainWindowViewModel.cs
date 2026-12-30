@@ -53,6 +53,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly IMangaDexImageClient _mangaDexImageClient;
     private readonly MangaDexRemoteImageLoader _mangaDexImageLoader;
     private readonly MangaDexDownloadBridge _mangaDexDownloadBridge;
+    private readonly IMangaDexStorageRepository _mangaDexStorageRepository;
+    private readonly MangaDexDataSyncBus _mangaDexSyncBus;
     private readonly IReadOnlyDictionary<NavSection, SectionViewModelBase> _sections;
     private readonly Stack<ObservableObject> _pixivDetailStack = new();
 
@@ -191,7 +193,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IMangaDexApiClient mangaDexApiClient,
         IMangaDexImageClient mangaDexImageClient,
         MangaDexRemoteImageLoader mangaDexImageLoader,
-        MangaDexDownloadBridge mangaDexDownloadBridge)
+        MangaDexDownloadBridge mangaDexDownloadBridge,
+        IMangaDexStorageRepository mangaDexStorageRepository,
+        MangaDexDataSyncBus mangaDexSyncBus)
     {
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
@@ -216,6 +220,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(mangaDexImageClient);
         ArgumentNullException.ThrowIfNull(mangaDexImageLoader);
         ArgumentNullException.ThrowIfNull(mangaDexDownloadBridge);
+        ArgumentNullException.ThrowIfNull(mangaDexStorageRepository);
+        ArgumentNullException.ThrowIfNull(mangaDexSyncBus);
 
         _settingsService = settingsService;
         _themeService = themeService;
@@ -238,6 +244,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _mangaDexImageClient = mangaDexImageClient;
         _mangaDexImageLoader = mangaDexImageLoader;
         _mangaDexDownloadBridge = mangaDexDownloadBridge;
+        _mangaDexStorageRepository = mangaDexStorageRepository;
+        _mangaDexSyncBus = mangaDexSyncBus;
 
         _showPixivInSidebar = settingsService.Current.ShowPixivInSidebar;
         _showMangaDexInSidebar = settingsService.Current.ShowMangaDexInSidebar;
@@ -303,9 +311,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         MangaDexSection = new MangaDexViewModel(
             mangaDexApiClient,
             mangaDexImageLoader,
+            mangaDexStorageRepository,
+            mangaDexSyncBus,
             settingsService,
             themeService,
-            OpenMangaDexDetail);
+            OpenMangaDexDetail,
+            entry => _ = OpenMangaDexChapterFromUpdateAsync(entry));
+
+        MangaDexSection.PropertyChanged += OnMangaDexSectionPropertyChanged;
 
         _sections = new Dictionary<NavSection, SectionViewModelBase>
         {
@@ -470,7 +483,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsShowingBrowseViewSwitcher =>
         !IsInReaderMode &&
-        (IsShowingBrowseFilterAndSort || IsOnPixivBrowseSection || IsMangaDexTabActive);
+        (IsShowingBrowseFilterAndSort || IsOnPixivBrowseSection || (IsMangaDexTabActive && !MangaDexSection.IsUpdatesSelected));
 
     public bool IsShowingBrowseToolbarDivider =>
         IsShowingBrowseFilterAndSort || IsShowingBrowseViewSwitcher;
@@ -978,6 +991,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 }
             }
         });
+    }
+
+    private void OnMangaDexSectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MangaDexViewModel.ActiveTab) or nameof(MangaDexViewModel.IsUpdatesSelected))
+        {
+            OnPropertyChanged(nameof(IsShowingBrowseViewSwitcher));
+            OnPropertyChanged(nameof(IsShowingBrowseToolbarDivider));
+            if (!IsShowingBrowseViewSwitcher)
+            {
+                IsViewPopupOpen = false;
+            }
+        }
     }
 
     private void OnLibrarySectionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -1586,6 +1612,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         LibrarySection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         LibrarySection.PropertyChanged -= OnLibrarySectionPropertyChanged;
+        MangaDexSection.PropertyChanged -= OnMangaDexSectionPropertyChanged;
         FavoritesSection.SeriesOpenRequested -= OnFavoritesSeriesOpenRequested;
         FavoritesSection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         FavoritesSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
@@ -2066,6 +2093,83 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                             initialPageIndex: startPageIndex).ConfigureAwait(true);
                     }
                 });
+                return;
+            }
+
+            if (lastRead.SourceType == LastReadSourceType.MangaDex)
+            {
+                if (settings.StartInLastReadingLibraryOnly ||
+                    !settings.ShowMangaDexInSidebar ||
+                    string.IsNullOrWhiteSpace(lastRead.ChapterKey))
+                {
+                    return;
+                }
+
+                MangaDexSavedMangaRecord? saved = await _mangaDexStorageRepository
+                    .GetSavedMangaByIdAsync(lastRead.ItemKey)
+                    .ConfigureAwait(false);
+
+                if (_disposed || saved is null)
+                {
+                    return;
+                }
+
+                using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                MangaDexPagedResult<MangaDexChapter> feed = await _mangaDexApiClient
+                    .GetMangaChaptersAsync(
+                        mangaId: saved.MangaId,
+                        languages: settings.MangaDexChapterLanguages,
+                        contentRatings: settings.MangaDexContentRatings,
+                        ascending: true,
+                        limit: 200,
+                        offset: 0,
+                        cancellationToken: timeoutCts.Token)
+                    .ConfigureAwait(false);
+
+                if (_disposed || feed.Items.Count == 0)
+                {
+                    return;
+                }
+
+                IReadOnlyList<MangaDexChapter> readable = MangaDexChapterDeduplicator.Deduplicate(
+                    feed.Items.Where(static c => !c.IsExternalOnly),
+                    settings.MangaDexChapterLanguages,
+                    ascending: true);
+
+                MangaDexChapter? target = readable.FirstOrDefault(
+                    c => string.Equals(c.Id, lastRead.ChapterKey, StringComparison.OrdinalIgnoreCase));
+
+                if (target is null)
+                {
+                    // Fallback: check raw feed in case the saved chapter wasn't the deduplicated winner.
+                    MangaDexChapter? rawTarget = feed.Items.FirstOrDefault(
+                        c => !c.IsExternalOnly && string.Equals(c.Id, lastRead.ChapterKey, StringComparison.OrdinalIgnoreCase));
+                    if (rawTarget is null)
+                    {
+                        return;
+                    }
+
+                    target = rawTarget;
+                    readable = [.. readable.Append(rawTarget).OrderBy(static c => c.SortOrderNumber).ThenBy(static c => c.PublishAtUtc)];
+                }
+
+                int startPageIndex = target.PageCount > 0
+                    ? Math.Clamp(lastRead.PageIndex, 0, target.PageCount - 1)
+                    : Math.Max(0, lastRead.PageIndex);
+
+                MangaDexManga manga = saved.ToMangaDexManga();
+                await Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    if (!_disposed && !IsInReaderMode)
+                    {
+                        await OpenMangaDexOnlineReaderInternalAsync(
+                            manga,
+                            readable,
+                            target,
+                            initialPageIndex: startPageIndex,
+                            returnToMangaDexDetail: false).ConfigureAwait(true);
+                    }
+                });
             }
         }
         catch (Exception ex)
@@ -2088,6 +2192,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_readerReturnToMangaDexDetail && _activeMangaDexDetail is not null)
         {
             CurrentContent = _activeMangaDexDetail;
+            _ = _activeMangaDexDetail.RefreshProgressAndSaveStateAsync();
             return;
         }
 
@@ -2556,12 +2661,101 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             apiClient: _mangaDexApiClient,
             imageLoader: _mangaDexImageLoader,
             downloadBridge: _mangaDexDownloadBridge,
+            storageRepository: _mangaDexStorageRepository,
+            syncBus: _mangaDexSyncBus,
             settingsService: _settingsService,
             themeService: _themeService,
             goBack: NavigateBackFromMangaDexDetail,
-            openChapterInReader: (m, chapters, target) => _ = OpenMangaDexOnlineReaderInternalAsync(m, chapters, target));
+            openChapterInReader: (m, chapters, target, startPage) =>
+                _ = OpenMangaDexOnlineReaderInternalAsync(m, chapters, target, startPage, returnToMangaDexDetail: true));
 
         CurrentContent = _activeMangaDexDetail;
+    }
+
+    private async Task OpenMangaDexChapterFromUpdateAsync(MangaDexUpdateEntry entry)
+    {
+        if (IsInReaderMode || _disposed || entry.IsExternalOnly)
+        {
+            return;
+        }
+
+        try
+        {
+            AppSettings settings = _settingsService.Current;
+            MangaDexSavedMangaRecord? saved = await _mangaDexStorageRepository
+                .GetSavedMangaByIdAsync(entry.MangaId)
+                .ConfigureAwait(true);
+
+            MangaDexManga manga = saved?.ToMangaDexManga() ?? new MangaDexManga(
+                Id: entry.MangaId,
+                Title: entry.MangaTitle,
+                Description: null,
+                Author: null,
+                Artist: null,
+                Status: null,
+                ContentRating: null,
+                Year: null,
+                CoverFileName: null,
+                Tags: []);
+
+            IReadOnlyList<MangaDexChapter> readableChapters;
+            try
+            {
+                using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                MangaDexPagedResult<MangaDexChapter> feed = await _mangaDexApiClient
+                    .GetMangaChaptersAsync(
+                        mangaId: entry.MangaId,
+                        languages: settings.MangaDexChapterLanguages,
+                        contentRatings: settings.MangaDexContentRatings,
+                        ascending: true,
+                        limit: 200,
+                        offset: 0,
+                        cancellationToken: timeoutCts.Token)
+                    .ConfigureAwait(true);
+
+                readableChapters = MangaDexChapterDeduplicator.Deduplicate(
+                    feed.Items.Where(static c => !c.IsExternalOnly),
+                    settings.MangaDexChapterLanguages,
+                    ascending: true);
+            }
+            catch
+            {
+                readableChapters = [];
+            }
+
+            MangaDexChapter clickedChapter = entry.ToMangaDexChapter();
+            if (readableChapters.Count == 0)
+            {
+                readableChapters = [clickedChapter];
+            }
+
+            MangaDexChapter target = readableChapters.FirstOrDefault(
+                c => string.Equals(c.Id, clickedChapter.Id, StringComparison.OrdinalIgnoreCase)) ?? clickedChapter;
+
+            if (!readableChapters.Any(c => string.Equals(c.Id, target.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                readableChapters = [.. readableChapters.Append(target).OrderBy(static c => c.SortOrderNumber).ThenBy(static c => c.PublishAtUtc)];
+            }
+
+            MangaDexReadingProgress? existing = await _mangaDexStorageRepository
+                .GetChapterProgressAsync(entry.MangaId, target.Id)
+                .ConfigureAwait(true);
+
+            int startPage = existing is { IsCompleted: false, LastPageIndex: > 0 } && target.PageCount > 0
+                ? Math.Clamp(existing.LastPageIndex, 0, target.PageCount - 1)
+                : 0;
+
+            await OpenMangaDexOnlineReaderInternalAsync(
+                manga,
+                readableChapters,
+                target,
+                initialPageIndex: startPage,
+                returnToMangaDexDetail: false).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.OpenMangaDexChapterFromUpdateAsync", ex, $"ChapterId={entry.ChapterId}");
+        }
     }
 
     private void NavigateBackFromMangaDexDetail()
@@ -2582,7 +2776,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task OpenMangaDexOnlineReaderInternalAsync(
         MangaDexManga manga,
         IReadOnlyList<MangaDexChapter> ascendingReadableChapters,
-        MangaDexChapter targetChapter)
+        MangaDexChapter targetChapter,
+        int initialPageIndex = 0,
+        bool returnToMangaDexDetail = true)
     {
         try
         {
@@ -2619,13 +2815,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 UpdatedAtUtc: now);
 
             var readerChapters = new List<Chapter>(ascendingReadableChapters.Count);
+            var chapterGuidToMdId = new Dictionary<Guid, string>(ascendingReadableChapters.Count);
             Chapter? initialChapter = null;
 
             for (int i = 0; i < ascendingReadableChapters.Count; i++)
             {
                 MangaDexChapter mdCh = ascendingReadableChapters[i];
+                Guid chapterGuid = Guid.NewGuid();
                 var chapter = new Chapter(
-                    Id: Guid.NewGuid(),
+                    Id: chapterGuid,
                     SeriesId: ephemeralSeriesId,
                     SourceType: SourceType.Online,
                     ExternalId: mdCh.Id,
@@ -2647,6 +2845,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     UpdatedAtUtc: now);
 
                 readerChapters.Add(chapter);
+                chapterGuidToMdId[chapterGuid] = mdCh.Id;
                 if (string.Equals(mdCh.Id, targetChapter.Id, StringComparison.OrdinalIgnoreCase))
                 {
                     initialChapter = chapter;
@@ -2655,34 +2854,108 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
             initialChapter ??= readerChapters[0];
 
+            // Load Saved state, per-item Reader settings (Saved only), and existing chapter progress.
+            bool isSaved = false;
+            ReaderItemSettings? savedItemSettings = null;
+            MangaDexReadingProgress? existingMdProgress = null;
+
+            try
+            {
+                isSaved = await _mangaDexStorageRepository.IsMangaSavedAsync(manga.Id).ConfigureAwait(true);
+                if (isSaved)
+                {
+                    savedItemSettings = await _readerSettingsRepository
+                        .GetReaderItemSettingsAsync(ReaderItemSourceKind.MangaDexSavedManga, manga.Id)
+                        .ConfigureAwait(true);
+                }
+
+                existingMdProgress = await _mangaDexStorageRepository
+                    .GetChapterProgressAsync(manga.Id, initialChapter.ExternalId)
+                    .ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.LogException("MainWindowViewModel.LoadMangaDexReaderState", ex, $"MangaId={manga.Id}");
+            }
+
+            if (_disposed)
+            {
+                return;
+            }
+
+            ReadingProgress? existingProgress = existingMdProgress is null
+                ? null
+                : new ReadingProgress(
+                    ChapterId: initialChapter.Id,
+                    SeriesId: ephemeralSeriesId,
+                    CurrentPageIndex: existingMdProgress.LastPageIndex,
+                    TotalPages: existingMdProgress.TotalPages,
+                    IsCompleted: existingMdProgress.IsCompleted,
+                    ReadingMode: savedItemSettings?.ReadingMode ?? settings.DefaultReadingMode,
+                    ReadingDirection: savedItemSettings?.ReadingDirection ?? settings.DefaultReadingDirection,
+                    LastReadAtUtc: existingMdProgress.UpdatedAtUtc);
+
+            int clampedStartPage = initialChapter.PageCount > 0
+                ? Math.Clamp(initialPageIndex, 0, initialChapter.PageCount - 1)
+                : Math.Max(0, initialPageIndex);
+
             _readerReturnToSeriesDetails = false;
             _readerReturnToPixivDetail = false;
-            _readerReturnToMangaDexDetail = true;
+            _readerReturnToMangaDexDetail = returnToMangaDexDetail;
             _themeService.SetDynamicOverride(null);
 
-            // Strictly Global Reader Settings only: no per-item persistence and no LastReadState write
-            // so "Only if last reading is from Library" startup behavior is never overridden.
+            // Progress persists for all read MangaDex chapters; per-item ReaderItemSettings and
+            // LastReadState persist strictly for Saved MangaDex titles.
             ActiveReader = new ReaderViewModel(
                 series: ephemeralSeries,
                 chapters: readerChapters,
                 initialChapter: initialChapter,
-                initialPageIndex: 0,
-                existingProgress: null,
+                initialPageIndex: clampedStartPage,
+                existingProgress: existingProgress,
                 mangaSource: onlineSource,
                 pageDecoder: _pageDecoder,
-                saveProgressAsync: null,
+                saveProgressAsync: async (progress, ct) =>
+                {
+                    if (!chapterGuidToMdId.TryGetValue(progress.ChapterId, out string? mdChapterId))
+                    {
+                        return;
+                    }
+
+                    await _mangaDexStorageRepository.UpsertReadingProgressAsync(
+                        new MangaDexReadingProgress(
+                            MangaId: manga.Id,
+                            ChapterId: mdChapterId,
+                            LastPageIndex: Math.Max(0, progress.CurrentPageIndex),
+                            TotalPages: Math.Max(0, progress.TotalPages),
+                            IsCompleted: progress.IsCompleted,
+                            UpdatedAtUtc: progress.LastReadAtUtc),
+                        ct).ConfigureAwait(false);
+
+                    if (isSaved && progress.IsCompleted)
+                    {
+                        IReadOnlyDictionary<string, MangaDexReadingProgress> allProgress =
+                            await _mangaDexStorageRepository.GetReadingProgressForMangaAsync(manga.Id, ct).ConfigureAwait(false);
+                        int unread = MangaDexChapterDeduplicator.CountUnreadDeduplicatedChapters(
+                            ascendingReadableChapters,
+                            allProgress,
+                            _settingsService.Current.MangaDexChapterLanguages);
+                        await _mangaDexStorageRepository.UpdateSavedMangaUnreadCountAsync(manga.Id, unread, ct).ConfigureAwait(false);
+                    }
+
+                    _mangaDexSyncBus.NotifyReadingProgressChanged(manga.Id);
+                },
                 themeService: _themeService,
                 settingsService: _settingsService,
                 onExitRequested: ExitReaderAsync,
                 onFullscreenRequested: requested => FullscreenRequested?.Invoke(this, requested),
                 forwardPreloadNextPages: settings.MangaDexPreloadNextPages,
-                initialItemSettings: null,
-                persistenceSourceKind: null,
-                persistenceItemKey: null,
-                saveItemSettingsAsync: null,
-                lastReadSourceType: null,
-                lastReadItemKey: null,
-                saveLastReadStateAsync: null);
+                initialItemSettings: savedItemSettings,
+                persistenceSourceKind: isSaved ? ReaderItemSourceKind.MangaDexSavedManga : null,
+                persistenceItemKey: isSaved ? manga.Id : null,
+                saveItemSettingsAsync: isSaved ? _readerSettingsRepository.UpsertReaderItemSettingsAsync : null,
+                lastReadSourceType: isSaved ? LastReadSourceType.MangaDex : null,
+                lastReadItemKey: isSaved ? manga.Id : null,
+                saveLastReadStateAsync: isSaved ? _readerSettingsRepository.UpsertLastReadStateAsync : null);
 
             ActiveReader.SyncFullscreenState(IsFullscreen);
             IsInReaderMode = true;

@@ -9,12 +9,14 @@ using Miharu.Desktop.Services;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
-/// Card and List-row ViewModel for a MangaDex title in <c>MangaDexView</c>.
+/// Card and List-row ViewModel for a MangaDex title in <c>MangaDexView</c>, supporting
+/// offline-first saved status, unread chapter badges, and quick Save/Unsave toggling.
 /// </summary>
 public sealed partial class MangaDexCardViewModel : ObservableObject
 {
     private readonly MangaDexRemoteImageLoader _imageLoader;
     private readonly Action<MangaDexManga> _openDetail;
+    private readonly Func<MangaDexCardViewModel, Task>? _toggleSaveAsync;
     private bool _coverLoadStarted;
 
     [ObservableProperty]
@@ -23,11 +25,23 @@ public sealed partial class MangaDexCardViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSmallViewMode;
 
+    [ObservableProperty]
+    private bool _isSaved;
+
+    [ObservableProperty]
+    private int _unreadCount;
+
+    [ObservableProperty]
+    private bool _isSaving;
+
     public MangaDexCardViewModel(
         MangaDexManga manga,
         MangaDexRemoteImageLoader imageLoader,
         Action<MangaDexManga> openDetail,
-        bool isSmallViewMode = false)
+        bool isSmallViewMode = false,
+        bool isSaved = false,
+        int unreadCount = 0,
+        Func<MangaDexCardViewModel, Task>? toggleSaveAsync = null)
     {
         ArgumentNullException.ThrowIfNull(manga);
         ArgumentNullException.ThrowIfNull(imageLoader);
@@ -36,7 +50,10 @@ public sealed partial class MangaDexCardViewModel : ObservableObject
         Manga = manga;
         _imageLoader = imageLoader;
         _openDetail = openDetail;
+        _toggleSaveAsync = toggleSaveAsync;
         _isSmallViewMode = isSmallViewMode;
+        _isSaved = isSaved;
+        _unreadCount = Math.Max(0, unreadCount);
 
         Title = manga.Title;
         Subtitle = BuildSubtitle(manga);
@@ -56,8 +73,23 @@ public sealed partial class MangaDexCardViewModel : ObservableObject
     public bool IsOngoing { get; }
     public bool IsCompleted { get; }
     public bool HasCover => CoverBitmap is not null;
+    public bool HasUnreadBadge => UnreadCount > 0;
+    public string UnreadBadgeText => UnreadCount > 99 ? "99+" : UnreadCount.ToString(CultureInfo.InvariantCulture);
+    public string SaveButtonLabel => IsSaved ? "Saved" : "Save";
+    public string SaveTooltip => IsSaved ? "Remove from Saved" : "Save to MangaDex";
+    public bool CanToggleSave => _toggleSaveAsync is not null;
 
     partial void OnCoverBitmapChanged(Bitmap? value) => OnPropertyChanged(nameof(HasCover));
+    partial void OnIsSavedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(SaveButtonLabel));
+        OnPropertyChanged(nameof(SaveTooltip));
+    }
+    partial void OnUnreadCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasUnreadBadge));
+        OnPropertyChanged(nameof(UnreadBadgeText));
+    }
 
     public void EnsureCoverLoaded()
     {
@@ -72,6 +104,25 @@ public sealed partial class MangaDexCardViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenDetail() => _openDetail(Manga);
+
+    [RelayCommand]
+    private async Task ToggleSaveAsync()
+    {
+        if (_toggleSaveAsync is null || IsSaving)
+        {
+            return;
+        }
+
+        IsSaving = true;
+        try
+        {
+            await _toggleSaveAsync(this).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
 
     private async Task LoadCoverAsync(string coverUrl)
     {

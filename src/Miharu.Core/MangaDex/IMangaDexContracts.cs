@@ -73,3 +73,71 @@ public interface IMangaDexImageClient
         Action<long>? onBytesReceived = null,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Pure offline-first persistence contract for saved MangaDex titles, per-chapter reading progress,
+/// and cached chapter updates. Strictly isolated from local Library tables.
+/// </summary>
+public interface IMangaDexStorageRepository
+{
+    Task<IReadOnlyList<MangaDexSavedMangaRecord>> GetSavedMangaAsync(CancellationToken cancellationToken = default);
+
+    Task<MangaDexSavedMangaRecord?> GetSavedMangaByIdAsync(string mangaId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlySet<string>> GetSavedMangaIdsAsync(CancellationToken cancellationToken = default);
+
+    Task<bool> IsMangaSavedAsync(string mangaId, CancellationToken cancellationToken = default);
+
+    Task SaveMangaAsync(MangaDexSavedMangaRecord record, CancellationToken cancellationToken = default);
+
+    Task UpdateSavedMangaCheckStateAsync(
+        string mangaId,
+        DateTimeOffset lastCheckedAtUtc,
+        string? latestChapterId,
+        string? latestChapterNumber,
+        string? latestChapterTitle,
+        DateTimeOffset? latestChapterPublishAtUtc,
+        int unreadCount,
+        CancellationToken cancellationToken = default);
+
+    Task UpdateSavedMangaUnreadCountAsync(string mangaId, int unreadCount, CancellationToken cancellationToken = default);
+
+    Task UnsaveMangaAsync(string mangaId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<string, MangaDexReadingProgress>> GetReadingProgressForMangaAsync(
+        string mangaId,
+        CancellationToken cancellationToken = default);
+
+    Task<MangaDexReadingProgress?> GetChapterProgressAsync(
+        string mangaId,
+        string chapterId,
+        CancellationToken cancellationToken = default);
+
+    Task<MangaDexReadingProgress?> GetLatestReadingProgressAsync(
+        string mangaId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Upserts chapter reading progress from Reader page turns while keeping <c>IsCompleted = 1</c>
+    /// sticky once completed unless explicitly cleared via <see cref="SetChaptersCompletedAsync"/>.
+    /// </summary>
+    Task UpsertReadingProgressAsync(MangaDexReadingProgress progress, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Explicitly marks one or more chapters completed or unread in a single batched transaction.
+    /// </summary>
+    Task SetChaptersCompletedAsync(
+        string mangaId,
+        IReadOnlyList<(string ChapterId, int TotalPages)> chapters,
+        bool isCompleted,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<MangaDexUpdateEntry>> GetRecentUpdatesAsync(
+        int limit = 150,
+        CancellationToken cancellationToken = default);
+
+    Task ReplaceUpdatesForMangaAsync(
+        string mangaId,
+        IReadOnlyList<MangaDexUpdateEntry> entries,
+        CancellationToken cancellationToken = default);
+}

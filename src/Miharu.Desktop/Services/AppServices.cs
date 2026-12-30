@@ -78,7 +78,9 @@ public sealed class AppServices : IDisposable
         PixivImageClient = new PixivImageClient();
         PixivRemoteImageLoader = new PixivRemoteImageLoader(PixivImageClient, DominantColorExtractor);
 
-        // Strictly decoupled Online MangaDex subsystem (rate-limited REST v5 + MangaDex@Home streaming)
+        // Strictly decoupled Online MangaDex subsystem (rate-limited REST v5 + MangaDex@Home streaming + offline-first SQLite)
+        MangaDexStorageRepository = new SqliteMangaDexStorageRepository(ConnectionFactory);
+        MangaDexDataSyncBus = new MangaDexDataSyncBus();
         MangaDexApiClient = new MangaDexApiClient();
         MangaDexImageClient = new MangaDexImageClient();
         MangaDexRemoteImageLoader = new MangaDexRemoteImageLoader(MangaDexImageClient, DominantColorExtractor);
@@ -150,7 +152,9 @@ public sealed class AppServices : IDisposable
             MangaDexApiClient,
             MangaDexImageClient,
             MangaDexRemoteImageLoader,
-            MangaDexDownloadBridge);
+            MangaDexDownloadBridge,
+            MangaDexStorageRepository,
+            MangaDexDataSyncBus);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }
@@ -186,6 +190,8 @@ public sealed class AppServices : IDisposable
     public MangaDexApiClient MangaDexApiClient { get; }
     public MangaDexImageClient MangaDexImageClient { get; }
     public MangaDexRemoteImageLoader MangaDexRemoteImageLoader { get; }
+    public IMangaDexStorageRepository MangaDexStorageRepository { get; }
+    public MangaDexDataSyncBus MangaDexDataSyncBus { get; }
     public IDownloadQueueRepository DownloadQueueRepository { get; }
     public DownloadThumbnailHelper DownloadThumbnailHelper { get; }
     public GalleryDlToolManager GalleryDlToolManager { get; }

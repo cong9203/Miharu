@@ -2,13 +2,14 @@ namespace Miharu.Core.Models;
 
 /// <summary>
 /// Identifies the ownership scope of persisted per-item Reader settings.
-/// Only local Library series and saved Pixiv artworks persist per-item overrides;
-/// unsaved Pixiv artworks and future online sources fall back to global settings.
+/// Local Library series, saved Pixiv artworks, and saved MangaDex titles persist
+/// per-item overrides; unsaved online items fall back to global settings.
 /// </summary>
 public enum ReaderItemSourceKind
 {
     LocalSeries = 0,
-    PixivSavedArtwork = 1
+    PixivSavedArtwork = 1,
+    MangaDexSavedManga = 2
 }
 
 /// <summary>
@@ -17,7 +18,8 @@ public enum ReaderItemSourceKind
 public enum LastReadSourceType
 {
     Library = 0,
-    Pixiv = 1
+    Pixiv = 1,
+    MangaDex = 2
 }
 
 /// <summary>

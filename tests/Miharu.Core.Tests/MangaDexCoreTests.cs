@@ -114,4 +114,95 @@ public sealed class MangaDexCoreTests
         string[] ratingsFallback = MangaDexContentRating.SanitizeRatings(["bogus"]);
         Assert.Equal(["safe", "suggestive"], ratingsFallback);
     }
+
+    [Fact]
+    public void MangaDexChapterDeduplicator_AppliesPriorityAndIgnoresInconsistentVolumeOnNumberedChapters()
+    {
+        DateTimeOffset tOld = new(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        DateTimeOffset tNew = tOld.AddDays(3);
+
+        var chapters = new[]
+        {
+            // Chapter 15 with missing volume vs Vol. 2 (must deduplicate into one entry).
+            new MangaDexChapter("c-15-vi", SampleMangaId, "2", "15", "VI Release", "vi", "GroupVI", 30, null, tNew),
+            new MangaDexChapter("c-15-ext", SampleMangaId, "2", "15", "External", "en", "MangaPlus", 0, "https://example.com/15", tNew),
+            new MangaDexChapter("c-15-missingvol", SampleMangaId, null, "15.0", "Short", "en", "GroupA", 18, null, tOld),
+            new MangaDexChapter("c-15-best", SampleMangaId, "2", "015", "Full", "en", "GroupB", 24, null, tNew),
+            // Chapter 12.50 vs 12.5 normalization with preferred scanlation group.
+            new MangaDexChapter("c-12-a", SampleMangaId, "2", "12.50", "Bonus", "en", "GroupA", 10, null, tOld),
+            new MangaDexChapter("c-12-pref", SampleMangaId, "2", "12.5", "Bonus", "en", "FavGroup", 10, null, tOld)
+        };
+
+        IReadOnlyList<MangaDexChapter> dedup = MangaDexChapterDeduplicator.Deduplicate(
+            chapters,
+            preferredLanguages: ["en", "vi"],
+            preferredScanlationGroup: "FavGroup",
+            ascending: true);
+
+        Assert.Equal(2, dedup.Count);
+        Assert.Equal("c-12-pref", dedup[0].Id);
+        Assert.Equal("c-15-best", dedup[1].Id);
+    }
+
+    [Fact]
+    public void MangaDexChapterDeduplicator_KeepsDistinctBlankChapterExtrasSeparate()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        var chapters = new[]
+        {
+            new MangaDexChapter("e-1", SampleMangaId, "1", null, "Author Afterword", "en", "GroupA", 4, null, now),
+            new MangaDexChapter("e-2", SampleMangaId, "1", null, "Bonus Sketch", "en", "GroupA", 2, null, now),
+            new MangaDexChapter("e-3", SampleMangaId, "2", null, "Author Afterword", "en", "GroupA", 6, null, now),
+            new MangaDexChapter("o-1", SampleMangaId, null, "", null, "en", "GroupA", 30, null, now),
+            new MangaDexChapter("o-2", SampleMangaId, "", null, "  ", "en", "GroupB", 34, null, now)
+        };
+
+        IReadOnlyList<MangaDexChapter> dedup = MangaDexChapterDeduplicator.Deduplicate(
+            chapters,
+            preferredLanguages: ["en"],
+            ascending: true);
+
+        // 3 distinct extras (different vol/title) + 1 deduplicated pure oneshot (o-2 wins on PageCount)
+        Assert.Equal(4, dedup.Count);
+        Assert.Contains(dedup, c => c.Id == "e-1");
+        Assert.Contains(dedup, c => c.Id == "e-2");
+        Assert.Contains(dedup, c => c.Id == "e-3");
+        Assert.Contains(dedup, c => c.Id == "o-2");
+        Assert.DoesNotContain(dedup, c => c.Id == "o-1");
+    }
+
+    [Fact]
+    public void MangaDexStorageModels_ConvertAndComputeProgressAndUnreadCountsAccurately()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var manga = new MangaDexManga(SampleMangaId, "Dungeon Meshi", "Cooking dungeon.", "Ryoko Kui", "Ryoko Kui", "completed", "safe", 2014, "cover.jpg", []);
+        var saved = MangaDexSavedMangaRecord.FromManga(manga, now, unreadCount: -5);
+
+        Assert.Equal(0, saved.SafeUnreadCount);
+        MangaDexManga roundTripped = saved.ToMangaDexManga();
+        Assert.Equal(SampleMangaId, roundTripped.Id);
+        Assert.Equal("cover.jpg", roundTripped.CoverFileName);
+
+        var partial = new MangaDexReadingProgress(SampleMangaId, SampleChapterId, LastPageIndex: 5, TotalPages: 12, IsCompleted: false, now);
+        Assert.Equal(0.5, partial.ProgressFraction, precision: 3);
+
+        var done = partial with { IsCompleted = true };
+        Assert.Equal(1.0, done.ProgressFraction);
+
+        var chapters = new[]
+        {
+            new MangaDexChapter("c1-a", SampleMangaId, "1", "1", null, "en", "G1", 20, null, now),
+            new MangaDexChapter("c1-b", SampleMangaId, "1", "1", null, "vi", "G2", 20, null, now),
+            new MangaDexChapter("c2", SampleMangaId, "1", "2", null, "en", "G1", 20, null, now)
+        };
+        var progress = new Dictionary<string, MangaDexReadingProgress>
+        {
+            ["c1-b"] = new(SampleMangaId, "c1-b", 19, 20, true, now)
+        };
+
+        // c1-b (duplicate of Ch. 1) is marked read -> only Ch. 2 remains unread.
+        int unread = MangaDexChapterDeduplicator.CountUnreadDeduplicatedChapters(chapters, progress, ["en", "vi"]);
+        Assert.Equal(1, unread);
+    }
 }

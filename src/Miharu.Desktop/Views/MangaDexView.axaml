@@ -10,7 +10,59 @@
                   HorizontalScrollBarVisibility="Disabled"
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
-      <StackPanel Margin="20,74,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+      <StackPanel Margin="20,68,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+        <!-- Search Tab Status Filter Bar (kept out of top header to avoid clipping at 760px MinWidth) -->
+        <StackPanel IsVisible="{Binding IsSearchSelected}"
+                    Orientation="Horizontal"
+                    Spacing="{StaticResource Space.2}"
+                    VerticalAlignment="Center">
+          <TextBlock Text="Status"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Text.Muted}"
+                     VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding StatusFilterOptions}"
+                    SelectedItem="{Binding SelectedStatusFilter, Mode=TwoWay}"
+                    MinWidth="148"
+                    VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Updates Tab Action Bar -->
+        <Border IsVisible="{Binding IsUpdatesSelected}"
+                Padding="14,10"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                BorderThickness="{StaticResource Border.Thin}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <TextBlock Grid.Column="0"
+                       Text="{Binding UpdateCheckStatusText}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontFeatures="+tnum"
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextTrimming="CharacterEllipsis"
+                       MaxLines="1"
+                       VerticalAlignment="Center" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button IsVisible="{Binding IsCheckingUpdates}"
+                      Classes="size-sm"
+                      Command="{Binding CancelUpdateCheckCommand}"
+                      Content="Cancel" />
+
+              <Button Theme="{StaticResource PrimaryButtonTheme}"
+                      IsVisible="{Binding !IsCheckingUpdates}"
+                      Classes="size-sm"
+                      Command="{Binding CheckUpdatesCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="13" VerticalAlignment="Center" />
+                  <TextBlock Text="Check Updates" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- Error Banner -->
         <Border IsVisible="{Binding HasError}"
                 Padding="{StaticResource Padding.Card}"
                 CornerRadius="{StaticResource Radius.Card}"
@@ -22,47 +74,174 @@
                      TextWrapping="Wrap" />
         </Border>
 
-        <Panel IsVisible="{Binding HasItems}" ClipToBounds="False">
-          <ItemsControl ItemsSource="{Binding Items}"
-                        IsVisible="{Binding IsGridView}"
-                        Padding="0,6,0,0"
-                        ClipToBounds="False">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:MangaDexViewModel)DataContext).GridMinItemWidth}"
-                                                 MaxItemWidth="{Binding $parent[UserControl].((vm:MangaDexViewModel)DataContext).GridMaxItemWidth}"
-                                                 ItemSpacing="{Binding $parent[UserControl].((vm:MangaDexViewModel)DataContext).GridSpacing}"
-                                                 LineSpacing="{Binding $parent[UserControl].((vm:MangaDexViewModel)DataContext).GridSpacing}"
-                                                 ClipToBounds="False" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:MangaDexCardViewModel">
-                <views:MangaDexCardView />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+        <!-- Browse & Saved Grid / List View -->
+        <Panel IsVisible="{Binding IsBrowseOrSavedTab}" ClipToBounds="False">
+          <Panel IsVisible="{Binding HasItems}" ClipToBounds="False">
+            <ItemsControl ItemsSource="{Binding Items}"
+                          IsVisible="{Binding IsGridView}"
+                          Padding="0,6,0,0"
+                          ClipToBounds="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:MangaDexViewModel)DataContext).GridMinItemWidth}"
+                                                   MaxItemWidth="{Binding $parent[UserControl].((vm:MangaDexViewModel)DataContext).GridMaxItemWidth}"
+                                                   ItemSpacing="{Binding $parent[UserControl].((vm:MangaDexViewModel)DataContext).GridSpacing}"
+                                                   LineSpacing="{Binding $parent[UserControl].((vm:MangaDexViewModel)DataContext).GridSpacing}"
+                                                   ClipToBounds="False" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MangaDexCardViewModel">
+                  <views:MangaDexCardView />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
-          <ItemsControl ItemsSource="{Binding Items}"
-                        IsVisible="{Binding IsListView}"
-                        Padding="0,6,0,0"
-                        ClipToBounds="False">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <controls:ResponsiveAutoFitPanel IsListMode="True"
-                                                 LineSpacing="8"
-                                                 ClipToBounds="False" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:MangaDexCardViewModel">
-                <views:MangaDexListRowView />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Items}"
+                          IsVisible="{Binding IsListView}"
+                          Padding="0,6,0,0"
+                          ClipToBounds="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <controls:ResponsiveAutoFitPanel IsListMode="True"
+                                                   LineSpacing="8"
+                                                   ClipToBounds="False" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MangaDexCardViewModel">
+                  <views:MangaDexListRowView />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Panel>
         </Panel>
 
-        <Button IsVisible="{Binding CanLoadMore}"
+        <!-- Updates Virtualized List -->
+        <ItemsControl IsVisible="{Binding IsUpdatesSelected}"
+                      ItemsSource="{Binding UpdateItems}"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel IsListMode="True"
+                                               LineSpacing="8"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MangaDexUpdateItemViewModel">
+              <Border Padding="10"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      Background="{DynamicResource Brush.Surface.Card}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      Opacity="{Binding RowOpacity}"
+                      Cursor="Hand"
+                      Loaded="OnUpdateRowLoaded"
+                      PointerPressed="OnUpdateRowPointerPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                  <!-- Compact Cover Thumbnail -->
+                  <Border Grid.Column="0"
+                          Width="44"
+                          Height="62"
+                          CornerRadius="8"
+                          Background="{DynamicResource Brush.Card.Placeholder}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          ClipToBounds="True">
+                    <Panel>
+                      <controls:MiharuIcon Kind="BookOpenText"
+                                           IconSize="18"
+                                           Foreground="{DynamicResource Brush.Text.Muted}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasCover}" />
+                      <Image Source="{Binding CoverBitmap}"
+                             Stretch="UniformToFill"
+                             RenderOptions.BitmapInterpolationMode="MediumQuality"
+                             IsVisible="{Binding HasCover}" />
+                    </Panel>
+                  </Border>
+
+                  <!-- Manga Title + Chapter + Metadata -->
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                    <TextBlock Text="{Binding MangaTitle}"
+                               FontSize="{StaticResource Font.Size.Body}"
+                               FontWeight="{StaticResource Font.Weight.SemiBold}"
+                               Foreground="{DynamicResource Brush.Text.Primary}"
+                               TextTrimming="CharacterEllipsis"
+                               MaxLines="1"
+                               ToolTip.Tip="{Binding MangaTitle}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Border Background="{DynamicResource Brush.Chip.Background}"
+                              BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                              BorderThickness="{StaticResource Border.Thin}"
+                              CornerRadius="{StaticResource Radius.Capsule}"
+                              Padding="6,1"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="{Binding LanguageCode}"
+                                   FontSize="10"
+                                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}" />
+                      </Border>
+
+                      <Border IsVisible="{Binding IsExternalOnly}"
+                              Background="{DynamicResource Brush.Status.WarningSubtle}"
+                              BorderBrush="{DynamicResource Brush.Status.WarningBorder}"
+                              BorderThickness="{StaticResource Border.Thin}"
+                              CornerRadius="{StaticResource Radius.Capsule}"
+                              Padding="6,1"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="External"
+                                   FontSize="10"
+                                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                      </Border>
+
+                      <TextBlock Text="{Binding ChapterLabel}"
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 FontWeight="{StaticResource Font.Weight.Medium}"
+                                 Foreground="{DynamicResource Brush.Text.Primary}"
+                                 TextTrimming="CharacterEllipsis"
+                                 MaxLines="1"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding MetadataLine}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               FontFeatures="+tnum"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               TextTrimming="CharacterEllipsis"
+                               MaxLines="1" />
+                  </StackPanel>
+
+                  <!-- Right Actions -->
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button IsVisible="{Binding IsReadable}"
+                            Theme="{StaticResource PrimaryButtonTheme}"
+                            Classes="size-sm"
+                            Command="{Binding ReadChapterCommand}"
+                            Content="Read"
+                            Click="OnActionButtonClick" />
+
+                    <Button IsVisible="{Binding IsExternalOnly}"
+                            Classes="size-sm"
+                            Command="{Binding OpenExternalCommand}"
+                            Click="OnActionButtonClick">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <controls:MiharuIcon Kind="ArrowSquareOut" IconSize="13" VerticalAlignment="Center" />
+                        <TextBlock Text="Open" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button IsVisible="{Binding ShowLoadMoreButton}"
                 Command="{Binding LoadMoreCommand}"
                 IsEnabled="{Binding !IsLoadingMore}"
                 HorizontalAlignment="Center"
@@ -126,39 +305,42 @@
                                  FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
                                  IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
 
-    <!-- Header Strip: Title + Latest/Popular/Search SegmentPill + Optional Status Filter + Refresh -->
+    <!-- Header Strip: Title + 5-Tab SegmentPill + Refresh (fits cleanly down to 760px MinWidth) -->
     <Border VerticalAlignment="Top" Height="58" Padding="18,0" Background="Transparent">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
-        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space.3}" VerticalAlignment="Center">
-          <TextBlock Text="MangaDex"
-                     FontSize="{StaticResource Font.Size.Title}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}"
-                     VerticalAlignment="Center" />
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+        <TextBlock Grid.Column="0"
+                   Text="MangaDex"
+                   FontSize="{StaticResource Font.Size.Title}"
+                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                   Foreground="{DynamicResource Brush.Text.Primary}"
+                   VerticalAlignment="Center" />
 
-          <controls:SegmentPill VerticalAlignment="Center">
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsLatestSelected}"
-                    Command="{Binding SelectLatestTabCommand}"
-                    Content="Latest" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsPopularSelected}"
-                    Command="{Binding SelectPopularTabCommand}"
-                    Content="Popular" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsSearchSelected}"
-                    Command="{Binding SelectSearchTabCommand}"
-                    Content="Search" />
-          </controls:SegmentPill>
+        <controls:SegmentPill Grid.Column="1"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center">
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Classes.active="{Binding IsSavedSelected}"
+                  Command="{Binding SelectSavedTabCommand}"
+                  Content="Saved" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Classes.active="{Binding IsUpdatesSelected}"
+                  Command="{Binding SelectUpdatesTabCommand}"
+                  Content="Updates" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Classes.active="{Binding IsLatestSelected}"
+                  Command="{Binding SelectLatestTabCommand}"
+                  Content="Latest" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Classes.active="{Binding IsPopularSelected}"
+                  Command="{Binding SelectPopularTabCommand}"
+                  Content="Popular" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Classes.active="{Binding IsSearchSelected}"
+                  Command="{Binding SelectSearchTabCommand}"
+                  Content="Search" />
+        </controls:SegmentPill>
 
-          <ComboBox IsVisible="{Binding IsSearchSelected}"
-                    ItemsSource="{Binding StatusFilterOptions}"
-                    SelectedItem="{Binding SelectedStatusFilter, Mode=TwoWay}"
-                    MinWidth="136"
-                    VerticalAlignment="Center" />
-        </StackPanel>
-
-        <Button Grid.Column="1"
+        <Button Grid.Column="2"
                 Command="{Binding RefreshCommand}"
                 ToolTip.Tip="Refresh MangaDex"
                 Width="36"

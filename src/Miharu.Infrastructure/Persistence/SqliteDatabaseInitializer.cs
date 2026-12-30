@@ -219,6 +219,67 @@ public sealed class SqliteDatabaseInitializer
 
                 CREATE INDEX IF NOT EXISTS IX_DownloadJobs_Status ON DownloadJobs(Status);
                 CREATE INDEX IF NOT EXISTS IX_DownloadJobs_CreatedAtUtc ON DownloadJobs(CreatedAtUtc DESC);
+                """),
+        new(
+            Version: 8,
+            Name: "v008_MangaDexOnlineStorage",
+            Sql: """
+                CREATE TABLE IF NOT EXISTS MangaDexSavedManga (
+                    MangaId TEXT PRIMARY KEY,
+                    Title TEXT NOT NULL,
+                    Author TEXT NULL,
+                    Artist TEXT NULL,
+                    CoverFileName TEXT NULL,
+                    CoverUrl TEXT NULL,
+                    Status TEXT NULL,
+                    ContentRating TEXT NULL,
+                    Year INTEGER NULL,
+                    Description TEXT NULL,
+                    SavedAtUtc TEXT NOT NULL,
+                    LastCheckedAtUtc TEXT NULL,
+                    LatestChapterId TEXT NULL,
+                    LatestChapterNumber TEXT NULL,
+                    LatestChapterTitle TEXT NULL,
+                    LatestChapterPublishAtUtc TEXT NULL,
+                    UnreadCount INTEGER NOT NULL DEFAULT 0
+                );
+
+                CREATE INDEX IF NOT EXISTS IX_MangaDexSavedManga_SavedAtUtc
+                    ON MangaDexSavedManga(SavedAtUtc DESC);
+
+                CREATE TABLE IF NOT EXISTS MangaDexReadingProgress (
+                    MangaId TEXT NOT NULL,
+                    ChapterId TEXT NOT NULL,
+                    LastPageIndex INTEGER NOT NULL DEFAULT 0,
+                    TotalPages INTEGER NOT NULL DEFAULT 0,
+                    IsCompleted INTEGER NOT NULL DEFAULT 0,
+                    UpdatedAtUtc TEXT NOT NULL,
+                    PRIMARY KEY (MangaId, ChapterId)
+                );
+
+                CREATE INDEX IF NOT EXISTS IX_MangaDexReadingProgress_MangaUpdated
+                    ON MangaDexReadingProgress(MangaId, UpdatedAtUtc DESC);
+
+                CREATE TABLE IF NOT EXISTS MangaDexUpdateFeed (
+                    ChapterId TEXT PRIMARY KEY,
+                    MangaId TEXT NOT NULL,
+                    MangaTitle TEXT NOT NULL,
+                    MangaCoverUrl TEXT NULL,
+                    Volume TEXT NULL,
+                    ChapterNumber TEXT NULL,
+                    ChapterTitle TEXT NULL,
+                    TranslatedLanguage TEXT NOT NULL,
+                    ScanlationGroup TEXT NULL,
+                    PageCount INTEGER NOT NULL DEFAULT 0,
+                    ExternalUrl TEXT NULL,
+                    PublishAtUtc TEXT NOT NULL,
+                    CheckedAtUtc TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS IX_MangaDexUpdateFeed_PublishAtUtc
+                    ON MangaDexUpdateFeed(PublishAtUtc DESC);
+                CREATE INDEX IF NOT EXISTS IX_MangaDexUpdateFeed_MangaId
+                    ON MangaDexUpdateFeed(MangaId);
                 """)
     ];
 

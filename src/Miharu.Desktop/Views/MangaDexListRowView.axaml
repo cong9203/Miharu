@@ -54,11 +54,23 @@
                    MaxLines="1" />
       </StackPanel>
 
-      <!-- Right Vertically Centered Status & Rating Pills -->
+      <!-- Right Vertically Centered Status, Rating, Unread Badge & Quick Save -->
       <StackPanel Grid.Column="2"
                   Orientation="Horizontal"
                   Spacing="6"
                   VerticalAlignment="Center">
+        <Border IsVisible="{Binding HasUnreadBadge}"
+                Background="{DynamicResource Brush.Accent.Primary}"
+                CornerRadius="{StaticResource Radius.Capsule}"
+                Padding="8,3"
+                VerticalAlignment="Center">
+          <TextBlock Text="{Binding UnreadBadgeText}"
+                     FontSize="10"
+                     FontWeight="{StaticResource Font.Weight.Bold}"
+                     FontFeatures="+tnum"
+                     Foreground="{DynamicResource Brush.Text.OnAccent}" />
+        </Border>
+
         <Border IsVisible="{Binding IsAdultRating}"
                 Background="{DynamicResource Brush.Status.Danger}"
                 CornerRadius="{StaticResource Radius.Capsule}"
@@ -81,6 +93,23 @@
                      FontWeight="{StaticResource Font.Weight.SemiBold}"
                      Foreground="{DynamicResource Brush.Text.Secondary}" />
         </Border>
+
+        <Button IsVisible="{Binding CanToggleSave}"
+                Classes="size-sm"
+                Classes.active="{Binding IsSaved}"
+                Command="{Binding ToggleSaveCommand}"
+                IsEnabled="{Binding !IsSaving}"
+                ToolTip.Tip="{Binding SaveTooltip}"
+                VerticalAlignment="Center"
+                Click="OnActionButtonClick">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <controls:MiharuIcon Kind="BookmarkSimple"
+                                 IsFilled="{Binding IsSaved}"
+                                 IconSize="13"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="{Binding SaveButtonLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
       </StackPanel>
     </Grid>
   </Border>

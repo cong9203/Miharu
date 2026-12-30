@@ -1,9 +1,12 @@
 using System.IO.Compression;
+using Microsoft.Data.Sqlite;
 using Miharu.Core.Downloads;
 using Miharu.Core.MangaDex;
+using Miharu.Core.Models;
 using Miharu.Infrastructure.Downloads;
 using Miharu.Infrastructure.Imaging;
 using Miharu.Infrastructure.MangaDex;
+using Miharu.Infrastructure.Persistence;
 
 namespace Miharu.Infrastructure.Tests;
 
@@ -298,6 +301,106 @@ public sealed class MangaDexInfrastructureTests : IDisposable
 
         public Task<MangaDexAtHomeServer> GetAtHomeServerAsync(string id, CancellationToken cancellationToken = default)
             => Task.FromResult(new MangaDexAtHomeServer("https://uploads.mangadex.org", "hash1", ["p1.jpg", "p2.jpg"], ["s1.jpg", "s2.jpg"]));
+    }
+
+    [Fact]
+    public async Task SqliteMangaDexStorageRepository_MigrationIdempotent_CrudStickyCompletedAndCleanup()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string dbPath = Path.Combine(_tempRoot, "md-storage.db");
+        var pathProvider = DefaultDatabasePathProvider.ForPath(dbPath, StorageMode.Portable);
+        var factory = new SqliteConnectionFactory(pathProvider, pooling: false);
+        var initializer = new SqliteDatabaseInitializer(factory);
+
+        // Apply v008 migration twice to verify idempotency.
+        await initializer.InitializeAsync(ct);
+        await initializer.InitializeAsync(ct);
+
+        var repo = new SqliteMangaDexStorageRepository(factory);
+        var readerSettingsRepo = new SqliteReaderSettingsRepository(factory);
+
+        string mangaId = "32d76d19-8a05-4db0-9fc2-e0b0648fe9d0";
+        DateTimeOffset savedAt = DateTimeOffset.UtcNow.AddDays(-1);
+        var savedRecord = new MangaDexSavedMangaRecord(
+            MangaId: mangaId,
+            Title: "Frieren",
+            Author: "Kanehito Yamada",
+            Artist: "Tsukasa Abe",
+            CoverFileName: "cover.jpg",
+            CoverUrl: "https://uploads.mangadex.org/covers/x/cover.jpg.256.jpg",
+            Status: "ongoing",
+            ContentRating: "safe",
+            Year: 2020,
+            Description: "Initial description",
+            SavedAtUtc: savedAt,
+            UnreadCount: 3);
+
+        await repo.SaveMangaAsync(savedRecord, ct);
+        Assert.True(await repo.IsMangaSavedAsync(mangaId, ct));
+
+        // Re-saving refreshes metadata while preserving SavedAtUtc and UnreadCount.
+        await repo.SaveMangaAsync(savedRecord with { Description = "Updated description", UnreadCount = 0, SavedAtUtc = DateTimeOffset.UtcNow }, ct);
+        MangaDexSavedMangaRecord? reloaded = await repo.GetSavedMangaByIdAsync(mangaId, ct);
+        Assert.NotNull(reloaded);
+        Assert.Equal("Updated description", reloaded.Description);
+        Assert.Equal(3, reloaded.UnreadCount);
+
+        // Save per-item ReaderItemSettings and LastReadState for Saved MangaDex title.
+        await readerSettingsRepo.UpsertReaderItemSettingsAsync(
+            new ReaderItemSettings(
+                ReaderItemSourceKind.MangaDexSavedManga,
+                mangaId,
+                ReadingMode.Webtoon,
+                ReadingDirection.LeftToRight,
+                ReaderFitPreference.FitWidth,
+                OffsetFirstPage: false,
+                AutoCropWhiteMargins: true,
+                new ReaderColorFilterSettings(IsGrayscale: true, Brightness: 10),
+                DateTimeOffset.UtcNow),
+            ct);
+        await readerSettingsRepo.UpsertLastReadStateAsync(
+            new LastReadState(LastReadSourceType.MangaDex, mangaId, "ch-1", 4, DateTimeOffset.UtcNow),
+            ct);
+
+        Assert.NotNull(await readerSettingsRepo.GetReaderItemSettingsAsync(ReaderItemSourceKind.MangaDexSavedManga, mangaId, ct));
+        LastReadState? lastRead = await readerSettingsRepo.GetLastReadStateAsync(ct);
+        Assert.NotNull(lastRead);
+        Assert.Equal(LastReadSourceType.MangaDex, lastRead.SourceType);
+        Assert.Equal("ch-1", lastRead.ChapterKey);
+
+        // Sticky IsCompleted: once marked completed, Reader page-turn upserts keep IsCompleted = true.
+        await repo.SetChaptersCompletedAsync(mangaId, [("ch-1", 20), ("ch-2", 24)], isCompleted: true, ct);
+        await repo.UpsertReadingProgressAsync(new MangaDexReadingProgress(mangaId, "ch-1", LastPageIndex: 5, TotalPages: 20, IsCompleted: false, DateTimeOffset.UtcNow), ct);
+        MangaDexReadingProgress? ch1AfterTurn = await repo.GetChapterProgressAsync(mangaId, "ch-1", ct);
+        Assert.NotNull(ch1AfterTurn);
+        Assert.True(ch1AfterTurn.IsCompleted);
+        Assert.Equal(5, ch1AfterTurn.LastPageIndex);
+
+        // Explicit SetChaptersCompletedAsync(false) clears IsCompleted.
+        await repo.SetChaptersCompletedAsync(mangaId, [("ch-2", 24)], isCompleted: false, ct);
+        MangaDexReadingProgress? ch2Unread = await repo.GetChapterProgressAsync(mangaId, "ch-2", ct);
+        Assert.NotNull(ch2Unread);
+        Assert.False(ch2Unread.IsCompleted);
+        Assert.Equal(0, ch2Unread.LastPageIndex);
+
+        // Updates feed replacement and retrieval.
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        await repo.ReplaceUpdatesForMangaAsync(
+            mangaId,
+            [new MangaDexUpdateEntry("ch-3", mangaId, "Frieren", null, "2", "15", "New", "en", "G1", 22, null, now, now)],
+            ct);
+        IReadOnlyList<MangaDexUpdateEntry> updates = await repo.GetRecentUpdatesAsync(20, ct);
+        Assert.Single(updates);
+        Assert.Equal("ch-3", updates[0].ChapterId);
+
+        // Unsave removes Saved row, cached Updates, and per-item Reader settings, while preserving ReadingProgress.
+        await repo.UnsaveMangaAsync(mangaId, ct);
+        Assert.False(await repo.IsMangaSavedAsync(mangaId, ct));
+        Assert.Empty(await repo.GetRecentUpdatesAsync(20, ct));
+        Assert.Null(await readerSettingsRepo.GetReaderItemSettingsAsync(ReaderItemSourceKind.MangaDexSavedManga, mangaId, ct));
+        Assert.NotNull(await repo.GetChapterProgressAsync(mangaId, "ch-1", ct));
+
+        SqliteConnection.ClearAllPools();
     }
 
     private sealed class FakeMangaDexImageClient : IMangaDexImageClient

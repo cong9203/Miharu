@@ -1634,9 +1634,12 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
-        string? chapterKey = _lastReadSourceType == LastReadSourceType.Library
-            ? _session.CurrentChapter.Id.ToString("D")
-            : null;
+        string? chapterKey = _lastReadSourceType switch
+        {
+            LastReadSourceType.Library => _session.CurrentChapter.Id.ToString("D"),
+            LastReadSourceType.MangaDex => _session.CurrentChapter.ExternalId,
+            _ => null
+        };
 
         _pendingLastReadState = new LastReadState(
             SourceType: _lastReadSourceType.Value,
@@ -1686,7 +1689,12 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             toSave = new LastReadState(
                 SourceType: _lastReadSourceType.Value,
                 ItemKey: _lastReadItemKey,
-                ChapterKey: _lastReadSourceType == LastReadSourceType.Library ? _session.CurrentChapter.Id.ToString("D") : null,
+                ChapterKey: _lastReadSourceType switch
+                {
+                    LastReadSourceType.Library => _session.CurrentChapter.Id.ToString("D"),
+                    LastReadSourceType.MangaDex => _session.CurrentChapter.ExternalId,
+                    _ => null
+                },
                 PageIndex: Math.Max(0, _session.PageIndex),
                 UpdatedAtUtc: DateTimeOffset.UtcNow);
         }

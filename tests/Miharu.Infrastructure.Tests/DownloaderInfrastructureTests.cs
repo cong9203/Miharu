@@ -261,6 +261,47 @@ public sealed class DownloaderInfrastructureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async ValueTask GalleryDlToolManager_UsesCodebergApiAndSelectsWindowsX64AssetStrictly()
+    {
+        Assert.Equal("https://codeberg.org/mikf/gallery-dl", GalleryDlToolManager.RepositoryUrl);
+        Assert.Equal("https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest", GalleryDlToolManager.LatestReleaseApiUrl);
+
+        const string codebergJson = """
+            {
+              "tag_name": "v1.32.23",
+              "name": "v1.32.23",
+              "assets": [
+                {
+                  "name": "gallery-dl_x86.exe",
+                  "browser_download_url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.23/gallery-dl_x86.exe"
+                },
+                {
+                  "name": "gallery-dl.bin",
+                  "browser_download_url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.23/gallery-dl.bin"
+                },
+                {
+                  "name": "gallery-dl.exe.sig",
+                  "browser_download_url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.23/gallery-dl.exe.sig"
+                },
+                {
+                  "name": "gallery-dl.exe",
+                  "browser_download_url": "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.23/gallery-dl.exe"
+                }
+              ]
+            }
+            """;
+
+        await using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(codebergJson));
+        (string version, string downloadUrl) = await GalleryDlToolManager
+            .ParseLatestReleasePayloadAsync(stream, TestContext.Current.CancellationToken);
+
+        Assert.Equal("1.32.23", version);
+        Assert.Equal(
+            "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.23/gallery-dl.exe",
+            downloadUrl);
+    }
+
+    [Fact]
     public async ValueTask DownloadQueueService_CompletesJobAndPreservesCompletedFilesUnlessExplicitlyConfirmed()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

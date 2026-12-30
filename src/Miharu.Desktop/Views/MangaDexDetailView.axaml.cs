@@ -10,6 +10,11 @@ public partial class MangaDexDetailView : UserControl
         InitializeComponent();
     }
 
+    private void OnActionButtonClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+    }
+
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is Window window)

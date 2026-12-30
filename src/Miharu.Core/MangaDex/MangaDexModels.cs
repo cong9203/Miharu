@@ -16,9 +16,11 @@ public enum MangaDexReadingQuality
 /// </summary>
 public enum MangaDexBrowseTab
 {
-    Latest = 0,
-    Popular = 1,
-    Search = 2
+    Saved = 0,
+    Updates = 1,
+    Latest = 2,
+    Popular = 3,
+    Search = 4
 }
 
 /// <summary>
