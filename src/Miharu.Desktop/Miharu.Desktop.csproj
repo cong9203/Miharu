@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>Miharu</AssemblyName>
     <RootNamespace>Miharu.Desktop</RootNamespace>
     <AssemblyTitle>Miharu</AssemblyTitle>
     <Description>Offline-first Windows 10/11 desktop manga reader built with .NET 11, Avalonia UI 12, and SkiaSharp.</Description>

@@ -8,7 +8,7 @@
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://Miharu.Desktop/DesignSystem/MiharuDesignSystem.axaml" />
+        <ResourceInclude Source="avares://Miharu/DesignSystem/MiharuDesignSystem.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

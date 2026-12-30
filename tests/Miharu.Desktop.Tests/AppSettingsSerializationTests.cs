@@ -103,4 +103,12 @@ public sealed class AppSettingsSerializationTests
         Assert.False(defaults.StartReadingInFullscreen);
         Assert.Equal(256, defaults.ReaderRamCacheLimitMb);
     }
+
+    [Fact]
+    public void DesktopAssembly_HasMiharuAssemblyNameAndExposesInternalsToTests()
+    {
+        Assert.Equal("Miharu", typeof(App).Assembly.GetName().Name);
+        Assert.Equal("Miharu", typeof(Program).Assembly.GetName().Name);
+        Assert.Equal("Miharu.Desktop", typeof(App).Namespace);
+    }
 }

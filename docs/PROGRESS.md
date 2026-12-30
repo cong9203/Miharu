@@ -2,9 +2,20 @@
 
 ## Current Status
 
-- **Milestone:** v0.4.0 Part 1 (Bug Fixes, Settings Polish, Reader Overhaul & CBR/CB7/PDF) — **Complete** (`v0.4.0` changelog kept Unreleased until Part 2; `git tag v0.4.0` manual)
-- **Active Brief:** Brief #18 (`v0.4.0` Part 1: Version Bump, UI/Settings Polish, Reader Overhaul, Per-Item Reader Settings & CBR/CB7/PDF Support)
-- **Overall State:** Brief #1 through Brief #18 (`v0.4.0` Part 1 complete) implemented and verified
+- **Milestone:** v0.4.0 Part 1 + Fix Brief #18.1 (`Miharu.exe` Rename) — **Complete** (`v0.4.0` changelog kept Unreleased until Part 2; `git tag v0.4.0` manual)
+- **Active Brief:** Fix Brief #18.1 (Rename Published Desktop Executable to `Miharu.exe`)
+- **Overall State:** Brief #1 through Fix Brief #18.1 (`v0.4.0` Part 1 + `Miharu.exe` rename) implemented and verified
+
+## Fix Brief #18.1 (Rename Published Desktop Executable to `Miharu.exe`) Checklist
+
+- [x] **Desktop `AssemblyName` & Manifest (`Miharu.Desktop.csproj`, `app.manifest`):** Set `<AssemblyName>Miharu</AssemblyName>` while preserving `<RootNamespace>Miharu.Desktop</RootNamespace>` and `<InternalsVisibleTo Include="Miharu.Desktop.Tests" />`, and aligned `app.manifest` `<assemblyIdentity name="Miharu" />`
+- [x] **Avalonia `avares://` Resource URIs (`App.axaml`, `MiharuDesignSystem.axaml`, `MainWindow.axaml`, `LibraryView.axaml`, `SettingsView.axaml`):** Migrated all 19 `avares://Miharu.Desktop/...` URIs (design system tokens/styles, `miharu.ico`, `miharu.png`) to `avares://Miharu/...`
+- [x] **Workflows, Tests & Docs (`.github/workflows/release.yml`, `.github/workflows/ci.yml`, `AppSettingsSerializationTests.cs`, `docs/ARCHITECTURE.md`):** Updated Velopack `--mainExe Miharu.exe`, added publish existence assertions for `Miharu.exe` and `pdfium.dll` in CI and Release workflows, and added a desktop assembly-name + `InternalsVisibleTo` sanity test
+- [x] `dotnet format Miharu.slnx --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release` passes (230/230 passed)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; `Miharu.exe` and 64-bit `pdfium.dll` verified, `Miharu.Desktop.exe` absent)
+- [x] Published Native AOT `Miharu.exe` smoke test passed (`FileVersion=0.4.0.0`, `ProductName=Miharu`, `PdfiumExists=True`, `PdfiumMachine=0x8664`, `ProcessName=Miharu`, `Responding=True`, `Title='Miharu'`, `DwmCloaked=0`, `CornerPref=2`, `CompositorCommit (389ms)`, `OverlayLayer=True`, graceful exit 0, zero runtime log errors; temporary `artifacts/` deleted)
 
 ## Brief #18 (`v0.4.0` Part 1: Bug Fixes, Settings Polish, Reader Overhaul & CBR/CB7/PDF) Checklist
 

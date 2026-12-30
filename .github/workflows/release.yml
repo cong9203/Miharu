@@ -60,6 +60,13 @@ jobs:
             -p:Version=$env:RELEASE_VERSION `
             -o artifacts/publish/win-x64
 
+          if (-not (Test-Path "artifacts/publish/win-x64/Miharu.exe")) {
+            throw "Expected published executable artifacts/publish/win-x64/Miharu.exe was not found."
+          }
+          if (-not (Test-Path "artifacts/publish/win-x64/pdfium.dll")) {
+            throw "Expected native dependency artifacts/publish/win-x64/pdfium.dll was not found."
+          }
+
           # Remove debug symbols before packing so the standalone installer stays lean
           Remove-Item -Path "artifacts/publish/win-x64/*.pdb" -Force -ErrorAction SilentlyContinue
 
@@ -75,7 +82,7 @@ jobs:
             --packTitle "Miharu" `
             --packVersion $env:RELEASE_VERSION `
             --packDir artifacts/publish/win-x64 `
-            --mainExe Miharu.Desktop.exe `
+            --mainExe Miharu.exe `
             --icon src/Miharu.Desktop/Assets/miharu.ico `
             --noPortable `
             --outputDir artifacts/releases

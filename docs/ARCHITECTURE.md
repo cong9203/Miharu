@@ -51,7 +51,7 @@ flowchart TD
 - **Online Pixiv Subsystem (`Miharu.Infrastructure/Pixiv/`):** Strictly decoupled from local scanning and offline library tables. Provides `PixivAuthService` (OAuth Refresh Token exchange with single-flight automatic access-token renewal), `PixivApiClient` (App API v1/v2 + public Web AJAX tag info endpoints), `PixivImageClient` (`i.pximg.net` Referer streaming), and `PixivOnlinePageProvider` / `PixivOnlineMangaSource` (`SourceType.Online`) feeding Miharu's GPU `ReaderCanvas` with zero local library writes.
 
 ### 4. `Miharu.Desktop`
-- Avalonia UI 12 desktop executable (`WinExe`) compiled with **Native AOT** (`PublishAot=true`, `StripSymbols=true`, `OptimizationPreference=Speed`) targeting Windows 10/11 (`win-x64`).
+- Avalonia UI 12 desktop executable (`WinExe`, `<AssemblyName>Miharu</AssemblyName>` publishing `Miharu.exe` with `<RootNamespace>Miharu.Desktop</RootNamespace>` and `avares://Miharu/...` resource URIs) compiled with **Native AOT** (`PublishAot=true`, `StripSymbols=true`, `OptimizationPreference=Speed`) targeting Windows 10/11 (`win-x64`).
 - **Zero-Theme Base:** No `Avalonia.Themes.Fluent`, `Fluent2`, `Simple`, `FluentAvalonia`, or `Material.Icons.Avalonia`. All control templates and tokens live under `src/Miharu.Desktop/DesignSystem/`.
 - MVVM presentation layer using `CommunityToolkit.Mvvm` with compiled bindings enabled (`AvaloniaUseCompiledBindingsByDefault=true`), `System.Text.Json` source generation (`AppSettingsJsonContext`), and explicit compile-time `DataTemplate` mappings (zero reflection fallback).
 - Houses the Design System resource dictionaries (Light/Dark tokens, Internal Floating Glass styles, adaptive dynamic color services).

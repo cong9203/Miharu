@@ -6,7 +6,7 @@
         x:Class="Miharu.Desktop.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Miharu"
-        Icon="avares://Miharu.Desktop/Assets/miharu.ico"
+        Icon="avares://Miharu/Assets/miharu.ico"
         Width="1180"
         Height="740"
         MinWidth="760"
@@ -103,7 +103,7 @@
                           VerticalAlignment="Center"
                           ClipToBounds="False"
                           IsHitTestVisible="False">
-                    <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
+                    <Image Source="avares://Miharu/Assets/miharu.png"
                            Width="34"
                            Height="34"
                            RenderOptions.BitmapInterpolationMode="HighQuality"
@@ -169,7 +169,7 @@
                           HorizontalAlignment="Center"
                           ClipToBounds="False"
                           IsHitTestVisible="False">
-                    <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
+                    <Image Source="avares://Miharu/Assets/miharu.png"
                            Width="28"
                            Height="28"
                            RenderOptions.BitmapInterpolationMode="HighQuality"

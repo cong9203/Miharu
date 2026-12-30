@@ -20,7 +20,7 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center">
           <StackPanel Spacing="{StaticResource Space.4}" HorizontalAlignment="Center">
-            <Image Source="avares://Miharu.Desktop/Assets/miharu.png"
+            <Image Source="avares://Miharu/Assets/miharu.png"
                    Width="56"
                    Height="56"
                    RenderOptions.BitmapInterpolationMode="HighQuality"
