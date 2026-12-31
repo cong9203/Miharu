@@ -17,7 +17,7 @@
           <VisualLayerManager EnableOverlayLayer="True"
                               EnableAdornerLayer="True"
                               TextOptions.TextRenderingMode="Antialias"
-                              TextOptions.TextHintingMode="Light"
+                              TextOptions.TextHintingMode="Strong"
                               TextOptions.BaselinePixelAlignment="Aligned">
             <ContentPresenter x:Name="PART_ContentPresenter"
                               Content="{TemplateBinding Content}"

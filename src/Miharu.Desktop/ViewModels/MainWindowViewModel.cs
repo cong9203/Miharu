@@ -205,6 +205,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string? _mangaDexTagsErrorMessage;
 
+    private bool _isSyncingToolbarDropdowns;
+
+    [ObservableProperty]
+    private IReadOnlyList<string> _pixivRatingOptions = PixivRankingsViewModel.RecommendedRatingOptions;
+
+    [ObservableProperty]
+    private string? _selectedPixivBrowseFeedOption;
+
+    [ObservableProperty]
+    private string? _selectedPixivRatingOption;
+
     [ObservableProperty]
     private int _activeDownloadCount;
 
@@ -424,8 +435,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PixivFavoriteTagsSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
         PixivRankingsSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
         PixivSearchSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
+        PixivRankingsSection.ToolbarFiltersChanged += OnPixivToolbarFiltersChanged;
+        PixivFollowingSection.ToolbarFiltersChanged += OnPixivToolbarFiltersChanged;
+        PixivFavoriteTagsSection.ToolbarFiltersChanged += OnPixivToolbarFiltersChanged;
+        PixivSearchSection.ToolbarFiltersChanged += OnPixivToolbarFiltersChanged;
         _settingsViewModel.CloseRequested += OnSettingsCloseRequested;
         _settingsService.SettingsChanged += OnSettingsChanged;
+
+        SyncPixivToolbarDropdowns();
 
         SyncThemeProperties();
         _themeService.ThemeChanged += OnThemeChanged;
@@ -550,7 +567,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         (IsShowingBrowseFilterAndSort || IsPixivTabActive || (IsMangaDexTabActive && !MangaDexSection.IsUpdatesSelected));
 
     public bool IsShowingBrowseToolbarDivider =>
-        IsShowingBrowseFilterAndSort || IsShowingBrowseViewSwitcher;
+        IsShowingBrowseFilterAndSort || IsShowingBrowseViewSwitcher || IsShowingPixivBrowseFeedDropdown || IsShowingPixivRatingDropdown;
+
+    public bool IsShowingPixivBrowseFeedDropdown =>
+        !IsInReaderMode && IsPixivTabActive && PixivSection.IsBrowseVisible;
+
+    public bool IsShowingPixivRatingDropdown =>
+        !IsInReaderMode &&
+        IsPixivTabActive &&
+        (PixivSection.IsBrowseVisible
+         || (PixivSection.IsSearchVisible && PixivSection.SearchSection.IsArtworkSearch)
+         || PixivSection.IsFollowingVisible
+         || PixivSection.IsFavoriteTagsVisible);
+
+    public IReadOnlyList<string> PixivBrowseFeedOptions => PixivRankingsViewModel.FeedOptions;
 
     public bool IsShowingBrowseToolbarRightControls => IsShowingBrowseFilterAndSort;
 
@@ -748,9 +778,96 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnPixivSearchQueryChanged(string value) => OnPropertyChanged(nameof(HasPixivSearchQuery));
 
+    partial void OnSelectedPixivBrowseFeedOptionChanged(string? value)
+    {
+        if (_isSyncingToolbarDropdowns || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        PixivRankingsSection.SetFeedFromLabel(value);
+        SyncPixivToolbarDropdowns();
+    }
+
+    partial void OnSelectedPixivRatingOptionChanged(string? value)
+    {
+        if (_isSyncingToolbarDropdowns || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        if (PixivSection.IsBrowseVisible)
+        {
+            PixivRankingsSection.SetRatingFromLabel(value);
+        }
+        else if (PixivSection.IsSearchVisible)
+        {
+            PixivSearchSection.SetRatingFromLabel(value);
+        }
+        else if (PixivSection.IsFollowingVisible)
+        {
+            PixivFollowingSection.SetRatingFromLabel(value);
+        }
+        else if (PixivSection.IsFavoriteTagsVisible)
+        {
+            PixivFavoriteTagsSection.SetRatingFromLabel(value);
+        }
+
+        SyncPixivToolbarDropdowns();
+    }
+
+    private void OnPixivToolbarFiltersChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed)
+            {
+                SyncPixivToolbarDropdowns();
+            }
+        });
+    }
+
+    private void SyncPixivToolbarDropdowns()
+    {
+        if (_isSyncingToolbarDropdowns)
+        {
+            return;
+        }
+
+        _isSyncingToolbarDropdowns = true;
+        try
+        {
+            IReadOnlyList<string> nextRatingOptions = PixivSection.IsBrowseVisible
+                ? PixivRankingsSection.BrowseRatingOptions
+                : PixivRankingsViewModel.RecommendedRatingOptions;
+
+            if (!ReferenceEquals(PixivRatingOptions, nextRatingOptions))
+            {
+                PixivRatingOptions = nextRatingOptions;
+            }
+
+            SelectedPixivBrowseFeedOption = PixivRankingsSection.SelectedFeedLabel;
+
+            SelectedPixivRatingOption = PixivSection.IsBrowseVisible
+                ? PixivRankingsSection.SelectedRatingLabel
+                : PixivSection.IsSearchVisible
+                    ? PixivSearchSection.SelectedRatingLabel
+                    : PixivSection.IsFollowingVisible
+                        ? PixivFollowingSection.SelectedRatingLabel
+                        : PixivSection.IsFavoriteTagsVisible
+                            ? PixivFavoriteTagsSection.SelectedRatingLabel
+                            : "All";
+        }
+        finally
+        {
+            _isSyncingToolbarDropdowns = false;
+        }
+    }
+
     private void OnPixivActiveContextChanged(object? sender, EventArgs e)
     {
         CloseAllToolbarPopups();
+        SyncPixivToolbarDropdowns();
         NotifyContentVisibilityProperties();
         NotifyToolbarStateProperties();
     }
@@ -791,6 +908,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsShowingBrowseViewSwitcher));
         OnPropertyChanged(nameof(IsShowingBrowseToolbarDivider));
         OnPropertyChanged(nameof(IsShowingBrowseToolbarRightControls));
+        OnPropertyChanged(nameof(IsShowingPixivBrowseFeedDropdown));
+        OnPropertyChanged(nameof(IsShowingPixivRatingDropdown));
         OnPropertyChanged(nameof(IsShowingReadingStatusFilter));
         OnPropertyChanged(nameof(IsLibraryOrPixivFilterContext));
         OnPropertyChanged(nameof(IsMangaDexFilterContext));
@@ -2194,6 +2313,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PixivFavoriteTagsSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         PixivRankingsSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         PixivSearchSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
+        PixivRankingsSection.ToolbarFiltersChanged -= OnPixivToolbarFiltersChanged;
+        PixivFollowingSection.ToolbarFiltersChanged -= OnPixivToolbarFiltersChanged;
+        PixivFavoriteTagsSection.ToolbarFiltersChanged -= OnPixivToolbarFiltersChanged;
+        PixivSearchSection.ToolbarFiltersChanged -= OnPixivToolbarFiltersChanged;
         _settingsViewModel.CloseRequested -= OnSettingsCloseRequested;
 
         CancellationTokenSource? cts = Interlocked.Exchange(ref _refreshCts, null);

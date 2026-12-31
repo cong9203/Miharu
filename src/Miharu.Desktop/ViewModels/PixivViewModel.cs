@@ -13,15 +13,15 @@ namespace Miharu.Desktop.ViewModels;
 /// </summary>
 public enum PixivBrowseTab
 {
-    Saved = 0,
-    Following = 1,
-    FavoriteTags = 2,
-    Rankings = 3
+    Browse = 0,
+    Saved = 1,
+    Following = 2,
+    FavoriteTags = 3
 }
 
 /// <summary>
-/// Unified Pixiv shell ViewModel composing <c>Saved</c>, <c>Following</c>, <c>Favorite Tags</c>,
-/// <c>Rankings</c>, and inline <c>Search</c> under a single Sidebar navigation entry.
+/// Unified Pixiv shell ViewModel composing <c>Browse</c> (Recommended / Rankings + unified Search),
+/// <c>Saved</c>, <c>Following</c>, and <c>Favorite Tags</c> under a single Sidebar navigation entry.
 /// </summary>
 public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
 {
@@ -30,7 +30,7 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
     private bool _disposed;
 
     [ObservableProperty]
-    private PixivBrowseTab _activeTab = PixivBrowseTab.Saved;
+    private PixivBrowseTab _activeTab = PixivBrowseTab.Browse;
 
     [ObservableProperty]
     private bool _isSearchActive;
@@ -85,25 +85,25 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
     public PixivRankingsViewModel RankingsSection { get; }
     public PixivSearchViewModel SearchSection { get; }
 
+    public bool IsBrowseSelected => ActiveTab == PixivBrowseTab.Browse;
     public bool IsSavedSelected => !IsSearchActive && ActiveTab == PixivBrowseTab.Saved;
     public bool IsFollowingSelected => !IsSearchActive && ActiveTab == PixivBrowseTab.Following;
     public bool IsFavoriteTagsSelected => !IsSearchActive && ActiveTab == PixivBrowseTab.FavoriteTags;
-    public bool IsRankingsSelected => !IsSearchActive && ActiveTab == PixivBrowseTab.Rankings;
 
+    public bool IsBrowseVisible => !IsSearchActive && ActiveTab == PixivBrowseTab.Browse;
     public bool IsSavedVisible => IsSavedSelected;
     public bool IsFollowingVisible => IsFollowingSelected;
     public bool IsFavoriteTagsVisible => IsFavoriteTagsSelected;
-    public bool IsRankingsVisible => IsRankingsSelected;
-    public bool IsSearchVisible => IsSearchActive;
+    public bool IsSearchVisible => IsSearchActive && ActiveTab == PixivBrowseTab.Browse;
 
     public IPixivBrowseToolbarTarget ActiveToolbarTarget => IsSearchActive
         ? SearchSection
         : ActiveTab switch
         {
+            PixivBrowseTab.Saved => SavedSection,
             PixivBrowseTab.Following => FollowingSection,
             PixivBrowseTab.FavoriteTags => FavoriteTagsSection,
-            PixivBrowseTab.Rankings => RankingsSection,
-            _ => SavedSection
+            _ => RankingsSection
         };
 
     public bool ShowRefreshButton => !IsSearchActive || !string.IsNullOrWhiteSpace(SearchSection.ActiveQuery);
@@ -112,40 +112,40 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
         ? SearchSection.RefreshCommand
         : ActiveTab switch
         {
+            PixivBrowseTab.Saved => SavedSection.RefreshCommand,
             PixivBrowseTab.Following => FollowingSection.RefreshCommand,
             PixivBrowseTab.FavoriteTags => FavoriteTagsSection.RefreshCommand,
-            PixivBrowseTab.Rankings => RankingsSection.RefreshCommand,
-            _ => SavedSection.RefreshCommand
+            _ => RankingsSection.RefreshCommand
         };
 
     public bool IsActiveTabLoading => IsSearchActive
         ? SearchSection.IsLoading
         : ActiveTab switch
         {
+            PixivBrowseTab.Saved => SavedSection.IsLoading,
             PixivBrowseTab.Following => FollowingSection.IsLoading,
             PixivBrowseTab.FavoriteTags => FavoriteTagsSection.IsLoading,
-            PixivBrowseTab.Rankings => RankingsSection.IsLoading,
-            _ => SavedSection.IsLoading
+            _ => RankingsSection.IsLoading
         };
 
     public bool HasActiveTabError => IsSearchActive
         ? SearchSection.HasError
         : ActiveTab switch
         {
+            PixivBrowseTab.Saved => SavedSection.HasError,
             PixivBrowseTab.Following => FollowingSection.HasError,
             PixivBrowseTab.FavoriteTags => FavoriteTagsSection.HasError,
-            PixivBrowseTab.Rankings => RankingsSection.HasError,
-            _ => SavedSection.HasError
+            _ => RankingsSection.HasError
         };
 
     public string BackLabel => IsSearchActive
         ? "Back to Search"
         : ActiveTab switch
         {
+            PixivBrowseTab.Saved => "Back to Saved",
             PixivBrowseTab.Following => "Back to Following",
             PixivBrowseTab.FavoriteTags => "Back to Fav Tags",
-            PixivBrowseTab.Rankings => "Back to Rankings",
-            _ => "Back to Saved"
+            _ => "Back to Browse"
         };
 
     public void EnsureActiveTabLoaded()
@@ -160,6 +160,7 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
 
     public void SubmitSearch(string query, PixivSearchScope scope)
     {
+        ActiveTab = PixivBrowseTab.Browse;
         IsSearchActive = true;
         _ = SearchSection.ExecuteSearchAsync(query, scope);
         NotifyAllTabStates();
@@ -167,6 +168,7 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
 
     public void OpenTag(string tagName)
     {
+        ActiveTab = PixivBrowseTab.Browse;
         IsSearchActive = true;
         _ = SearchSection.ExecuteSearchAsync(tagName, PixivSearchScope.Tags);
         NotifyAllTabStates();
@@ -177,6 +179,9 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
 
     // Always exit search even when clicking the already-selected ActiveTab.
     [RelayCommand]
+    private void SelectBrowseTab() => SwitchToTab(PixivBrowseTab.Browse);
+
+    [RelayCommand]
     private void SelectSavedTab() => SwitchToTab(PixivBrowseTab.Saved);
 
     [RelayCommand]
@@ -184,9 +189,6 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
 
     [RelayCommand]
     private void SelectFavoriteTagsTab() => SwitchToTab(PixivBrowseTab.FavoriteTags);
-
-    [RelayCommand]
-    private void SelectRankingsTab() => SwitchToTab(PixivBrowseTab.Rankings);
 
     [RelayCommand]
     private void OpenSettings() => _openSettings();
@@ -210,6 +212,9 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
     {
         switch (ActiveTab)
         {
+            case PixivBrowseTab.Browse:
+                RankingsSection.OnActivated();
+                break;
             case PixivBrowseTab.Saved:
                 SavedSection.OnActivated();
                 break;
@@ -218,9 +223,6 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
                 break;
             case PixivBrowseTab.FavoriteTags:
                 FavoriteTagsSection.OnActivated();
-                break;
-            case PixivBrowseTab.Rankings:
-                RankingsSection.OnActivated();
                 break;
         }
     }
@@ -255,14 +257,14 @@ public sealed partial class PixivViewModel : SectionViewModelBase, IDisposable
 
     private void NotifyAllTabStates()
     {
+        OnPropertyChanged(nameof(IsBrowseSelected));
         OnPropertyChanged(nameof(IsSavedSelected));
         OnPropertyChanged(nameof(IsFollowingSelected));
         OnPropertyChanged(nameof(IsFavoriteTagsSelected));
-        OnPropertyChanged(nameof(IsRankingsSelected));
+        OnPropertyChanged(nameof(IsBrowseVisible));
         OnPropertyChanged(nameof(IsSavedVisible));
         OnPropertyChanged(nameof(IsFollowingVisible));
         OnPropertyChanged(nameof(IsFavoriteTagsVisible));
-        OnPropertyChanged(nameof(IsRankingsVisible));
         OnPropertyChanged(nameof(IsSearchVisible));
         OnPropertyChanged(nameof(ActiveToolbarTarget));
         OnPropertyChanged(nameof(ActiveRefreshCommand));

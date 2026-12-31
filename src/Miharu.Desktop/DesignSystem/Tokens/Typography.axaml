@@ -1,13 +1,13 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <FontFamily x:Key="Font.Family.Primary">fonts:Inter#Inter, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
+  <FontFamily x:Key="Font.Family.Primary">avares://Miharu/Assets/Fonts#Inter, Segoe UI, sans-serif</FontFamily>
 
   <x:Double x:Key="Font.Size.Display">28</x:Double>
   <x:Double x:Key="Font.Size.Title">20</x:Double>
   <x:Double x:Key="Font.Size.Subtitle">15</x:Double>
   <x:Double x:Key="Font.Size.CardTitle">14</x:Double>
   <x:Double x:Key="Font.Size.Body">13</x:Double>
-  <x:Double x:Key="Font.Size.Caption">11.5</x:Double>
+  <x:Double x:Key="Font.Size.Caption">12</x:Double>
   <x:Double x:Key="Font.Size.Micro">10</x:Double>
 
   <FontWeight x:Key="Font.Weight.Regular">Normal</FontWeight>

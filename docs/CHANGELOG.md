@@ -2,6 +2,20 @@
 
 All notable changes to Miharu are documented in this file.
 
+## [0.6.5] - Unreleased
+
+### Added
+- Added a Pixiv Recommended feed as the default Browse view.
+- Added a toggle to register or remove Windows file associations in General settings.
+
+### Changed
+- Improved sidebar collapse and expand animations so library cards reflow smoothly in sync.
+- Improved text sharpness and stroke consistency on 1080p displays.
+- Fixed toggle animations across all Settings tabs.
+- Reordered MangaDex tabs with Browse first.
+- Renamed Pixiv Rankings to Browse with search unified inside the tab.
+- Moved Pixiv feed and rating filters into the top toolbar.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

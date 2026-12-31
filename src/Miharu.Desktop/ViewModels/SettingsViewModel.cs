@@ -427,6 +427,11 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private bool _isLicensesDialogOpen;
 
     // File Associations (HKCU per-user registration, Windows only)
+    private bool _isSyncingFileAssociations;
+
+    [ObservableProperty]
+    private bool _isFileAssociationsRegistered;
+
     [ObservableProperty]
     private string _fileAssociationStatusText = string.Empty;
 
@@ -488,7 +493,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _downloadQueueService = downloadQueueService;
         _fileAssociationService = fileAssociationService;
 
-        FileAssociationStatusText = _fileAssociationService.GetStatus().Summary;
+        RefreshFileAssociationStatus();
 
         AppVersionLabel = updateService.CurrentVersionLabel;
         StorageModeLabel = databasePathProvider.Mode.ToString();
@@ -2080,19 +2085,74 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
                     defaults.IsGlassTransparencyEnabled,
                     defaults.IsAmbientTintEnabled);
                 _downloadQueueService.NotifySettingsChanged();
+                RefreshFileAssociationStatus();
                 return Task.CompletedTask;
             });
     }
 
-    [RelayCommand]
-    private void RegisterFileAssociations()
+    partial void OnIsFileAssociationsRegisteredChanged(bool value)
     {
-        string exePath = Environment.ProcessPath ?? string.Empty;
-        FileAssociationResult result = _fileAssociationService.RegisterCurrentUserAssociations(exePath);
+        if (_isSyncingFileAssociations)
+        {
+            return;
+        }
+
+        FileAssociationResult result;
+        if (value)
+        {
+            string? exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath))
+            {
+                FileAssociationStatus current = _fileAssociationService.GetStatus();
+                _isSyncingFileAssociations = true;
+                IsFileAssociationsRegistered = current.IsRegistered;
+                _isSyncingFileAssociations = false;
+                FileAssociationStatusText = current.Summary;
+                FileAssociationFeedbackText = "Could not locate Miharu.exe to register file associations.";
+                IsFileAssociationFeedbackError = true;
+                IsFileAssociationFeedbackVisible = true;
+                return;
+            }
+
+            result = _fileAssociationService.RegisterCurrentUserAssociations(exePath);
+        }
+        else
+        {
+            result = _fileAssociationService.UnregisterCurrentUserAssociations();
+        }
+
+        _isSyncingFileAssociations = true;
+        IsFileAssociationsRegistered = result.Status.IsRegistered;
+        _isSyncingFileAssociations = false;
         FileAssociationStatusText = result.Status.Summary;
-        FileAssociationFeedbackText = result.Message;
+        FileAssociationFeedbackText = result.Succeeded ? string.Empty : result.Message;
         IsFileAssociationFeedbackError = !result.Succeeded;
-        IsFileAssociationFeedbackVisible = !string.IsNullOrWhiteSpace(result.Message);
+        IsFileAssociationFeedbackVisible = !result.Succeeded && !string.IsNullOrWhiteSpace(result.Message);
+    }
+
+    private void RefreshFileAssociationStatus()
+    {
+        FileAssociationStatus status = _fileAssociationService.GetStatus();
+        _isSyncingFileAssociations = true;
+        IsFileAssociationsRegistered = status.IsRegistered;
+        _isSyncingFileAssociations = false;
+        FileAssociationStatusText = status.Summary;
+
+        // Surface path-mismatch note inline without mutating registry state.
+        bool hasPathMismatch = status.IsSupportedOnPlatform &&
+                               !status.IsRegistered &&
+                               !string.IsNullOrWhiteSpace(status.RegisteredExecutablePath);
+        if (hasPathMismatch)
+        {
+            FileAssociationFeedbackText = status.Summary;
+            IsFileAssociationFeedbackError = false;
+            IsFileAssociationFeedbackVisible = true;
+        }
+        else if (!IsFileAssociationFeedbackError)
+        {
+            FileAssociationFeedbackText = string.Empty;
+            IsFileAssociationFeedbackVisible = false;
+        }
     }
 
     [RelayCommand]
@@ -2100,9 +2160,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     {
         FileAssociationResult result = _fileAssociationService.OpenDefaultAppsSettings();
         FileAssociationStatusText = result.Status.Summary;
-        FileAssociationFeedbackText = result.Message;
+        FileAssociationFeedbackText = result.Succeeded ? string.Empty : result.Message;
         IsFileAssociationFeedbackError = !result.Succeeded;
-        IsFileAssociationFeedbackVisible = !string.IsNullOrWhiteSpace(result.Message);
+        IsFileAssociationFeedbackVisible = !result.Succeeded && !string.IsNullOrWhiteSpace(result.Message);
     }
 
     [RelayCommand]

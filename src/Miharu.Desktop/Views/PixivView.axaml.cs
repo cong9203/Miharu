@@ -62,10 +62,10 @@ public partial class PixivView : UserControl
             ? PART_SearchView?.IsScrolled ?? false
             : _boundViewModel.ActiveTab switch
             {
+                PixivBrowseTab.Saved => PART_SavedView?.IsScrolled ?? false,
                 PixivBrowseTab.Following => PART_FollowingView?.IsScrolled ?? false,
                 PixivBrowseTab.FavoriteTags => PART_FavoriteTagsView?.IsScrolled ?? false,
-                PixivBrowseTab.Rankings => PART_RankingsView?.IsScrolled ?? false,
-                _ => PART_SavedView?.IsScrolled ?? false
+                _ => PART_RankingsView?.IsScrolled ?? false
             };
 
         PART_HeaderBlur.IsScrolled = isScrolled;

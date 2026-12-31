@@ -529,6 +529,108 @@ public sealed class PixivJsonAndStorageTests : IAsyncLifetime
         Assert.Null(page2.NextUrl);
     }
 
+    [Fact]
+    public async ValueTask GetRecommendedArtworksAsync_UsesOfficialEndpointFollowsNextUrlAndFiltersR18ClientSide()
+    {
+        const string recommendedPage1Json = """
+            {
+              "illusts": [
+                {
+                  "id": 7001,
+                  "title": "Recommended Safe",
+                  "type": "illust",
+                  "visible": true,
+                  "x_restrict": 0,
+                  "page_count": 1,
+                  "user": { "id": 11, "name": "Safe Artist", "account": "safe_artist" },
+                  "image_urls": {
+                    "square_medium": "https://i.pximg.net/sq7001.jpg",
+                    "medium": "https://i.pximg.net/med7001.jpg",
+                    "large": "https://i.pximg.net/lg7001.jpg"
+                  },
+                  "meta_single_page": { "original_image_url": "https://i.pximg.net/orig7001.jpg" },
+                  "meta_pages": [],
+                  "tags": [{ "name": "scenery", "translated_name": "scenery" }]
+                },
+                {
+                  "id": 7002,
+                  "title": "Recommended R18",
+                  "type": "illust",
+                  "visible": true,
+                  "x_restrict": 1,
+                  "page_count": 1,
+                  "user": { "id": 12, "name": "Adult Artist", "account": "adult_artist" },
+                  "image_urls": {
+                    "square_medium": "https://i.pximg.net/sq7002.jpg",
+                    "medium": "https://i.pximg.net/med7002.jpg",
+                    "large": "https://i.pximg.net/lg7002.jpg"
+                  },
+                  "meta_single_page": { "original_image_url": "https://i.pximg.net/orig7002.jpg" },
+                  "meta_pages": [],
+                  "tags": [{ "name": "R-18", "translated_name": "R-18" }]
+                }
+              ],
+              "next_url": "https://app-api.pixiv.net/v1/illust/recommended?content_type=illust&include_ranking_illusts=false&filter=for_ios&offset=30"
+            }
+            """;
+
+        const string recommendedPage2Json = """
+            {
+              "illusts": [
+                {
+                  "id": 7003,
+                  "title": "Recommended Page 2 R18",
+                  "type": "illust",
+                  "visible": true,
+                  "x_restrict": 1,
+                  "page_count": 1,
+                  "user": { "id": 13, "name": "Page Two", "account": "page_two" },
+                  "image_urls": {
+                    "square_medium": "https://i.pximg.net/sq7003.jpg",
+                    "medium": "https://i.pximg.net/med7003.jpg",
+                    "large": "https://i.pximg.net/lg7003.jpg"
+                  },
+                  "meta_single_page": { "original_image_url": "https://i.pximg.net/orig7003.jpg" },
+                  "meta_pages": [],
+                  "tags": []
+                }
+              ],
+              "next_url": null
+            }
+            """;
+
+        var requestedUrls = new List<string>();
+        using var appClient = new HttpClient(new StubHttpMessageHandler(req =>
+        {
+            string url = req.RequestUri!.AbsoluteUri;
+            requestedUrls.Add(url);
+            return url.Contains("offset=30", StringComparison.Ordinal) ? recommendedPage2Json : recommendedPage1Json;
+        }));
+        using var webClient = new HttpClient(new StubHttpMessageHandler(_ => "{}"));
+        using var apiClient = new PixivApiClient(new StubPixivAuthService(), appClient, webClient);
+
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        // All (null) returns both SFW and R-18 items from official endpoint.
+        PixivArtworkPageResult allPage = await apiClient.GetRecommendedArtworksAsync(ageFilter: null, cancellationToken: ct);
+        Assert.Equal("https://app-api.pixiv.net/v1/illust/recommended?content_type=illust&include_ranking_illusts=false&filter=for_ios", requestedUrls[0]);
+        Assert.Equal(2, allPage.Artworks.Count);
+        Assert.NotNull(allPage.NextUrl);
+
+        // R-18 filters client-side via x_restrict > 0 and preserves next_url pagination.
+        PixivArtworkPageResult r18Page1 = await apiClient.GetRecommendedArtworksAsync(PixivAgeFilter.R18, cancellationToken: ct);
+        Assert.Single(r18Page1.Artworks);
+        Assert.Equal(7002, r18Page1.Artworks[0].Id);
+        Assert.Equal(allPage.NextUrl, r18Page1.NextUrl);
+
+        // Pagination passes next_url verbatim.
+        PixivArtworkPageResult r18Page2 = await apiClient.GetRecommendedArtworksAsync(PixivAgeFilter.R18, r18Page1.NextUrl, ct);
+        Assert.Equal(r18Page1.NextUrl, requestedUrls[2]);
+        Assert.Single(r18Page2.Artworks);
+        Assert.Equal(7003, r18Page2.Artworks[0].Id);
+        Assert.Null(r18Page2.NextUrl);
+    }
+
     private sealed class StubPixivImageClient : IPixivImageClient
     {
         public Task<Stream> OpenImageStreamAsync(string imageUrl, CancellationToken cancellationToken = default) =>

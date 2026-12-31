@@ -42,6 +42,27 @@ public sealed class PixivApiClient : IPixivApiClient, IDisposable
         return PixivJsonParser.ParseArtworkListResponse(json);
     }
 
+    public async Task<PixivArtworkPageResult> GetRecommendedArtworksAsync(
+        PixivAgeFilter? ageFilter = null,
+        string? nextUrl = null,
+        CancellationToken cancellationToken = default)
+    {
+        string url = !string.IsNullOrWhiteSpace(nextUrl)
+            ? nextUrl
+            : $"{PixivApiConstants.AppApiBaseUrl}/v1/illust/recommended?content_type=illust&include_ranking_illusts=false&filter=for_ios";
+
+        string json = await GetAuthenticatedAppJsonAsync(url, cancellationToken).ConfigureAwait(false);
+        PixivArtworkPageResult result = PixivJsonParser.ParseArtworkListResponse(json);
+
+        // /v1/illust/recommended does not expose a separate R-18 mode parameter; apply client-side
+        // filtering via x_restrict when R-18 (or All-age) is requested explicitly.
+        IReadOnlyList<PixivArtwork> filtered = ageFilter.HasValue
+            ? FilterByAge(result.Artworks, ageFilter.Value)
+            : result.Artworks;
+
+        return new PixivArtworkPageResult(filtered, result.NextUrl);
+    }
+
     public async Task<PixivArtworkPageResult> GetRankingsAsync(
         PixivAgeFilter ageFilter,
         PixivRankingPeriod period,

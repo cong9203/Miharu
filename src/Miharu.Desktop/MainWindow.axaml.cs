@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Numerics;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
@@ -10,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Platform.Storage;
 using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Miharu.Core.Models;
@@ -27,7 +30,8 @@ public partial class MainWindow : Window
     private const double TopCardHiddenMargin = 8.0;
 
     private static readonly TimeSpan ShellAnimationDuration = TimeSpan.FromMilliseconds(280);
-    private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(310);
+    private static readonly TimeSpan TransitionBlurPauseDuration = TimeSpan.FromMilliseconds(300);
+    private static readonly QuinticEaseOut ShellEasing = new();
     private static readonly TimeSpan StartupUncloakFallbackDuration = TimeSpan.FromMilliseconds(450);
     private static readonly TimeSpan SettingsOpenDuration = TimeSpan.FromMilliseconds(160);
     private static readonly TimeSpan SettingsCloseDuration = TimeSpan.FromMilliseconds(140);
@@ -81,7 +85,15 @@ public partial class MainWindow : Window
     private bool _isClosingAfterReaderFlush;
     private bool _lastSidebarCollapsed;
     private bool _lastTopCardVisible = true;
-    private bool _implicitAnimationsAttached;
+    private bool _isShellTransitionActive;
+    private long _shellTransitionStartTimestamp;
+    private Vector3 _shellTransitionFromOffset;
+    private Vector3 _shellTransitionToOffset;
+    private Vector2 _shellTransitionFromSize;
+    private Vector2 _shellTransitionToSize;
+    private Size _lastWindowBoundsSize;
+    private int _shellTransitionGeneration;
+    private int _scheduledShellTransitionGeneration;
     private bool _hasUncloakedStartup;
     private bool _hasPrewarmedSettings;
     private int _settingsAnimationGeneration;
@@ -146,9 +158,7 @@ public partial class MainWindow : Window
             "MainWindow.OnOpened",
             $"OverlayLayer status: Window={hasWindowOverlay}, Content={hasContentOverlay}");
 
-        // Attach 120Hz compositor-thread implicit Offset animations after initial layout
-        // so startup Frame 1 renders cleanly at its resting position with zero slide-in.
-        Dispatcher.UIThread.Post(AttachCompositorImplicitAnimations, DispatcherPriority.Loaded);
+        _lastWindowBoundsSize = Bounds.Size;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -165,7 +175,16 @@ public partial class MainWindow : Window
         }
         else if (change.Property == BoundsProperty)
         {
-            _boundViewModel?.UpdateSettingsModalBounds(Bounds.Width, Bounds.Height);
+            Size nextSize = Bounds.Size;
+            if (_lastWindowBoundsSize.Width > 0 && _lastWindowBoundsSize.Height > 0 &&
+                (Math.Abs(nextSize.Width - _lastWindowBoundsSize.Width) > 0.5 ||
+                 Math.Abs(nextSize.Height - _lastWindowBoundsSize.Height) > 0.5))
+            {
+                CancelShellTransitionAnimations();
+            }
+
+            _lastWindowBoundsSize = nextSize;
+            _boundViewModel?.UpdateSettingsModalBounds(nextSize.Width, nextSize.Height);
         }
     }
 
@@ -303,31 +322,6 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private void AttachCompositorImplicitAnimations()
-    {
-        if (_implicitAnimationsAttached || PART_BottomCard is null)
-        {
-            return;
-        }
-
-        CompositionVisual? bottomVisual = ElementComposition.GetElementVisual(PART_BottomCard);
-        if (bottomVisual is null)
-        {
-            return;
-        }
-
-        Compositor compositor = bottomVisual.Compositor;
-        var offsetAnimation = compositor.CreateVector3KeyFrameAnimation();
-        offsetAnimation.Target = "Offset";
-        offsetAnimation.Duration = ShellAnimationDuration;
-        offsetAnimation.InsertExpressionKeyFrame(1.0f, "this.FinalValue", new QuinticEaseOut());
-
-        var implicitAnimations = compositor.CreateImplicitAnimationCollection();
-        implicitAnimations["Offset"] = offsetAnimation;
-        bottomVisual.ImplicitAnimations = implicitAnimations;
-        _implicitAnimationsAttached = true;
-    }
-
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_boundViewModel is null)
@@ -341,8 +335,7 @@ public partial class MainWindow : Window
             if (collapsed != _lastSidebarCollapsed)
             {
                 _lastSidebarCollapsed = collapsed;
-                BeginShellTransition(cacheTopCard: false);
-                UpdateBottomCardMargin();
+                BeginShellTransition(cacheTopCard: false, reflowGrid: true);
             }
         }
         else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsTopCardVisible), StringComparison.Ordinal))
@@ -351,8 +344,7 @@ public partial class MainWindow : Window
             if (visible != _lastTopCardVisible)
             {
                 _lastTopCardVisible = visible;
-                BeginShellTransition(cacheTopCard: true);
-                UpdateBottomCardMargin();
+                BeginShellTransition(cacheTopCard: true, reflowGrid: false);
             }
         }
         else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsViewingSeriesDetails), StringComparison.Ordinal))
@@ -832,24 +824,89 @@ public partial class MainWindow : Window
         PART_BottomCard.Margin = new Thickness(left, top, 8, 8);
     }
 
-    private void BeginShellTransition(bool cacheTopCard)
+    private void BeginShellTransition(bool cacheTopCard, bool reflowGrid)
     {
-        // Defer 50+ card grid re-measures BEFORE the margin updates, pause live header blur,
-        // and promote the sliding card(s) to GPU BitmapCache textures so every 120Hz frame is a
-        // single texture blit instead of re-rasterizing 20+ card shadows and a 36px GlassPanel shadow.
-        ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(true);
-        GlassSurface.SetTransitionBlurPaused(true);
-
-        if (PART_BottomCard is not null && PART_BottomCard.CacheMode is null)
+        if (PART_BottomCard is null || _boundViewModel is null)
         {
-            PART_BottomCard.CacheMode = new BitmapCache();
+            UpdateBottomCardMargin();
+            return;
         }
+
+        // Snapshot current visual Offset/Size (analytically interpolated if a prior shell
+        // transition is still in flight) before changing Margin so rapid double-toggles reverse cleanly.
+        Vector3 fromOffset;
+        Vector2 fromSize;
+        if (_isShellTransitionActive)
+        {
+            double elapsedMs = Stopwatch.GetElapsedTime(_shellTransitionStartTimestamp).TotalMilliseconds;
+            double totalMs = ShellAnimationDuration.TotalMilliseconds;
+            float t = (float)ShellEasing.Ease(Math.Clamp(elapsedMs / totalMs, 0.0, 1.0));
+            fromOffset = Vector3.Lerp(_shellTransitionFromOffset, _shellTransitionToOffset, t);
+            fromSize = Vector2.Lerp(_shellTransitionFromSize, _shellTransitionToSize, t);
+        }
+        else
+        {
+            Rect currentBounds = PART_BottomCard.Bounds;
+            fromOffset = new Vector3((float)currentBounds.X, (float)currentBounds.Y, 0f);
+            fromSize = new Vector2((float)Math.Max(0.0, currentBounds.Width), (float)Math.Max(0.0, currentBounds.Height));
+        }
+
+        Size hostSize = PART_NormalShellHost is { Bounds: { Width: > 0, Height: > 0 } hb }
+            ? hb.Size
+            : Bounds.Size;
+        double targetLeft = _boundViewModel.IsSidebarCollapsed ? CollapsedLeftMargin : ExpandedLeftMargin;
+        double targetTop = _boundViewModel.IsTopCardVisible ? TopCardVisibleMargin : TopCardHiddenMargin;
+        var toOffset = new Vector3((float)targetLeft, (float)targetTop, 0f);
+        var toSize = new Vector2(
+            (float)Math.Max(0.0, hostSize.Width - targetLeft - 8.0),
+            (float)Math.Max(0.0, hostSize.Height - targetTop - 8.0));
+
+        // Pause live blur during shell motion; NEVER freeze PART_BottomCard into a static BitmapCache
+        // so cards and clip width animate live in lockstep with the Sidebar on Frame 0.
+        GlassSurface.SetTransitionBlurPaused(true);
 
         if (cacheTopCard && PART_TopCard is not null && PART_TopCard.CacheMode is null)
         {
             PART_TopCard.CacheMode = new BitmapCache();
         }
 
+        // Snapshot visible Grid-mode item rects and ScrollContentPresenter clip width BEFORE Margin changes.
+        if (reflowGrid)
+        {
+            ResponsiveAutoFitPanel.PrepareSyncedReflow(ShellAnimationDuration);
+        }
+
+        UpdateBottomCardMargin();
+
+        CompositionVisual? bottomVisual = ElementComposition.GetElementVisual(PART_BottomCard);
+        if (bottomVisual is not null && fromSize.X > 0.5f && fromSize.Y > 0.5f && toSize.X > 0.5f && toSize.Y > 0.5f)
+        {
+            Compositor compositor = bottomVisual.Compositor;
+            bottomVisual.StopAnimation("Offset");
+            bottomVisual.StopAnimation("Size");
+
+            Vector3KeyFrameAnimation offsetAnim = compositor.CreateVector3KeyFrameAnimation();
+            offsetAnim.Duration = ShellAnimationDuration;
+            offsetAnim.InsertKeyFrame(0f, fromOffset);
+            offsetAnim.InsertKeyFrame(1f, toOffset, ShellEasing);
+            bottomVisual.StartAnimation("Offset", offsetAnim);
+
+            Vector2KeyFrameAnimation sizeAnim = compositor.CreateVector2KeyFrameAnimation();
+            sizeAnim.Duration = ShellAnimationDuration;
+            sizeAnim.InsertKeyFrame(0f, fromSize);
+            sizeAnim.InsertKeyFrame(1f, toSize, ShellEasing);
+            bottomVisual.StartAnimation("Size", sizeAnim);
+
+            _isShellTransitionActive = true;
+            _shellTransitionStartTimestamp = Stopwatch.GetTimestamp();
+            _shellTransitionFromOffset = fromOffset;
+            _shellTransitionToOffset = toOffset;
+            _shellTransitionFromSize = fromSize;
+            _shellTransitionToSize = toSize;
+        }
+
+        int generation = ++_shellTransitionGeneration;
+        _scheduledShellTransitionGeneration = generation;
         if (_transitionBlurPauseTimer is null)
         {
             _transitionBlurPauseTimer = new DispatcherTimer
@@ -859,7 +916,10 @@ public partial class MainWindow : Window
             _transitionBlurPauseTimer.Tick += (_, _) =>
             {
                 _transitionBlurPauseTimer?.Stop();
-                EndShellTransition();
+                if (_scheduledShellTransitionGeneration == _shellTransitionGeneration)
+                {
+                    EndShellTransition();
+                }
             };
         }
         else
@@ -870,10 +930,28 @@ public partial class MainWindow : Window
         _transitionBlurPauseTimer.Start();
     }
 
+    private void CancelShellTransitionAnimations()
+    {
+        if (!_isShellTransitionActive && (_transitionBlurPauseTimer is null || !_transitionBlurPauseTimer.IsEnabled))
+        {
+            return;
+        }
+
+        _transitionBlurPauseTimer?.Stop();
+        ResponsiveAutoFitPanel.CancelActiveReflowAnimations();
+        EndShellTransition();
+    }
+
     private void EndShellTransition()
     {
+        _shellTransitionGeneration++;
+        _isShellTransitionActive = false;
+
         if (PART_BottomCard is not null)
         {
+            CompositionVisual? bottomVisual = ElementComposition.GetElementVisual(PART_BottomCard);
+            bottomVisual?.StopAnimation("Offset");
+            bottomVisual?.StopAnimation("Size");
             PART_BottomCard.CacheMode = null;
         }
 
@@ -883,7 +961,6 @@ public partial class MainWindow : Window
         }
 
         GlassSurface.SetTransitionBlurPaused(false);
-        ResponsiveAutoFitPanel.SetGlobalLayoutDeferred(false);
     }
 
     private async Task FlushReaderAndCloseAsync(MainWindowViewModel viewModel)

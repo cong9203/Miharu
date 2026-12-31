@@ -166,6 +166,7 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
     }
 
     public event EventHandler? FilterOptionsChanged;
+    public event EventHandler? ToolbarFiltersChanged;
 
     public ObservableCollection<PixivArtworkCardViewModel> Artworks { get; } = [];
     public ObservableCollection<PixivArtistCardViewModel> Artists { get; } = [];
@@ -174,6 +175,23 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
     public bool IsArtworkSearch => !IsArtistSearch;
     public bool IsAllSelected => SelectedAgeFilter is null;
     public bool IsR18Selected => SelectedAgeFilter == PixivAgeFilter.R18;
+    public string SelectedRatingLabel => SelectedAgeFilter == PixivAgeFilter.R18 ? "R-18" : "All";
+
+    public void SetRatingFromLabel(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return;
+        }
+
+        PixivAgeFilter? next = string.Equals(label, "R-18", StringComparison.OrdinalIgnoreCase)
+            ? PixivAgeFilter.R18
+            : null;
+        if (SelectedAgeFilter != next)
+        {
+            SelectedAgeFilter = next;
+        }
+    }
 
     public bool HasArtworks => Artworks.Count > 0;
     public bool HasArtists => Artists.Count > 0;
@@ -208,7 +226,7 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
 
     public string HeaderTitle => string.IsNullOrWhiteSpace(ActiveQuery)
         ? "Pixiv Search"
-        : $"Search: {ActiveQuery}";
+        : $"Search results for '{ActiveQuery}'";
 
     public string ScopeBadgeLabel => ActiveScope switch
     {
@@ -226,6 +244,7 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
         OnPropertyChanged(nameof(IsArtworkGridVisible));
         OnPropertyChanged(nameof(IsArtworkListVisible));
         OnPropertyChanged(nameof(ScopeBadgeLabel));
+        ToolbarFiltersChanged?.Invoke(this, EventArgs.Empty);
         NotifyVisibilityProperties();
     }
 
@@ -233,6 +252,8 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
     {
         OnPropertyChanged(nameof(IsAllSelected));
         OnPropertyChanged(nameof(IsR18Selected));
+        OnPropertyChanged(nameof(SelectedRatingLabel));
+        ToolbarFiltersChanged?.Invoke(this, EventArgs.Empty);
 
         if (!string.IsNullOrWhiteSpace(ActiveQuery) && IsArtworkSearch)
         {

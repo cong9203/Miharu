@@ -414,6 +414,10 @@
                               HorizontalAlignment="Left"
                               VerticalAlignment="Center">
           <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Classes.active="{Binding IsBrowseSelected}"
+                  Command="{Binding SelectBrowseTabCommand}"
+                  Content="Browse" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
                   Classes.active="{Binding IsSavedSelected}"
                   Command="{Binding SelectSavedTabCommand}"
                   Content="Saved" />
@@ -421,10 +425,6 @@
                   Classes.active="{Binding IsUpdatesSelected}"
                   Command="{Binding SelectUpdatesTabCommand}"
                   Content="Updates" />
-          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                  Classes.active="{Binding IsBrowseSelected}"
-                  Command="{Binding SelectBrowseTabCommand}"
-                  Content="Browse" />
         </controls:SegmentPill>
 
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

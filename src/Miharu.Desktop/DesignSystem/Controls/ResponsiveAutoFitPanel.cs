@@ -1,13 +1,17 @@
 using System.Collections.Specialized;
+using System.Diagnostics;
 using System.Numerics;
 using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Generators;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Miharu.Desktop.DesignSystem.Controls;
 
@@ -22,21 +26,37 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
     private const int BufferRows = 1;
     private const double FallbackViewportHeight = 1000.0;
 
-    private static bool s_isGlobalLayoutDeferred;
-    private static event EventHandler? GlobalLayoutDeferralEnded;
+    private static event EventHandler<TimeSpan>? SyncedReflowPreparing;
+    private static event EventHandler? SyncedReflowCancelled;
 
-    private static readonly TimeSpan ReflowAnimationDuration = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan DefaultReflowDuration = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan ReflowFadeInDuration = TimeSpan.FromMilliseconds(160);
-    private static readonly CubicEaseOut ReflowEasing = new();
+    private static readonly QuinticEaseOut ReflowEasing = new();
+    private static readonly CubicEaseOut FadeInEasing = new();
 
     private readonly Dictionary<int, RealizedEntry> _realized = new(48);
     private readonly Dictionary<object, Stack<Control>> _recyclePool = [];
-    private readonly Dictionary<Control, Rect> _preReflowBounds = new(48);
+    private readonly Dictionary<object, Rect> _preReflowBounds = new(48, ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, FlipState> _activeFlipStates = new(48, ReferenceEqualityComparer.Instance);
     private readonly List<int> _recycleScratch = new(32);
+
     private bool _pendingReflowAnimation;
+    private TimeSpan _pendingFlipDuration = DefaultReflowDuration;
+    private bool _isFlipActive;
+    private long _activeFlipStartTimestamp;
+    private TimeSpan _activeFlipDuration = DefaultReflowDuration;
+    private int _flipGeneration;
+    private int _scheduledFlipGeneration;
+    private DispatcherTimer? _flipCleanupTimer;
+
+    private ScrollContentPresenter? _animatedClipPresenter;
+    private bool _hasPreReflowClipWidth;
+    private double _preReflowClipWidth;
+    private double _activeClipFromWidth;
+    private double _activeClipToWidth;
+    private double _activeClipHeight;
 
     private bool _isSubscribed;
-    private bool _hasCachedLayout;
     private bool _hasViewport;
     private Rect _viewport;
     private int _lastColumns = 1;
@@ -48,22 +68,22 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
     private int _lastLastRow = -1;
 
     /// <summary>
-    /// Temporarily defers full child re-measurement across active grids during short shell width
-    /// animations (such as Sidebar collapse/expand) so cards settle in one single clean layout pass
-    /// instead of re-measuring and resampling covers on every animation frame.
+    /// Snapshots visible Grid-mode card bounds (keyed by data item reference) and parent
+    /// <see cref="ScrollContentPresenter"/> width immediately before a Sidebar width transition so
+    /// the single target layout pass and compositor FLIP run on Frame 0 in lockstep.
     /// </summary>
-    public static void SetGlobalLayoutDeferred(bool deferred)
+    public static void PrepareSyncedReflow(TimeSpan duration)
     {
-        if (s_isGlobalLayoutDeferred == deferred)
-        {
-            return;
-        }
+        SyncedReflowPreparing?.Invoke(null, duration > TimeSpan.Zero ? duration : DefaultReflowDuration);
+    }
 
-        s_isGlobalLayoutDeferred = deferred;
-        if (!deferred)
-        {
-            GlobalLayoutDeferralEnded?.Invoke(null, EventArgs.Empty);
-        }
+    /// <summary>
+    /// Immediately cancels any active compositor FLIP and clip-size animations (e.g., on manual
+    /// window border resize) so sizing returns instantaneously to layout-driven 1:1 tracking.
+    /// </summary>
+    public static void CancelActiveReflowAnimations()
+    {
+        SyncedReflowCancelled?.Invoke(null, EventArgs.Empty);
     }
 
     static ResponsiveAutoFitPanel()
@@ -113,7 +133,8 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
         if (!_isSubscribed)
         {
             _isSubscribed = true;
-            GlobalLayoutDeferralEnded += OnGlobalLayoutDeferralEnded;
+            SyncedReflowPreparing += OnSyncedReflowPreparing;
+            SyncedReflowCancelled += OnSyncedReflowCancelled;
             EffectiveViewportChanged += OnEffectiveViewportChanged;
         }
     }
@@ -121,34 +142,91 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        ClearActiveFlipAnimations();
         if (_isSubscribed)
         {
             _isSubscribed = false;
-            GlobalLayoutDeferralEnded -= OnGlobalLayoutDeferralEnded;
+            SyncedReflowPreparing -= OnSyncedReflowPreparing;
+            SyncedReflowCancelled -= OnSyncedReflowCancelled;
             EffectiveViewportChanged -= OnEffectiveViewportChanged;
         }
     }
 
-    private void OnGlobalLayoutDeferralEnded(object? sender, EventArgs e)
+    private void OnSyncedReflowPreparing(object? sender, TimeSpan duration)
     {
         _preReflowBounds.Clear();
         _pendingReflowAnimation = false;
+        _hasPreReflowClipWidth = false;
 
-        // Arm FLIP compositor animation exclusively in Grid mode (never stretch List rows).
-        if (!IsListMode && _realized.Count > 0 && IsEffectivelyVisible)
+        // Arm FLIP compositor animation exclusively in visible Grid mode (never stretch List rows).
+        if (IsListMode || _realized.Count == 0 || !IsEffectivelyVisible)
         {
-            foreach (RealizedEntry entry in _realized.Values)
-            {
-                if (entry.Container.IsVisible && entry.Container.Bounds.Width > 0.5 && entry.Container.Bounds.Height > 0.5)
-                {
-                    _preReflowBounds[entry.Container] = entry.Container.Bounds;
-                }
-            }
-
-            _pendingReflowAnimation = _preReflowBounds.Count > 0;
+            return;
         }
 
-        InvalidateMeasure();
+        double midFlightProgress = 0.0;
+        bool useMidFlight = false;
+        if (_isFlipActive && _activeFlipDuration > TimeSpan.Zero)
+        {
+            double elapsedMs = Stopwatch.GetElapsedTime(_activeFlipStartTimestamp).TotalMilliseconds;
+            double totalMs = _activeFlipDuration.TotalMilliseconds;
+            if (elapsedMs >= 0.0 && elapsedMs < totalMs)
+            {
+                midFlightProgress = ReflowEasing.Ease(Math.Clamp(elapsedMs / totalMs, 0.0, 1.0));
+                useMidFlight = true;
+            }
+        }
+
+        foreach (RealizedEntry entry in _realized.Values)
+        {
+            if (entry.Item is null || !entry.Container.IsVisible)
+            {
+                continue;
+            }
+
+            Rect currentVisualRect;
+            if (useMidFlight && _activeFlipStates.TryGetValue(entry.Item, out FlipState inFlight))
+            {
+                currentVisualRect = LerpRect(inFlight.From, inFlight.To, midFlightProgress);
+            }
+            else
+            {
+                currentVisualRect = entry.Container.Bounds;
+            }
+
+            if (currentVisualRect.Width > 0.5 && currentVisualRect.Height > 0.5)
+            {
+                _preReflowBounds[entry.Item] = currentVisualRect;
+            }
+
+            StopContainerAnimations(entry.Container);
+        }
+
+        ScrollContentPresenter? presenter = _animatedClipPresenter ?? FindAncestorScrollContentPresenter();
+        if (presenter is not null && presenter.Bounds.Width > 0.5)
+        {
+            _animatedClipPresenter = presenter;
+            _preReflowClipWidth = useMidFlight && _activeClipFromWidth > 0.5 && _activeClipToWidth > 0.5
+                ? Lerp(_activeClipFromWidth, _activeClipToWidth, midFlightProgress)
+                : presenter.Bounds.Width;
+            _hasPreReflowClipWidth = true;
+            StopPresenterSizeAnimation(presenter);
+        }
+
+        _activeFlipStates.Clear();
+        _isFlipActive = false;
+
+        if (_preReflowBounds.Count > 0)
+        {
+            _pendingReflowAnimation = true;
+            _pendingFlipDuration = duration;
+            InvalidateMeasure();
+        }
+    }
+
+    private void OnSyncedReflowCancelled(object? sender, EventArgs e)
+    {
+        ClearActiveFlipAnimations();
     }
 
     private void OnEffectiveViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
@@ -190,13 +268,13 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
 
         if (!isTailAppend)
         {
+            ClearActiveFlipAnimations();
             RecycleAllContainers();
             _rowHeight = 0.0;
             _lastFirstRow = -1;
             _lastLastRow = -1;
         }
 
-        _hasCachedLayout = false;
         InvalidateMeasure();
     }
 
@@ -208,16 +286,9 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
         IReadOnlyList<object?> items = Items;
         int itemCount = items.Count;
 
-        if (s_isGlobalLayoutDeferred && _hasCachedLayout && itemCount == _lastItemCount)
-        {
-            double deferredWidth = double.IsFinite(availableWidth) ? Math.Max(0.0, availableWidth) : _lastColumns * _lastCellWidth;
-            return new Size(deferredWidth, _lastTotalHeight);
-        }
-
         if (itemCount == 0 || ItemContainerGenerator is null)
         {
             RecycleAllContainers();
-            _hasCachedLayout = true;
             _lastItemCount = 0;
             _lastTotalHeight = 0.0;
             _lastFirstRow = -1;
@@ -287,7 +358,6 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
         int totalRows = (itemCount + columns - 1) / columns;
         double totalHeight = (totalRows * _rowHeight) + (Math.Max(0, totalRows - 1) * gapY);
 
-        _hasCachedLayout = true;
         _lastColumns = columns;
         _lastCellWidth = cellWidth;
         _lastTotalHeight = Math.Max(0.0, totalHeight);
@@ -310,17 +380,23 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
         double cellWidth = Math.Max(1.0, _lastCellWidth);
         double rowHeight = Math.Max(1.0, _rowHeight);
 
-        if (!s_isGlobalLayoutDeferred && double.IsFinite(finalSize.Width) && finalSize.Width > 0.0)
+        if (double.IsFinite(finalSize.Width) && finalSize.Width > 0.0)
         {
             (columns, cellWidth) = ComputeLayout(finalSize.Width, gapX);
         }
 
         double rowStride = rowHeight + gapY;
         double colStride = cellWidth + gapX;
-        bool runFlip = _pendingReflowAnimation && !s_isGlobalLayoutDeferred && !IsListMode;
+        bool runFlip = _pendingReflowAnimation && !IsListMode;
+        TimeSpan flipDuration = _pendingFlipDuration;
         if (runFlip)
         {
             _pendingReflowAnimation = false;
+            _activeFlipStates.Clear();
+            _activeFlipStartTimestamp = Stopwatch.GetTimestamp();
+            _activeFlipDuration = flipDuration;
+            _isFlipActive = true;
+            AnimateClipPresenterWidth(flipDuration);
         }
 
         foreach ((int index, RealizedEntry entry) in _realized)
@@ -332,19 +408,55 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
 
             if (runFlip)
             {
-                AnimateContainerFlip(entry.Container, newRect);
+                AnimateContainerFlip(entry.Item, entry.Container, newRect, flipDuration);
             }
         }
 
         if (runFlip)
         {
             _preReflowBounds.Clear();
+            _hasPreReflowClipWidth = false;
+            ScheduleFlipCleanup(flipDuration);
         }
 
         return new Size(finalSize.Width, Math.Max(finalSize.Height, _lastTotalHeight));
     }
 
-    private void AnimateContainerFlip(Control container, Rect newRect)
+    private void AnimateClipPresenterWidth(TimeSpan duration)
+    {
+        if (!_hasPreReflowClipWidth || _animatedClipPresenter is null)
+        {
+            return;
+        }
+
+        double newWidth = _animatedClipPresenter.Bounds.Width;
+        double newHeight = _animatedClipPresenter.Bounds.Height;
+        if (newWidth <= 0.5 || newHeight <= 0.5 || Math.Abs(_preReflowClipWidth - newWidth) <= 0.5)
+        {
+            return;
+        }
+
+        CompositionVisual? presenterVisual = ElementComposition.GetElementVisual(_animatedClipPresenter);
+        if (presenterVisual is null)
+        {
+            return;
+        }
+
+        _activeClipFromWidth = _preReflowClipWidth;
+        _activeClipToWidth = newWidth;
+        _activeClipHeight = newHeight;
+
+        Compositor compositor = presenterVisual.Compositor;
+        presenterVisual.StopAnimation("Size");
+
+        Vector2KeyFrameAnimation sizeAnim = compositor.CreateVector2KeyFrameAnimation();
+        sizeAnim.Duration = duration;
+        sizeAnim.InsertKeyFrame(0f, new Vector2((float)_preReflowClipWidth, (float)newHeight));
+        sizeAnim.InsertKeyFrame(1f, new Vector2((float)newWidth, (float)newHeight), ReflowEasing);
+        presenterVisual.StartAnimation("Size", sizeAnim);
+    }
+
+    private void AnimateContainerFlip(object? item, Control container, Rect newRect, TimeSpan duration)
     {
         CompositionVisual? visual = ElementComposition.GetElementVisual(container);
         if (visual is null)
@@ -354,8 +466,10 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
 
         Compositor compositor = visual.Compositor;
 
-        if (_preReflowBounds.TryGetValue(container, out Rect oldRect))
+        if (item is not null && _preReflowBounds.TryGetValue(item, out Rect oldRect))
         {
+            _activeFlipStates[item] = new FlipState(oldRect, newRect);
+
             double dx = oldRect.X - newRect.X;
             double dy = oldRect.Y - newRect.Y;
             double dw = Math.Abs(oldRect.Width - newRect.Width);
@@ -371,7 +485,7 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
             visual.CenterPoint = new Vector3D(0.0, 0.0, 0.0);
 
             Vector3KeyFrameAnimation offsetAnim = compositor.CreateVector3KeyFrameAnimation();
-            offsetAnim.Duration = ReflowAnimationDuration;
+            offsetAnim.Duration = duration;
             offsetAnim.InsertKeyFrame(0f, new Vector3((float)oldRect.X, (float)oldRect.Y, 0f));
             offsetAnim.InsertKeyFrame(1f, new Vector3((float)newRect.X, (float)newRect.Y, 0f), ReflowEasing);
             visual.StartAnimation("Offset", offsetAnim);
@@ -381,7 +495,7 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
                 float sx = (float)Math.Clamp(oldRect.Width / Math.Max(1.0, newRect.Width), 0.72, 1.38);
                 float sy = (float)Math.Clamp(oldRect.Height / Math.Max(1.0, newRect.Height), 0.72, 1.38);
                 Vector3KeyFrameAnimation scaleAnim = compositor.CreateVector3KeyFrameAnimation();
-                scaleAnim.Duration = ReflowAnimationDuration;
+                scaleAnim.Duration = duration;
                 scaleAnim.InsertKeyFrame(0f, new Vector3(sx, sy, 1f));
                 scaleAnim.InsertKeyFrame(1f, new Vector3(1f, 1f, 1f), ReflowEasing);
                 visual.StartAnimation("Scale", scaleAnim);
@@ -393,10 +507,103 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
             ScalarKeyFrameAnimation fadeAnim = compositor.CreateScalarKeyFrameAnimation();
             fadeAnim.Duration = ReflowFadeInDuration;
             fadeAnim.InsertKeyFrame(0f, 0f);
-            fadeAnim.InsertKeyFrame(1f, 1f, ReflowEasing);
+            fadeAnim.InsertKeyFrame(1f, 1f, FadeInEasing);
             visual.StartAnimation("Opacity", fadeAnim);
         }
     }
+
+    private void ScheduleFlipCleanup(TimeSpan duration)
+    {
+        int generation = ++_flipGeneration;
+        _scheduledFlipGeneration = generation;
+        if (_flipCleanupTimer is null)
+        {
+            _flipCleanupTimer = new DispatcherTimer();
+            _flipCleanupTimer.Tick += (_, _) =>
+            {
+                _flipCleanupTimer?.Stop();
+                if (_scheduledFlipGeneration == _flipGeneration)
+                {
+                    ClearActiveFlipAnimations();
+                }
+            };
+        }
+        else
+        {
+            _flipCleanupTimer.Stop();
+        }
+
+        _flipCleanupTimer.Interval = duration + TimeSpan.FromMilliseconds(20);
+        _flipCleanupTimer.Start();
+    }
+
+    private void ClearActiveFlipAnimations()
+    {
+        _flipGeneration++;
+        _flipCleanupTimer?.Stop();
+        _pendingReflowAnimation = false;
+        _isFlipActive = false;
+        _hasPreReflowClipWidth = false;
+        _activeClipFromWidth = 0.0;
+        _activeClipToWidth = 0.0;
+        _activeClipHeight = 0.0;
+        _preReflowBounds.Clear();
+        _activeFlipStates.Clear();
+
+        if (_animatedClipPresenter is not null)
+        {
+            StopPresenterSizeAnimation(_animatedClipPresenter);
+            _animatedClipPresenter = null;
+        }
+
+        foreach (RealizedEntry entry in _realized.Values)
+        {
+            StopContainerAnimations(entry.Container);
+        }
+    }
+
+    private ScrollContentPresenter? FindAncestorScrollContentPresenter()
+    {
+        Visual? current = this.GetVisualParent();
+        while (current is not null)
+        {
+            if (current is ScrollContentPresenter presenter)
+            {
+                return presenter;
+            }
+
+            current = current.GetVisualParent();
+        }
+
+        return null;
+    }
+
+    private static void StopPresenterSizeAnimation(ScrollContentPresenter presenter)
+    {
+        CompositionVisual? visual = ElementComposition.GetElementVisual(presenter);
+        visual?.StopAnimation("Size");
+    }
+
+    private static void StopContainerAnimations(Control container)
+    {
+        CompositionVisual? visual = ElementComposition.GetElementVisual(container);
+        if (visual is null)
+        {
+            return;
+        }
+
+        visual.StopAnimation("Offset");
+        visual.StopAnimation("Scale");
+        visual.StopAnimation("Opacity");
+    }
+
+    private static double Lerp(double from, double to, double t) => from + ((to - from) * t);
+
+    private static Rect LerpRect(Rect from, Rect to, double t) => new(
+        Lerp(from.X, to.X, t),
+        Lerp(from.Y, to.Y, t),
+        Lerp(from.Width, to.Width, t),
+        Lerp(from.Height, to.Height, t));
 
     protected override Control? ContainerFromIndex(int index) =>
         _realized.TryGetValue(index, out RealizedEntry entry) ? entry.Container : null;
@@ -501,7 +708,12 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
     {
         if (_realized.TryGetValue(index, out RealizedEntry existing))
         {
-            return existing.Container;
+            if (ReferenceEquals(existing.Item, item))
+            {
+                return existing.Container;
+            }
+
+            RecycleContainer(index);
         }
 
         ItemContainerGenerator? generator = ItemContainerGenerator;
@@ -523,7 +735,7 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
             }
 
             container.IsVisible = true;
-            _realized[index] = new RealizedEntry(container, null, IsGenerated: false);
+            _realized[index] = new RealizedEntry(item, container, null, IsGenerated: false);
             return container;
         }
 
@@ -543,7 +755,7 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
         }
 
         generator.ItemContainerPrepared(container, item, index);
-        _realized[index] = new RealizedEntry(container, recycleKey, IsGenerated: true);
+        _realized[index] = new RealizedEntry(item, container, recycleKey, IsGenerated: true);
         return container;
     }
 
@@ -553,6 +765,8 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
         {
             return;
         }
+
+        StopContainerAnimations(entry.Container);
 
         if (!entry.IsGenerated)
         {
@@ -646,5 +860,7 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
         return (columns, Math.Max(1.0, cellWidth));
     }
 
-    private readonly record struct RealizedEntry(Control Container, object? RecycleKey, bool IsGenerated);
+    private readonly record struct RealizedEntry(object? Item, Control Container, object? RecycleKey, bool IsGenerated);
+
+    private readonly record struct FlipState(Rect From, Rect To);
 }

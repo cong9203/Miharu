@@ -7,6 +7,11 @@
              x:DataType="vm:PixivViewModel">
   <Panel>
     <!-- Persistent Mounted Tab Views (preserves scroll positions & realized containers) -->
+    <views:PixivRankingsView x:Name="PART_RankingsView"
+                             DataContext="{Binding RankingsSection}"
+                             IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsBrowseVisible}"
+                             ScrollBlurChanged="OnChildScrollBlurChanged" />
+
     <views:PixivSavedView x:Name="PART_SavedView"
                           DataContext="{Binding SavedSection}"
                           IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsSavedVisible}"
@@ -21,11 +26,6 @@
                                  DataContext="{Binding FavoriteTagsSection}"
                                  IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsFavoriteTagsVisible}"
                                  ScrollBlurChanged="OnChildScrollBlurChanged" />
-
-    <views:PixivRankingsView x:Name="PART_RankingsView"
-                             DataContext="{Binding RankingsSection}"
-                             IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsRankingsVisible}"
-                             ScrollBlurChanged="OnChildScrollBlurChanged" />
 
     <views:PixivSearchView x:Name="PART_SearchView"
                            DataContext="{Binding SearchSection}"
@@ -57,6 +57,11 @@
                               VerticalAlignment="Center">
           <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
                   Padding="10,0"
+                  Classes.active="{Binding IsBrowseSelected}"
+                  Command="{Binding SelectBrowseTabCommand}"
+                  Content="Browse" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Padding="10,0"
                   Classes.active="{Binding IsSavedSelected}"
                   Command="{Binding SelectSavedTabCommand}"
                   Content="Saved" />
@@ -71,11 +76,6 @@
                   Command="{Binding SelectFavoriteTagsTabCommand}"
                   ToolTip.Tip="Favorite Tags"
                   Content="Fav Tags" />
-          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                  Padding="10,0"
-                  Classes.active="{Binding IsRankingsSelected}"
-                  Command="{Binding SelectRankingsTabCommand}"
-                  Content="Rankings" />
         </controls:SegmentPill>
 
         <controls:ExpandingRefreshButton Grid.Column="2"

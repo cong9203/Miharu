@@ -519,13 +519,7 @@
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="OnContent" Value="{x:Null}" />
     <Setter Property="OffContent" Value="{x:Null}" />
-    <Setter Property="KnobTransitions">
-      <Transitions>
-        <DoubleTransition Property="Canvas.Left"
-                          Duration="{StaticResource Duration.Normal}"
-                          Easing="CubicEaseOut" />
-      </Transitions>
-    </Setter>
+    <Setter Property="controls:ToggleSwitchAnimationFix.IsEnabled" Value="True" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border x:Name="PART_SwitchTrack"

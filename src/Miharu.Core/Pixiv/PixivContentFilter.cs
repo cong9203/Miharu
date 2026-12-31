@@ -10,6 +10,17 @@ public enum PixivAgeFilter
 }
 
 /// <summary>
+/// Feed mode selector for the unified Pixiv Browse tab.
+/// </summary>
+public enum PixivBrowseFeed
+{
+    Recommended = 0,
+    Daily = 1,
+    Weekly = 2,
+    Monthly = 3
+}
+
+/// <summary>
 /// Ranking time period for Pixiv Rankings.
 /// </summary>
 public enum PixivRankingPeriod

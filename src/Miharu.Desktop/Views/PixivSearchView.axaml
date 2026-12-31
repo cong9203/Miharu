@@ -11,12 +11,12 @@
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
       <StackPanel Margin="20,68,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
-        <!-- Inline Search Results Sub-Bar with Back -->
+        <!-- Inline Search Results Sub-Bar with Back & Clear (Rating moved to Top Card pill dropdown) -->
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
           <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
             <Button Classes="size-sm"
                     Command="{Binding ExitSearchCommand}"
-                    ToolTip.Tip="Back to Pixiv tab">
+                    ToolTip.Tip="Back to Browse feed">
               <StackPanel Orientation="Horizontal" Spacing="5">
                 <controls:MiharuIcon Kind="ArrowLeft" IconSize="13" VerticalAlignment="Center" />
                 <TextBlock Text="Back" VerticalAlignment="Center" />
@@ -43,18 +43,17 @@
             </Border>
           </StackPanel>
 
-          <controls:SegmentPill Grid.Column="1"
-                                IsVisible="{Binding IsArtworkSearch}"
-                                VerticalAlignment="Center">
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsAllSelected}"
-                    Command="{Binding SelectAllCommand}"
-                    Content="All" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsR18Selected}"
-                    Command="{Binding SelectR18Command}"
-                    Content="R-18" />
-          </controls:SegmentPill>
+          <Button Grid.Column="1"
+                  Theme="{StaticResource GhostButtonTheme}"
+                  Classes="size-sm"
+                  Command="{Binding ExitSearchCommand}"
+                  ToolTip.Tip="Clear search and return to Browse feed"
+                  VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <controls:MiharuIcon Kind="X" IconSize="12" VerticalAlignment="Center" />
+              <TextBlock Text="Clear" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </Grid>
 
         <!-- Skeleton Loading Placeholders -->

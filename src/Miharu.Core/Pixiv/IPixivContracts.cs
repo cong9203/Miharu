@@ -29,6 +29,11 @@ public interface IPixivApiClient
         string? nextUrl = null,
         CancellationToken cancellationToken = default);
 
+    Task<PixivArtworkPageResult> GetRecommendedArtworksAsync(
+        PixivAgeFilter? ageFilter = null,
+        string? nextUrl = null,
+        CancellationToken cancellationToken = default);
+
     Task<PixivArtworkPageResult> GetRankingsAsync(
         PixivAgeFilter ageFilter,
         PixivRankingPeriod period,

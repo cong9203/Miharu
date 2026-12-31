@@ -19,7 +19,7 @@
         DragDrop.AllowDrop="True"
         UseLayoutRounding="True"
         TextOptions.TextRenderingMode="Antialias"
-        TextOptions.TextHintingMode="Light"
+        TextOptions.TextHintingMode="Strong"
         TextOptions.BaselinePixelAlignment="Aligned"
         Background="{DynamicResource Brush.Canvas.Base}">
   <Window.Styles>
@@ -549,17 +549,17 @@
 
                 <!-- Pixiv Online Pill Search (Defaults to Tags + Direct Pixiv URL Paste) -->
                 <Grid IsVisible="{Binding IsShowingPixivTopControls}"
-                      MaxWidth="320"
-                      MinWidth="140"
+                      MaxWidth="300"
+                      MinWidth="84"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Center">
                   <TextBox Classes="pill toolbar-pill search-pill"
                            Classes.has-clear="{Binding HasPixivSearchQuery}"
                            Text="{Binding PixivSearchQuery, Mode=TwoWay}"
                            PlaceholderText="Search Pixiv tags or paste URL..."
-                           MinWidth="140"
-                           Width="300"
-                           MaxWidth="320"
+                           MinWidth="84"
+                           MaxWidth="300"
+                           HorizontalAlignment="Left"
                            MinHeight="36"
                            KeyDown="OnPixivSearchKeyDown" />
                   <controls:MiharuIcon Kind="MagnifyingGlass"
@@ -631,8 +631,33 @@
                 <!-- Right-Aligned Browse Toolbar Controls (View across all Pixiv tabs; Filter & Sort scoped to Library/Favorites/Pixiv Saved) -->
                 <StackPanel IsVisible="{Binding IsShowingBrowseToolbarDivider}"
                             Orientation="Horizontal"
-                            Spacing="6"
+                            Spacing="4"
                             VerticalAlignment="Center">
+                  <!-- Pixiv Browse Feed Pill Dropdown (Recommended / Daily / Weekly / Monthly) -->
+                  <ComboBox IsVisible="{Binding IsShowingPixivBrowseFeedDropdown}"
+                            Classes="toolbar-pill"
+                            ItemsSource="{Binding PixivBrowseFeedOptions}"
+                            SelectedItem="{Binding SelectedPixivBrowseFeedOption, Mode=TwoWay}"
+                            Width="124"
+                            Height="36"
+                            MinHeight="36"
+                            Padding="10,0,8,0"
+                            FontSize="{StaticResource Font.Size.Caption}"
+                            ToolTip.Tip="Pixiv feed"
+                            VerticalAlignment="Center" />
+
+                  <!-- Pixiv Rating Pill Dropdown (All / All-age / R-18) -->
+                  <ComboBox IsVisible="{Binding IsShowingPixivRatingDropdown}"
+                            Classes="toolbar-pill"
+                            ItemsSource="{Binding PixivRatingOptions}"
+                            SelectedItem="{Binding SelectedPixivRatingOption, Mode=TwoWay}"
+                            Width="84"
+                            Height="36"
+                            MinHeight="36"
+                            Padding="10,0,8,0"
+                            FontSize="{StaticResource Font.Size.Caption}"
+                            ToolTip.Tip="Rating filter"
+                            VerticalAlignment="Center" />
                   <!-- 1. Filter Pill Icon Button + Dynamic Filter Popup -->
                   <Panel IsVisible="{Binding IsShowingBrowseFilterAndSort}">
                     <Button x:Name="PART_FilterButton"
@@ -847,8 +872,8 @@
                             Theme="{StaticResource ToolbarPillButtonTheme}"
                             Classes.open="{Binding IsViewPopupOpen}"
                             Command="{Binding ToggleViewPopupCommand}"
-                            MinWidth="98"
-                            Padding="13,0"
+                            MinWidth="84"
+                            Padding="10,0"
                             ToolTip.Tip="View mode">
                       <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                         <controls:MiharuIcon Kind="{Binding ActiveViewModeIcon}"

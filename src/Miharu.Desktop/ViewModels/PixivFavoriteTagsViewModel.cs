@@ -150,9 +150,28 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
     }
 
     public event EventHandler? FilterOptionsChanged;
+    public event EventHandler? ToolbarFiltersChanged;
 
     public ObservableCollection<PixivFavoriteTagChipViewModel> FavoriteTags { get; } = [];
     public ObservableCollection<PixivArtworkCardViewModel> Artworks { get; } = [];
+
+    public string SelectedRatingLabel => SelectedAgeFilter == PixivAgeFilter.R18 ? "R-18" : "All";
+
+    public void SetRatingFromLabel(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return;
+        }
+
+        PixivAgeFilter? next = string.Equals(label, "R-18", StringComparison.OrdinalIgnoreCase)
+            ? PixivAgeFilter.R18
+            : null;
+        if (SelectedAgeFilter != next)
+        {
+            SelectedAgeFilter = next;
+        }
+    }
 
     public bool HasFavoriteTags => FavoriteTags.Count > 0;
     public bool HasSelectedTag => !string.IsNullOrWhiteSpace(SelectedTagName);
@@ -193,6 +212,8 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
     {
         OnPropertyChanged(nameof(IsAllSelected));
         OnPropertyChanged(nameof(IsR18Selected));
+        OnPropertyChanged(nameof(SelectedRatingLabel));
+        ToolbarFiltersChanged?.Invoke(this, EventArgs.Empty);
 
         if (_hasActivated && HasSelectedTag)
         {

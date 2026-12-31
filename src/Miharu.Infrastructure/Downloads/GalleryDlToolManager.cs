@@ -16,7 +16,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
 {
     public const string RepositoryUrl = "https://codeberg.org/mikf/gallery-dl";
     public const string LatestReleaseApiUrl = "https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest";
-    public const string UserAgentVersion = "0.6.0";
+    public const string UserAgentVersion = "0.6.5";
     private const long MinValidExecutableBytes = 1024L * 1024L;
 
     private readonly HttpClient _httpClient;

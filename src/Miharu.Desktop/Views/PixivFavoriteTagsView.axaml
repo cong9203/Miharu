@@ -11,36 +11,23 @@
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
       <StackPanel Margin="20,68,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
-        <!-- Add Tag Bar + All / R-18 Filter -->
-        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}" MaxWidth="520" Margin="0,0,12,8">
-            <TextBox Grid.Column="0"
-                     Width="340"
-                     Text="{Binding NewTagInput, Mode=TwoWay}"
-                     PlaceholderText="Add tag name or paste pixiv.net/tags/... URL"
-                     KeyDown="OnNewTagKeyDown" />
-            <Button Grid.Column="1"
-                    Theme="{StaticResource PrimaryButtonTheme}"
-                    Command="{Binding AddTagCommand}"
-                    Padding="{StaticResource Padding.ButtonCompact}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <controls:MiharuIcon Kind="Plus" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
-                <TextBlock Text="Add Tag" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-          </Grid>
-
-          <controls:SegmentPill VerticalAlignment="Center" Margin="0,0,0,8">
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsAllSelected}"
-                    Command="{Binding SelectAllCommand}"
-                    Content="All" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsR18Selected}"
-                    Command="{Binding SelectR18Command}"
-                    Content="R-18" />
-          </controls:SegmentPill>
-        </WrapPanel>
+        <!-- Add Tag Bar (Rating filter moved to Top Card pill dropdown) -->
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}" MaxWidth="520" HorizontalAlignment="Left">
+          <TextBox Grid.Column="0"
+                   Width="340"
+                   Text="{Binding NewTagInput, Mode=TwoWay}"
+                   PlaceholderText="Add tag name or paste pixiv.net/tags/... URL"
+                   KeyDown="OnNewTagKeyDown" />
+          <Button Grid.Column="1"
+                  Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding AddTagCommand}"
+                  Padding="{StaticResource Padding.ButtonCompact}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <controls:MiharuIcon Kind="Plus" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+              <TextBlock Text="Add Tag" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
 
         <!-- Saved Favorite Tag Chips -->
         <ItemsControl ItemsSource="{Binding FavoriteTags}" IsVisible="{Binding HasFavoriteTags}">

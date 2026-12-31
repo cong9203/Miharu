@@ -28,5 +28,7 @@ public interface IFileAssociationService
 
     FileAssociationResult RegisterCurrentUserAssociations(string executablePath);
 
+    FileAssociationResult UnregisterCurrentUserAssociations();
+
     FileAssociationResult OpenDefaultAppsSettings();
 }

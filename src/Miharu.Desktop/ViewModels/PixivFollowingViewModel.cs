@@ -51,6 +51,9 @@ public sealed partial class PixivFollowingViewModel : SectionViewModelBase, IPix
     private bool _canLoadMore;
 
     [ObservableProperty]
+    private PixivAgeFilter? _selectedAgeFilter;
+
+    [ObservableProperty]
     private PixivFilterCriteria _activeToolbarFilter = PixivFilterCriteria.Empty;
 
     [ObservableProperty]
@@ -94,8 +97,34 @@ public sealed partial class PixivFollowingViewModel : SectionViewModelBase, IPix
     }
 
     public event EventHandler? FilterOptionsChanged;
+    public event EventHandler? ToolbarFiltersChanged;
 
     public ObservableCollection<PixivArtworkCardViewModel> Artworks { get; } = [];
+
+    public string SelectedRatingLabel => SelectedAgeFilter == PixivAgeFilter.R18 ? "R-18" : "All";
+
+    public void SetRatingFromLabel(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return;
+        }
+
+        PixivAgeFilter? next = string.Equals(label, "R-18", StringComparison.OrdinalIgnoreCase)
+            ? PixivAgeFilter.R18
+            : null;
+        if (SelectedAgeFilter != next)
+        {
+            SelectedAgeFilter = next;
+        }
+    }
+
+    partial void OnSelectedAgeFilterChanged(PixivAgeFilter? value)
+    {
+        OnPropertyChanged(nameof(SelectedRatingLabel));
+        ToolbarFiltersChanged?.Invoke(this, EventArgs.Empty);
+        ReprojectArtworks();
+    }
 
     public bool HasArtworks => Artworks.Count > 0;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
@@ -306,7 +335,8 @@ public sealed partial class PixivFollowingViewModel : SectionViewModelBase, IPix
             IReadOnlySet<long> savedIds = await _storage.GetSavedArtworkIdsAsync().ConfigureAwait(true);
             var existingIds = _rawArtworks.Select(static a => a.ArtworkId).ToHashSet();
             int nextIndex = _rawArtworks.Count;
-            bool directAppend = PixivBrowseCollectionHelper.CanTailAppendDirectly(ActiveToolbarFilter, ActiveSortField, ActiveSortDirection);
+            bool directAppend = SelectedAgeFilter is null &&
+                                PixivBrowseCollectionHelper.CanTailAppendDirectly(ActiveToolbarFilter, ActiveSortField, ActiveSortDirection);
             bool isSmall = IsSmallView;
 
             foreach (PixivArtwork artwork in page.Artworks)
@@ -357,8 +387,12 @@ public sealed partial class PixivFollowingViewModel : SectionViewModelBase, IPix
 
     private void ReprojectArtworks()
     {
+        IReadOnlyList<PixivArtworkCardViewModel> ageFiltered = SelectedAgeFilter == PixivAgeFilter.R18
+            ? _rawArtworks.Where(static c => c.IsR18).ToList()
+            : _rawArtworks;
+
         PixivBrowseCollectionHelper.Project(
-            _rawArtworks,
+            ageFiltered,
             Artworks,
             ActiveToolbarFilter,
             ActiveSortField,

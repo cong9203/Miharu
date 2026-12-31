@@ -58,6 +58,17 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
         return RegisterCurrentUserAssociationsWindows(Path.GetFullPath(executablePath));
     }
 
+    public FileAssociationResult UnregisterCurrentUserAssociations()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            var unsupported = GetStatus();
+            return new FileAssociationResult(false, unsupported.Summary, unsupported);
+        }
+
+        return UnregisterCurrentUserAssociationsWindows();
+    }
+
     public FileAssociationResult OpenDefaultAppsSettings()
     {
         if (!OperatingSystem.IsWindows())
@@ -82,13 +93,15 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
         }
     }
 
+    private const string DefaultClassesSubKey = @"Software\Classes";
+
     [SupportedOSPlatform("windows")]
-    private static FileAssociationStatus GetStatusWindows()
+    internal static FileAssociationStatus GetStatusWindows(string classesSubKeyPath = DefaultClassesSubKey, string? currentExecutablePathOverride = null)
     {
         try
         {
-            string? currentExe = Environment.ProcessPath;
-            using RegistryKey? cmdKey = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Miharu.CBZ\shell\open\command");
+            string? currentExe = currentExecutablePathOverride ?? Environment.ProcessPath;
+            using RegistryKey? cmdKey = Registry.CurrentUser.OpenSubKey($@"{classesSubKeyPath}\Miharu.CBZ\shell\open\command");
             string? rawCommand = cmdKey?.GetValue(null) as string;
             string? registeredExe = ExtractExecutablePathFromCommand(rawCommand);
 
@@ -106,7 +119,7 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
 
             string summary = matchesCurrentExe
                 ? "Registered for .cbz, .cbr, .cb7, .pdf, .zip, and image folders."
-                : "Registered to a different Miharu path — click Register to update.";
+                : "Registered to a different Miharu path — toggle on to update.";
 
             return new FileAssociationStatus(
                 IsSupportedOnPlatform: true,
@@ -125,14 +138,17 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
     }
 
     [SupportedOSPlatform("windows")]
-    private static FileAssociationResult RegisterCurrentUserAssociationsWindows(string fullExePath)
+    internal static FileAssociationResult RegisterCurrentUserAssociationsWindows(
+        string fullExePath,
+        string classesSubKeyPath = DefaultClassesSubKey,
+        bool notifyShell = true)
     {
         try
         {
             string openCommand = $"\"{fullExePath}\" \"%1\"";
             string defaultIcon = $"\"{fullExePath}\",0";
 
-            using RegistryKey classesRoot = Registry.CurrentUser.CreateSubKey(@"Software\Classes", writable: true);
+            using RegistryKey classesRoot = Registry.CurrentUser.CreateSubKey(classesSubKeyPath, writable: true);
 
             // 1. Register ProgIds and extension mappings.
             foreach ((string extension, string progId, string friendlyTypeName, bool claimDefaultWhenUnclaimed) in Associations)
@@ -159,9 +175,13 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
                     openWithKey.SetValue(progId, Array.Empty<byte>(), RegistryValueKind.None);
                 }
 
-                if (claimDefaultWhenUnclaimed && !HasUserChoiceProgId(extension))
+                if (claimDefaultWhenUnclaimed && (notifyShell ? !HasUserChoiceProgId(extension) : true))
                 {
-                    extKey.SetValue(null, progId, RegistryValueKind.String);
+                    string? existingDefault = extKey.GetValue(null) as string;
+                    if (string.IsNullOrWhiteSpace(existingDefault) || IsMiharuProgId(existingDefault))
+                    {
+                        extKey.SetValue(null, progId, RegistryValueKind.String);
+                    }
                 }
             }
 
@@ -201,12 +221,15 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
                 dirCmdKey.SetValue(null, openCommand, RegistryValueKind.String);
             }
 
-            SHChangeNotify(ShcneAssocChanged, ShcnfIdList, nint.Zero, nint.Zero);
+            if (notifyShell)
+            {
+                SHChangeNotify(ShcneAssocChanged, ShcnfIdList, nint.Zero, nint.Zero);
+            }
 
-            FileAssociationStatus status = GetStatusWindows();
+            FileAssociationStatus status = GetStatusWindows(classesSubKeyPath, fullExePath);
             return new FileAssociationResult(
                 Succeeded: true,
-                Message: "File associations registered. Use Windows Default Apps to change existing defaults.",
+                Message: "File associations registered.",
                 Status: status);
         }
         catch (Exception ex)
@@ -214,9 +237,84 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
             return new FileAssociationResult(
                 Succeeded: false,
                 Message: $"Failed to register file associations: {ex.Message}",
-                Status: GetStatusWindows());
+                Status: GetStatusWindows(classesSubKeyPath, fullExePath));
         }
     }
+
+    [SupportedOSPlatform("windows")]
+    internal static FileAssociationResult UnregisterCurrentUserAssociationsWindows(
+        string classesSubKeyPath = DefaultClassesSubKey,
+        string? currentExecutablePathOverride = null,
+        bool notifyShell = true)
+    {
+        try
+        {
+            using RegistryKey? classesRoot = Registry.CurrentUser.OpenSubKey(classesSubKeyPath, writable: true);
+            if (classesRoot is not null)
+            {
+                // 1. Remove only Miharu's own ProgIds, OpenWithProgids entries, and Miharu-owned (Default) values.
+                foreach ((string extension, string progId, _, _) in Associations)
+                {
+                    classesRoot.DeleteSubKeyTree(progId, throwOnMissingSubKey: false);
+
+                    using RegistryKey? extKey = classesRoot.OpenSubKey(extension, writable: true);
+                    if (extKey is null)
+                    {
+                        continue;
+                    }
+
+                    using (RegistryKey? openWithKey = extKey.OpenSubKey("OpenWithProgids", writable: true))
+                    {
+                        openWithKey?.DeleteValue(progId, throwOnMissingValue: false);
+                    }
+
+                    string? currentDefault = extKey.GetValue(null) as string;
+                    if (IsMiharuProgId(currentDefault))
+                    {
+                        extKey.DeleteValue(string.Empty, throwOnMissingValue: false);
+                    }
+                }
+
+                // 2. Remove Applications\Miharu.exe (and the current exe name if renamed in tests/builds).
+                classesRoot.DeleteSubKeyTree(@"Applications\Miharu.exe", throwOnMissingSubKey: false);
+                string? exePath = currentExecutablePathOverride ?? Environment.ProcessPath;
+                if (!string.IsNullOrWhiteSpace(exePath))
+                {
+                    string exeName = Path.GetFileName(exePath);
+                    if (!string.IsNullOrWhiteSpace(exeName) &&
+                        !string.Equals(exeName, "Miharu.exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        classesRoot.DeleteSubKeyTree($@"Applications\{exeName}", throwOnMissingSubKey: false);
+                    }
+                }
+
+                // 3. Remove Directory\shell\MiharuOpen context menu verb.
+                classesRoot.DeleteSubKeyTree(@"Directory\shell\MiharuOpen", throwOnMissingSubKey: false);
+            }
+
+            if (notifyShell)
+            {
+                SHChangeNotify(ShcneAssocChanged, ShcnfIdList, nint.Zero, nint.Zero);
+            }
+
+            FileAssociationStatus status = GetStatusWindows(classesSubKeyPath, currentExecutablePathOverride);
+            return new FileAssociationResult(
+                Succeeded: true,
+                Message: "File associations removed.",
+                Status: status);
+        }
+        catch (Exception ex)
+        {
+            return new FileAssociationResult(
+                Succeeded: false,
+                Message: $"Failed to remove file associations: {ex.Message}",
+                Status: GetStatusWindows(classesSubKeyPath, currentExecutablePathOverride));
+        }
+    }
+
+    private static bool IsMiharuProgId(string? progId) =>
+        !string.IsNullOrWhiteSpace(progId) &&
+        progId.StartsWith("Miharu.", StringComparison.OrdinalIgnoreCase);
 
     [SupportedOSPlatform("windows")]
     private static bool HasUserChoiceProgId(string extension)

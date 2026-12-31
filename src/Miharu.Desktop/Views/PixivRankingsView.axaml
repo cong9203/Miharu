@@ -11,38 +11,6 @@
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
       <StackPanel Margin="20,68,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
-        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <!-- All-age / R-18 Filter -->
-          <controls:SegmentPill VerticalAlignment="Center" Margin="0,0,10,4">
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsAllAgeSelected}"
-                    Command="{Binding SelectAllAgeCommand}"
-                    Content="All-age" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsR18Selected}"
-                    Command="{Binding SelectR18Command}"
-                    Content="R-18" />
-          </controls:SegmentPill>
-
-          <!-- Period Selector: Daily / Weekly / Monthly -->
-          <controls:SegmentPill VerticalAlignment="Center" Margin="0,0,0,4">
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsDailySelected}"
-                    Command="{Binding SelectDailyCommand}"
-                    Content="Daily" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsWeeklySelected}"
-                    Command="{Binding SelectWeeklyCommand}"
-                    Content="Weekly" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsMonthlySelected}"
-                    IsEnabled="{Binding IsMonthlyEnabled}"
-                    Command="{Binding SelectMonthlyCommand}"
-                    ToolTip.Tip="{Binding MonthlyTooltip}"
-                    Content="Monthly" />
-          </controls:SegmentPill>
-        </WrapPanel>
-
         <Border IsVisible="{Binding HasError}"
                 Padding="{StaticResource Padding.Card}"
                 CornerRadius="{StaticResource Radius.Card}"
@@ -172,7 +140,7 @@
                      FontWeight="{StaticResource Font.Weight.SemiBold}"
                      Foreground="{DynamicResource Brush.Text.Primary}"
                      HorizontalAlignment="Center" />
-          <TextBlock Text="Paste your Pixiv OAuth Refresh Token in Settings to browse Daily, Weekly, and Monthly rankings."
+          <TextBlock Text="Paste your Pixiv OAuth Refresh Token in Settings to browse recommended artworks and rankings."
                      FontSize="{StaticResource Font.Size.Body}"
                      Foreground="{DynamicResource Brush.Text.Secondary}"
                      TextWrapping="Wrap"
@@ -199,12 +167,12 @@
                                IconSize="{StaticResource Icon.Size.Hero}"
                                Foreground="{DynamicResource Brush.Text.Muted}"
                                HorizontalAlignment="Center" />
-          <TextBlock Text="No ranking entries"
+          <TextBlock Text="{Binding EmptyStateTitle}"
                      FontSize="{StaticResource Font.Size.Title}"
                      FontWeight="{StaticResource Font.Weight.SemiBold}"
                      Foreground="{DynamicResource Brush.Text.Primary}"
                      HorizontalAlignment="Center" />
-          <TextBlock Text="Try switching period or refreshing rankings."
+          <TextBlock Text="{Binding EmptyStateMessage}"
                      FontSize="{StaticResource Font.Size.Body}"
                      Foreground="{DynamicResource Brush.Text.Secondary}"
                      TextWrapping="Wrap"
@@ -232,7 +200,7 @@
                      FontWeight="{StaticResource Font.Weight.SemiBold}"
                      Foreground="{DynamicResource Brush.Text.Primary}"
                      HorizontalAlignment="Center" />
-          <TextBlock Text="No ranking entries match your active filters."
+          <TextBlock Text="No artworks match your active filters."
                      FontSize="{StaticResource Font.Size.Body}"
                      Foreground="{DynamicResource Brush.Text.Secondary}"
                      TextWrapping="Wrap"

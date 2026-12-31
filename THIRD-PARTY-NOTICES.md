@@ -8,7 +8,7 @@ The components listed in Miharu's in-app **Settings → About → Acknowledgment
 
 | Component | Version | License | Source / Project Link |
 | :--- | :--- | :--- | :--- |
-| Avalonia UI (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Fonts.Inter`) | `12.2.2` | MIT | https://github.com/AvaloniaUI/Avalonia |
+| Avalonia UI (`Avalonia`, `Avalonia.Desktop`) | `12.2.2` | MIT | https://github.com/AvaloniaUI/Avalonia |
 | SkiaSharp (`SkiaSharp`) | `3.119.4` | MIT | https://github.com/mono/SkiaSharp |
 | Microsoft.Data.Sqlite (`Microsoft.Data.Sqlite`, `Microsoft.Data.Sqlite.Core`) | `11.0.1` | MIT | https://github.com/dotnet/dotnet |
 | CommunityToolkit.Mvvm (`CommunityToolkit.Mvvm`) | `8.4.2` | MIT | https://github.com/CommunityToolkit/dotnet |
@@ -16,7 +16,7 @@ The components listed in Miharu's in-app **Settings → About → Acknowledgment
 | SharpCompress (`SharpCompress`) | `0.50.12` | MIT | https://github.com/adamhathcock/sharpcompress |
 | PDFium (`bblanchon.PDFium.Win32` / `pdfium-binaries`) | `162.0.8244` | Apache-2.0 / BSD-3-Clause | https://github.com/bblanchon/pdfium-binaries |
 | Phosphor Icons (`@phosphor-icons/core`) | `2.1.1` | MIT | https://github.com/phosphor-icons/core |
-| Inter Font (bundled via `Avalonia.Fonts.Inter`) | `12.2.2` | SIL OFL 1.1 | https://github.com/rsms/inter |
+| Inter Font (official hinted static TTFs, embedded) | `4.1` | SIL OFL 1.1 | https://github.com/rsms/inter |
 | ANGLE (`Avalonia.Angle.Windows.Natives`) | `2.1.27548.20260419` | BSD-3-Clause | https://github.com/AvaloniaUI/angle |
 | HarfBuzzSharp (`HarfBuzzSharp`) | `8.3.1.3` | MIT | https://github.com/mono/SkiaSharp |
 | MicroCom.Runtime (`MicroCom.Runtime`) | `0.11.7` | MIT | https://github.com/kekekeks/MicroCom |
@@ -33,7 +33,7 @@ The components listed in Miharu's in-app **Settings → About → Acknowledgment
 
 ## License Notices & Texts
 
-### Avalonia UI (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Fonts.Inter`)
+### Avalonia UI (`Avalonia`, `Avalonia.Desktop`)
 
 - **Version:** `12.2.2`
 - **Project:** https://avaloniaui.net/
@@ -164,7 +164,9 @@ SOFTWARE.
 
 ---
 
-### Inter Font (bundled via `Avalonia.Fonts.Inter`)
+### Inter Font (official hinted static TTFs)
+
+- **Version:** `4.1` (hinted `Inter-Regular.ttf`, `Inter-Medium.ttf`, `Inter-SemiBold.ttf`, `Inter-Bold.ttf` embedded under `src/Miharu.Desktop/Assets/Fonts/`)
 
 - **Repository:** https://github.com/rsms/inter
 - **License:** SIL Open Font License, Version 1.1

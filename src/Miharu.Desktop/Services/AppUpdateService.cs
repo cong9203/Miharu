@@ -217,6 +217,6 @@ public sealed class AppUpdateService
             return clean.TrimStart('v', 'V');
         }
 
-        return "0.6.0";
+        return "0.6.5";
     }
 }

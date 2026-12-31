@@ -74,6 +74,5 @@ internal static class Program
             {
                 MaxGpuResourceSizeBytes = 256L * 1024 * 1024
             })
-            .WithInterFont()
             .LogToTrace();
 }
