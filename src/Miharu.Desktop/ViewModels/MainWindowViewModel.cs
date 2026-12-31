@@ -74,6 +74,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private bool _startupTasksTriggered;
     private bool _disposed;
     private Guid? _editingShelfId;
+    private IReadOnlyList<string> _pendingStartupArgs = [];
+
+    [ObservableProperty]
+    private bool _isDragOverlayVisible;
+
+    [ObservableProperty]
+    private MiharuIconKind _dragOverlayIcon = MiharuIconKind.BookOpenText;
+
+    [ObservableProperty]
+    private string _dragOverlayTitle = "Drop to read immediately";
+
+    [ObservableProperty]
+    private string _dragOverlaySubtitle = string.Empty;
 
     [ObservableProperty]
     private NavSection _selectedSection = NavSection.Library;
@@ -2160,8 +2173,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         AppSettings settings = _settingsService.Current;
+        IReadOnlyList<string> pendingArgs = _pendingStartupArgs;
+        _pendingStartupArgs = [];
 
-        if (settings.StartDirectlyInLastReading)
+        if (pendingArgs.Count > 0)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!_disposed)
+                {
+                    HandleExternalArguments(pendingArgs);
+                }
+            });
+        }
+        else if (settings.StartDirectlyInLastReading)
         {
             await TryOpenLastReadingOnStartupAsync(settings).ConfigureAwait(false);
         }
@@ -2401,6 +2426,256 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             CrashLogger.LogException("MainWindowViewModel.OpenReaderFromContinueReadingAsync", ex, $"SeriesId={item.Series.Id}");
+        }
+    }
+
+    /// <summary>
+    /// Stores CLI launch arguments received before the database finishes initializing so startup
+    /// auto-resume is skipped in favor of the explicit Open With / CLI target.
+    /// </summary>
+    public void SetPendingStartupArguments(IReadOnlyList<string> args)
+    {
+        _pendingStartupArgs = args is { Count: > 0 } ? [.. args] : [];
+    }
+
+    /// <summary>
+    /// Updates the full-window Drag-and-Drop overlay copy based on classified drag targets.
+    /// </summary>
+    public void UpdateDragPreview(LaunchBatchClassification classification)
+    {
+        if (!classification.HasAnySupported)
+        {
+            ClearDragPreview();
+            return;
+        }
+
+        if (classification.HasLocalTargets)
+        {
+            string firstPath = classification.LocalPaths[0];
+            string displayName = Path.GetFileName(firstPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                displayName = firstPath;
+            }
+
+            DragOverlayIcon = Directory.Exists(firstPath) ? MiharuIconKind.FolderOpen : MiharuIconKind.BookOpenText;
+            DragOverlayTitle = "Drop to read immediately";
+            DragOverlaySubtitle = displayName;
+        }
+        else
+        {
+            DragOverlayIcon = MiharuIconKind.DownloadSimple;
+            DragOverlayTitle = classification.Urls.Count == 1
+                ? "Drop link to add to Downloader"
+                : $"Drop {classification.Urls.Count} links to add to Downloader";
+            DragOverlaySubtitle = classification.Urls.Count == 1
+                ? classification.Urls[0].SiteName
+                : "Queue all supported links in Downloader";
+        }
+
+        IsDragOverlayVisible = true;
+    }
+
+    /// <summary>
+    /// Hides the full-window Drag-and-Drop overlay.
+    /// </summary>
+    public void ClearDragPreview() => IsDragOverlayVisible = false;
+
+    /// <summary>
+    /// Routes CLI arguments, forwarded single-instance IPC payloads, or dropped files/folders/URLs.
+    /// Local comic/PDF/image folders open directly in an ad-hoc Reader session (zero SQLite writes);
+    /// all HTTP/HTTPS URLs unconditionally navigate to <c>DownloaderView</c> and enqueue.
+    /// </summary>
+    public void HandleExternalArguments(IReadOnlyList<string>? rawArgs)
+    {
+        if (_disposed || rawArgs is null || rawArgs.Count == 0)
+        {
+            return;
+        }
+
+        LaunchBatchClassification classification = LaunchTargetClassifier.ClassifyArguments(rawArgs);
+        if (!classification.HasAnySupported)
+        {
+            return;
+        }
+
+        if (classification.HasLocalTargets)
+        {
+            _ = OpenAdHocLocalPathAsync(classification.LocalPaths[0]);
+            if (classification.HasUrls)
+            {
+                string[] urls = classification.Urls.Select(static u => u.CanonicalUrl).ToArray();
+                _ = DownloaderSection.EnqueueExternalUrlsAsync(urls);
+            }
+
+            return;
+        }
+
+        if (classification.HasUrls)
+        {
+            CloseTransientOverlays();
+            if (IsInReaderMode)
+            {
+                _ = ExitReaderToSectionAsync(NavSection.Downloader);
+            }
+            else
+            {
+                SelectSection(NavSection.Downloader);
+            }
+
+            string[] urls = classification.Urls.Select(static u => u.CanonicalUrl).ToArray();
+            _ = DownloaderSection.EnqueueExternalUrlsAsync(urls);
+        }
+    }
+
+    /// <summary>
+    /// Opens a local archive (<c>.cbz</c>/<c>.zip</c>/<c>.cbr</c>/<c>.cb7</c>), <c>.pdf</c>, or image folder
+    /// directly in <c>ReaderView</c> without inserting into SQLite Library tables, reading progress,
+    /// per-item settings, or last-read state (uses Global Reader Settings).
+    /// </summary>
+    public async Task OpenAdHocLocalPathAsync(string rawPath)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        string path = LaunchTargetClassifier.SanitizePathArgument(rawPath);
+        LaunchTargetKind kind = LaunchTargetClassifier.ClassifyLocalPath(path);
+        if (kind == LaunchTargetKind.Unsupported)
+        {
+            return;
+        }
+
+        try
+        {
+            CloseTransientOverlays();
+            await CloseActiveReaderAsync().ConfigureAwait(true);
+            if (_disposed)
+            {
+                return;
+            }
+
+            bool isDirectory = kind == LaunchTargetKind.LocalImageFolder;
+            bool isPdf = !isDirectory && LaunchTargetClassifier.IsSupportedPdfFile(path);
+
+            string title = isDirectory
+                ? Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+                : Path.GetFileNameWithoutExtension(path);
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                title = path;
+            }
+
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            var series = new Series(
+                Id: Guid.NewGuid(),
+                LibraryRootId: Guid.Empty,
+                SourceType: SourceType.Local,
+                ExternalId: $"adhoc:{path}",
+                Title: title,
+                SortTitle: title,
+                Author: null,
+                Tags: null,
+                CoverPath: null,
+                DominantColorHex: null,
+                IsFavorite: false,
+                PreferredReadingMode: null,
+                PreferredReadingDirection: null,
+                CreatedAtUtc: now,
+                UpdatedAtUtc: now);
+
+            ChapterStorageType storageType = isDirectory
+                ? ChapterStorageType.Directory
+                : isPdf
+                    ? ChapterStorageType.Pdf
+                    : ChapterStorageType.Archive;
+
+            long fileSize = 0;
+            DateTimeOffset modifiedAt = now;
+            if (!isDirectory)
+            {
+                try
+                {
+                    var info = new FileInfo(path);
+                    fileSize = info.Exists ? info.Length : 0;
+                    modifiedAt = info.Exists ? info.LastWriteTimeUtc : now;
+                }
+                catch
+                {
+                }
+            }
+
+            var chapter = new Chapter(
+                Id: Guid.NewGuid(),
+                SeriesId: series.Id,
+                SourceType: SourceType.Local,
+                ExternalId: $"adhoc:{path}",
+                Title: title,
+                VolumeName: null,
+                VolumeNumber: null,
+                ChapterNumber: null,
+                SortKey: "0000",
+                StorageType: storageType,
+                SourcePath: path,
+                PageCount: 0,
+                FileSizeBytes: fileSize,
+                FileModifiedAtUtc: modifiedAt,
+                Summary: null,
+                Writer: null,
+                Penciller: null,
+                Tags: null,
+                CreatedAtUtc: now,
+                UpdatedAtUtc: now);
+
+            _readerReturnToSeriesDetails = false;
+            _readerReturnToPixivDetail = false;
+            _readerReturnToMangaDexDetail = false;
+            _themeService.SetDynamicOverride(null);
+
+            ActiveReader = new ReaderViewModel(
+                series,
+                [chapter],
+                chapter,
+                initialPageIndex: 0,
+                existingProgress: null,
+                _mangaSource,
+                _pageDecoder,
+                saveProgressAsync: null,
+                _themeService,
+                _settingsService,
+                ExitReaderAsync,
+                requested => FullscreenRequested?.Invoke(this, requested),
+                initialItemSettings: null,
+                persistenceSourceKind: null,
+                persistenceItemKey: null,
+                saveItemSettingsAsync: null,
+                lastReadSourceType: null,
+                lastReadItemKey: null,
+                saveLastReadStateAsync: null);
+
+            ActiveReader.SyncFullscreenState(IsFullscreen);
+            IsInReaderMode = true;
+
+            if (_settingsService.Current.StartReadingInFullscreen && !IsFullscreen)
+            {
+                FullscreenRequested?.Invoke(this, true);
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MainWindowViewModel.OpenAdHocLocalPathAsync", ex, $"Path={path}");
+        }
+    }
+
+    private void CloseTransientOverlays()
+    {
+        CloseAllToolbarPopups();
+        IsSettingsOpen = false;
+        if (IsShelfDialogOpen)
+        {
+            IsShelfDialogOpen = false;
+            ShelfDialogError = null;
         }
     }
 

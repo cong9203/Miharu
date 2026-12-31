@@ -310,6 +310,38 @@ internal static class Win32WindowAnimationHelper
         }
     }
 
+    /// <summary>
+    /// Restores the window if minimized and brings it to the foreground.
+    /// </summary>
+    public static void BringToForeground(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        if (OperatingSystem.IsWindows())
+        {
+            nint hwnd = window.TryGetPlatformHandle()?.Handle ?? nint.Zero;
+            if (hwnd != nint.Zero)
+            {
+                if (IsIconic(hwnd))
+                {
+                    _ = ShowWindow(hwnd, SwRestore);
+                }
+                else if (window.WindowState == WindowState.Minimized)
+                {
+                    window.WindowState = WindowState.Normal;
+                }
+
+                _ = SetForegroundWindow(hwnd);
+            }
+        }
+        else if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
+    }
+
     private static nint HandleWndProc(
         Window window,
         nint hWnd,
@@ -525,6 +557,23 @@ internal static class Win32WindowAnimationHelper
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(nint hWnd, out NativeRect lpRect);
+
+    private const int SwRestore = 9;
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint hWnd);
 
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

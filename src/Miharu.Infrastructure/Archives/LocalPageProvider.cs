@@ -1,6 +1,7 @@
 using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
 using Miharu.Core.Sorting;
+using Miharu.Infrastructure.Imaging;
 
 namespace Miharu.Infrastructure.Archives;
 
@@ -9,7 +10,7 @@ namespace Miharu.Infrastructure.Archives;
 /// archives and image folders. Uses a RAM-bounded sequential <see cref="SolidArchiveSession"/> for
 /// solid <c>.cb7</c>/<c>.cbr</c> archives so consecutive page turns stay fast.
 /// </summary>
-public sealed class LocalPageProvider : IPageProvider, IDisposable
+public sealed class LocalPageProvider : IPageProvider, ISolidArchiveCacheProbe, IDisposable
 {
     private readonly Chapter _chapter;
     private readonly LocalArchiveReader _archiveReader;
@@ -36,6 +37,52 @@ public sealed class LocalPageProvider : IPageProvider, IDisposable
         _chapter = chapter;
         _archiveReader = archiveReader ?? new LocalArchiveReader();
         _solidSessionBudgetBytes = Math.Max(16L * 1024 * 1024, solidSessionBudgetBytes);
+    }
+
+    /// <inheritdoc />
+    public bool IsSequentialSolidArchive
+    {
+        get
+        {
+            if (_chapter.StorageType != ChapterStorageType.Archive)
+            {
+                return false;
+            }
+
+            try
+            {
+                return GetOrCreateSolidSession() is not null;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public bool TryOpenCachedPageStream(PageEntry page, out Stream? stream)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        stream = null;
+
+        if (_chapter.StorageType != ChapterStorageType.Archive)
+        {
+            return false;
+        }
+
+        SolidArchiveSession? session;
+        lock (_solidSessionLock)
+        {
+            if (_disposed || _solidSession is null)
+            {
+                return false;
+            }
+
+            session = _solidSession;
+        }
+
+        return session.TryGetCachedEntryStream(page.RelativePath, out stream);
     }
 
     /// <inheritdoc />

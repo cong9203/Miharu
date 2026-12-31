@@ -16,6 +16,7 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="-1"
         TransparencyLevelHint="None"
+        DragDrop.AllowDrop="True"
         UseLayoutRounding="True"
         TextOptions.TextRenderingMode="Antialias"
         TextOptions.TextHintingMode="Light"
@@ -1381,6 +1382,52 @@
                       Command="{Binding SubmitShelfDialogCommand}"
                       Content="{Binding ShelfDialogConfirmLabel}" />
             </StackPanel>
+          </StackPanel>
+        </Border>
+      </Border>
+
+      <!-- Window-Wide Drag-and-Drop Overlay (Hit-Test Transparent to Prevent Flicker, Zero Live Blur) -->
+      <Border x:Name="PART_DropOverlay"
+              IsHitTestVisible="False"
+              IsVisible="{Binding IsDragOverlayVisible}"
+              Background="{DynamicResource Brush.Modal.Scrim}"
+              Padding="32">
+        <Border Background="{DynamicResource Brush.Surface.Primary}"
+                BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                BorderThickness="2"
+                CornerRadius="{StaticResource Radius.Lg}"
+                BoxShadow="{DynamicResource Shadow.Popover}"
+                Padding="36,28"
+                MinWidth="300"
+                MaxWidth="460"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+          <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
+            <Border Width="52"
+                    Height="52"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Background="{DynamicResource Brush.Surface.Secondary}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    HorizontalAlignment="Center">
+              <controls:MiharuIcon Kind="{Binding DragOverlayIcon}"
+                                   IconSize="24"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Text="{Binding DragOverlayTitle}"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding DragOverlaySubtitle}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       MaxWidth="380" />
           </StackPanel>
         </Border>
       </Border>

@@ -29,21 +29,9 @@ public enum LocalArchiveFormat
 /// </summary>
 public sealed class LocalArchiveReader
 {
-    public static readonly IReadOnlySet<string> SupportedImageExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg",
-        ".jpeg",
-        ".png",
-        ".webp"
-    };
+    public static readonly IReadOnlySet<string> SupportedImageExtensions = LaunchTargetClassifier.SupportedImageExtensions;
 
-    public static readonly IReadOnlySet<string> SupportedArchiveExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        ".cbz",
-        ".zip",
-        ".cbr",
-        ".cb7"
-    };
+    public static readonly IReadOnlySet<string> SupportedArchiveExtensions = LaunchTargetClassifier.SupportedArchiveExtensions;
 
     private readonly ArchiveSecurityOptions _securityOptions;
 
@@ -544,6 +532,39 @@ public sealed class SolidArchiveSession : IDisposable
         _format = format;
         _securityOptions = securityOptions;
         _maxCacheBytes = Math.Max(16L * 1024 * 1024, maxCacheBytes);
+    }
+
+    internal void StoreEntryForTests(string normalizedEntryPath, byte[] data)
+    {
+        lock (_gate)
+        {
+            StoreInCache(normalizedEntryPath, data);
+        }
+    }
+
+    /// <summary>
+    /// Attempts to retrieve an already-cached entry stream without advancing or resetting the sequential reader.
+    /// </summary>
+    public bool TryGetCachedEntryStream(string normalizedEntryPath, out Stream? stream)
+    {
+        stream = null;
+        string expectedPath = ArchiveSecurityGuard.ValidateEntryPath(normalizedEntryPath);
+
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+
+            if (TryGetCached(expectedPath, out byte[]? cached) && cached is not null)
+            {
+                stream = new MemoryStream(cached, writable: false);
+                return true;
+            }
+
+            return false;
+        }
     }
 
     /// <summary>

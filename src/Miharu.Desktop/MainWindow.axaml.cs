@@ -8,9 +8,11 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
+using Avalonia.Platform.Storage;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Miharu.Core.Models;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.Services;
 using Miharu.Desktop.ViewModels;
@@ -94,6 +96,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         FocusDismissHelper.Attach(this);
         AddHandler(InputElement.PointerPressedEvent, OnFilterPopupLightDismissPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(DragDrop.DragEnterEvent, OnWindowDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(DragDrop.DragOverEvent, OnWindowDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(DragDrop.DragLeaveEvent, OnWindowDragLeave, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(DragDrop.DropEvent, OnWindowDrop, RoutingStrategies.Bubble, handledEventsToo: true);
         Deactivated += OnWindowDeactivated;
         Win32WindowAnimationHelper.Attach(this);
         Win32WindowAnimationHelper.CloakForStartup(this);
@@ -865,6 +871,116 @@ public partial class MainWindow : Window
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
         _boundViewModel?.CloseAllToolbarPopups();
+        _boundViewModel?.ClearDragPreview();
+    }
+
+    private void OnWindowDragOver(object? sender, DragEventArgs e)
+    {
+        if (_boundViewModel is null)
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        try
+        {
+            IReadOnlyList<string> rawArgs = ExtractDragRawArguments(e.DataTransfer);
+            LaunchBatchClassification classification = LaunchTargetClassifier.ClassifyArguments(rawArgs);
+            if (classification.HasAnySupported)
+            {
+                e.DragEffects = DragDropEffects.Copy;
+                _boundViewModel.UpdateDragPreview(classification);
+            }
+            else
+            {
+                e.DragEffects = DragDropEffects.None;
+                _boundViewModel.ClearDragPreview();
+            }
+        }
+        catch
+        {
+            e.DragEffects = DragDropEffects.None;
+            _boundViewModel.ClearDragPreview();
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnWindowDragLeave(object? sender, DragEventArgs e)
+    {
+        if (_boundViewModel is null)
+        {
+            return;
+        }
+
+        Point pos = e.GetPosition(this);
+        if (pos.X <= 0 || pos.Y <= 0 || pos.X >= Bounds.Width || pos.Y >= Bounds.Height)
+        {
+            _boundViewModel.ClearDragPreview();
+        }
+    }
+
+    private void OnWindowDrop(object? sender, DragEventArgs e)
+    {
+        if (_boundViewModel is null)
+        {
+            return;
+        }
+
+        try
+        {
+            IReadOnlyList<string> rawArgs = ExtractDragRawArguments(e.DataTransfer);
+            _boundViewModel.ClearDragPreview();
+            if (rawArgs.Count > 0)
+            {
+                _boundViewModel.HandleExternalArguments(rawArgs);
+            }
+        }
+        catch (Exception ex)
+        {
+            _boundViewModel.ClearDragPreview();
+            CrashLogger.LogException("MainWindow.OnWindowDrop", ex);
+        }
+
+        e.Handled = true;
+    }
+
+    private static IReadOnlyList<string> ExtractDragRawArguments(IDataTransfer dataTransfer)
+    {
+        var results = new List<string>();
+
+        if (dataTransfer.Formats.Contains(DataFormat.File))
+        {
+            IStorageItem[]? items = dataTransfer.TryGetFiles();
+            if (items is { Length: > 0 })
+            {
+                foreach (IStorageItem item in items)
+                {
+                    string? localPath = item.TryGetLocalPath();
+                    if (!string.IsNullOrWhiteSpace(localPath))
+                    {
+                        results.Add(localPath);
+                    }
+                }
+            }
+        }
+
+        // Fall back to dropped text (e.g., browser URLs dragged straight from address bar/links)
+        // when no supported local comic/PDF/image-folder or .url shortcut targets were found.
+        if (results.Count == 0 || !LaunchTargetClassifier.ClassifyArguments(results).HasAnySupported)
+        {
+            if (dataTransfer.Formats.Contains(DataFormat.Text))
+            {
+                string? text = dataTransfer.TryGetText();
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    results.Clear();
+                    results.Add(text);
+                }
+            }
+        }
+
+        return results;
     }
 
     private void OnFilterPopupLightDismissPointerPressed(object? sender, PointerPressedEventArgs e)

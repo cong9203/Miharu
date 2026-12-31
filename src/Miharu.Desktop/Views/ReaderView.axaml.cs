@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Miharu.Core.Models;
 using Miharu.Desktop.ViewModels;
 
@@ -12,10 +14,12 @@ namespace Miharu.Desktop.Views;
 public partial class ReaderView : UserControl
 {
     private const double WebtoonKeyScrollStep = 180.0;
+    private const double ThumbnailWheelStep = 110.0;
     private static readonly TimeSpan HudAutoHideDelay = TimeSpan.FromSeconds(2.5);
 
     private readonly DispatcherTimer _hudHideTimer;
     private ReaderViewModel? _viewModel;
+    private ScrollViewer? _thumbnailScrollViewer;
     private bool _isPointerOverHud;
     private bool _isAttached;
 
@@ -32,8 +36,14 @@ public partial class ReaderView : UserControl
         PART_TopHud.PointerExited += OnHudPointerExited;
         PART_BottomHud.PointerEntered += OnHudPointerEntered;
         PART_BottomHud.PointerExited += OnHudPointerExited;
+        PART_ThumbnailStrip.PointerEntered += OnHudPointerEntered;
+        PART_ThumbnailStrip.PointerExited += OnHudPointerExited;
         PART_SettingsDrawer.PointerEntered += OnHudPointerEntered;
         PART_SettingsDrawer.PointerExited += OnHudPointerExited;
+
+        PART_ThumbnailListBox.ContainerPrepared += OnThumbnailContainerPrepared;
+        PART_ThumbnailListBox.ContainerClearing += OnThumbnailContainerClearing;
+        PART_ThumbnailListBox.TemplateApplied += OnThumbnailListBoxTemplateApplied;
 
         AddHandler(KeyDownEvent, OnReaderKeyDown, RoutingStrategies.Tunnel);
     }
@@ -70,6 +80,7 @@ public partial class ReaderView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.HudActivityDetected -= OnViewModelHudActivity;
+            _viewModel.ThumbnailScrollToPageRequested -= OnThumbnailScrollToPageRequested;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
@@ -78,6 +89,7 @@ public partial class ReaderView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.HudActivityDetected += OnViewModelHudActivity;
+            _viewModel.ThumbnailScrollToPageRequested += OnThumbnailScrollToPageRequested;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             RestartHudTimer();
         }
@@ -97,6 +109,19 @@ public partial class ReaderView : UserControl
             if (_viewModel.IsSettingsOpen)
             {
                 _hudHideTimer.Stop();
+            }
+            else
+            {
+                FocusReaderCanvasDeferred();
+                RestartHudTimer();
+            }
+        }
+        else if (e.PropertyName == nameof(ReaderViewModel.IsThumbnailStripOpen))
+        {
+            if (_viewModel.IsThumbnailStripOpen)
+            {
+                _hudHideTimer.Stop();
+                FocusReaderCanvasDeferred();
             }
             else
             {
@@ -139,7 +164,7 @@ public partial class ReaderView : UserControl
     private void OnHudHideTimerTick(object? sender, EventArgs e)
     {
         _hudHideTimer.Stop();
-        if (_isPointerOverHud || _viewModel is null || !_viewModel.IsHudAutoHideEnabled || _viewModel.IsSettingsOpen || _viewModel.IsShowingInterstitial)
+        if (_isPointerOverHud || _viewModel is null || !_viewModel.IsHudAutoHideEnabled || _viewModel.IsSettingsOpen || _viewModel.IsThumbnailStripOpen || _viewModel.IsShowingInterstitial)
         {
             return;
         }
@@ -150,12 +175,74 @@ public partial class ReaderView : UserControl
     private void RestartHudTimer()
     {
         _hudHideTimer.Stop();
-        if (_viewModel is null || !_viewModel.IsHudAutoHideEnabled || !_viewModel.IsHudVisible || _viewModel.IsSettingsOpen || _viewModel.IsShowingInterstitial || _isPointerOverHud)
+        if (_viewModel is null || !_viewModel.IsHudAutoHideEnabled || !_viewModel.IsHudVisible || _viewModel.IsSettingsOpen || _viewModel.IsThumbnailStripOpen || _viewModel.IsShowingInterstitial || _isPointerOverHud)
         {
             return;
         }
 
         _hudHideTimer.Start();
+    }
+
+    private void OnThumbnailListBoxTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+    {
+        if (_thumbnailScrollViewer is not null)
+        {
+            _thumbnailScrollViewer.RemoveHandler(InputElement.PointerWheelChangedEvent, OnThumbnailPointerWheelChanged);
+        }
+
+        _thumbnailScrollViewer = e.NameScope.Find<ScrollViewer>("PART_ThumbnailScrollViewer");
+        if (_thumbnailScrollViewer is not null)
+        {
+            _thumbnailScrollViewer.AddHandler(InputElement.PointerWheelChangedEvent, OnThumbnailPointerWheelChanged, RoutingStrategies.Tunnel);
+        }
+    }
+
+    private void OnThumbnailPointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (_thumbnailScrollViewer is null)
+        {
+            return;
+        }
+
+        double delta = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y) ? e.Delta.X : e.Delta.Y;
+        if (Math.Abs(delta) < 0.001)
+        {
+            return;
+        }
+
+        double maxOffsetX = Math.Max(0.0, _thumbnailScrollViewer.Extent.Width - _thumbnailScrollViewer.Viewport.Width);
+        double nextX = Math.Clamp(_thumbnailScrollViewer.Offset.X - (delta * ThumbnailWheelStep), 0.0, maxOffsetX);
+        _thumbnailScrollViewer.Offset = new Vector(nextX, 0.0);
+        e.Handled = true;
+    }
+
+    private void OnThumbnailContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (_viewModel is not null && e.Container.DataContext is ReaderThumbnailItemViewModel item)
+        {
+            _viewModel.NotifyThumbnailContainerPrepared(item);
+        }
+    }
+
+    private void OnThumbnailContainerClearing(object? sender, ContainerClearingEventArgs e)
+    {
+        if (_viewModel is not null && e.Container.DataContext is ReaderThumbnailItemViewModel item)
+        {
+            _viewModel.NotifyThumbnailContainerClearing(item);
+        }
+    }
+
+    private void OnThumbnailScrollToPageRequested(object? sender, int pageIndex)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_isAttached || _viewModel is null || pageIndex < 0 || pageIndex >= _viewModel.Thumbnails.Count)
+            {
+                return;
+            }
+
+            PART_ThumbnailListBox.ScrollIntoView(_viewModel.Thumbnails[pageIndex]);
+        }, DispatcherPriority.Loaded);
     }
 
     private void FocusReaderCanvasDeferred()
@@ -268,6 +355,11 @@ public partial class ReaderView : UserControl
                 e.Handled = true;
                 break;
 
+            case Key.T:
+                _viewModel.ToggleThumbnailStripCommand.Execute(null);
+                e.Handled = true;
+                break;
+
             case Key.F:
             case Key.F11:
                 _viewModel.ToggleFullscreenCommand.Execute(null);
@@ -296,6 +388,10 @@ public partial class ReaderView : UserControl
                 if (_viewModel.IsSettingsOpen)
                 {
                     _viewModel.CloseSettingsCommand.Execute(null);
+                }
+                else if (_viewModel.IsThumbnailStripOpen)
+                {
+                    _viewModel.CloseThumbnailStripCommand.Execute(null);
                 }
                 else if (_viewModel.IsFullscreen)
                 {

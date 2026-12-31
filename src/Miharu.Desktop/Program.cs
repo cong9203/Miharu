@@ -6,6 +6,10 @@ namespace Miharu.Desktop;
 
 internal static class Program
 {
+    public static IReadOnlyList<string> StartupArguments { get; private set; } = [];
+
+    internal static SingleInstanceCoordinator? SingleInstance { get; private set; }
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -25,6 +29,15 @@ internal static class Program
         {
             VelopackApp.Build().Run();
 
+            using SingleInstanceCoordinator singleInstance = SingleInstanceCoordinator.AcquireOrForward(args);
+            if (!singleInstance.IsPrimaryInstance)
+            {
+                return;
+            }
+
+            SingleInstance = singleInstance;
+            StartupArguments = args;
+
             BuildAvaloniaApp()
                 .StartWithClassicDesktopLifetime(args);
         }
@@ -32,6 +45,10 @@ internal static class Program
         {
             CrashLogger.LogException("Program.Main", ex, "Fatal unhandled exception in desktop lifetime.");
             throw;
+        }
+        finally
+        {
+            SingleInstance = null;
         }
     }
 

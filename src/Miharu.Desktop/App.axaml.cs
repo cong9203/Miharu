@@ -45,8 +45,36 @@ public partial class App : Application
 
             Services.FolderPickerService.Attach(() => mainWindow);
             desktop.MainWindow = mainWindow;
+
+            if (Program.StartupArguments.Count > 0)
+            {
+                Services.MainWindowViewModel.SetPendingStartupArguments(Program.StartupArguments);
+            }
+
+            SingleInstanceCoordinator? singleInstance = Program.SingleInstance;
+            Action<IReadOnlyList<string>>? ipcHandler = null;
+            if (singleInstance is not null)
+            {
+                ipcHandler = receivedArgs => Dispatcher.UIThread.Post(() =>
+                {
+                    Win32WindowAnimationHelper.BringToForeground(mainWindow);
+                    if (receivedArgs.Count > 0)
+                    {
+                        Services.MainWindowViewModel.HandleExternalArguments(receivedArgs);
+                    }
+                });
+
+                singleInstance.ArgumentsReceived += ipcHandler;
+                singleInstance.StartServer();
+            }
+
             desktop.Exit += (_, _) =>
             {
+                if (singleInstance is not null && ipcHandler is not null)
+                {
+                    singleInstance.ArgumentsReceived -= ipcHandler;
+                }
+
                 Dispatcher.UIThread.UnhandledException -= OnDispatcherUnhandledException;
                 Services.Dispose();
             };

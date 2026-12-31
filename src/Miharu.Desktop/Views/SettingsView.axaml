@@ -318,6 +318,45 @@
                 </StackPanel>
               </Border>
 
+              <!-- File Associations Card (Windows HKCU, No Admin Required) -->
+              <Border IsVisible="{Binding IsFileAssociationsSupported}"
+                      Padding="{StaticResource Padding.Card}"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      Background="{DynamicResource Brush.Surface.Card}"
+                      BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      Margin="0,4,0,0">
+                <StackPanel Spacing="{StaticResource Space.3}">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="File Associations"
+                               FontWeight="{StaticResource Font.Weight.Medium}"
+                               Foreground="{DynamicResource Brush.Text.Primary}" />
+                    <TextBlock Text="{Binding FileAssociationStatusText}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <WrapPanel Orientation="Horizontal"
+                             ItemSpacing="8"
+                             LineSpacing="8">
+                    <Button Theme="{StaticResource PrimaryButtonTheme}"
+                            Classes="size-sm"
+                            Command="{Binding RegisterFileAssociationsCommand}"
+                            Content="Register File Associations" />
+                    <Button Classes="size-sm"
+                            Command="{Binding OpenWindowsDefaultAppsCommand}"
+                            Content="Open Windows Default Apps" />
+                  </WrapPanel>
+
+                  <TextBlock Text="{Binding FileAssociationFeedbackText}"
+                             IsVisible="{Binding IsFileAssociationFeedbackVisible}"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
               <!-- Reset Settings Card (Moved from About) -->
               <Border Padding="{StaticResource Padding.Card}"
                       CornerRadius="{StaticResource Radius.Card}"

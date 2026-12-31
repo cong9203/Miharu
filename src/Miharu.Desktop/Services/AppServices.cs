@@ -12,6 +12,7 @@ using Miharu.Infrastructure.MangaDex;
 using Miharu.Infrastructure.Metadata;
 using Miharu.Infrastructure.Persistence;
 using Miharu.Infrastructure.Pixiv;
+using Miharu.Infrastructure.Platform;
 using Miharu.Infrastructure.Scanning;
 
 namespace Miharu.Desktop.Services;
@@ -60,6 +61,7 @@ public sealed class AppServices : IDisposable
             initialSettings.IsAmbientTintEnabled);
 
         FolderPickerService = new AvaloniaFolderPickerService();
+        FileAssociationService = new WindowsFileAssociationService();
         CoverImageLoader = new AsyncCoverImageLoader();
         UpdateService = new AppUpdateService();
         LibraryOrchestrator = new LibraryOrchestrator(
@@ -127,7 +129,8 @@ public sealed class AppServices : IDisposable
             PixivAuthService,
             PixivDataSyncBus,
             GalleryDlToolManager,
-            DownloadQueueService);
+            DownloadQueueService,
+            FileAssociationService);
 
         MainWindowViewModel = new MainWindowViewModel(
             SettingsService,
@@ -178,6 +181,7 @@ public sealed class AppServices : IDisposable
     public AppSettingsService SettingsService { get; }
     public ThemeService ThemeService { get; }
     public AvaloniaFolderPickerService FolderPickerService { get; }
+    public IFileAssociationService FileAssociationService { get; }
     public AsyncCoverImageLoader CoverImageLoader { get; }
     public AppUpdateService UpdateService { get; }
     public LibraryOrchestrator LibraryOrchestrator { get; }

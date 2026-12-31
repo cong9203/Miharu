@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Miharu.Core.Abstractions;
 using Miharu.Core.Downloads;
 using Miharu.Core.MangaDex;
 using Miharu.Core.Models;
@@ -139,6 +140,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private readonly PixivDataSyncBus _pixivSyncBus;
     private readonly IGalleryDlToolManager _galleryDlToolManager;
     private readonly DownloadQueueService _downloadQueueService;
+    private readonly IFileAssociationService _fileAssociationService;
 
     private CancellationTokenSource? _pixivCheckCts;
     private CancellationTokenSource? _galleryDlCts;
@@ -415,6 +417,21 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private bool _isLicensesDialogOpen;
 
+    // File Associations (HKCU per-user registration, Windows only)
+    [ObservableProperty]
+    private string _fileAssociationStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string _fileAssociationFeedbackText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isFileAssociationFeedbackVisible;
+
+    [ObservableProperty]
+    private bool _isFileAssociationFeedbackError;
+
+    public bool IsFileAssociationsSupported => _fileAssociationService.IsSupported;
+
     public SettingsViewModel(
         AppSettingsService settingsService,
         ThemeService themeService,
@@ -427,7 +444,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         IPixivAuthService pixivAuthService,
         PixivDataSyncBus pixivSyncBus,
         IGalleryDlToolManager galleryDlToolManager,
-        DownloadQueueService downloadQueueService)
+        DownloadQueueService downloadQueueService,
+        IFileAssociationService fileAssociationService)
         : base(
             NavSection.Settings,
             "Settings",
@@ -445,6 +463,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         ArgumentNullException.ThrowIfNull(pixivSyncBus);
         ArgumentNullException.ThrowIfNull(galleryDlToolManager);
         ArgumentNullException.ThrowIfNull(downloadQueueService);
+        ArgumentNullException.ThrowIfNull(fileAssociationService);
 
         _settingsService = settingsService;
         _themeService = themeService;
@@ -458,6 +477,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _pixivSyncBus = pixivSyncBus;
         _galleryDlToolManager = galleryDlToolManager;
         _downloadQueueService = downloadQueueService;
+        _fileAssociationService = fileAssociationService;
+
+        FileAssociationStatusText = _fileAssociationService.GetStatus().Summary;
 
         AppVersionLabel = updateService.CurrentVersionLabel;
         StorageModeLabel = databasePathProvider.Mode.ToString();
@@ -563,7 +585,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             new("+ / - / 0", "Zoom in, zoom out, reset zoom"),
             new("F / F11", "Toggle fullscreen"),
             new("H", "Show or hide floating HUD"),
-            new("Esc", "Close popover, exit fullscreen, or close reader")
+            new("T", "Toggle page thumbnail strip"),
+            new("Esc", "Close menu, strip, fullscreen, or reader")
         ];
 
         ThirdPartyLicenses =
@@ -2022,6 +2045,27 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
                 _downloadQueueService.NotifySettingsChanged();
                 return Task.CompletedTask;
             });
+    }
+
+    [RelayCommand]
+    private void RegisterFileAssociations()
+    {
+        string exePath = Environment.ProcessPath ?? string.Empty;
+        FileAssociationResult result = _fileAssociationService.RegisterCurrentUserAssociations(exePath);
+        FileAssociationStatusText = result.Status.Summary;
+        FileAssociationFeedbackText = result.Message;
+        IsFileAssociationFeedbackError = !result.Succeeded;
+        IsFileAssociationFeedbackVisible = !string.IsNullOrWhiteSpace(result.Message);
+    }
+
+    [RelayCommand]
+    private void OpenWindowsDefaultApps()
+    {
+        FileAssociationResult result = _fileAssociationService.OpenDefaultAppsSettings();
+        FileAssociationStatusText = result.Status.Summary;
+        FileAssociationFeedbackText = result.Message;
+        IsFileAssociationFeedbackError = !result.Succeeded;
+        IsFileAssociationFeedbackVisible = !string.IsNullOrWhiteSpace(result.Message);
     }
 
     [RelayCommand]

@@ -169,6 +169,74 @@ public sealed class MultiFormatArchiveAndPdfTests : IDisposable
         Assert.StartsWith("#", cover.DominantColorHex, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void LocalPageProvider_TryOpenCachedPageStream_ReturnsFalseWhenUncachedWithoutThrowing()
+    {
+        string zipPath = Path.Combine(_tempDir, "probe.cbz");
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            ZipArchiveEntry entry = archive.CreateEntry("001.png");
+            using Stream s = entry.Open();
+            byte[] png = CreateMinimalPngBytes(SKColors.Green);
+            s.Write(png, 0, png.Length);
+        }
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var chapter = new Chapter(
+            Id: Guid.NewGuid(),
+            SeriesId: Guid.NewGuid(),
+            SourceType: SourceType.Local,
+            ExternalId: "probe",
+            Title: "Probe",
+            VolumeName: null,
+            VolumeNumber: null,
+            ChapterNumber: null,
+            SortKey: "0000",
+            StorageType: ChapterStorageType.Archive,
+            SourcePath: zipPath,
+            PageCount: 1,
+            FileSizeBytes: new FileInfo(zipPath).Length,
+            FileModifiedAtUtc: now,
+            Summary: null,
+            Writer: null,
+            Penciller: null,
+            Tags: null,
+            CreatedAtUtc: now,
+            UpdatedAtUtc: now);
+
+        using var provider = new LocalPageProvider(chapter, new LocalArchiveReader());
+        Assert.False(provider.IsSequentialSolidArchive);
+        Assert.False(provider.TryOpenCachedPageStream(new PageEntry(0, "001.png", "001.png"), out Stream? stream));
+        Assert.Null(stream);
+    }
+
+    [Fact]
+    public void SolidArchiveSession_TryGetCachedEntryStream_NeverTouchesDiskWhenUncachedAndHitsWhenCached()
+    {
+        string missingPath = Path.Combine(_tempDir, "does-not-exist.cb7");
+        using var session = new SolidArchiveSession(
+            missingPath,
+            LocalArchiveFormat.SevenZip,
+            ArchiveSecurityOptions.Default,
+            maxCacheBytes: 16L * 1024 * 1024);
+
+        // Uncached lookup must return false without attempting to open/advance the archive.
+        Assert.False(session.TryGetCachedEntryStream("001.png", out Stream? miss));
+        Assert.Null(miss);
+
+        byte[] expected = [1, 2, 3, 4, 5];
+        session.StoreEntryForTests("001.png", expected);
+
+        Assert.True(session.TryGetCachedEntryStream("001.png", out Stream? hit));
+        Assert.NotNull(hit);
+        using (hit)
+        using (var ms = new MemoryStream())
+        {
+            hit.CopyTo(ms);
+            Assert.Equal(expected, ms.ToArray());
+        }
+    }
+
     private static byte[] CreateMinimalPngBytes(SKColor color)
     {
         using var bmp = new SKBitmap(new SKImageInfo(8, 8, SKColorType.Rgba8888, SKAlphaType.Premul));

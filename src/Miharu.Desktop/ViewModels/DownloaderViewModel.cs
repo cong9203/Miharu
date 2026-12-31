@@ -247,16 +247,34 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
     [RelayCommand]
     private void DismissGalleryDlBanner() => ShowGalleryDlMissingBanner = false;
 
+    /// <summary>
+    /// Enqueues external HTTP/HTTPS URLs submitted via drag-and-drop or CLI/IPC activation.
+    /// </summary>
+    public Task EnqueueExternalUrlsAsync(IReadOnlyList<string> rawUrls)
+    {
+        if (rawUrls is null || rawUrls.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return EnqueueCandidatesAsync(rawUrls, clearInputOnSuccess: false);
+    }
+
     [RelayCommand]
-    private async Task AddUrlsAsync()
+    private Task AddUrlsAsync()
     {
         IReadOnlyList<string> candidates = DownloadUrlClassifier.ExtractCandidateUrls(UrlInput);
         if (candidates.Count == 0)
         {
             SetFeedback("Paste one or more Pixiv, MangaDex, Hitomi.la, or gallery-dl URLs first.", isError: true);
-            return;
+            return Task.CompletedTask;
         }
 
+        return EnqueueCandidatesAsync(candidates, clearInputOnSuccess: true);
+    }
+
+    private async Task EnqueueCandidatesAsync(IReadOnlyList<string> candidates, bool clearInputOnSuccess)
+    {
         int addedCount = 0;
         int duplicateCount = 0;
         int invalidCount = 0;
@@ -334,7 +352,7 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
             }
         }
 
-        if (addedCount > 0 || (duplicateCount > 0 && blockedMissingGalleryDlCount == 0 && invalidCount == 0 && emptyMangaDexTitleCount == 0))
+        if (clearInputOnSuccess && (addedCount > 0 || (duplicateCount > 0 && blockedMissingGalleryDlCount == 0 && invalidCount == 0 && emptyMangaDexTitleCount == 0)))
         {
             UrlInput = string.Empty;
         }

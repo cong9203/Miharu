@@ -4,6 +4,12 @@ All notable changes to Miharu are documented in this file.
 
 ## [0.6.0] - Unreleased
 
+### Added
+- Added single-instance startup forwarding and direct opening of local files and folders.
+- Added per-user Windows file association registration in General settings.
+- Added window-wide drag-and-drop for local comics, PDFs, image folders, and links.
+- Added a horizontal page thumbnail strip in the Reader with keyboard toggle (`T`).
+
 ### Changed
 - Improved text clarity and sharpness on Windows displays across Light and Dark themes.
 - Eliminated the brief false "not installed" flash when checking gallery-dl status.

@@ -17,7 +17,73 @@
       <Setter Property="Opacity" Value="1" />
       <Setter Property="RenderTransform" Value="translateX(0px)" />
     </Style>
+
+    <Style Selector="Border#PART_ThumbnailStrip">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="RenderTransform" Value="translateY(12px)" />
+    </Style>
+    <Style Selector="Border#PART_ThumbnailStrip.open">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
   </UserControl.Styles>
+
+  <UserControl.Resources>
+    <!-- Explicit Zero-Theme ListBox & ListBoxItem templates for the virtualized horizontal thumbnail strip -->
+    <ControlTheme x:Key="ThumbnailStripListBoxTheme" TargetType="ListBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ScrollViewer x:Name="PART_ThumbnailScrollViewer"
+                        Background="Transparent"
+                        HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                        VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                        AllowAutoHide="True">
+            <ItemsPresenter x:Name="PART_ItemsPresenter"
+                            ItemsPanel="{TemplateBinding ItemsPanel}"
+                            Margin="{TemplateBinding Padding}" />
+          </ScrollViewer>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="ThumbnailStripListBoxItemTheme" TargetType="ListBoxItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="ThumbnailTileButtonTheme" TargetType="Button">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
 
   <Panel>
     <!-- Layer 0: Zero-Copy GPU SkiaSharp Reader Canvas -->
@@ -645,80 +711,180 @@
       </Grid>
     </Border>
 
-    <!-- Layer 5: Bottom Floating Glass Capsule Bar (20px Live Blur strictly disabled when hidden) -->
-    <controls:GlassSurface x:Name="PART_BottomHud"
-                           Classes="reader-hud"
-                           IsVisible="{Binding IsHudVisible}"
-                           IsBlurEnabled="{Binding IsHudVisible}"
-                           UseLiveBackdrop="True"
-                           IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
-                           VerticalAlignment="Bottom"
-                           HorizontalAlignment="Stretch"
-                           Margin="20,0,20,20"
-                           Padding="10,7"
-                           CornerRadius="{StaticResource Radius.Capsule}"
-                           MaxWidth="760">
-      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
-        <!-- Previous Chapter -->
-        <Button Grid.Column="0"
-                Theme="{StaticResource ReaderHudIconButtonTheme}"
-                IsVisible="{Binding HasMultipleChapters}"
-                Focusable="False"
-                Command="{Binding PreviousChapterCommand}"
-                ToolTip.Tip="Previous Chapter">
-          <controls:MiharuIcon Kind="SkipBack" IconSize="{StaticResource Icon.Size.Md}" />
-        </Button>
+    <!-- Layer 5: Docked Horizontal Page Thumbnail Strip + Bottom Floating Glass Capsule Bar -->
+    <StackPanel VerticalAlignment="Bottom"
+                HorizontalAlignment="Stretch"
+                Margin="20,0,20,20"
+                Spacing="10">
+      <!-- Solid Opaque Virtualized Page Thumbnail Strip (Zero Extra Blur, Slide+Fade 160ms CubicEaseOut) -->
+      <Border x:Name="PART_ThumbnailStrip"
+              Classes.open="{Binding IsThumbnailStripOpen}"
+              IsHitTestVisible="{Binding IsThumbnailStripOpen}"
+              HorizontalAlignment="Stretch"
+              MaxWidth="960"
+              Height="162"
+              Padding="12,10,12,8"
+              CornerRadius="{StaticResource Radius.Lg}"
+              Background="{DynamicResource Brush.Surface.Primary}"
+              BorderBrush="{DynamicResource Brush.Border.Strong}"
+              BorderThickness="1"
+              BoxShadow="{DynamicResource Shadow.Popover}"
+              ClipToBounds="True">
+        <Border.Transitions>
+          <Transitions>
+            <DoubleTransition Property="Opacity"
+                              Duration="0:0:0.16"
+                              Easing="CubicEaseOut" />
+            <TransformOperationsTransition Property="RenderTransform"
+                                           Duration="0:0:0.16"
+                                           Easing="CubicEaseOut" />
+          </Transitions>
+        </Border.Transitions>
 
-        <!-- Previous Page -->
-        <Button Grid.Column="1"
-                Theme="{StaticResource ReaderHudIconButtonTheme}"
-                Focusable="False"
-                Command="{Binding PreviousPageCommand}"
-                ToolTip.Tip="Previous Page">
-          <controls:MiharuIcon Kind="CaretLeft" IconSize="{StaticResource Icon.Size.Md}" />
-        </Button>
+        <ListBox x:Name="PART_ThumbnailListBox"
+                 Theme="{StaticResource ThumbnailStripListBoxTheme}"
+                 ItemContainerTheme="{StaticResource ThumbnailStripListBoxItemTheme}"
+                 ItemsSource="{Binding Thumbnails}"
+                 Focusable="False"
+                 SelectionMode="Single">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReaderThumbnailItemViewModel">
+              <Button Theme="{StaticResource ThumbnailTileButtonTheme}"
+                      Margin="0,0,8,0"
+                      Command="{Binding $parent[UserControl].((vm:ReaderViewModel)DataContext).JumpToThumbnailPageCommand}"
+                      CommandParameter="{Binding}">
+                <StackPanel Width="76" Spacing="4" VerticalAlignment="Center">
+                  <Panel Width="76" Height="114">
+                    <Border CornerRadius="{StaticResource Radius.Sm}"
+                            Background="{DynamicResource Brush.Surface.Secondary}"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                            BorderThickness="1"
+                            ClipToBounds="True">
+                      <Panel>
+                        <TextBlock Text="{Binding PageNumberText}"
+                                   IsVisible="{Binding !HasThumbnail}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   FontFeatures="+tnum"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                        <Image Source="{Binding Thumbnail}"
+                               IsVisible="{Binding HasThumbnail}"
+                               Stretch="UniformToFill"
+                               RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                      </Panel>
+                    </Border>
+                    <Border CornerRadius="{StaticResource Radius.Sm}"
+                            BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                            BorderThickness="2"
+                            IsVisible="{Binding IsCurrentPage}"
+                            IsHitTestVisible="False" />
+                  </Panel>
+                  <TextBlock Text="{Binding PageNumberText}"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             FontFeatures="+tnum"
+                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                             HorizontalAlignment="Center"
+                             TextAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
 
-        <!-- Interactive Page Scrubber (Respects RTL / LTR) -->
-        <Slider Grid.Column="2"
-                Minimum="1"
-                Maximum="{Binding TotalPages}"
-                Value="{Binding ScrubberPageNumber, Mode=TwoWay}"
-                IsDirectionReversed="{Binding IsRightToLeft}"
-                IsSnapToTickEnabled="True"
-                TickFrequency="1"
-                Margin="4,0"
-                VerticalAlignment="Center" />
+      <!-- Bottom Floating Glass Capsule Bar (20px Live Blur strictly disabled when hidden) -->
+      <controls:GlassSurface x:Name="PART_BottomHud"
+                             Classes="reader-hud"
+                             IsVisible="{Binding IsHudVisible}"
+                             IsBlurEnabled="{Binding IsHudVisible}"
+                             UseLiveBackdrop="True"
+                             IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
+                             HorizontalAlignment="Stretch"
+                             Padding="10,7"
+                             CornerRadius="{StaticResource Radius.Capsule}"
+                             MaxWidth="760">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+          <!-- Previous Chapter -->
+          <Button Grid.Column="0"
+                  Theme="{StaticResource ReaderHudIconButtonTheme}"
+                  IsVisible="{Binding HasMultipleChapters}"
+                  Focusable="False"
+                  Command="{Binding PreviousChapterCommand}"
+                  ToolTip.Tip="Previous Chapter">
+            <controls:MiharuIcon Kind="SkipBack" IconSize="{StaticResource Icon.Size.Md}" />
+          </Button>
 
-        <!-- Tabular Page Counter -->
-        <TextBlock Grid.Column="3"
-                   Text="{Binding PageReadout}"
-                   FontSize="{StaticResource Font.Size.Caption}"
-                   FontWeight="{StaticResource Font.Weight.SemiBold}"
-                   FontFeatures="+tnum"
-                   Foreground="{DynamicResource Brush.Text.Primary}"
-                   MinWidth="54"
-                   TextAlignment="Center"
-                   VerticalAlignment="Center" />
+          <!-- Previous Page -->
+          <Button Grid.Column="1"
+                  Theme="{StaticResource ReaderHudIconButtonTheme}"
+                  Focusable="False"
+                  Command="{Binding PreviousPageCommand}"
+                  ToolTip.Tip="Previous Page">
+            <controls:MiharuIcon Kind="CaretLeft" IconSize="{StaticResource Icon.Size.Md}" />
+          </Button>
 
-        <!-- Next Page -->
-        <Button Grid.Column="4"
-                Theme="{StaticResource ReaderHudIconButtonTheme}"
-                Focusable="False"
-                Command="{Binding NextPageCommand}"
-                ToolTip.Tip="Next Page">
-          <controls:MiharuIcon Kind="CaretRight" IconSize="{StaticResource Icon.Size.Md}" />
-        </Button>
+          <!-- Interactive Page Scrubber (Respects RTL / LTR) -->
+          <Slider Grid.Column="2"
+                  Minimum="1"
+                  Maximum="{Binding TotalPages}"
+                  Value="{Binding ScrubberPageNumber, Mode=TwoWay}"
+                  IsDirectionReversed="{Binding IsRightToLeft}"
+                  IsSnapToTickEnabled="True"
+                  TickFrequency="1"
+                  Margin="4,0"
+                  VerticalAlignment="Center" />
 
-        <!-- Next Chapter -->
-        <Button Grid.Column="5"
-                Theme="{StaticResource ReaderHudIconButtonTheme}"
-                IsVisible="{Binding HasMultipleChapters}"
-                Focusable="False"
-                Command="{Binding NextChapterCommand}"
-                ToolTip.Tip="Next Chapter">
-          <controls:MiharuIcon Kind="SkipForward" IconSize="{StaticResource Icon.Size.Md}" />
-        </Button>
-      </Grid>
-    </controls:GlassSurface>
+          <!-- Tabular Page Counter -->
+          <TextBlock Grid.Column="3"
+                     Text="{Binding PageReadout}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     FontFeatures="+tnum"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     MinWidth="54"
+                     TextAlignment="Center"
+                     VerticalAlignment="Center" />
+
+          <!-- Page Thumbnail Strip Toggle -->
+          <Button Grid.Column="4"
+                  Theme="{StaticResource ReaderHudIconButtonTheme}"
+                  Classes.active="{Binding IsThumbnailStripOpen}"
+                  Focusable="False"
+                  Command="{Binding ToggleThumbnailStripCommand}"
+                  ToolTip.Tip="Pages (T)">
+            <controls:MiharuIcon Kind="Images"
+                                 IsFilled="{Binding IsThumbnailStripOpen}"
+                                 IconSize="{StaticResource Icon.Size.Md}" />
+          </Button>
+
+          <!-- Next Page -->
+          <Button Grid.Column="5"
+                  Theme="{StaticResource ReaderHudIconButtonTheme}"
+                  Focusable="False"
+                  Command="{Binding NextPageCommand}"
+                  ToolTip.Tip="Next Page">
+            <controls:MiharuIcon Kind="CaretRight" IconSize="{StaticResource Icon.Size.Md}" />
+          </Button>
+
+          <!-- Next Chapter -->
+          <Button Grid.Column="6"
+                  Theme="{StaticResource ReaderHudIconButtonTheme}"
+                  IsVisible="{Binding HasMultipleChapters}"
+                  Focusable="False"
+                  Command="{Binding NextChapterCommand}"
+                  ToolTip.Tip="Next Chapter">
+            <controls:MiharuIcon Kind="SkipForward" IconSize="{StaticResource Icon.Size.Md}" />
+          </Button>
+        </Grid>
+      </controls:GlassSurface>
+    </StackPanel>
   </Panel>
 </UserControl>
