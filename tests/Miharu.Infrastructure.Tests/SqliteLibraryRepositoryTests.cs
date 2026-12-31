@@ -53,7 +53,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         Assert.Equal("wal", journalMode, ignoreCase: true);
         Assert.Equal(1, foreignKeys);
-        Assert.Equal(8, migrationCount);
+        Assert.Equal(9, migrationCount);
     }
 
     [Fact]
@@ -402,9 +402,9 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
             Guid.NewGuid(), root.Id, SourceType.Local, "SeriesB", "Series B", "Series B",
             null, null, null, null, false, null, null, now, now), ct);
 
-        Shelf shelf1 = await _repository.CreateShelfAsync("  Reading List  ", ct);
-        Shelf shelf2 = await _repository.CreateShelfAsync("Classics", ct);
-        Shelf shelf3 = await _repository.CreateShelfAsync("Completed", ct);
+        Shelf shelf1 = await _repository.CreateShelfAsync("  Reading List  ", cancellationToken: ct);
+        Shelf shelf2 = await _repository.CreateShelfAsync("Classics", cancellationToken: ct);
+        Shelf shelf3 = await _repository.CreateShelfAsync("Completed", cancellationToken: ct);
 
         Assert.Equal("Reading List", shelf1.Name);
         Assert.Equal(0, shelf1.SortOrder);
@@ -412,7 +412,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         Assert.Equal(2, shelf3.SortOrder);
 
         // Rename shelf
-        Shelf? renamed = await _repository.RenameShelfAsync(shelf2.Id, "All-Time Classics", ct);
+        Shelf? renamed = await _repository.RenameShelfAsync(shelf2.Id, "All-Time Classics", cancellationToken: ct);
         Assert.NotNull(renamed);
         Assert.Equal("All-Time Classics", renamed.Name);
 
@@ -451,15 +451,15 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
 
         await Assert.ThrowsAsync<ArgumentException>(async () =>
-            await _repository.CreateShelfAsync("   ", ct));
+            await _repository.CreateShelfAsync("   ", cancellationToken: ct));
 
-        await _repository.CreateShelfAsync("Shelf 1", ct);
-        await _repository.CreateShelfAsync("Shelf 2", ct);
-        await _repository.CreateShelfAsync("Shelf 3", ct);
-        await _repository.CreateShelfAsync("Shelf 4", ct);
+        await _repository.CreateShelfAsync("Shelf 1", cancellationToken: ct);
+        await _repository.CreateShelfAsync("Shelf 2", cancellationToken: ct);
+        await _repository.CreateShelfAsync("Shelf 3", cancellationToken: ct);
+        await _repository.CreateShelfAsync("Shelf 4", cancellationToken: ct);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await _repository.CreateShelfAsync("Shelf 5", ct));
+            await _repository.CreateShelfAsync("Shelf 5", cancellationToken: ct));
 
         IReadOnlyList<Shelf> shelves = await _repository.GetShelvesAsync(ct);
         Assert.Equal(Shelf.MaxCustomShelves, shelves.Count);
@@ -482,7 +482,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
             Guid.NewGuid(), root.Id, SourceType.Local, "MyManga", "My Manga", "My Manga",
             null, null, null, null, false, null, null, now, now), ct);
 
-        Shelf shelf = await _repository.CreateShelfAsync("Favorites Extra", ct);
+        Shelf shelf = await _repository.CreateShelfAsync("Favorites Extra", cancellationToken: ct);
         await _repository.AddSeriesToShelfAsync(shelf.Id, series.Id, ct);
 
         await _repository.DeleteShelfAsync(shelf.Id, ct);
@@ -510,7 +510,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
             Guid.NewGuid(), root.Id, SourceType.Local, "TempSeries", "Temp Series", "Temp Series",
             null, null, null, null, false, null, null, now, now), ct);
 
-        Shelf shelf = await _repository.CreateShelfAsync("Keep Me", ct);
+        Shelf shelf = await _repository.CreateShelfAsync("Keep Me", cancellationToken: ct);
         await _repository.AddSeriesToShelfAsync(shelf.Id, series.Id, ct);
 
         await _repository.DeleteSeriesAsync(series.Id, ct);
@@ -557,5 +557,92 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
         Assert.Equal(30, summary.ReadPages);
         Assert.Equal(2, summary.StartedChapters);
         Assert.Equal(ReadingStatus.Reading, LibraryFilterCriteria.ComputeReadingStatus(summary));
+    }
+
+    [Fact]
+    public async ValueTask CustomShelfIcons_V009MigrationPersistsAndNormalizesIconKey()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        Shelf created = await _repository.CreateShelfAsync("Hot Picks", "Flame", ct);
+        Assert.Equal("Flame", created.IconKey);
+
+        Shelf fallback = await _repository.CreateShelfAsync("Default", "NotARealIcon", ct);
+        Assert.Equal(Shelf.DefaultIconKey, fallback.IconKey);
+
+        Shelf? updated = await _repository.RenameShelfAsync(created.Id, "Top Tier", "Crown", ct);
+        Assert.NotNull(updated);
+        Assert.Equal("Top Tier", updated.Name);
+        Assert.Equal("Crown", updated.IconKey);
+
+        // Renaming without iconKey preserves existing iconKey.
+        Shelf? renamedOnly = await _repository.RenameShelfAsync(created.Id, "Hall of Fame", iconKey: null, ct);
+        Assert.NotNull(renamedOnly);
+        Assert.Equal("Crown", renamedOnly.IconKey);
+
+        // Re-running migrations is idempotent.
+        await _initializer.InitializeAsync(ct);
+        IReadOnlyList<Shelf> shelves = await _repository.GetShelvesAsync(ct);
+        Assert.Equal("Crown", shelves.Single(s => s.Id == created.Id).IconKey);
+    }
+
+    [Fact]
+    public async ValueTask BatchTransactions_UpdateFavoritesShelvesCompletionAndMetadataAtomically()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Manga", @"D:\Manga", SourceType.Local, now), ct);
+        var s1 = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "S1", "Series 1", "Series 1",
+            "Author A", "Action", null, null, false, null, null, now, now, 2020, "Hero"), ct);
+        var s2 = await _repository.UpsertSeriesAsync(new Series(
+            Guid.NewGuid(), root.Id, SourceType.Local, "S2", "Series 2", "Series 2",
+            "Author B", "Drama", null, null, false, null, null, now, now, 2021, null), ct);
+
+        await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), s1.Id, SourceType.Local, "c1", "Ch 1", null, null, 1, "0001",
+            ChapterStorageType.Archive, @"D:\Manga\S1\c1.cbz", 12, 100, now, null, null, null, null, now, now), ct);
+        await _repository.UpsertChapterAsync(new Chapter(
+            Guid.NewGuid(), s2.Id, SourceType.Local, "c1", "Ch 1", null, null, 1, "0001",
+            ChapterStorageType.Archive, @"D:\Manga\S2\c1.cbz", 18, 100, now, null, null, null, null, now, now), ct);
+
+        // Favorites batch
+        await _repository.SetSeriesFavoriteBatchAsync([s1.Id, s2.Id], true, now, ct);
+        Assert.Equal(2, (await _repository.GetFavoriteSeriesAsync(ct)).Count);
+
+        // Shelf membership batch
+        Shelf shelf = await _repository.CreateShelfAsync("Batch Shelf", "Lightning", ct);
+        await _repository.SetSeriesShelfMembershipBatchAsync(shelf.Id, [s1.Id, s2.Id], true, ct);
+        Assert.Equal(2, (await _repository.GetSeriesIdsInShelfAsync(shelf.Id, ct)).Count);
+        await _repository.SetSeriesShelfMembershipBatchAsync(shelf.Id, [s1.Id], false, ct);
+        Assert.Single(await _repository.GetSeriesIdsInShelfAsync(shelf.Id, ct));
+
+        // Completion batch (read + unread)
+        await _repository.SetSeriesCompletedBatchAsync([s1.Id, s2.Id], true, now, ct);
+        IReadOnlyList<SeriesProgressSummary> afterRead = await _repository.GetSeriesProgressSummariesAsync(ct);
+        Assert.All(afterRead, static p => Assert.Equal(1, p.CompletedChapters));
+
+        await _repository.SetSeriesCompletedBatchAsync([s1.Id], false, now, ct);
+        SeriesProgressSummary s1Summary = (await _repository.GetSeriesProgressSummariesAsync(ct)).Single(p => p.SeriesId == s1.Id);
+        Assert.Equal(0, s1Summary.CompletedChapters);
+
+        // Metadata batch (merge tags without wiping Author/Year/Characters)
+        var batchUpdate = new BatchSeriesMetadataUpdate(
+            ApplyTags: true,
+            Tags: "Sci-Fi, action",
+            TagsMode: BatchMultiValueMode.Merge);
+        IReadOnlyList<Series> updated = await _repository.UpdateSeriesMetadataBatchAsync([s1.Id, s2.Id], batchUpdate, now, ct);
+        Assert.Equal(2, updated.Count);
+
+        Series? s1After = await _repository.GetSeriesByIdAsync(s1.Id, ct);
+        Series? s2After = await _repository.GetSeriesByIdAsync(s2.Id, ct);
+        Assert.Equal("Author A", s1After?.Author);
+        Assert.Equal("Action, Sci-Fi", s1After?.Tags);
+        Assert.Equal("Hero", s1After?.Characters);
+        Assert.True(s1After?.IsMetadataUserEdited);
+        Assert.Equal("Author B", s2After?.Author);
+        Assert.Equal("Drama, Sci-Fi, action", s2After?.Tags);
     }
 }

@@ -110,6 +110,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private string? _shelfDialogError;
 
     [ObservableProperty]
+    private string _selectedShelfIconKey = Shelf.DefaultIconKey;
+
+    [ObservableProperty]
+    private bool _isBatchEditMetadataOpen;
+
+    [ObservableProperty]
+    private BatchEditMetadataViewModel? _batchEditMetadata;
+
+    [ObservableProperty]
     private ObservableObject _currentContent;
 
     [ObservableProperty]
@@ -397,10 +406,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SeriesOpenRequested += OnLibrarySeriesOpenRequested;
         LibrarySection.SeriesQuickReadRequested += OnSeriesQuickReadRequested;
         LibrarySection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
+        LibrarySection.BatchEditMetadataRequested += OnBatchEditMetadataRequested;
         LibrarySection.PropertyChanged += OnLibrarySectionPropertyChanged;
         FavoritesSection.SeriesOpenRequested += OnFavoritesSeriesOpenRequested;
         FavoritesSection.SeriesQuickReadRequested += OnSeriesQuickReadRequested;
         FavoritesSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
+        FavoritesSection.BatchEditMetadataRequested += OnBatchEditMetadataRequested;
         ContinueReadingSection.ResumeRequested += OnContinueReadingResumeRequested;
         PixivSavedSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
         PixivFollowingSection.FilterOptionsChanged += OnActiveFilterOptionsChanged;
@@ -426,6 +437,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<NavItemViewModel> PrimaryNavItems { get; }
     public ObservableCollection<ShelfNavItemViewModel> CustomShelves { get; } = [];
+
+    public ObservableCollection<ShelfIconOptionViewModel> ShelfIconOptions { get; } = [];
     public IReadOnlyList<SettingsOptionItem<ReadingStatusFilter>> ReadingStatusFilterOptions { get; }
     public ObservableCollection<string> FilterAuthorOptions { get; } = [AllLibraryAuthorsLabel];
     public ObservableCollection<string> FilterTagOptions { get; } = [AllTagsLabel];
@@ -1784,6 +1797,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         IsSettingsOpen = false;
+        LibrarySection.Batch.ExitSelectionMode();
+        FavoritesSection.Batch.ExitSelectionMode();
         ActiveShelfId = null;
         LibrarySection.ClearShelfSelection();
         _metadataFilterReturnSeries = null;
@@ -1818,6 +1833,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ShelfDialogTitle = "Add Shelf";
         ShelfDialogConfirmLabel = "Create";
         ShelfNameInput = string.Empty;
+        SelectedShelfIconKey = Shelf.DefaultIconKey;
+        RebuildShelfIconOptions(SelectedShelfIconKey);
         ShelfDialogError = null;
         IsShelfDialogOpen = true;
     }
@@ -1844,7 +1861,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             if (_editingShelfId is { } renameId)
             {
-                await _orchestrator.RenameShelfAsync(renameId, trimmed).ConfigureAwait(true);
+                await _orchestrator.RenameShelfAsync(renameId, trimmed, SelectedShelfIconKey).ConfigureAwait(true);
             }
             else
             {
@@ -1854,7 +1871,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     return;
                 }
 
-                await _orchestrator.CreateShelfAsync(trimmed).ConfigureAwait(true);
+                await _orchestrator.CreateShelfAsync(trimmed, SelectedShelfIconKey).ConfigureAwait(true);
             }
 
             IsShelfDialogOpen = false;
@@ -1864,6 +1881,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             ShelfDialogError = ex.Message;
+        }
+    }
+
+    private void RebuildShelfIconOptions(string selectedKey)
+    {
+        string normalized = Shelf.NormalizeIconKey(selectedKey);
+        ShelfIconOptions.Clear();
+        foreach (ShelfIconOption option in ShelfIconHelper.Options)
+        {
+            ShelfIconOptions.Add(new ShelfIconOptionViewModel(
+                option.Key,
+                option.IconKind,
+                option.Label,
+                string.Equals(option.Key, normalized, StringComparison.OrdinalIgnoreCase),
+                SelectShelfIcon));
+        }
+    }
+
+    private void SelectShelfIcon(string iconKey)
+    {
+        SelectedShelfIconKey = Shelf.NormalizeIconKey(iconKey);
+        foreach (ShelfIconOptionViewModel opt in ShelfIconOptions)
+        {
+            opt.IsSelected = string.Equals(opt.Key, SelectedShelfIconKey, StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -1897,11 +1938,45 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         _editingShelfId = shelf.Id;
-        ShelfDialogTitle = "Rename Shelf";
+        ShelfDialogTitle = "Edit Shelf";
         ShelfDialogConfirmLabel = "Save";
         ShelfNameInput = shelf.Name;
+        SelectedShelfIconKey = Shelf.NormalizeIconKey(shelf.IconKey);
+        RebuildShelfIconOptions(SelectedShelfIconKey);
         ShelfDialogError = null;
         IsShelfDialogOpen = true;
+    }
+
+    private void OnBatchEditMetadataRequested(object? sender, IReadOnlyList<Guid> seriesIds)
+    {
+        if (seriesIds.Count == 0 || IsInReaderMode)
+        {
+            return;
+        }
+
+        SeriesBatchController? sourceBatch = ReferenceEquals(sender, FavoritesSection)
+            ? FavoritesSection.Batch
+            : LibrarySection.Batch;
+
+        BatchEditMetadata = new BatchEditMetadataViewModel(
+            seriesIds,
+            _orchestrator,
+            _settingsService.Current.SyncMetadataToComicInfoXml,
+            onApplied: summary =>
+            {
+                IsBatchEditMetadataOpen = false;
+                BatchEditMetadata = null;
+                sourceBatch.ShowTransientStatus(summary);
+            },
+            onCancelled: CloseBatchEditMetadata);
+        IsBatchEditMetadataOpen = true;
+    }
+
+    [RelayCommand]
+    public void CloseBatchEditMetadata()
+    {
+        IsBatchEditMetadataOpen = false;
+        BatchEditMetadata = null;
     }
 
     private async Task MoveShelfAsync(Guid shelfId, int delta)
@@ -2097,12 +2172,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.SeriesOpenRequested -= OnLibrarySeriesOpenRequested;
         LibrarySection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         LibrarySection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
+        LibrarySection.BatchEditMetadataRequested -= OnBatchEditMetadataRequested;
         LibrarySection.PropertyChanged -= OnLibrarySectionPropertyChanged;
         MangaDexSection.PropertyChanged -= OnMangaDexSectionPropertyChanged;
         MangaDexSection.FilterStateChanged -= OnMangaDexFilterStateChanged;
         FavoritesSection.SeriesOpenRequested -= OnFavoritesSeriesOpenRequested;
         FavoritesSection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         FavoritesSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
+        FavoritesSection.BatchEditMetadataRequested -= OnBatchEditMetadataRequested;
         ContinueReadingSection.ResumeRequested -= OnContinueReadingResumeRequested;
         PixivSection.ActiveContextChanged -= OnPixivActiveContextChanged;
         PixivSavedSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
@@ -2328,7 +2405,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             CloseSeriesDetails,
             OpenReaderFromSeriesDetails,
             OpenMetadataFilterFromSeriesDetails,
-            backLabelOverride);
+            backLabelOverride,
+            () => _settingsService.Current.SyncMetadataToComicInfoXml);
 
         SelectedSection = returnSection;
         UpdateNavSelection(returnSection);
@@ -2672,6 +2750,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         CloseAllToolbarPopups();
         IsSettingsOpen = false;
+        if (IsBatchEditMetadataOpen)
+        {
+            CloseBatchEditMetadata();
+        }
+
         if (IsShelfDialogOpen)
         {
             IsShelfDialogOpen = false;

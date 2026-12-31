@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Library;
 using Miharu.Core.Models;
 using Miharu.Core.Sorting;
+using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 
@@ -103,6 +104,13 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
         (_activeSortField, _activeSortDirection) = MapDefaultSort(_settingsService.Current.DefaultSort);
         _currentViewMode = _settingsService.Current.BrowseViewMode;
+        Batch = new SeriesBatchController(
+            _orchestrator,
+            SeriesCards,
+            GetAvailableShelves,
+            () => _seriesIdsByShelf,
+            ids => BatchEditMetadataRequested?.Invoke(this, ids));
+        Batch.PropertyChanged += OnBatchPropertyChanged;
 
         IsGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
         _themeService.ThemeChanged += OnThemeChanged;
@@ -127,6 +135,13 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     /// </summary>
     public event EventHandler? FilterOptionsChanged;
 
+    /// <summary>
+    /// Raised when the user opens the Batch Edit Metadata modal from the Batch Action Bar.
+    /// </summary>
+    public event EventHandler<IReadOnlyList<Guid>>? BatchEditMetadataRequested;
+
+    public SeriesBatchController Batch { get; }
+
     public ObservableCollection<LibraryRootItemViewModel> LibraryRoots { get; } = [];
 
     public ObservableCollection<SubFolderCategoryViewModel> SubFolderCategories { get; } = [];
@@ -146,6 +161,10 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
     public bool HasActiveShelf => ActiveShelf is not null;
 
     public string ActiveShelfName => ActiveShelf?.Name ?? string.Empty;
+
+    public MiharuIconKind ActiveShelfIconKind => ShelfIconHelper.ResolveIconKind(ActiveShelf?.IconKey);
+
+    public bool CanToggleSelectionMode => IsShowingSeriesGrid && SeriesCards.Count > 0;
 
     public string EmptyShelfHeading => HasActiveShelf ? $"{ActiveShelfName} is empty" : "This shelf is empty";
 
@@ -194,6 +213,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     partial void OnActiveMetadataFilterChanged(MetadataFilter? value)
     {
+        Batch.ExitSelectionMode();
         OnPropertyChanged(nameof(HasActiveMetadataFilter));
         OnPropertyChanged(nameof(ActiveMetadataFilterLabel));
         ApplyFilterAndSort();
@@ -207,8 +227,10 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     partial void OnActiveShelfChanged(Shelf? value)
     {
+        Batch.ExitSelectionMode();
         OnPropertyChanged(nameof(HasActiveShelf));
         OnPropertyChanged(nameof(ActiveShelfName));
+        OnPropertyChanged(nameof(ActiveShelfIconKind));
         OnPropertyChanged(nameof(EmptyShelfHeading));
         ApplyFilterAndSort();
         FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
@@ -216,6 +238,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     partial void OnSelectedCategoryFolderChanged(string? value)
     {
+        Batch.ExitSelectionMode();
         OnPropertyChanged(nameof(ActiveCategoryTitle));
         ApplyFilterAndSort();
         FilterOptionsChanged?.Invoke(this, EventArgs.Empty);
@@ -312,7 +335,8 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
                 QuickReadSeries,
                 GetAvailableShelves,
                 assignedShelves,
-                isSmall);
+                isSmall,
+                Batch.HandleSelectionClick);
             _allCards.Add(card);
             _ = card.LoadCoverAsync(_coverLoader, coverCt);
         }
@@ -524,6 +548,7 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
 
     public void Dispose()
     {
+        Batch.PropertyChanged -= OnBatchPropertyChanged;
         _themeService.ThemeChanged -= OnThemeChanged;
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _orchestrator.ScanStateChanged -= OnScanStateChanged;
@@ -619,6 +644,8 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
             SeriesCards.Add(card);
         }
 
+        Batch.SyncAfterListChange();
+
         IsEmptySearch = activeShelf is not null
             ? (!string.IsNullOrEmpty(query) || toolbarFilter.HasActiveFilters) && SeriesCards.Count == 0
             : HasAnySeries && (!string.IsNullOrEmpty(query) || activeFilter is not null || toolbarFilter.HasActiveFilters) && SeriesCards.Count == 0;
@@ -709,6 +736,15 @@ public sealed partial class LibraryViewModel : SectionViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsShowingSeriesGrid));
         OnPropertyChanged(nameof(IsShowingBackToFolders));
         OnPropertyChanged(nameof(IsShowingDefaultHeaderTitle));
+        OnPropertyChanged(nameof(CanToggleSelectionMode));
+    }
+
+    private void OnBatchPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SeriesBatchController.IsSelectionMode) or nameof(SeriesBatchController.SelectToggleLabel))
+        {
+            OnPropertyChanged(nameof(CanToggleSelectionMode));
+        }
     }
 
     private static string? ExtractCategoryFolder(Series series, IReadOnlyDictionary<Guid, LibraryRoot> rootsById)

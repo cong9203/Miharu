@@ -78,6 +78,12 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
         _navigateToLibrary = navigateToLibrary;
 
         _currentViewMode = _settingsService.Current.BrowseViewMode;
+        Batch = new SeriesBatchController(
+            _orchestrator,
+            FavoriteCards,
+            GetAvailableShelves,
+            () => _seriesIdsByShelf,
+            ids => BatchEditMetadataRequested?.Invoke(this, ids));
         _orchestrator.SeriesFavoriteChanged += OnSeriesFavoriteChanged;
         _orchestrator.SeriesShelfMembershipChanged += OnSeriesShelfMembershipChanged;
         _themeService.ThemeChanged += OnThemeChanged;
@@ -91,6 +97,10 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
 
     public event EventHandler? FilterOptionsChanged;
 
+    public event EventHandler<IReadOnlyList<Guid>>? BatchEditMetadataRequested;
+
+    public SeriesBatchController Batch { get; }
+
     public ObservableCollection<SeriesCardViewModel> FavoriteCards { get; } = [];
 
     public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SearchQuery);
@@ -100,6 +110,8 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
     public bool IsEmpty => _allFavoriteCards.Count == 0;
 
     public bool ShowCards => HasFavorites;
+
+    public bool CanToggleSelectionMode => HasFavorites;
 
     public bool IsGridView => CurrentViewMode != BrowseViewMode.List;
 
@@ -145,6 +157,7 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
     {
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(ShowCards));
+        OnPropertyChanged(nameof(CanToggleSelectionMode));
     }
 
     public void ApplySnapshot(LibrarySnapshot snapshot)
@@ -188,7 +201,8 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
                 quickReadSeries: QuickReadSeries,
                 getAvailableShelves: GetAvailableShelves,
                 initialShelfIds: GetShelfIdsForSeriesInternal(series.Id),
-                isSmallView: isSmall);
+                isSmallView: isSmall,
+                selectionClicked: Batch.HandleSelectionClick);
             _allFavoriteCards.Add(card);
             _ = card.LoadCoverAsync(_coverLoader, coverCt);
         }
@@ -311,6 +325,8 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
             FavoriteCards.Add(card);
         }
 
+        Batch.SyncAfterListChange();
+
         UpdateCountState(query);
     }
 
@@ -354,7 +370,8 @@ public sealed partial class FavoritesViewModel : SectionViewModelBase, IDisposab
                     quickReadSeries: QuickReadSeries,
                     getAvailableShelves: GetAvailableShelves,
                     initialShelfIds: GetShelfIdsForSeriesInternal(addedSeries.Id),
-                    isSmallView: IsSmallView);
+                    isSmallView: IsSmallView,
+                    selectionClicked: Batch.HandleSelectionClick);
 
                 _allFavoriteCards.Add(card);
                 CancellationToken coverCt = _coverLoadCts?.Token ?? CancellationToken.None;

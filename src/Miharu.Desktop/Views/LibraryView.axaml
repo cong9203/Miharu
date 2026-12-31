@@ -98,7 +98,7 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center">
           <StackPanel Spacing="{StaticResource Space.3}" HorizontalAlignment="Center">
-            <controls:MiharuIcon Kind="BookOpen"
+            <controls:MiharuIcon Kind="{Binding ActiveShelfIconKind}"
                                  IconSize="{StaticResource Icon.Size.Hero}"
                                  Foreground="{DynamicResource Brush.Text.Muted}"
                                  HorizontalAlignment="Center" />
@@ -310,7 +310,7 @@
                         Spacing="{StaticResource Space.2}"
                         IsVisible="{Binding HasActiveShelf}"
                         VerticalAlignment="Center">
-              <controls:MiharuIcon Kind="BookOpen"
+              <controls:MiharuIcon Kind="{Binding ActiveShelfIconKind}"
                                    IsFilled="True"
                                    IconSize="{StaticResource Icon.Size.Md}"
                                    Foreground="{DynamicResource Brush.Accent.Primary}"
@@ -411,11 +411,31 @@
                        Margin="4,1,0,0" />
           </StackPanel>
 
-          <!-- Right: Expanding Rescan Status Pill & Elongated Add Folder Actions -->
+          <!-- Right: Select Pill, Expanding Rescan Status Pill & Elongated Add Folder Actions -->
           <StackPanel Grid.Column="1"
                       Orientation="Horizontal"
                       Spacing="{StaticResource Space.2}"
                       VerticalAlignment="Center">
+            <Button IsVisible="{Binding CanToggleSelectionMode}"
+                    Command="{Binding Batch.ToggleSelectionModeCommand}"
+                    Classes.active="{Binding Batch.IsSelectionMode}"
+                    Height="36"
+                    MinHeight="36"
+                    Padding="12,0"
+                    ToolTip.Tip="Toggle multi-select mode (or Ctrl+Click / Shift+Click any card)"
+                    VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="CheckCircle"
+                                     IsFilled="{Binding Batch.IsSelectionMode}"
+                                     IconSize="15"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Batch.SelectToggleLabel}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
             <controls:ExpandingRefreshButton Command="{Binding RefreshLibraryCommand}"
                                              IsRefreshing="{Binding IsScanning}"
                                              HasError="{Binding HasScanError}"
@@ -441,5 +461,8 @@
           </StackPanel>
         </Grid>
       </Border>
+
+      <!-- Floating Solid Batch Action Bar (Visible While Series Selected) -->
+      <views:SeriesBatchActionBar DataContext="{Binding Batch}" />
     </Panel>
 </UserControl>

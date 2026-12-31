@@ -16,6 +16,7 @@
     <ResourceInclude Source="avares://Miharu/DesignSystem/Styles/ExpandingRefreshButton.axaml" />
     <ResourceInclude Source="avares://Miharu/DesignSystem/Styles/SegmentPill.axaml" />
     <ResourceInclude Source="avares://Miharu/DesignSystem/Styles/Inputs.axaml" />
+    <ResourceInclude Source="avares://Miharu/DesignSystem/Styles/MetadataChipInput.axaml" />
     <ResourceInclude Source="avares://Miharu/DesignSystem/Styles/ScrollAndOverlays.axaml" />
     <ResourceInclude Source="avares://Miharu/DesignSystem/Styles/CardsAndProgress.axaml" />
   </ResourceDictionary.MergedDictionaries>

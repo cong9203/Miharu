@@ -1,0 +1,147 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls">
+  <!-- Zero-Theme Inline Remove Button Inside MetadataChipInput Pills -->
+  <ControlTheme x:Key="ChipInputRemoveButtonTheme" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Width="{TemplateBinding Width}"
+                Height="{TemplateBinding Height}">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- Borderless Inline TextBox Inside MetadataChipInput -->
+  <ControlTheme x:Key="ChipInputInnerTextBoxTheme" TargetType="TextBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource Brush.Accent.Subtle}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="MinWidth" Value="84" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <TextBlock x:Name="PART_Watermark"
+                     Text="{TemplateBinding PlaceholderText}"
+                     Foreground="{DynamicResource Brush.Text.Muted}"
+                     FontSize="{TemplateBinding FontSize}"
+                     Margin="{TemplateBinding Padding}"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"
+                     IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                     IsHitTestVisible="False" />
+          <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+                        VerticalScrollBarVisibility="Disabled"
+                        Padding="{TemplateBinding Padding}"
+                        ClipToBounds="True">
+            <TextPresenter x:Name="PART_TextPresenter"
+                           Text="{TemplateBinding Text, Mode=TwoWay}"
+                           CaretIndex="{TemplateBinding CaretIndex}"
+                           SelectionStart="{TemplateBinding SelectionStart}"
+                           SelectionEnd="{TemplateBinding SelectionEnd}"
+                           TextAlignment="{TemplateBinding TextAlignment}"
+                           SelectionBrush="{TemplateBinding SelectionBrush}"
+                           SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                           CaretBrush="{TemplateBinding CaretBrush}"
+                           VerticalAlignment="Center" />
+          </ScrollViewer>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- MetadataChipInput (Single Rounded Container with Flowing Pill Chips + Inline Input) -->
+  <ControlTheme x:Key="{x:Type controls:MetadataChipInput}" TargetType="controls:MetadataChipInput">
+    <Setter Property="Background" Value="{DynamicResource Brush.Input.Fill}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Button.SecondaryBorder}" />
+    <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Card}" />
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="Padding" Value="6,5" />
+    <Setter Property="Cursor" Value="IBeam" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="PART_Border"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                MinHeight="{TemplateBinding MinHeight}">
+          <Border.Transitions>
+            <Transitions>
+              <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+              <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+            </Transitions>
+          </Border.Transitions>
+          <WrapPanel x:Name="PART_ChipsPanel"
+                     Orientation="Horizontal"
+                     ItemSpacing="5"
+                     LineSpacing="5"
+                     VerticalAlignment="Center">
+            <WrapPanel.Styles>
+              <Style Selector="Border.chip-input-pill">
+                <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+                <Setter Property="BorderThickness" Value="{StaticResource Border.Thin}" />
+                <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
+                <Setter Property="Padding" Value="9,2,3,2" />
+                <Setter Property="MinHeight" Value="24" />
+              </Style>
+              <Style Selector="TextBlock.chip-input-label">
+                <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
+                <Setter Property="FontWeight" Value="{StaticResource Font.Weight.Medium}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Primary}" />
+              </Style>
+              <Style Selector="Button.chip-input-remove">
+                <Setter Property="Theme" Value="{StaticResource ChipInputRemoveButtonTheme}" />
+              </Style>
+            </WrapPanel.Styles>
+            <TextBox x:Name="PART_InputTextBox"
+                     Theme="{StaticResource ChipInputInnerTextBoxTheme}" />
+          </WrapPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Brush.Input.FillHover}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+    </Style>
+    <Style Selector="^:focus-within">
+      <Setter Property="Background" Value="{DynamicResource Brush.Input.FillFocus}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^:focus-within /template/ Border#PART_Border">
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.FocusRing}" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

@@ -20,6 +20,7 @@ public sealed partial class SeriesCardViewModel : ObservableObject
     private readonly Action<SeriesCardViewModel> _openSeries;
     private readonly Action<SeriesCardViewModel>? _quickReadSeries;
     private readonly Func<IReadOnlyList<Shelf>>? _getAvailableShelves;
+    private readonly Action<SeriesCardViewModel, bool, bool>? _selectionClicked;
     private readonly HashSet<Guid> _assignedShelfIds = [];
 
     [ObservableProperty]
@@ -40,6 +41,12 @@ public sealed partial class SeriesCardViewModel : ObservableObject
     [ObservableProperty]
     private bool _isShelfPickerOpen;
 
+    [ObservableProperty]
+    private bool _isSelectionMode;
+
+    [ObservableProperty]
+    private bool _isSelected;
+
     public SeriesCardViewModel(
         Series series,
         SeriesProgressSummary? progress,
@@ -50,7 +57,8 @@ public sealed partial class SeriesCardViewModel : ObservableObject
         Action<SeriesCardViewModel>? quickReadSeries = null,
         Func<IReadOnlyList<Shelf>>? getAvailableShelves = null,
         IEnumerable<Guid>? initialShelfIds = null,
-        bool isSmallView = false)
+        bool isSmallView = false,
+        Action<SeriesCardViewModel, bool, bool>? selectionClicked = null)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(orchestrator);
@@ -60,6 +68,7 @@ public sealed partial class SeriesCardViewModel : ObservableObject
         _openSeries = openSeries;
         _quickReadSeries = quickReadSeries;
         _getAvailableShelves = getAvailableShelves;
+        _selectionClicked = selectionClicked;
 
         Series = series;
         SeriesId = series.Id;
@@ -193,6 +202,11 @@ public sealed partial class SeriesCardViewModel : ObservableObject
     public bool HasCover => CoverBitmap is not null;
 
     public bool CanQuickRead => TotalChapters > 0;
+
+    public bool SupportsSelection => _selectionClicked is not null;
+
+    public void HandleSelectionClick(bool isCtrl, bool isShift) =>
+        _selectionClicked?.Invoke(this, isCtrl, isShift);
 
     public ObservableCollection<SeriesShelfOptionViewModel> AvailableShelves { get; } = [];
 
@@ -340,7 +354,8 @@ public sealed partial class SeriesCardViewModel : ObservableObject
                 shelfId,
                 shelf.Name,
                 assigned,
-                new AsyncRelayCommand(() => ToggleShelfOptionAsync(option!)));
+                new AsyncRelayCommand(() => ToggleShelfOptionAsync(option!)),
+                shelf.IconKey);
             AvailableShelves.Add(option);
         }
 

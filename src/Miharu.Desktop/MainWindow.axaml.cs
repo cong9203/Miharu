@@ -86,10 +86,12 @@ public partial class MainWindow : Window
     private bool _hasPrewarmedSettings;
     private int _settingsAnimationGeneration;
     private int _shelfAnimationGeneration;
+    private int _batchMetadataAnimationGeneration;
     private DispatcherTimer? _transitionBlurPauseTimer;
     private DispatcherTimer? _startupUncloakFallbackTimer;
     private DispatcherTimer? _settingsAnimationTimer;
     private DispatcherTimer? _shelfAnimationTimer;
+    private DispatcherTimer? _batchMetadataAnimationTimer;
 
     public MainWindow()
     {
@@ -187,6 +189,13 @@ public partial class MainWindow : Window
             }
         }
 
+        if (e.Key == Key.Escape && _boundViewModel is { IsBatchEditMetadataOpen: true } batchVm)
+        {
+            batchVm.CloseBatchEditMetadataCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && _boundViewModel is { IsShelfDialogOpen: true } shelfVm)
         {
             shelfVm.CancelShelfDialogCommand.Execute(null);
@@ -215,6 +224,23 @@ public partial class MainWindow : Window
             toolbarVm.CloseAllToolbarPopups();
             e.Handled = true;
             return;
+        }
+
+        if (e.Key == Key.Escape && _boundViewModel is { } selVm)
+        {
+            if (selVm.SelectedSection == NavSection.Library && selVm.LibrarySection.Batch.IsSelectionMode)
+            {
+                selVm.LibrarySection.Batch.ExitSelectionMode();
+                e.Handled = true;
+                return;
+            }
+
+            if (selVm.SelectedSection == NavSection.Favorites && selVm.FavoritesSection.Batch.IsSelectionMode)
+            {
+                selVm.FavoritesSection.Batch.ExitSelectionMode();
+                e.Handled = true;
+                return;
+            }
         }
 
         base.OnKeyDown(e);
@@ -371,6 +397,10 @@ public partial class MainWindow : Window
                     }
                 }, DispatcherPriority.Input);
             }
+        }
+        else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsBatchEditMetadataOpen), StringComparison.Ordinal))
+        {
+            AnimateBatchEditMetadataOverlay(_boundViewModel.IsBatchEditMetadataOpen);
         }
     }
 
@@ -661,6 +691,70 @@ public partial class MainWindow : Window
             }
         };
         _shelfAnimationTimer.Start();
+    }
+
+    private void AnimateBatchEditMetadataOverlay(bool open)
+    {
+        if (PART_BatchEditMetadataOverlay is null)
+        {
+            return;
+        }
+
+        int generation = ++_batchMetadataAnimationGeneration;
+        _batchMetadataAnimationTimer?.Stop();
+
+        if (open)
+        {
+            if (PART_BatchEditMetadataOverlay.IsVisible && PART_BatchEditMetadataOverlay.Opacity > 0.001)
+            {
+                PART_BatchEditMetadataOverlay.IsHitTestVisible = true;
+                PART_BatchEditMetadataOverlay.Transitions = SettingsOpenTransitions;
+                PART_BatchEditMetadataOverlay.Opacity = 1.0;
+                return;
+            }
+
+            PART_BatchEditMetadataOverlay.Transitions = null;
+            PART_BatchEditMetadataOverlay.Opacity = 0.0;
+            PART_BatchEditMetadataOverlay.IsHitTestVisible = true;
+            PART_BatchEditMetadataOverlay.IsVisible = true;
+
+            RequestAnimationFrame(_ =>
+            {
+                if (_batchMetadataAnimationGeneration != generation || PART_BatchEditMetadataOverlay is null)
+                {
+                    return;
+                }
+
+                PART_BatchEditMetadataOverlay.Transitions = SettingsOpenTransitions;
+                PART_BatchEditMetadataOverlay.Opacity = 1.0;
+            });
+            return;
+        }
+
+        PART_BatchEditMetadataOverlay.IsHitTestVisible = false;
+        PART_BatchEditMetadataOverlay.Transitions = SettingsCloseTransitions;
+        PART_BatchEditMetadataOverlay.Opacity = 0.0;
+
+        _batchMetadataAnimationTimer = new DispatcherTimer
+        {
+            Interval = SettingsCloseHideDelay
+        };
+        _batchMetadataAnimationTimer.Tick += (_, _) =>
+        {
+            _batchMetadataAnimationTimer?.Stop();
+            if (_batchMetadataAnimationGeneration != generation)
+            {
+                return;
+            }
+
+            if (PART_BatchEditMetadataOverlay is not null)
+            {
+                PART_BatchEditMetadataOverlay.Transitions = null;
+                PART_BatchEditMetadataOverlay.Opacity = 0.0;
+                PART_BatchEditMetadataOverlay.IsVisible = false;
+            }
+        };
+        _batchMetadataAnimationTimer.Start();
     }
 
     private void AnimateHostEntrance(

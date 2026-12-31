@@ -249,4 +249,28 @@ public sealed class AppSettingsSerializationTests
         Assert.NotNull(deserialized);
         Assert.Equal(mode, deserialized.Sanitize().DefaultChapterTransition);
     }
+
+    [Fact]
+    public void AppSettingsJsonContext_RoundTripsBrief25AutoWatchAndComicInfoSyncDefaults()
+    {
+        AppSettings defaults = AppSettings.CreateDefault();
+        Assert.True(defaults.AutoWatchLibraryFolders);
+        Assert.False(defaults.SyncMetadataToComicInfoXml);
+
+        AppSettings modified = defaults with
+        {
+            AutoWatchLibraryFolders = false,
+            SyncMetadataToComicInfoXml = true
+        };
+
+        Assert.NotEqual(defaults, modified);
+
+        string json = JsonSerializer.Serialize(modified, AppSettingsJsonContext.Default.AppSettings);
+        AppSettings? deserialized = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
+        Assert.NotNull(deserialized);
+
+        AppSettings sanitized = deserialized.Sanitize();
+        Assert.False(sanitized.AutoWatchLibraryFolders);
+        Assert.True(sanitized.SyncMetadataToComicInfoXml);
+    }
 }

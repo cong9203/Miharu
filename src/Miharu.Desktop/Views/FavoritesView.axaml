@@ -141,21 +141,48 @@
               Height="58"
               Padding="20,0"
               Background="Transparent">
-        <StackPanel Orientation="Horizontal"
-                    Spacing="{StaticResource Space.3}"
-                    VerticalAlignment="Center">
-          <TextBlock Text="{Binding Title}"
-                     FontSize="{StaticResource Font.Size.Title}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}"
-                     VerticalAlignment="Center" />
-          <TextBlock Text="{Binding FavoritesCountLabel}"
-                     FontSize="{StaticResource Font.Size.Caption}"
-                     FontFeatures="+tnum"
-                     Foreground="{DynamicResource Brush.Text.Muted}"
-                     VerticalAlignment="Center"
-                     Margin="0,2,0,0" />
-        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+          <StackPanel Grid.Column="0"
+                      Orientation="Horizontal"
+                      Spacing="{StaticResource Space.3}"
+                      VerticalAlignment="Center">
+            <TextBlock Text="{Binding Title}"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="{Binding FavoritesCountLabel}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontFeatures="+tnum"
+                       Foreground="{DynamicResource Brush.Text.Muted}"
+                       VerticalAlignment="Center"
+                       Margin="0,2,0,0" />
+          </StackPanel>
+
+          <Button Grid.Column="1"
+                  IsVisible="{Binding CanToggleSelectionMode}"
+                  Command="{Binding Batch.ToggleSelectionModeCommand}"
+                  Classes.active="{Binding Batch.IsSelectionMode}"
+                  Height="36"
+                  MinHeight="36"
+                  Padding="12,0"
+                  ToolTip.Tip="Toggle multi-select mode (or Ctrl+Click / Shift+Click any card)"
+                  VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <controls:MiharuIcon Kind="CheckCircle"
+                                   IsFilled="{Binding Batch.IsSelectionMode}"
+                                   IconSize="15"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Batch.SelectToggleLabel}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Grid>
       </Border>
+
+      <!-- Floating Solid Batch Action Bar (Visible While Series Selected) -->
+      <views:SeriesBatchActionBar DataContext="{Binding Batch}" />
     </Panel>
 </UserControl>

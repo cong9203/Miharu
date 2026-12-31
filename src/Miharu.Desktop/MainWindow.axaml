@@ -230,7 +230,7 @@
                               ToolTip.Tip="{Binding Name}">
                         <Button.ContextMenu>
                           <ContextMenu>
-                            <MenuItem Header="Rename Shelf"
+                            <MenuItem Header="Edit Shelf"
                                       Command="{Binding RenameCommand}">
                               <MenuItem.Icon>
                                 <controls:MiharuIcon Kind="PencilSimple" IconSize="15" />
@@ -265,7 +265,7 @@
                         <StackPanel Orientation="Horizontal"
                                     Spacing="{StaticResource Space.3}"
                                     HorizontalAlignment="Center">
-                          <controls:MiharuIcon Kind="BookOpen"
+                          <controls:MiharuIcon Kind="{Binding IconKind}"
                                                IsFilled="{Binding IsSelected}"
                                                IconSize="{StaticResource Icon.Size.Md}"
                                                VerticalAlignment="Center" />
@@ -1373,6 +1373,41 @@
                          TextWrapping="Wrap" />
             </StackPanel>
 
+            <!-- Curated 12-Icon Picker (6×2) -->
+            <StackPanel Spacing="{StaticResource Space.2}">
+              <TextBlock Text="Icon"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+              <ItemsControl ItemsSource="{Binding ShelfIconOptions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"
+                               ItemSpacing="8"
+                               LineSpacing="8"
+                               HorizontalAlignment="Center" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ShelfIconOptionViewModel">
+                    <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                            Classes.selected="{Binding IsSelected}"
+                            Command="{Binding SelectCommand}"
+                            Width="44"
+                            Height="40"
+                            Padding="0"
+                            ToolTip.Tip="{Binding Label}">
+                      <controls:MiharuIcon Kind="{Binding IconKind}"
+                                           IsFilled="{Binding IsSelected}"
+                                           IconSize="18"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Spacing="{StaticResource Space.2}">
@@ -1383,6 +1418,251 @@
                       Content="{Binding ShelfDialogConfirmLabel}" />
             </StackPanel>
           </StackPanel>
+        </Border>
+      </Border>
+
+      <!-- Solid Opaque Modal Overlay: Batch Edit Metadata (Pure 120Hz Opacity Fade In / Fade Out) -->
+      <Border x:Name="PART_BatchEditMetadataOverlay"
+              IsVisible="False"
+              IsHitTestVisible="False"
+              Opacity="0"
+              Background="{DynamicResource Brush.Modal.Scrim}"
+              Padding="24">
+        <Border DataContext="{Binding BatchEditMetadata}"
+                x:DataType="vm:BatchEditMetadataViewModel"
+                Background="{DynamicResource Brush.Surface.Primary}"
+                BorderBrush="{DynamicResource Brush.Border.Strong}"
+                BorderThickness="{StaticResource Border.Thin}"
+                CornerRadius="{StaticResource Radius.Lg}"
+                BoxShadow="{DynamicResource Shadow.Popover}"
+                Padding="24"
+                Width="600"
+                MaxWidth="640"
+                MaxHeight="740"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+          <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+              <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock Text="{Binding Heading}"
+                           FontSize="{StaticResource Font.Size.Title}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+                <TextBlock Text="Only checked fields are updated. Untouched fields are never wiped."
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Theme="{StaticResource IconButtonTheme}"
+                      Command="{Binding CancelCommand}"
+                      ToolTip.Tip="Close"
+                      VerticalAlignment="Top">
+                <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+              </Button>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="{StaticResource Space.3}" Margin="0,0,8,0">
+                <!-- Series (Single-Value) -->
+                <StackPanel Spacing="{StaticResource Space.1}">
+                  <CheckBox IsChecked="{Binding ApplySeriesName, Mode=TwoWay}"
+                            Content="Series" />
+                  <controls:MetadataChipInput Text="{Binding SeriesName, Mode=TwoWay}"
+                                              IsMultiValue="False"
+                                              PlaceholderText="Set or clear series grouping" />
+                  <ItemsControl ItemsSource="{Binding SavedSeriesChips}"
+                                IsVisible="{Binding HasSavedSeriesChips}"
+                                Margin="0,2,0,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                        <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                                Classes.selected="{Binding IsSelected}"
+                                Command="{Binding ToggleCommand}"
+                                Margin="0,0,6,6">
+                          <TextBlock Text="{Binding Value}" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <!-- Author (Multi-Value + Merge/Replace) -->
+                <StackPanel Spacing="{StaticResource Space.1}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <CheckBox Grid.Column="0"
+                              IsChecked="{Binding ApplyAuthor, Mode=TwoWay}"
+                              Content="Author" />
+                    <Button Grid.Column="1"
+                            Command="{Binding ToggleAuthorModeCommand}"
+                            Height="24"
+                            MinHeight="24"
+                            Padding="10,0"
+                            FontSize="{StaticResource Font.Size.Micro}"
+                            Content="{Binding AuthorModeLabel}"
+                            ToolTip.Tip="Click to toggle between Merge and Replace" />
+                  </Grid>
+                  <controls:MetadataChipInput Text="{Binding Author, Mode=TwoWay}"
+                                              IsMultiValue="True"
+                                              PlaceholderText="Add author..." />
+                  <ItemsControl ItemsSource="{Binding SavedAuthorChips}"
+                                IsVisible="{Binding HasSavedAuthorChips}"
+                                Margin="0,2,0,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                        <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                                Classes.selected="{Binding IsSelected}"
+                                Command="{Binding ToggleCommand}"
+                                Margin="0,0,6,6">
+                          <TextBlock Text="{Binding Value}" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <!-- Release Year -->
+                <StackPanel Spacing="{StaticResource Space.1}">
+                  <CheckBox IsChecked="{Binding ApplyYear, Mode=TwoWay}"
+                            Content="Release Year" />
+                  <TextBox Text="{Binding YearText, Mode=TwoWay}"
+                           MaxWidth="160"
+                           HorizontalAlignment="Left"
+                           PlaceholderText="e.g. 2024" />
+                  <ItemsControl ItemsSource="{Binding SavedYearChips}"
+                                IsVisible="{Binding HasSavedYearChips}"
+                                Margin="0,2,0,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                        <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                                Classes.selected="{Binding IsSelected}"
+                                Command="{Binding ToggleCommand}"
+                                Margin="0,0,6,6">
+                          <TextBlock Text="{Binding Value}" FontFeatures="+tnum" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <!-- Tags (Multi-Value + Merge/Replace) -->
+                <StackPanel Spacing="{StaticResource Space.1}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <CheckBox Grid.Column="0"
+                              IsChecked="{Binding ApplyTags, Mode=TwoWay}"
+                              Content="Tags" />
+                    <Button Grid.Column="1"
+                            Command="{Binding ToggleTagsModeCommand}"
+                            Height="24"
+                            MinHeight="24"
+                            Padding="10,0"
+                            FontSize="{StaticResource Font.Size.Micro}"
+                            Content="{Binding TagsModeLabel}"
+                            ToolTip.Tip="Click to toggle between Merge and Replace" />
+                  </Grid>
+                  <controls:MetadataChipInput Text="{Binding Tags, Mode=TwoWay}"
+                                              IsMultiValue="True"
+                                              PlaceholderText="Add tag (Enter or ,)..." />
+                  <ItemsControl ItemsSource="{Binding SavedTagChips}"
+                                IsVisible="{Binding HasSavedTagChips}"
+                                Margin="0,2,0,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                        <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                                Classes.selected="{Binding IsSelected}"
+                                Command="{Binding ToggleCommand}"
+                                Margin="0,0,6,6">
+                          <TextBlock Text="{Binding Value}" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <!-- Characters (Multi-Value + Merge/Replace) -->
+                <StackPanel Spacing="{StaticResource Space.1}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <CheckBox Grid.Column="0"
+                              IsChecked="{Binding ApplyCharacters, Mode=TwoWay}"
+                              Content="Characters" />
+                    <Button Grid.Column="1"
+                            Command="{Binding ToggleCharactersModeCommand}"
+                            Height="24"
+                            MinHeight="24"
+                            Padding="10,0"
+                            FontSize="{StaticResource Font.Size.Micro}"
+                            Content="{Binding CharactersModeLabel}"
+                            ToolTip.Tip="Click to toggle between Merge and Replace" />
+                  </Grid>
+                  <controls:MetadataChipInput Text="{Binding Characters, Mode=TwoWay}"
+                                              IsMultiValue="True"
+                                              PlaceholderText="Add character (Enter or ,)..." />
+                  <ItemsControl ItemsSource="{Binding SavedCharacterChips}"
+                                IsVisible="{Binding HasSavedCharacterChips}"
+                                Margin="0,2,0,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                        <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                                Classes.selected="{Binding IsSelected}"
+                                Command="{Binding ToggleCommand}"
+                                Margin="0,0,6,6">
+                          <TextBlock Text="{Binding Value}" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <TextBlock Text="{Binding ValidationError}"
+                           IsVisible="{Binding HasValidationError}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           Foreground="{DynamicResource Brush.Status.Danger}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </ScrollViewer>
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+              <CheckBox Grid.Column="0"
+                        IsChecked="{Binding AlsoWriteComicInfoXml, Mode=TwoWay}"
+                        Content="Write ComicInfo.xml"
+                        VerticalAlignment="Center" />
+
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+                <Button Command="{Binding CancelCommand}"
+                        Content="Cancel" />
+                <Button Theme="{StaticResource PrimaryButtonTheme}"
+                        Command="{Binding ApplyCommand}"
+                        IsEnabled="{Binding CanApply}"
+                        Content="Apply" />
+              </StackPanel>
+            </Grid>
+          </Grid>
         </Border>
       </Border>
 

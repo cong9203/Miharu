@@ -86,16 +86,21 @@ public sealed class LibraryOrchestrator : IDisposable
     private readonly ILibraryScanner _scanner;
     private readonly CoverSyncService _coverSyncService;
     private readonly SqliteDatabaseBackupService _backupService;
+    private readonly IComicInfoWriter? _comicInfoWriter;
+    private readonly ILibraryFolderWatcher? _folderWatcher;
     private readonly SemaphoreSlim _scanGate = new(1, 1);
     private readonly CancellationTokenSource _shutdownCts = new();
     private int _fullRescanQueuedOrRunning;
+    private int _pendingFullRescanAfterCurrent;
     private bool _disposed;
 
     public LibraryOrchestrator(
         ILibraryRepository repository,
         ILibraryScanner scanner,
         CoverSyncService coverSyncService,
-        SqliteDatabaseBackupService backupService)
+        SqliteDatabaseBackupService backupService,
+        IComicInfoWriter? comicInfoWriter = null,
+        ILibraryFolderWatcher? folderWatcher = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(scanner);
@@ -106,6 +111,8 @@ public sealed class LibraryOrchestrator : IDisposable
         _scanner = scanner;
         _coverSyncService = coverSyncService;
         _backupService = backupService;
+        _comicInfoWriter = comicInfoWriter;
+        _folderWatcher = folderWatcher;
     }
 
     public bool IsScanning { get; private set; }
@@ -132,6 +139,7 @@ public sealed class LibraryOrchestrator : IDisposable
             CancellationToken ct = linkedCts.Token;
 
             IReadOnlyList<LibraryRoot> roots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
+            _folderWatcher?.UpdateRoots(roots);
             IReadOnlyList<Series> series = await _repository.GetAllSeriesAsync(ct).ConfigureAwait(false);
             IReadOnlyList<SeriesProgressSummary> summaries = await _repository.GetSeriesProgressSummariesAsync(ct).ConfigureAwait(false);
             IReadOnlyList<ContinueReadingItem> continueReading = await _repository.GetContinueReadingAsync(limit: 24, ct).ConfigureAwait(false);
@@ -192,6 +200,8 @@ public sealed class LibraryOrchestrator : IDisposable
                         DateTimeOffset.UtcNow),
                     ct).ConfigureAwait(false);
 
+                IReadOnlyList<LibraryRoot> updatedRoots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
+                _folderWatcher?.UpdateRoots(updatedRoots);
                 RaiseLibraryDataChanged();
             }
 
@@ -209,17 +219,20 @@ public sealed class LibraryOrchestrator : IDisposable
             CancellationToken ct = linkedCts.Token;
 
             await _repository.DeleteLibraryRootAsync(rootId, ct).ConfigureAwait(false);
+            IReadOnlyList<LibraryRoot> updatedRoots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
+            _folderWatcher?.UpdateRoots(updatedRoots);
             RaiseLibraryDataChanged();
         }, cancellationToken);
 
     /// <summary>
     /// Scans all configured library roots and synchronizes covers off the UI thread.
-    /// Concurrent full-rescan calls are deduplicated while a full rescan is already active.
+    /// Concurrent full-rescan calls are coalesced so changes arriving mid-scan are never dropped.
     /// </summary>
     public Task RescanAllAsync(CancellationToken cancellationToken = default)
     {
         if (Interlocked.CompareExchange(ref _fullRescanQueuedOrRunning, 1, 0) != 0)
         {
+            Interlocked.Exchange(ref _pendingFullRescanAfterCurrent, 1);
             return Task.CompletedTask;
         }
 
@@ -230,18 +243,65 @@ public sealed class LibraryOrchestrator : IDisposable
                 using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
                 CancellationToken ct = linkedCts.Token;
 
-                IReadOnlyList<LibraryRoot> roots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
+                do
+                {
+                    Interlocked.Exchange(ref _pendingFullRescanAfterCurrent, 0);
+                    IReadOnlyList<LibraryRoot> roots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
+                    if (roots.Count == 0)
+                    {
+                        UpdateScanState(false, string.Empty, []);
+                        return;
+                    }
+
+                    await ScanRootsInternalAsync(roots, ct).ConfigureAwait(false);
+                }
+                while (Interlocked.Exchange(ref _pendingFullRescanAfterCurrent, 0) != 0 && !ct.IsCancellationRequested);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _fullRescanQueuedOrRunning, 0);
+            }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Scans a specific subset of library roots (e.g., triggered by <see cref="ILibraryFolderWatcher"/>),
+    /// coalescing cleanly with any already-running scan.
+    /// </summary>
+    public Task RescanRootsAsync(IReadOnlyList<Guid> rootIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rootIds);
+        if (rootIds.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (Volatile.Read(ref _fullRescanQueuedOrRunning) != 0)
+        {
+            Interlocked.Exchange(ref _pendingFullRescanAfterCurrent, 1);
+            return Task.CompletedTask;
+        }
+
+        return Task.Run(async () =>
+        {
+            try
+            {
+                using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+                CancellationToken ct = linkedCts.Token;
+
+                IReadOnlyList<LibraryRoot> allRoots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
+                HashSet<Guid> targetSet = [.. rootIds];
+                List<LibraryRoot> roots = allRoots.Where(r => targetSet.Contains(r.Id)).ToList();
                 if (roots.Count == 0)
                 {
-                    UpdateScanState(false, string.Empty, []);
                     return;
                 }
 
                 await ScanRootsInternalAsync(roots, ct).ConfigureAwait(false);
             }
-            finally
+            catch (OperationCanceledException)
             {
-                Interlocked.Exchange(ref _fullRescanQueuedOrRunning, 0);
+                // Shutdown.
             }
         }, cancellationToken);
     }
@@ -272,23 +332,23 @@ public sealed class LibraryOrchestrator : IDisposable
     /// <summary>
     /// Creates a new custom shelf off the UI thread (enforcing the max-4 limit) and refreshes views.
     /// </summary>
-    public Task<Shelf> CreateShelfAsync(string name, CancellationToken cancellationToken = default) =>
+    public Task<Shelf> CreateShelfAsync(string name, string? iconKey = null, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
             using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
-            Shelf created = await _repository.CreateShelfAsync(name, linkedCts.Token).ConfigureAwait(false);
+            Shelf created = await _repository.CreateShelfAsync(name, iconKey, linkedCts.Token).ConfigureAwait(false);
             RaiseLibraryDataChanged();
             return created;
         }, cancellationToken);
 
     /// <summary>
-    /// Renames an existing custom shelf off the UI thread and refreshes views.
+    /// Renames and/or updates the icon of an existing custom shelf off the UI thread and refreshes views.
     /// </summary>
-    public Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, CancellationToken cancellationToken = default) =>
+    public Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, string? iconKey = null, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
             using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
-            Shelf? renamed = await _repository.RenameShelfAsync(shelfId, newName, linkedCts.Token).ConfigureAwait(false);
+            Shelf? renamed = await _repository.RenameShelfAsync(shelfId, newName, iconKey, linkedCts.Token).ConfigureAwait(false);
             if (renamed is not null)
             {
                 RaiseLibraryDataChanged();
@@ -379,6 +439,138 @@ public sealed class LibraryOrchestrator : IDisposable
             using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             return await _repository.GetShelfIdsForSeriesAsync(seriesId, linkedCts.Token).ConfigureAwait(false);
         }, cancellationToken);
+
+    /// <summary>
+    /// Sets favorite status for multiple series in one atomic SQLite transaction.
+    /// </summary>
+    public Task SetSeriesFavoriteBatchAsync(IReadOnlyList<Guid> seriesIds, bool isFavorite, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        return Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            await _repository.SetSeriesFavoriteBatchAsync(seriesIds, isFavorite, DateTimeOffset.UtcNow, linkedCts.Token).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Adds or removes multiple series from a custom shelf in one atomic SQLite transaction.
+    /// </summary>
+    public Task SetSeriesShelfMembershipBatchAsync(Guid shelfId, IReadOnlyList<Guid> seriesIds, bool isMember, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        return Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            await _repository.SetSeriesShelfMembershipBatchAsync(shelfId, seriesIds, isMember, linkedCts.Token).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Marks all chapters of multiple series as read or unread in one atomic SQLite transaction.
+    /// </summary>
+    public Task SetSeriesCompletedBatchAsync(IReadOnlyList<Guid> seriesIds, bool isCompleted, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        return Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            await _repository.SetSeriesCompletedBatchAsync(seriesIds, isCompleted, DateTimeOffset.UtcNow, linkedCts.Token).ConfigureAwait(false);
+            RaiseLibraryDataChanged();
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies an explicit opt-in batch metadata update across multiple series in one atomic SQLite transaction.
+    /// </summary>
+    public Task<IReadOnlyList<Series>> UpdateSeriesMetadataBatchAsync(
+        IReadOnlyList<Guid> seriesIds,
+        BatchSeriesMetadataUpdate update,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        ArgumentNullException.ThrowIfNull(update);
+        return Task.Run(async () =>
+        {
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            IReadOnlyList<Series> updated = await _repository
+                .UpdateSeriesMetadataBatchAsync(seriesIds, update, DateTimeOffset.UtcNow, linkedCts.Token)
+                .ConfigureAwait(false);
+            if (updated.Count > 0)
+            {
+                RaiseLibraryDataChanged();
+            }
+
+            return updated;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Writes editable series metadata back to <c>ComicInfo.xml</c> off the UI thread while suppressing
+    /// <see cref="ILibraryFolderWatcher"/> events for each written path so no rescan loop occurs.
+    /// </summary>
+    public Task<ComicInfoBatchWriteResult> WriteSeriesComicInfoAsync(
+        IReadOnlyList<Guid> seriesIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        return Task.Run(async () =>
+        {
+            if (_comicInfoWriter is null)
+            {
+                return new ComicInfoBatchWriteResult([]);
+            }
+
+            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            CancellationToken ct = linkedCts.Token;
+
+            IReadOnlyList<LibraryRoot> roots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
+            Dictionary<Guid, LibraryRoot> rootsById = roots.ToDictionary(static r => r.Id);
+
+            var targets = new List<ComicInfoWriteTarget>(seriesIds.Count);
+            var suppressionScopes = new List<IDisposable>(seriesIds.Count);
+            try
+            {
+                foreach (Guid seriesId in seriesIds.Distinct())
+                {
+                    Series? series = await _repository.GetSeriesByIdAsync(seriesId, ct).ConfigureAwait(false);
+                    if (series is null || !rootsById.TryGetValue(series.LibraryRootId, out LibraryRoot? root))
+                    {
+                        continue;
+                    }
+
+                    string relative = series.ExternalId.Replace('/', Path.DirectorySeparatorChar);
+                    string targetPath = Path.Combine(root.Path, relative);
+                    IReadOnlyList<Chapter> chapters = await _repository.GetChaptersBySeriesAsync(seriesId, ct).ConfigureAwait(false);
+
+                    if (_folderWatcher is not null)
+                    {
+                        suppressionScopes.Add(_folderWatcher.SuppressPath(targetPath, TimeSpan.FromMilliseconds(2500)));
+                        foreach (Chapter ch in chapters)
+                        {
+                            if (!string.IsNullOrWhiteSpace(ch.SourcePath))
+                            {
+                                suppressionScopes.Add(_folderWatcher.SuppressPath(ch.SourcePath, TimeSpan.FromMilliseconds(2500)));
+                            }
+                        }
+                    }
+
+                    targets.Add(new ComicInfoWriteTarget(series, targetPath, chapters, root.Path));
+                }
+
+                return await _comicInfoWriter.WriteSeriesMetadataAsync(targets, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                for (int i = suppressionScopes.Count - 1; i >= 0; i--)
+                {
+                    suppressionScopes[i].Dispose();
+                }
+            }
+        }, cancellationToken);
+    }
 
     /// <summary>
     /// Persists edited series metadata off the UI thread and broadcasts a library data change
@@ -699,6 +891,8 @@ public sealed class LibraryOrchestrator : IDisposable
             try
             {
                 await _backupService.RestoreBackupAsync(sourcePath, ct).ConfigureAwait(false);
+                IReadOnlyList<LibraryRoot> restoredRoots = await _repository.GetLibraryRootsAsync(ct).ConfigureAwait(false);
+                _folderWatcher?.UpdateRoots(restoredRoots);
                 RaiseLibraryDataChanged();
             }
             finally

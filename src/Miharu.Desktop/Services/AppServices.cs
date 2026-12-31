@@ -43,6 +43,8 @@ public sealed class AppServices : IDisposable
 
         ArchiveReader = new LocalArchiveReader();
         MetadataParser = new ComicInfoXmlParser();
+        ComicInfoWriter = new ComicInfoXmlWriter(static (ctx, ex) => CrashLogger.LogException(ctx, ex));
+        FolderWatcher = new LibraryFolderWatcherService(logError: static (ctx, ex) => CrashLogger.LogException(ctx, ex));
         MangaSource = new LocalMangaSource(ArchiveReader, () => SettingsService.Current.ReaderRamCacheLimitMb);
         LibraryScanner = new LocalLibraryScanner(LibraryRepository, ArchiveReader, MetadataParser);
 
@@ -68,7 +70,11 @@ public sealed class AppServices : IDisposable
             LibraryRepository,
             LibraryScanner,
             CoverSyncService,
-            DatabaseBackupService);
+            DatabaseBackupService,
+            ComicInfoWriter,
+            FolderWatcher);
+        FolderWatcher.IsEnabled = initialSettings.AutoWatchLibraryFolders;
+        FolderWatcher.FoldersChanged += OnLibraryFoldersChanged;
 
         // Strictly decoupled Online Pixiv subsystem (separate SQLite tables, HTTP clients, and in-memory image cache)
         PixivStorageRepository = new SqlitePixivStorageRepository(ConnectionFactory);
@@ -170,6 +176,8 @@ public sealed class AppServices : IDisposable
 
     public LocalArchiveReader ArchiveReader { get; }
     public IMetadataParser MetadataParser { get; }
+    public IComicInfoWriter ComicInfoWriter { get; }
+    public ILibraryFolderWatcher FolderWatcher { get; }
     public IMangaSource MangaSource { get; }
     public ILibraryScanner LibraryScanner { get; }
 
@@ -222,6 +230,7 @@ public sealed class AppServices : IDisposable
         _disposed = true;
         SettingsService.SettingsChanged -= OnSettingsChangedForDownloader;
         DownloadQueueService.JobCompleted -= OnDownloadJobCompleted;
+        FolderWatcher.FoldersChanged -= OnLibraryFoldersChanged;
 
         CancellationTokenSource? debounceCts;
         lock (_autoRescanLock)
@@ -242,6 +251,7 @@ public sealed class AppServices : IDisposable
         MainWindowViewModel.Dispose();
         SettingsViewModel.Dispose();
         LibraryOrchestrator.Dispose();
+        FolderWatcher.Dispose();
         MangaDexRemoteImageLoader.Dispose();
         MangaDexImageClient.Dispose();
         MangaDexApiClient.Dispose();
@@ -257,7 +267,16 @@ public sealed class AppServices : IDisposable
     {
         if (!_disposed)
         {
+            FolderWatcher.IsEnabled = settings.AutoWatchLibraryFolders;
             DownloadQueueService.NotifySettingsChanged();
+        }
+    }
+
+    private void OnLibraryFoldersChanged(object? sender, LibraryFoldersChangedEventArgs e)
+    {
+        if (!_disposed && e.RootIds.Count > 0)
+        {
+            _ = LibraryOrchestrator.RescanRootsAsync(e.RootIds);
         }
     }
 
@@ -319,6 +338,9 @@ public sealed class AppServices : IDisposable
 
             if (anyInsideLibrary && !_disposed)
             {
+                using var _ = FolderWatcher.SuppressPath(
+                    SettingsService.Current.DownloadDirectory,
+                    TimeSpan.FromMilliseconds(2500));
                 await LibraryOrchestrator.RescanAllAsync(cancellationToken).ConfigureAwait(false);
             }
         }

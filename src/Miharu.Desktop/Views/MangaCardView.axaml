@@ -34,10 +34,23 @@
       <Setter Property="Opacity" Value="1" />
       <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
+    <Style Selector="Border.manga-card.selection-mode Button.cover-read-btn">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.manga-card.selection-mode:pointerover Border.cover-hover-scrim">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Border.manga-card.selection-mode:pointerover Button.cover-read-btn">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
   </UserControl.Styles>
 
+  <Panel ClipToBounds="False">
   <Border Classes="manga-card"
           Classes.compact="{Binding IsSmallView}"
+          Classes.selection-mode="{Binding IsSelectionMode}"
           CornerRadius="{StaticResource Radius.Card}"
           BorderThickness="{StaticResource Border.Thin}"
           HorizontalAlignment="Stretch"
@@ -102,10 +115,11 @@
               </Border.Transitions>
             </Border>
 
-            <!-- Top-Left Badge: Reading Status Semantic Pill -->
+            <!-- Top-Left Badge: Reading Status Semantic Pill (Hidden in Selection Mode) -->
             <Panel HorizontalAlignment="Left"
                    VerticalAlignment="Top"
                    Margin="7"
+                   IsVisible="{Binding !IsSelectionMode}"
                    IsHitTestVisible="False">
               <Border IsVisible="{Binding IsStatusUnread}"
                       Background="{DynamicResource Brush.Card.BadgeBackdrop}"
@@ -141,6 +155,27 @@
                            Foreground="{DynamicResource Brush.Card.BadgeText}" />
               </Border>
             </Panel>
+
+            <!-- Top-Left Multi-Select Check Indicator (Visible Only in Selection Mode) -->
+            <Border HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Margin="7"
+                    Width="22"
+                    Height="22"
+                    CornerRadius="{StaticResource Radius.Capsule}"
+                    Background="{DynamicResource Brush.Surface.Primary}"
+                    BorderBrush="{DynamicResource Brush.Border.Strong}"
+                    BorderThickness="1.5"
+                    IsVisible="{Binding IsSelectionMode}"
+                    IsHitTestVisible="False">
+              <controls:MiharuIcon Kind="CheckCircle"
+                                   IsFilled="True"
+                                   IconSize="22"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding IsSelected}" />
+            </Border>
 
             <!-- Top-Right Badge: Total Pages Pill -->
             <Border IsVisible="{Binding HasTotalPages}"
@@ -296,7 +331,7 @@
                                 Command="{Binding ToggleCommand}">
                           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                             <controls:MiharuIcon Grid.Column="0"
-                                                 Kind="BookOpen"
+                                                 Kind="{Binding IconKind}"
                                                  IsFilled="{Binding IsAssigned}"
                                                  IconSize="15"
                                                  VerticalAlignment="Center" />
@@ -322,4 +357,12 @@
       </Grid>
     </StackPanel>
   </Border>
+
+  <!-- Zero-Layout-Shift Accent Selection Overlay Border -->
+  <Border CornerRadius="{StaticResource Radius.Card}"
+          BorderBrush="{DynamicResource Brush.Accent.Primary}"
+          BorderThickness="2"
+          IsVisible="{Binding IsSelected}"
+          IsHitTestVisible="False" />
+  </Panel>
 </UserControl>

@@ -43,6 +43,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
     private readonly LibraryOrchestrator _orchestrator;
     private readonly Action<Series> _onSaved;
     private readonly Action _onCancelled;
+    private readonly Func<bool>? _shouldAutoSyncComicInfo;
 
     private bool _reloadedFromComicInfo;
     private bool _suppressReloadReset;
@@ -77,11 +78,15 @@ public sealed partial class EditMetadataViewModel : ObservableObject
     [ObservableProperty]
     private bool _isReloading;
 
+    [ObservableProperty]
+    private bool _isWritingComicInfo;
+
     public EditMetadataViewModel(
         Series series,
         LibraryOrchestrator orchestrator,
         Action<Series> onSaved,
-        Action onCancelled)
+        Action onCancelled,
+        Func<bool>? shouldAutoSyncComicInfo = null)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(orchestrator);
@@ -92,6 +97,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
         _orchestrator = orchestrator;
         _onSaved = onSaved;
         _onCancelled = onCancelled;
+        _shouldAutoSyncComicInfo = shouldAutoSyncComicInfo;
 
         _title = series.Title;
         _seriesName = series.SeriesName ?? string.Empty;
@@ -119,7 +125,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
 
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
 
-    public bool CanInteract => !IsSaving && !IsReloading;
+    public bool CanInteract => !IsSaving && !IsReloading && !IsWritingComicInfo;
 
     partial void OnTitleChanged(string value) => MarkUserModified();
 
@@ -132,7 +138,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
     partial void OnAuthorChanged(string value)
     {
         MarkUserModified();
-        SyncSingleValueChips(SavedAuthorChips, value);
+        SyncMultiValueChips(SavedAuthorChips, value);
     }
 
     partial void OnYearTextChanged(string value)
@@ -157,19 +163,18 @@ public sealed partial class EditMetadataViewModel : ObservableObject
 
     partial void OnStatusMessageChanged(string? value) => OnPropertyChanged(nameof(HasStatusMessage));
 
-    partial void OnIsSavingChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanInteract));
-        SaveCommand.NotifyCanExecuteChanged();
-        ReloadFromComicInfoCommand.NotifyCanExecuteChanged();
-        CancelCommand.NotifyCanExecuteChanged();
-    }
+    partial void OnIsSavingChanged(bool value) => NotifyInteractionChanged();
 
-    partial void OnIsReloadingChanged(bool value)
+    partial void OnIsReloadingChanged(bool value) => NotifyInteractionChanged();
+
+    partial void OnIsWritingComicInfoChanged(bool value) => NotifyInteractionChanged();
+
+    private void NotifyInteractionChanged()
     {
         OnPropertyChanged(nameof(CanInteract));
         SaveCommand.NotifyCanExecuteChanged();
         ReloadFromComicInfoCommand.NotifyCanExecuteChanged();
+        WriteToComicInfoCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
     }
 
@@ -220,6 +225,18 @@ public sealed partial class EditMetadataViewModel : ObservableObject
             {
                 ValidationError = "Could not save metadata because this series no longer exists.";
                 return;
+            }
+
+            if (_shouldAutoSyncComicInfo?.Invoke() == true)
+            {
+                ComicInfoBatchWriteResult writeResult = await _orchestrator
+                    .WriteSeriesComicInfoAsync([updated.Id])
+                    .ConfigureAwait(true);
+
+                if (writeResult.HasAnyFailure)
+                {
+                    CrashLogger.LogException("EditMetadataViewModel.AutoSyncComicInfo", new IOException(writeResult.FormatSummary()));
+                }
             }
 
             _onSaved(updated);
@@ -290,6 +307,78 @@ public sealed partial class EditMetadataViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanInteract))]
+    private async Task WriteToComicInfoAsync()
+    {
+        ValidationError = null;
+        StatusMessage = null;
+
+        string trimmedTitle = (Title ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(trimmedTitle))
+        {
+            ValidationError = "Series title is required before writing ComicInfo.xml.";
+            return;
+        }
+
+        int? parsedYear = null;
+        string trimmedYear = (YearText ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(trimmedYear))
+        {
+            if (!int.TryParse(trimmedYear, NumberStyles.Integer, CultureInfo.InvariantCulture, out int yearValue) ||
+                yearValue is < 1 or > 9999)
+            {
+                ValidationError = "Release year must be a valid 4-digit year (e.g. 2024).";
+                return;
+            }
+
+            parsedYear = yearValue;
+        }
+
+        IsWritingComicInfo = true;
+        try
+        {
+            var update = new SeriesMetadataUpdate(
+                Title: trimmedTitle,
+                SeriesName: SeriesName ?? string.Empty,
+                Author: Author ?? string.Empty,
+                Year: parsedYear,
+                Tags: Tags ?? string.Empty,
+                Characters: Characters ?? string.Empty,
+                IsMetadataUserEdited: !_reloadedFromComicInfo);
+
+            Series? updated = await _orchestrator
+                .UpdateSeriesMetadataAsync(_originalSeries.Id, update)
+                .ConfigureAwait(true);
+
+            if (updated is null)
+            {
+                ValidationError = "Could not save metadata because this series no longer exists.";
+                return;
+            }
+
+            ComicInfoBatchWriteResult writeResult = await _orchestrator
+                .WriteSeriesComicInfoAsync([updated.Id])
+                .ConfigureAwait(true);
+
+            if (writeResult.HasAnyFailure)
+            {
+                ValidationError = writeResult.FormatSummary();
+            }
+            else
+            {
+                StatusMessage = writeResult.FormatSummary();
+            }
+        }
+        catch (Exception ex)
+        {
+            ValidationError = $"Failed to write ComicInfo.xml: {ex.Message}";
+        }
+        finally
+        {
+            IsWritingComicInfo = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanInteract))]
     private void Cancel() => _onCancelled();
 
     private async Task LoadSavedSuggestionsAsync()
@@ -320,7 +409,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
         PopulateChips(SavedCharacterChips, suggestions.Characters, ToggleCharacterChip);
 
         SyncSingleValueChips(SavedSeriesChips, SeriesName);
-        SyncSingleValueChips(SavedAuthorChips, Author);
+        SyncMultiValueChips(SavedAuthorChips, Author);
         SyncSingleValueChips(SavedYearChips, YearText);
         SyncMultiValueChips(SavedTagChips, Tags);
         SyncMultiValueChips(SavedCharacterChips, Characters);
@@ -350,9 +439,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
             : value;
 
     private void ToggleAuthorChip(string value) =>
-        Author = string.Equals((Author ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase)
-            ? string.Empty
-            : value;
+        Author = ToggleDelimitedToken(Author, value);
 
     private void ToggleYearChip(string value) =>
         YearText = string.Equals((YearText ?? string.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase)

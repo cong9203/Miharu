@@ -33,6 +33,8 @@ public sealed record AppSettings
 
     // Library
     public bool AutoScanOnStartup { get; init; } = true;
+    public bool AutoWatchLibraryFolders { get; init; } = true;
+    public bool SyncMetadataToComicInfoXml { get; init; }
     public LibrarySortOption DefaultSort { get; init; } = LibrarySortOption.TitleAscending;
     public BrowseViewMode BrowseViewMode { get; init; } = BrowseViewMode.Large;
 
@@ -215,6 +217,8 @@ public sealed record AppSettings
             && StartDirectlyInLastReading == other.StartDirectlyInLastReading
             && StartInLastReadingLibraryOnly == other.StartInLastReadingLibraryOnly
             && AutoScanOnStartup == other.AutoScanOnStartup
+            && AutoWatchLibraryFolders == other.AutoWatchLibraryFolders
+            && SyncMetadataToComicInfoXml == other.SyncMetadataToComicInfoXml
             && DefaultSort == other.DefaultSort
             && BrowseViewMode == other.BrowseViewMode
             && DefaultReadingMode == other.DefaultReadingMode
@@ -252,6 +256,8 @@ public sealed record AppSettings
         var hash = new HashCode();
         hash.Add(ThemeMode);
         hash.Add(AccentHex);
+        hash.Add(AutoWatchLibraryFolders);
+        hash.Add(SyncMetadataToComicInfoXml);
         hash.Add(ShowPixivInSidebar);
         hash.Add(ShowMangaDexInSidebar);
         hash.Add(PixivRefreshToken);

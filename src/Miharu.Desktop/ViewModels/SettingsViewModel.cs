@@ -185,6 +185,12 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private bool _autoScanOnStartup = true;
 
     [ObservableProperty]
+    private bool _autoWatchLibraryFolders = true;
+
+    [ObservableProperty]
+    private bool _syncMetadataToComicInfoXml;
+
+    [ObservableProperty]
     private LibrarySortOptionItem _selectedDefaultSort;
 
     [ObservableProperty]
@@ -935,6 +941,26 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
 
         _settingsService.Update(s => s with { AutoScanOnStartup = value });
+    }
+
+    partial void OnAutoWatchLibraryFoldersChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { AutoWatchLibraryFolders = value });
+    }
+
+    partial void OnSyncMetadataToComicInfoXmlChanged(bool value)
+    {
+        if (_isSyncing)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { SyncMetadataToComicInfoXml = value });
     }
 
     partial void OnSelectedDefaultSortChanged(LibrarySortOptionItem value)
@@ -2259,6 +2285,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             }
 
             AutoScanOnStartup = s.AutoScanOnStartup;
+            AutoWatchLibraryFolders = s.AutoWatchLibraryFolders;
+            SyncMetadataToComicInfoXml = s.SyncMetadataToComicInfoXml;
             SelectedDefaultSort = DefaultSortOptions.FirstOrDefault(o => o.Value == s.DefaultSort) ?? DefaultSortOptions[0];
 
             SelectedDefaultReadingMode = FindOption(ReadingModeOptions, s.DefaultReadingMode);

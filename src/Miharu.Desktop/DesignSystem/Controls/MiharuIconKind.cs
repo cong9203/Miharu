@@ -73,5 +73,9 @@ public enum MiharuIconKind
     Pause,
     Globe,
     Shuffle,
-    Star
+    Star,
+    Flame,
+    Crown,
+    Lightning,
+    Archive
 }

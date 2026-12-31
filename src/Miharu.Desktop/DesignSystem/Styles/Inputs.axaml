@@ -570,4 +570,59 @@
       <Setter Property="Opacity" Value="0.45" />
     </Style>
   </ControlTheme>
+
+  <!-- Zero-Theme CheckBox (Accent Checked Box with Official Phosphor Check Icon) -->
+  <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
+    <Setter Property="FontWeight" Value="{StaticResource Font.Weight.Medium}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Background="Transparent">
+          <Border x:Name="PART_CheckGlyph"
+                  Width="18"
+                  Height="18"
+                  CornerRadius="5"
+                  Background="{DynamicResource Brush.Input.Fill}"
+                  BorderBrush="{DynamicResource Brush.Border.Strong}"
+                  BorderThickness="1.5"
+                  VerticalAlignment="Center">
+            <Border.Transitions>
+              <Transitions>
+                <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+                <BrushTransition Property="BorderBrush" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
+              </Transitions>
+            </Border.Transitions>
+            <controls:MiharuIcon x:Name="PART_CheckIcon"
+                                 Kind="Check"
+                                 IconSize="12"
+                                 Foreground="{DynamicResource Brush.Text.OnAccent}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 Opacity="0" />
+          </Border>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#PART_CheckGlyph">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^:checked /template/ Border#PART_CheckGlyph">
+      <Setter Property="Background" Value="{DynamicResource Brush.Accent.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent.Primary}" />
+    </Style>
+    <Style Selector="^:checked /template/ controls|MiharuIcon#PART_CheckIcon">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+  </ControlTheme>
 </ResourceDictionary>

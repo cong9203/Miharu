@@ -39,8 +39,8 @@ public interface ILibraryRepository
     Task<IReadOnlyList<SeriesProgressSummary>> GetSeriesProgressSummariesAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Shelf>> GetShelvesAsync(CancellationToken cancellationToken = default);
-    Task<Shelf> CreateShelfAsync(string name, CancellationToken cancellationToken = default);
-    Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, CancellationToken cancellationToken = default);
+    Task<Shelf> CreateShelfAsync(string name, string? iconKey = null, CancellationToken cancellationToken = default);
+    Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, string? iconKey = null, CancellationToken cancellationToken = default);
     Task ReorderShelvesAsync(IReadOnlyList<Guid> orderedShelfIds, CancellationToken cancellationToken = default);
     Task DeleteShelfAsync(Guid shelfId, CancellationToken cancellationToken = default);
     Task AddSeriesToShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default);
@@ -48,4 +48,9 @@ public interface ILibraryRepository
     Task<IReadOnlyList<Guid>> GetSeriesIdsInShelfAsync(Guid shelfId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Guid>> GetShelfIdsForSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> GetAllShelfSeriesMapAsync(CancellationToken cancellationToken = default);
+
+    Task SetSeriesFavoriteBatchAsync(IReadOnlyList<Guid> seriesIds, bool isFavorite, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default);
+    Task SetSeriesShelfMembershipBatchAsync(Guid shelfId, IReadOnlyList<Guid> seriesIds, bool isMember, CancellationToken cancellationToken = default);
+    Task SetSeriesCompletedBatchAsync(IReadOnlyList<Guid> seriesIds, bool isCompleted, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Series>> UpdateSeriesMetadataBatchAsync(IReadOnlyList<Guid> seriesIds, BatchSeriesMetadataUpdate update, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default);
 }

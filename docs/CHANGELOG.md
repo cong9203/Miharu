@@ -9,8 +9,13 @@ All notable changes to Miharu are documented in this file.
 - Added per-user Windows file association registration in General settings.
 - Added window-wide drag-and-drop for local comics, PDFs, image folders, and links.
 - Added a horizontal page thumbnail strip in the Reader with keyboard toggle (`T`).
+- Added multi-select and batch actions for shelves, read status, favorites, and metadata.
+- Added automatic background monitoring for library folder changes.
+- Added ComicInfo.xml write-back for series folders and standalone CBZ archives.
+- Added custom icon choices for user shelves.
 
 ### Changed
+- Upgraded metadata editing to chip-based inputs for Series, Author, Tags, and Characters.
 - Improved text clarity and sharpness on Windows displays across Light and Dark themes.
 - Eliminated the brief false "not installed" flash when checking gallery-dl status.
 - Consolidated Pixiv navigation into a single sidebar entry with tabbed browsing.

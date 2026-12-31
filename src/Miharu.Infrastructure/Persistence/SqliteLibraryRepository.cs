@@ -775,7 +775,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand(
             """
-            SELECT Id, Name, SortOrder, CreatedAt
+            SELECT Id, Name, SortOrder, CreatedAt, IconKey
             FROM Shelves
             ORDER BY SortOrder ASC, CreatedAt ASC;
             """);
@@ -790,9 +790,10 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         return results;
     }
 
-    public async Task<Shelf> CreateShelfAsync(string name, CancellationToken cancellationToken = default)
+    public async Task<Shelf> CreateShelfAsync(string name, string? iconKey = null, CancellationToken cancellationToken = default)
     {
         string normalizedName = NormalizeShelfName(name);
+        string normalizedIcon = Shelf.NormalizeIconKey(iconKey);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
@@ -820,19 +821,21 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
             Id: Guid.NewGuid(),
             Name: normalizedName,
             SortOrder: nextSortOrder,
-            CreatedAtUtc: DateTimeOffset.UtcNow);
+            CreatedAtUtc: DateTimeOffset.UtcNow,
+            IconKey: normalizedIcon);
 
         await using (var insertCmd = connection.CreateCommand(
             """
-            INSERT INTO Shelves (Id, Name, SortOrder, CreatedAt)
-            VALUES (@Id, @Name, @SortOrder, @CreatedAt);
+            INSERT INTO Shelves (Id, Name, SortOrder, CreatedAt, IconKey)
+            VALUES (@Id, @Name, @SortOrder, @CreatedAt, @IconKey);
             """,
             transaction))
         {
             insertCmd.AddParam("@Id", FormatGuid(shelf.Id))
                 .AddParam("@Name", shelf.Name)
                 .AddParam("@SortOrder", shelf.SortOrder)
-                .AddParam("@CreatedAt", FormatTimestamp(shelf.CreatedAtUtc));
+                .AddParam("@CreatedAt", FormatTimestamp(shelf.CreatedAtUtc))
+                .AddParam("@IconKey", shelf.IconKey);
 
             await insertCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -841,20 +844,40 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         return shelf;
     }
 
-    public async Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, CancellationToken cancellationToken = default)
+    public async Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, string? iconKey = null, CancellationToken cancellationToken = default)
     {
         string normalizedName = NormalizeShelfName(newName);
 
         await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using (var updateCmd = connection.CreateCommand(
-            """
-            UPDATE Shelves
-            SET Name = @Name
-            WHERE Id = @Id;
-            """))
+        if (iconKey is null)
         {
+            await using var updateCmd = connection.CreateCommand(
+                """
+                UPDATE Shelves
+                SET Name = @Name
+                WHERE Id = @Id;
+                """);
             updateCmd.AddParam("@Id", FormatGuid(shelfId))
                 .AddParam("@Name", normalizedName);
+
+            int affected = await updateCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            if (affected == 0)
+            {
+                return null;
+            }
+        }
+        else
+        {
+            string normalizedIcon = Shelf.NormalizeIconKey(iconKey);
+            await using var updateCmd = connection.CreateCommand(
+                """
+                UPDATE Shelves
+                SET Name = @Name, IconKey = @IconKey
+                WHERE Id = @Id;
+                """);
+            updateCmd.AddParam("@Id", FormatGuid(shelfId))
+                .AddParam("@Name", normalizedName)
+                .AddParam("@IconKey", normalizedIcon);
 
             int affected = await updateCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             if (affected == 0)
@@ -865,7 +888,7 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
 
         await using var selectCmd = connection.CreateCommand(
             """
-            SELECT Id, Name, SortOrder, CreatedAt
+            SELECT Id, Name, SortOrder, CreatedAt, IconKey
             FROM Shelves
             WHERE Id = @Id;
             """);
@@ -1046,11 +1069,275 @@ public sealed class SqliteLibraryRepository : ILibraryRepository
         return result;
     }
 
+    public async Task SetSeriesFavoriteBatchAsync(
+        IReadOnlyList<Guid> seriesIds,
+        bool isFavorite,
+        DateTimeOffset updatedAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        if (seriesIds.Count == 0)
+        {
+            return;
+        }
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        string timestamp = FormatTimestamp(updatedAtUtc);
+        int flag = isFavorite ? 1 : 0;
+
+        await using (var command = connection.CreateCommand(
+            """
+            UPDATE Series
+            SET IsFavorite = @IsFavorite,
+                UpdatedAtUtc = @UpdatedAtUtc
+            WHERE Id = @Id;
+            """,
+            transaction))
+        {
+            SqliteParameter idParam = command.Parameters.Add("@Id", SqliteType.Text);
+            command.AddParam("@IsFavorite", flag)
+                .AddParam("@UpdatedAtUtc", timestamp);
+
+            foreach (Guid seriesId in seriesIds.Distinct())
+            {
+                idParam.Value = FormatGuid(seriesId);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SetSeriesShelfMembershipBatchAsync(
+        Guid shelfId,
+        IReadOnlyList<Guid> seriesIds,
+        bool isMember,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        if (seriesIds.Count == 0)
+        {
+            return;
+        }
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        string shelfIdText = FormatGuid(shelfId);
+        if (isMember)
+        {
+            string timestamp = FormatTimestamp(DateTimeOffset.UtcNow);
+            await using var command = connection.CreateCommand(
+                """
+                INSERT OR IGNORE INTO ShelfSeries (ShelfId, SeriesId, AddedAt)
+                VALUES (@ShelfId, @SeriesId, @AddedAt);
+                """,
+                transaction);
+            command.AddParam("@ShelfId", shelfIdText)
+                .AddParam("@AddedAt", timestamp);
+            SqliteParameter seriesParam = command.Parameters.Add("@SeriesId", SqliteType.Text);
+
+            foreach (Guid seriesId in seriesIds.Distinct())
+            {
+                seriesParam.Value = FormatGuid(seriesId);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            await using var command = connection.CreateCommand(
+                """
+                DELETE FROM ShelfSeries
+                WHERE ShelfId = @ShelfId AND SeriesId = @SeriesId;
+                """,
+                transaction);
+            command.AddParam("@ShelfId", shelfIdText);
+            SqliteParameter seriesParam = command.Parameters.Add("@SeriesId", SqliteType.Text);
+
+            foreach (Guid seriesId in seriesIds.Distinct())
+            {
+                seriesParam.Value = FormatGuid(seriesId);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SetSeriesCompletedBatchAsync(
+        IReadOnlyList<Guid> seriesIds,
+        bool isCompleted,
+        DateTimeOffset updatedAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        if (seriesIds.Count == 0)
+        {
+            return;
+        }
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        Guid[] distinctIds = seriesIds.Distinct().ToArray();
+
+        if (!isCompleted)
+        {
+            await using var deleteCmd = connection.CreateCommand(
+                "DELETE FROM ReadingProgress WHERE SeriesId = @SeriesId;",
+                transaction);
+            SqliteParameter seriesParam = deleteCmd.Parameters.Add("@SeriesId", SqliteType.Text);
+
+            foreach (Guid seriesId in distinctIds)
+            {
+                seriesParam.Value = FormatGuid(seriesId);
+                await deleteCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        string timestamp = FormatTimestamp(updatedAtUtc);
+
+        await using var upsertCmd = connection.CreateCommand(
+            """
+            INSERT INTO ReadingProgress (
+                ChapterId, SeriesId, CurrentPageIndex, TotalPages,
+                IsCompleted, ReadingMode, ReadingDirection, LastReadAtUtc
+            )
+            SELECT
+                c.Id,
+                c.SeriesId,
+                CASE WHEN c.PageCount > 0 THEN c.PageCount - 1 ELSE 0 END,
+                c.PageCount,
+                1,
+                COALESCE(rp.ReadingMode, s.PreferredReadingMode, @DefaultMode),
+                COALESCE(rp.ReadingDirection, s.PreferredReadingDirection, @DefaultDirection),
+                @LastReadAtUtc
+            FROM Chapters c
+            INNER JOIN Series s ON s.Id = c.SeriesId
+            LEFT JOIN ReadingProgress rp ON rp.ChapterId = c.Id
+            WHERE c.SeriesId = @SeriesId
+            ON CONFLICT(ChapterId) DO UPDATE SET
+                SeriesId = excluded.SeriesId,
+                CurrentPageIndex = CASE WHEN excluded.TotalPages > 0 THEN excluded.TotalPages - 1 ELSE ReadingProgress.CurrentPageIndex END,
+                TotalPages = CASE WHEN excluded.TotalPages > 0 THEN excluded.TotalPages ELSE ReadingProgress.TotalPages END,
+                IsCompleted = 1,
+                LastReadAtUtc = excluded.LastReadAtUtc;
+            """,
+            transaction);
+
+        SqliteParameter sidParam = upsertCmd.Parameters.Add("@SeriesId", SqliteType.Text);
+        upsertCmd.AddParam("@DefaultMode", (int)ReadingMode.SinglePage)
+            .AddParam("@DefaultDirection", (int)ReadingDirection.RightToLeft)
+            .AddParam("@LastReadAtUtc", timestamp);
+
+        foreach (Guid seriesId in distinctIds)
+        {
+            sidParam.Value = FormatGuid(seriesId);
+            await upsertCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Series>> UpdateSeriesMetadataBatchAsync(
+        IReadOnlyList<Guid> seriesIds,
+        BatchSeriesMetadataUpdate update,
+        DateTimeOffset updatedAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(seriesIds);
+        ArgumentNullException.ThrowIfNull(update);
+
+        if (seriesIds.Count == 0 || !update.HasAnyFieldSelected)
+        {
+            return [];
+        }
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        var updatedResults = new List<Series>(seriesIds.Count);
+        string timestamp = FormatTimestamp(updatedAtUtc);
+
+        foreach (Guid seriesId in seriesIds.Distinct())
+        {
+            string formattedId = FormatGuid(seriesId);
+            Series? current = null;
+
+            await using (var selectCmd = connection.CreateCommand(
+                $"""
+                SELECT {SeriesColumns}
+                FROM Series
+                WHERE Id = @Id;
+                """,
+                transaction))
+            {
+                selectCmd.AddParam("@Id", formattedId);
+                await using var reader = await selectCmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    current = ReadSeries(reader);
+                }
+            }
+
+            if (current is null)
+            {
+                continue;
+            }
+
+            SeriesMetadataUpdate merged = BatchMetadataMerger.Apply(current, update);
+
+            await using (var updateCmd = connection.CreateCommand(
+                """
+                UPDATE Series
+                SET Author = @Author,
+                    SeriesName = @SeriesName,
+                    Year = @Year,
+                    Tags = @Tags,
+                    Characters = @Characters,
+                    IsMetadataUserEdited = 1,
+                    UpdatedAtUtc = @UpdatedAtUtc
+                WHERE Id = @Id;
+                """,
+                transaction))
+            {
+                updateCmd.AddParam("@Id", formattedId)
+                    .AddParam("@Author", NormalizeOptional(merged.Author))
+                    .AddParam("@SeriesName", NormalizeOptional(merged.SeriesName))
+                    .AddParam("@Year", merged.Year)
+                    .AddParam("@Tags", NormalizeOptional(merged.Tags))
+                    .AddParam("@Characters", NormalizeOptional(merged.Characters))
+                    .AddParam("@UpdatedAtUtc", timestamp);
+                await updateCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            updatedResults.Add(current with
+            {
+                Author = NormalizeOptional(merged.Author),
+                SeriesName = NormalizeOptional(merged.SeriesName),
+                Year = merged.Year,
+                Tags = NormalizeOptional(merged.Tags),
+                Characters = NormalizeOptional(merged.Characters),
+                IsMetadataUserEdited = true,
+                UpdatedAtUtc = updatedAtUtc
+            });
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return updatedResults;
+    }
+
     private static Shelf ReadShelf(SqliteDataReader reader) => new(
         ParseGuid(reader.GetString(0)),
         reader.GetString(1),
         (int)reader.GetInt64(2),
-        ParseTimestamp(reader.GetString(3)));
+        ParseTimestamp(reader.GetString(3)),
+        Shelf.NormalizeIconKey(reader.GetNullableString(4)));
 
     private static string NormalizeShelfName(string name)
     {

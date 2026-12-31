@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Models;
+using Miharu.Desktop.DesignSystem.Controls;
 
 namespace Miharu.Desktop.ViewModels;
 
@@ -11,6 +12,9 @@ public sealed partial class ShelfNavItemViewModel : ObservableObject
 {
     [ObservableProperty]
     private string _name;
+
+    [ObservableProperty]
+    private string _iconKey;
 
     [ObservableProperty]
     private int _sortOrder;
@@ -43,6 +47,7 @@ public sealed partial class ShelfNavItemViewModel : ObservableObject
         Shelf = shelf;
         ShelfId = shelf.Id;
         _name = shelf.Name;
+        _iconKey = Shelf.NormalizeIconKey(shelf.IconKey);
         _sortOrder = shelf.SortOrder;
         _isSelected = isSelected;
         _isExpanded = isExpanded;
@@ -59,6 +64,8 @@ public sealed partial class ShelfNavItemViewModel : ObservableObject
 
     public Guid ShelfId { get; }
 
+    public MiharuIconKind IconKind => ShelfIconHelper.ResolveIconKind(IconKey);
+
     public IRelayCommand SelectCommand { get; }
 
     public IRelayCommand RenameCommand { get; }
@@ -69,10 +76,13 @@ public sealed partial class ShelfNavItemViewModel : ObservableObject
 
     public IRelayCommand DeleteCommand { get; }
 
+    partial void OnIconKeyChanged(string value) => OnPropertyChanged(nameof(IconKind));
+
     public void Update(Shelf shelf, bool isSelected, bool isExpanded, bool canMoveUp, bool canMoveDown)
     {
         Shelf = shelf;
         Name = shelf.Name;
+        IconKey = Shelf.NormalizeIconKey(shelf.IconKey);
         SortOrder = shelf.SortOrder;
         IsSelected = isSelected;
         IsExpanded = isExpanded;

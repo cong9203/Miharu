@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Formatting;
 using Miharu.Core.Models;
 using Miharu.Core.Sorting;
+using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.DesignSystem.Theme;
 using Miharu.Desktop.Services;
 
@@ -20,17 +21,25 @@ public sealed partial class SeriesShelfOptionViewModel : ObservableObject
     [ObservableProperty]
     private bool _isAssigned;
 
-    public SeriesShelfOptionViewModel(Guid shelfId, string name, bool isAssigned, IRelayCommand toggleCommand)
+    public SeriesShelfOptionViewModel(
+        Guid shelfId,
+        string name,
+        bool isAssigned,
+        IRelayCommand toggleCommand,
+        string iconKey = Shelf.DefaultIconKey)
     {
         ShelfId = shelfId;
         Name = name;
         _isAssigned = isAssigned;
         ToggleCommand = toggleCommand;
+        IconKind = ShelfIconHelper.ResolveIconKind(iconKey);
     }
 
     public Guid ShelfId { get; }
 
     public string Name { get; }
+
+    public MiharuIconKind IconKind { get; }
 
     public IRelayCommand ToggleCommand { get; }
 }
@@ -47,6 +56,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
     private readonly Action _navigateBack;
     private readonly Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> _openReader;
     private readonly Action<MetadataFilter> _openMetadataFilter;
+    private readonly Func<bool>? _shouldAutoSyncComicInfo;
     private readonly List<Chapter> _orderedChapters = [];
     private readonly Dictionary<Guid, ReadingProgress> _progressByChapter = [];
 
@@ -135,7 +145,8 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         Action navigateBack,
         Action<Series, IReadOnlyList<Chapter>, Chapter, int, ReadingProgress?> openReader,
         Action<MetadataFilter> openMetadataFilter,
-        string? backLabelOverride = null)
+        string? backLabelOverride = null,
+        Func<bool>? shouldAutoSyncComicInfo = null)
     {
         ArgumentNullException.ThrowIfNull(series);
         ArgumentNullException.ThrowIfNull(orchestrator);
@@ -153,6 +164,7 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
         _navigateBack = navigateBack;
         _openReader = openReader;
         _openMetadataFilter = openMetadataFilter;
+        _shouldAutoSyncComicInfo = shouldAutoSyncComicInfo;
 
         BackLabel = !string.IsNullOrWhiteSpace(backLabelOverride)
             ? backLabelOverride
@@ -404,7 +416,8 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
                 shelf.Id,
                 shelf.Name,
                 isAssigned,
-                new AsyncRelayCommand(() => ToggleSeriesInShelfAsync(option!)));
+                new AsyncRelayCommand(() => ToggleSeriesInShelfAsync(option!)),
+                shelf.IconKey);
             AvailableShelves.Add(option);
         }
 
@@ -419,7 +432,8 @@ public sealed partial class SeriesDetailsViewModel : ObservableObject, IDisposab
             Series,
             _orchestrator,
             OnMetadataSaved,
-            CloseEditMetadata);
+            CloseEditMetadata,
+            _shouldAutoSyncComicInfo);
         IsEditMetadataOpen = true;
     }
 

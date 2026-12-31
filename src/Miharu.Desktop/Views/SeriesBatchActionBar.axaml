@@ -1,0 +1,261 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.SeriesBatchActionBar"
+             x:DataType="vm:SeriesBatchController">
+  <UserControl.Styles>
+    <Style Selector="Border.batch-bar-host">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="RenderTransform" Value="translateY(16px)" />
+    </Style>
+    <Style Selector="Border.batch-bar-host.open">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="True" />
+      <Setter Property="RenderTransform" Value="translateY(0px)" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="batch-bar-host"
+          Classes.open="{Binding ShowBatchActionBar}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Bottom"
+          Margin="14,0,14,16"
+          MaxWidth="720"
+          Background="{DynamicResource Brush.Surface.Primary}"
+          BorderBrush="{DynamicResource Brush.Border.Strong}"
+          BorderThickness="{StaticResource Border.Thin}"
+          CornerRadius="{StaticResource Radius.Lg}"
+          BoxShadow="{DynamicResource Shadow.Popover}"
+          Padding="12,8">
+    <Border.Transitions>
+      <Transitions>
+        <DoubleTransition Property="Opacity"
+                          Duration="0:0:0.16"
+                          Easing="CubicEaseOut" />
+        <TransformOperationsTransition Property="RenderTransform"
+                                       Duration="0:0:0.16"
+                                       Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+
+    <StackPanel Spacing="6">
+      <!-- Optional transient batch result status -->
+      <TextBlock Text="{Binding BatchStatusMessage}"
+                 IsVisible="{Binding HasBatchStatusMessage}"
+                 FontSize="{StaticResource Font.Size.Micro}"
+                 Foreground="{DynamicResource Brush.Accent.Primary}"
+                 HorizontalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" />
+
+      <WrapPanel Orientation="Horizontal"
+                 ItemSpacing="6"
+                 LineSpacing="6"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center">
+        <!-- Count pill -->
+        <Border Background="{DynamicResource Brush.Accent.Subtle}"
+                BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                BorderThickness="{StaticResource Border.Thin}"
+                CornerRadius="{StaticResource Radius.Capsule}"
+                Padding="10,4"
+                VerticalAlignment="Center">
+          <TextBlock Text="{Binding SelectionCountLabel}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     FontFeatures="+tnum"
+                     Foreground="{DynamicResource Brush.Accent.Primary}"
+                     VerticalAlignment="Center" />
+        </Border>
+
+        <Button Command="{Binding SelectAllCommand}"
+                Height="30"
+                MinHeight="30"
+                Padding="10,0"
+                FontSize="{StaticResource Font.Size.Caption}"
+                Content="Select All" />
+
+        <Border Width="1"
+                Height="18"
+                Background="{DynamicResource Brush.Border.Subtle}"
+                VerticalAlignment="Center"
+                Margin="2,0" />
+
+        <!-- Batch Shelf Picker Popup -->
+        <Panel>
+          <Button x:Name="PART_BatchShelfButton"
+                  Command="{Binding ToggleBatchShelfPopupCommand}"
+                  IsEnabled="{Binding !IsBatchBusy}"
+                  Height="30"
+                  MinHeight="30"
+                  Padding="10,0"
+                  FontSize="{StaticResource Font.Size.Caption}"
+                  ToolTip.Tip="Add or remove selected series from custom shelves">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <controls:MiharuIcon Kind="BookOpen" IconSize="13" VerticalAlignment="Center" />
+              <TextBlock Text="Shelf" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Popup IsOpen="{Binding IsBatchShelfPopupOpen, Mode=TwoWay}"
+                 Placement="Top"
+                 PlacementTarget="{Binding #PART_BatchShelfButton}"
+                 IsLightDismissEnabled="True"
+                 WindowManagerAddShadowHint="False"
+                 VerticalOffset="-6">
+            <Border Background="Transparent" Padding="14,14,14,10">
+              <Border MinWidth="210"
+                      MaxWidth="260"
+                      Background="{DynamicResource Brush.Surface.Primary}"
+                      BorderBrush="{DynamicResource Brush.Border.Strong}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Card}"
+                      BoxShadow="{DynamicResource Shadow.Popover}"
+                      Padding="6"
+                      controls:PopupMotionBehavior.IsEnabled="True">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="Batch Shelves"
+                             FontSize="{StaticResource Font.Size.Micro}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Text.Muted}"
+                             Margin="8,4,8,4" />
+
+                  <TextBlock IsVisible="{Binding !HasAvailableShelves}"
+                             Text="No custom shelves yet."
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             Foreground="{DynamicResource Brush.Text.Secondary}"
+                             Margin="8,2,8,6" />
+
+                  <ItemsControl ItemsSource="{Binding ShelfOptions}"
+                                IsVisible="{Binding HasAvailableShelves}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="2" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:BatchShelfOptionViewModel">
+                        <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                                Classes.active="{Binding IsAnyAssigned}"
+                                Command="{Binding ToggleCommand}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <controls:MiharuIcon Grid.Column="0"
+                                                 Kind="{Binding IconKind}"
+                                                 IsFilled="{Binding IsAllAssigned}"
+                                                 IconSize="15"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Name}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <controls:MiharuIcon Grid.Column="2"
+                                                 Kind="Check"
+                                                 IconSize="14"
+                                                 IsVisible="{Binding IsAllAssigned}"
+                                                 VerticalAlignment="Center" />
+                            <controls:MiharuIcon Grid.Column="2"
+                                                 Kind="Minus"
+                                                 IconSize="14"
+                                                 IsVisible="{Binding IsPartiallyAssigned}"
+                                                 VerticalAlignment="Center" />
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Border>
+          </Popup>
+        </Panel>
+
+        <Button Command="{Binding MarkReadCommand}"
+                IsEnabled="{Binding !IsBatchBusy}"
+                Height="30"
+                MinHeight="30"
+                Padding="10,0"
+                FontSize="{StaticResource Font.Size.Caption}"
+                ToolTip.Tip="Mark all chapters of selected series as read">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <controls:MiharuIcon Kind="CheckCircle" IconSize="13" VerticalAlignment="Center" />
+            <TextBlock Text="Read" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Command="{Binding MarkUnreadCommand}"
+                IsEnabled="{Binding !IsBatchBusy}"
+                Height="30"
+                MinHeight="30"
+                Padding="10,0"
+                FontSize="{StaticResource Font.Size.Caption}"
+                ToolTip.Tip="Clear reading progress for selected series">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <controls:MiharuIcon Kind="ClockCounterClockwise" IconSize="13" VerticalAlignment="Center" />
+            <TextBlock Text="Unread" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Command="{Binding ToggleFavoriteCommand}"
+                IsEnabled="{Binding !IsBatchBusy}"
+                Height="30"
+                MinHeight="30"
+                Padding="10,0"
+                FontSize="{StaticResource Font.Size.Caption}"
+                ToolTip.Tip="Favorite or unfavorite selected series">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <controls:MiharuIcon Kind="Heart"
+                                 IsFilled="{Binding AllSelectedFavorited}"
+                                 IconSize="13"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="{Binding FavoriteBatchLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Theme="{StaticResource PrimaryButtonTheme}"
+                Command="{Binding OpenEditMetadataCommand}"
+                IsEnabled="{Binding !IsBatchBusy}"
+                Height="30"
+                MinHeight="30"
+                Padding="11,0"
+                FontSize="{StaticResource Font.Size.Caption}"
+                ToolTip.Tip="Batch edit metadata for selected series">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <controls:MiharuIcon Kind="PencilSimple" IconSize="13" VerticalAlignment="Center" />
+            <TextBlock Text="Edit" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Command="{Binding WriteComicInfoCommand}"
+                IsEnabled="{Binding !IsBatchBusy}"
+                Height="30"
+                MinHeight="30"
+                Padding="10,0"
+                FontSize="{StaticResource Font.Size.Caption}"
+                ToolTip.Tip="Write ComicInfo.xml for selected series (folder or standalone CBZ)">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <controls:LoadingSpinner Size="12"
+                                     IsVisible="{Binding IsBatchBusy}"
+                                     VerticalAlignment="Center" />
+            <controls:MiharuIcon Kind="FileText"
+                                 IconSize="13"
+                                 IsVisible="{Binding !IsBatchBusy}"
+                                 VerticalAlignment="Center" />
+            <TextBlock Text="Write XML" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+
+        <Button Theme="{StaticResource IconButtonTheme}"
+                Command="{Binding ClearSelectionCommand}"
+                Width="30"
+                Height="30"
+                MinWidth="30"
+                MinHeight="30"
+                Padding="0"
+                ToolTip.Tip="Clear selection">
+          <controls:MiharuIcon Kind="X" IconSize="14" />
+        </Button>
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

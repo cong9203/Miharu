@@ -489,6 +489,42 @@
 
                     <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
+                    <!-- Auto-Watch Library Folders -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="Auto-watch library folders"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Automatically detect added, renamed, or removed manga files in the background."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding AutoWatchLibraryFolders, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Sync Metadata Edits to ComicInfo.xml -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="Sync metadata edits to ComicInfo.xml"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Write ComicInfo.xml automatically when saving edits. Off by default; you can always write on demand."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding SyncMetadataToComicInfoXml, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
                     <!-- Default Sort -->
                     <Grid ColumnDefinitions="*,180" ColumnSpacing="{StaticResource Space.4}">
                       <TextBlock Grid.Column="0"

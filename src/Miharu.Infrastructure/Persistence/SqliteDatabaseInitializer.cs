@@ -280,7 +280,12 @@ public sealed class SqliteDatabaseInitializer
                     ON MangaDexUpdateFeed(PublishAtUtc DESC);
                 CREATE INDEX IF NOT EXISTS IX_MangaDexUpdateFeed_MangaId
                     ON MangaDexUpdateFeed(MangaId);
-                """)
+                """),
+        new(
+            Version: 9,
+            Name: "v009_CustomShelfIcons",
+            Sql: string.Empty,
+            CustomApplyAsync: ApplyCustomShelfIconsMigrationAsync)
     ];
 
     public SqliteDatabaseInitializer(SqliteConnectionFactory connectionFactory)
@@ -502,6 +507,26 @@ public sealed class SqliteDatabaseInitializer
             "CREATE INDEX IF NOT EXISTS IX_Series_SeriesName ON Series(SeriesName);",
             transaction,
             cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task ApplyCustomShelfIconsMigrationAsync(
+        SqliteConnection connection,
+        DbTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var existingColumns = await ReadTableColumnNamesAsync(
+            connection,
+            "PRAGMA table_info(Shelves);",
+            transaction,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!existingColumns.Contains("IconKey"))
+        {
+            await connection.ExecuteNonQueryAsync(
+                "ALTER TABLE Shelves ADD COLUMN IconKey TEXT NOT NULL DEFAULT 'BookOpen';",
+                transaction,
+                cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private sealed record SchemaMigration(
