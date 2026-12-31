@@ -1,15 +1,41 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Miharu.Desktop.Services;
 
 /// <summary>
 /// Thread-safe, non-throwing diagnostic logger writing timestamped exception details and stack traces
-/// to <c>%LocalAppData%\Miharu\logs\miharu-YYYYMMDD.log</c>.
+/// to <c>%LocalAppData%\Miharu\logs\miharu-YYYYMMDD.log</c>, with sensitive credential redaction.
 /// </summary>
-public static class CrashLogger
+public static partial class CrashLogger
 {
     private static readonly Lock WriteLock = new();
+
+    [GeneratedRegex(@"(?i)(?<prefix>(?:""?(?:refresh_token|access_token|client_secret|id_token)""?\s*[:=]\s*""?))(?:dpapi:)?[^\s""&,;}\]]+", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenFieldRegex();
+
+    [GeneratedRegex(@"(?i)(?<prefix>Authorization\s*[:=]\s*(?:Bearer|Basic)\s+)[^\s""',;}\]]+", RegexOptions.CultureInvariant)]
+    private static partial Regex AuthorizationHeaderRegex();
+
+    [GeneratedRegex(@"(?i)(?<prefix>Cookie\s*[:=]\s*)[^\r\n]+", RegexOptions.CultureInvariant)]
+    private static partial Regex CookieHeaderRegex();
+
+    /// <summary>
+    /// Redacts OAuth tokens, client secrets, Authorization headers, and Cookie values before writing to logs.
+    /// </summary>
+    public static string RedactSensitiveData(string? input)
+    {
+        if (string.IsNullOrEmpty(input))
+        {
+            return string.Empty;
+        }
+
+        string redacted = TokenFieldRegex().Replace(input, "${prefix}[REDACTED]");
+        redacted = AuthorizationHeaderRegex().Replace(redacted, "${prefix}[REDACTED]");
+        redacted = CookieHeaderRegex().Replace(redacted, "${prefix}[REDACTED]");
+        return redacted;
+    }
 
     /// <summary>
     /// Gets the directory where daily Miharu diagnostic log files are stored.
@@ -45,7 +71,7 @@ public static class CrashLogger
             if (!string.IsNullOrWhiteSpace(context))
             {
                 sb.Append("Context: ");
-                sb.AppendLine(context);
+                sb.AppendLine(RedactSensitiveData(context));
             }
 
             if (exception is null)
@@ -54,7 +80,7 @@ public static class CrashLogger
             }
             else
             {
-                sb.AppendLine(exception.ToString());
+                sb.AppendLine(RedactSensitiveData(exception.ToString()));
             }
 
             sb.AppendLine(new string('-', 72));
@@ -73,7 +99,7 @@ public static class CrashLogger
     {
         try
         {
-            string entry = $"[{DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture)}] [{level}] [{source}] {message}{Environment.NewLine}";
+            string entry = $"[{DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture)}] [{level}] [{source}] {RedactSensitiveData(message)}{Environment.NewLine}";
             WriteEntry(entry);
         }
         catch

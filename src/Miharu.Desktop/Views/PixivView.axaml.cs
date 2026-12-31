@@ -12,6 +12,26 @@ public partial class PixivView : UserControl
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        DetachedFromVisualTree += OnDetached;
+        AttachedToVisualTree += OnAttached;
+    }
+
+    private void OnAttached(object? sender, Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        if (_boundViewModel is not null)
+        {
+            _boundViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _boundViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            RefreshActiveScrollBlur();
+        }
+    }
+
+    private void OnDetached(object? sender, Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        if (_boundViewModel is not null)
+        {
+            _boundViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)

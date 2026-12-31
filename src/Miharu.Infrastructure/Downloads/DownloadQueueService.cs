@@ -37,6 +37,7 @@ public sealed class DownloadQueueService : IDisposable
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _lastProgressPersistUtc = new();
 
     private readonly SemaphoreSlim _schedulerWakeSignal = new(0, 1);
+    private readonly SemaphoreSlim _persistGate = new(1, 1);
     private readonly CancellationTokenSource _shutdownCts = new();
     private int _wakePending;
     private Task? _schedulerTask;
@@ -711,6 +712,7 @@ public sealed class DownloadQueueService : IDisposable
 
         _shutdownCts.Dispose();
         _schedulerWakeSignal.Dispose();
+        _persistGate.Dispose();
     }
 
     private async Task RunSchedulerLoopAsync()
@@ -852,7 +854,7 @@ public sealed class DownloadQueueService : IDisposable
                 _liveSpeeds[current.Id] = 0.0;
             }
 
-            await _repository.UpdateJobAsync(current, CancellationToken.None).ConfigureAwait(false);
+            await PersistJobOrderedAsync(current).ConfigureAwait(false);
             RaiseJobUpdated(current, 0.0);
 
             DownloadPostProcessOptions postOptions = _getSettings().ToPostProcessOptions(current.SourceKind);
@@ -882,7 +884,7 @@ public sealed class DownloadQueueService : IDisposable
                 _liveSpeeds[completedJob.Id] = 0.0;
             }
 
-            await _repository.UpdateJobAsync(completedJob, CancellationToken.None).ConfigureAwait(false);
+            await PersistJobOrderedAsync(completedJob).ConfigureAwait(false);
             RaiseJobUpdated(completedJob, 0.0);
             RaiseJobsChanged();
             JobCompleted?.Invoke(this, completedJob);
@@ -911,7 +913,7 @@ public sealed class DownloadQueueService : IDisposable
             {
                 try
                 {
-                    await _repository.UpdateJobAsync(pausedJob, CancellationToken.None).ConfigureAwait(false);
+                    await PersistJobOrderedAsync(pausedJob).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -944,7 +946,7 @@ public sealed class DownloadQueueService : IDisposable
             {
                 try
                 {
-                    await _repository.UpdateJobAsync(failedJob, CancellationToken.None).ConfigureAwait(false);
+                    await PersistJobOrderedAsync(failedJob).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -1012,7 +1014,7 @@ public sealed class DownloadQueueService : IDisposable
 
         if (updated is not null)
         {
-            _ = PersistJobBestEffortAsync(updated);
+            _ = PersistJobBestEffortAsync(updated.Id, updated.Status);
             RaiseJobUpdated(updated, speed);
         }
     }
@@ -1040,7 +1042,7 @@ public sealed class DownloadQueueService : IDisposable
 
         if (updated is not null)
         {
-            _ = PersistJobBestEffortAsync(updated);
+            _ = PersistJobBestEffortAsync(updated.Id, updated.Status);
             RaiseJobUpdated(updated, speed);
         }
     }
@@ -1087,22 +1089,74 @@ public sealed class DownloadQueueService : IDisposable
         {
             if (shouldPersist)
             {
-                _ = PersistJobBestEffortAsync(updated);
+                _ = PersistJobBestEffortAsync(updated.Id, DownloadJobStatus.Downloading);
             }
 
             RaiseJobUpdated(updated, Math.Max(0.0, progress.BytesPerSecond));
         }
     }
 
-    private async Task PersistJobBestEffortAsync(DownloadJob job)
+    private async Task PersistJobOrderedAsync(DownloadJob job)
     {
+        await _persistGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
             await _repository.UpdateJobAsync(job, CancellationToken.None).ConfigureAwait(false);
         }
+        finally
+        {
+            _persistGate.Release();
+        }
+    }
+
+    private async Task PersistJobBestEffortAsync(Guid jobId, DownloadJobStatus expectedStatus)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await _persistGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        try
+        {
+            DownloadJob? snapshot = null;
+            lock (_stateLock)
+            {
+                if (!_cancelRequested.Contains(jobId) &&
+                    _jobs.TryGetValue(jobId, out DownloadJob? latest) &&
+                    latest.Status == expectedStatus)
+                {
+                    snapshot = latest;
+                }
+            }
+
+            if (snapshot is not null)
+            {
+                await _repository.UpdateJobAsync(snapshot, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
         catch
         {
             // Ignore transient DB write failures during mid-download progress ticks.
+        }
+        finally
+        {
+            try
+            {
+                _persistGate.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Shutdown race; ignore.
+            }
         }
     }
 

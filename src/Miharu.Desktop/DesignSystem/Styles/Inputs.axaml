@@ -457,7 +457,7 @@
                       Background="{DynamicResource Brush.Surface.Primary}"
                       BorderBrush="{DynamicResource Brush.Border.Strong}"
                       BorderThickness="{StaticResource Border.Thin}"
-                      CornerRadius="14"
+                      CornerRadius="{StaticResource Radius.Popover}"
                       BoxShadow="{DynamicResource Shadow.Popover}"
                       Padding="6"
                       controls:PopupMotionBehavior.IsEnabled="True">

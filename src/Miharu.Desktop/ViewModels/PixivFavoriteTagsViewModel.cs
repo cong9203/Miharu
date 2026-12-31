@@ -308,9 +308,6 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
     private void SelectAll() => SelectedAgeFilter = null;
 
     [RelayCommand]
-    private void SelectR18() => SelectedAgeFilter = PixivAgeFilter.R18;
-
-    [RelayCommand]
     private void OpenPixivSettings() => _openPixivSettings();
 
     [RelayCommand]
@@ -657,18 +654,25 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
 
     private async Task ToggleArtworkSaveAsync(PixivArtworkCardViewModel card)
     {
-        if (card.IsSaved)
+        try
         {
-            await _storage.RemoveSavedArtworkAsync(card.ArtworkId).ConfigureAwait(true);
-            card.IsSaved = false;
-        }
-        else
-        {
-            await _storage.SaveArtworkAsync(card.ToSavedRecord()).ConfigureAwait(true);
-            card.IsSaved = true;
-        }
+            if (card.IsSaved)
+            {
+                await _storage.RemoveSavedArtworkAsync(card.ArtworkId).ConfigureAwait(true);
+                card.IsSaved = false;
+            }
+            else
+            {
+                await _storage.SaveArtworkAsync(card.ToSavedRecord()).ConfigureAwait(true);
+                card.IsSaved = true;
+            }
 
-        _syncBus.NotifySavedArtworksChanged();
+            _syncBus.NotifySavedArtworksChanged();
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("PixivFavoriteTagsViewModel.ToggleArtworkSaveAsync", ex, $"ArtworkId={card.ArtworkId}");
+        }
     }
 
     private void OnFavoriteTagsChanged(object? sender, EventArgs e)
@@ -710,10 +714,22 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
             return;
         }
 
-        IReadOnlySet<long> savedIds = await _storage.GetSavedArtworkIdsAsync().ConfigureAwait(true);
-        foreach (PixivArtworkCardViewModel card in _rawArtworks)
+        try
         {
-            card.IsSaved = savedIds.Contains(card.ArtworkId);
+            IReadOnlySet<long> savedIds = await _storage.GetSavedArtworkIdsAsync().ConfigureAwait(true);
+            if (_disposed)
+            {
+                return;
+            }
+
+            foreach (PixivArtworkCardViewModel card in _rawArtworks)
+            {
+                card.IsSaved = savedIds.Contains(card.ArtworkId);
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("PixivFavoriteTagsViewModel.SyncSavedStatesAsync", ex);
         }
     }
 

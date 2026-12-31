@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -1496,23 +1495,8 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         }
     }
 
-    private static void OpenExternalUrl(string externalUrl)
-    {
-        if (!Uri.TryCreate(externalUrl, UriKind.Absolute, out Uri? uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            return;
-        }
-
-        try
-        {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            CrashLogger.LogException("MangaDexDetailViewModel.OpenExternalUrl", ex, $"Url={uri.AbsoluteUri}");
-        }
-    }
+    private static void OpenExternalUrl(string externalUrl) =>
+        DesktopShellLauncher.TryOpenExternalUrl(externalUrl, "MangaDexDetailViewModel.OpenExternalUrl");
 
     private void SyncTags(IReadOnlyList<MangaDexTag> tags)
     {

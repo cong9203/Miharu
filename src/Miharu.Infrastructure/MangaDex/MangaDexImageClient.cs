@@ -9,6 +9,8 @@ namespace Miharu.Infrastructure.MangaDex;
 /// </summary>
 public sealed class MangaDexImageClient : IMangaDexImageClient, IDisposable
 {
+    public const long MaxImageBytes = 50L * 1024L * 1024L;
+
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
     private bool _disposed;
@@ -50,11 +52,43 @@ public sealed class MangaDexImageClient : IMangaDexImageClient, IDisposable
 
         response.EnsureSuccessStatusCode();
 
+        if (response.Content.Headers.ContentLength is long contentLength && contentLength > MaxImageBytes)
+        {
+            throw new InvalidDataException($"MangaDex image exceeds the maximum allowed size ({contentLength} > {MaxImageBytes} bytes).");
+        }
+
         var buffer = new MemoryStream();
-        await using Stream networkStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        await networkStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-        buffer.Position = 0;
-        return buffer;
+        try
+        {
+            await using Stream networkStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            byte[] chunk = new byte[65536];
+            long totalBytes = 0;
+
+            while (true)
+            {
+                int read = await networkStream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
+                if (read <= 0)
+                {
+                    break;
+                }
+
+                totalBytes += read;
+                if (totalBytes > MaxImageBytes)
+                {
+                    throw new InvalidDataException($"MangaDex image stream exceeds the maximum allowed size ({MaxImageBytes} bytes).");
+                }
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            buffer.Position = 0;
+            return buffer;
+        }
+        catch
+        {
+            buffer.Dispose();
+            throw;
+        }
     }
 
     public async Task<long> DownloadImageToFileAsync(
@@ -87,6 +121,11 @@ public sealed class MangaDexImageClient : IMangaDexImageClient, IDisposable
 
             response.EnsureSuccessStatusCode();
 
+            if (response.Content.Headers.ContentLength is long contentLength && contentLength > MaxImageBytes)
+            {
+                throw new InvalidDataException($"MangaDex image exceeds the maximum allowed size ({contentLength} > {MaxImageBytes} bytes).");
+            }
+
             await using (Stream networkStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
             await using (var fileStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
@@ -99,8 +138,13 @@ public sealed class MangaDexImageClient : IMangaDexImageClient, IDisposable
                         break;
                     }
 
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     totalBytes += read;
+                    if (totalBytes > MaxImageBytes)
+                    {
+                        throw new InvalidDataException($"MangaDex image download exceeds the maximum allowed size ({MaxImageBytes} bytes).");
+                    }
+
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     onBytesReceived?.Invoke(read);
                 }
 

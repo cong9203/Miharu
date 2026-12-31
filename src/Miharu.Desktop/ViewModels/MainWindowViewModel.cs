@@ -1771,15 +1771,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             MangaDexChapter chapter = result.Chapter;
             if (chapter.IsExternalOnly)
             {
-                if (!string.IsNullOrWhiteSpace(chapter.ExternalUrl) &&
-                    Uri.TryCreate(chapter.ExternalUrl, UriKind.Absolute, out Uri? uri) &&
-                    (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                if (!string.IsNullOrWhiteSpace(chapter.ExternalUrl))
                 {
-                    try
-                    {
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-                    }
-                    catch
+                    if (!DesktopShellLauncher.TryOpenExternalUrl(chapter.ExternalUrl, "MainWindowViewModel.ResolveMangaDexChapterAsync"))
                     {
                         if (!IsMangaDexTabActive)
                         {
@@ -2809,8 +2803,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     fileSize = info.Exists ? info.Length : 0;
                     modifiedAt = info.Exists ? info.LastWriteTimeUtc : now;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    CrashLogger.LogException("MainWindowViewModel.OpenAdHocLocalPathAsync", ex, $"Path={path}");
                 }
             }
 

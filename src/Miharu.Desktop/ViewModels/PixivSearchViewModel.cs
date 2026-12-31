@@ -335,9 +335,6 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
     private void SelectAll() => SelectedAgeFilter = null;
 
     [RelayCommand]
-    private void SelectR18() => SelectedAgeFilter = PixivAgeFilter.R18;
-
-    [RelayCommand]
     private void OpenPixivSettings() => _openPixivSettings();
 
     public async Task ExecuteSearchAsync(string query, PixivSearchScope scope)
@@ -587,39 +584,53 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
 
     private async Task ToggleArtworkSaveAsync(PixivArtworkCardViewModel card)
     {
-        if (card.IsSaved)
+        try
         {
-            await _storage.RemoveSavedArtworkAsync(card.ArtworkId).ConfigureAwait(true);
-            card.IsSaved = false;
-        }
-        else
-        {
-            await _storage.SaveArtworkAsync(card.ToSavedRecord()).ConfigureAwait(true);
-            card.IsSaved = true;
-        }
+            if (card.IsSaved)
+            {
+                await _storage.RemoveSavedArtworkAsync(card.ArtworkId).ConfigureAwait(true);
+                card.IsSaved = false;
+            }
+            else
+            {
+                await _storage.SaveArtworkAsync(card.ToSavedRecord()).ConfigureAwait(true);
+                card.IsSaved = true;
+            }
 
-        _syncBus.NotifySavedArtworksChanged();
+            _syncBus.NotifySavedArtworksChanged();
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("PixivSearchViewModel.ToggleArtworkSaveAsync", ex, $"ArtworkId={card.ArtworkId}");
+        }
     }
 
     private async Task ToggleArtistSaveAsync(PixivArtistCardViewModel card)
     {
-        if (card.IsSaved)
+        try
         {
-            await _storage.RemoveSavedArtistAsync(card.ArtistId).ConfigureAwait(true);
-            card.IsSaved = false;
-        }
-        else
-        {
-            await _storage.SaveArtistAsync(new PixivSavedArtistRecord(
-                card.Artist.Id,
-                card.Artist.Name,
-                card.Artist.Account,
-                card.Artist.AvatarUrl,
-                DateTimeOffset.UtcNow)).ConfigureAwait(true);
-            card.IsSaved = true;
-        }
+            if (card.IsSaved)
+            {
+                await _storage.RemoveSavedArtistAsync(card.ArtistId).ConfigureAwait(true);
+                card.IsSaved = false;
+            }
+            else
+            {
+                await _storage.SaveArtistAsync(new PixivSavedArtistRecord(
+                    card.Artist.Id,
+                    card.Artist.Name,
+                    card.Artist.Account,
+                    card.Artist.AvatarUrl,
+                    DateTimeOffset.UtcNow)).ConfigureAwait(true);
+                card.IsSaved = true;
+            }
 
-        _syncBus.NotifySavedArtistsChanged();
+            _syncBus.NotifySavedArtistsChanged();
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("PixivSearchViewModel.ToggleArtistSaveAsync", ex, $"ArtistId={card.ArtistId}");
+        }
     }
 
     private void OnDownloadStatesChanged(object? sender, EventArgs e)

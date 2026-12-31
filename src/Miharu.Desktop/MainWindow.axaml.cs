@@ -110,7 +110,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         FocusDismissHelper.Attach(this);
         AddHandler(InputElement.PointerPressedEvent, OnFilterPopupLightDismissPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(DragDrop.DragEnterEvent, OnWindowDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(DragDrop.DragEnterEvent, OnWindowDragEnter, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(DragDrop.DragOverEvent, OnWindowDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(DragDrop.DragLeaveEvent, OnWindowDragLeave, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(DragDrop.DropEvent, OnWindowDrop, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -302,6 +302,12 @@ public partial class MainWindow : Window
         {
             _shelfAnimationTimer.Stop();
             _shelfAnimationTimer = null;
+        }
+
+        if (_batchMetadataAnimationTimer is not null)
+        {
+            _batchMetadataAnimationTimer.Stop();
+            _batchMetadataAnimationTimer = null;
         }
 
         EndShellTransition();
@@ -532,221 +538,130 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AnimateSettingsOverlay(bool open)
+    private void AnimateSettingsOverlay(bool open) =>
+        AnimateModalOverlay(
+            PART_SettingsOverlay,
+            open,
+            ref _settingsAnimationGeneration,
+            ref _settingsAnimationTimer,
+            onCloseCompleted: () => _boundViewModel?.NotifySettingsCloseAnimationCompleted());
+
+    private void AnimateShelfDialogOverlay(bool open) =>
+        AnimateModalOverlay(
+            PART_ShelfDialogOverlay,
+            open,
+            ref _shelfAnimationGeneration,
+            ref _shelfAnimationTimer);
+
+    private void AnimateBatchEditMetadataOverlay(bool open) =>
+        AnimateModalOverlay(
+            PART_BatchEditMetadataOverlay,
+            open,
+            ref _batchMetadataAnimationGeneration,
+            ref _batchMetadataAnimationTimer);
+
+    private void AnimateModalOverlay(
+        Control? overlay,
+        bool open,
+        ref int generationField,
+        ref DispatcherTimer? timerField,
+        Action? onCloseCompleted = null)
     {
-        if (PART_SettingsOverlay is null)
+        if (overlay is null)
         {
             return;
         }
 
-        int generation = ++_settingsAnimationGeneration;
-        _settingsAnimationTimer?.Stop();
+        int generation = ++generationField;
+        timerField?.Stop();
 
         if (open)
         {
-            OpenSettingsOverlay(generation);
-            return;
-        }
-
-        CloseSettingsOverlay(generation);
-    }
-
-    private void OpenSettingsOverlay(int generation)
-    {
-        if (PART_SettingsOverlay is null)
-        {
-            return;
-        }
-
-        // If already visible and mid-fade (reopened during close), smoothly reverse Opacity back to 1.0.
-        if (PART_SettingsOverlay.IsVisible && PART_SettingsOverlay.Opacity > 0.001)
-        {
-            PART_SettingsOverlay.IsHitTestVisible = true;
-            PART_SettingsOverlay.Transitions = SettingsOpenTransitions;
-            PART_SettingsOverlay.Opacity = 1.0;
-            return;
-        }
-
-        // Ensure Frame 0 is guaranteed invisible (Opacity=0 with no transition) before IsVisible=true,
-        // then start the UI-synchronized DoubleTransition on the next RequestAnimationFrame tick.
-        PART_SettingsOverlay.Transitions = null;
-        PART_SettingsOverlay.Opacity = 0.0;
-        PART_SettingsOverlay.IsHitTestVisible = true;
-        PART_SettingsOverlay.IsVisible = true;
-
-        RequestAnimationFrame(_ =>
-        {
-            if (_settingsAnimationGeneration != generation || PART_SettingsOverlay is null)
+            if (overlay.IsVisible && overlay.Opacity > 0.001)
             {
+                overlay.IsHitTestVisible = true;
+                overlay.Transitions = SettingsOpenTransitions;
+                overlay.Opacity = 1.0;
                 return;
             }
 
-            PART_SettingsOverlay.Transitions = SettingsOpenTransitions;
-            PART_SettingsOverlay.Opacity = 1.0;
-        });
-    }
+            overlay.Transitions = null;
+            overlay.Opacity = 0.0;
+            overlay.IsHitTestVisible = true;
+            overlay.IsVisible = true;
 
-    private void CloseSettingsOverlay(int generation)
-    {
-        if (PART_SettingsOverlay is null)
-        {
-            return;
-        }
-
-        PART_SettingsOverlay.IsHitTestVisible = false;
-        PART_SettingsOverlay.Transitions = SettingsCloseTransitions;
-        PART_SettingsOverlay.Opacity = 0.0;
-
-        _settingsAnimationTimer = new DispatcherTimer
-        {
-            Interval = SettingsCloseHideDelay
-        };
-        _settingsAnimationTimer.Tick += (_, _) =>
-        {
-            _settingsAnimationTimer?.Stop();
-            if (_settingsAnimationGeneration != generation)
+            if (ReferenceEquals(overlay, PART_SettingsOverlay))
             {
-                return;
-            }
-
-            if (PART_SettingsOverlay is not null)
-            {
-                PART_SettingsOverlay.Transitions = null;
-                PART_SettingsOverlay.Opacity = 0.0;
-                PART_SettingsOverlay.IsVisible = false;
-            }
-
-            _boundViewModel?.NotifySettingsCloseAnimationCompleted();
-        };
-        _settingsAnimationTimer.Start();
-    }
-
-    private void AnimateShelfDialogOverlay(bool open)
-    {
-        if (PART_ShelfDialogOverlay is null)
-        {
-            return;
-        }
-
-        int generation = ++_shelfAnimationGeneration;
-        _shelfAnimationTimer?.Stop();
-
-        if (open)
-        {
-            if (PART_ShelfDialogOverlay.IsVisible && PART_ShelfDialogOverlay.Opacity > 0.001)
-            {
-                PART_ShelfDialogOverlay.IsHitTestVisible = true;
-                PART_ShelfDialogOverlay.Transitions = SettingsOpenTransitions;
-                PART_ShelfDialogOverlay.Opacity = 1.0;
-                return;
-            }
-
-            PART_ShelfDialogOverlay.Transitions = null;
-            PART_ShelfDialogOverlay.Opacity = 0.0;
-            PART_ShelfDialogOverlay.IsHitTestVisible = true;
-            PART_ShelfDialogOverlay.IsVisible = true;
-
-            RequestAnimationFrame(_ =>
-            {
-                if (_shelfAnimationGeneration != generation || PART_ShelfDialogOverlay is null)
+                RequestAnimationFrame(_ =>
                 {
-                    return;
-                }
+                    if (_settingsAnimationGeneration != generation || PART_SettingsOverlay is null)
+                    {
+                        return;
+                    }
 
-                PART_ShelfDialogOverlay.Transitions = SettingsOpenTransitions;
-                PART_ShelfDialogOverlay.Opacity = 1.0;
-            });
-            return;
-        }
-
-        PART_ShelfDialogOverlay.IsHitTestVisible = false;
-        PART_ShelfDialogOverlay.Transitions = SettingsCloseTransitions;
-        PART_ShelfDialogOverlay.Opacity = 0.0;
-
-        _shelfAnimationTimer = new DispatcherTimer
-        {
-            Interval = SettingsCloseHideDelay
-        };
-        _shelfAnimationTimer.Tick += (_, _) =>
-        {
-            _shelfAnimationTimer?.Stop();
-            if (_shelfAnimationGeneration != generation)
-            {
-                return;
+                    PART_SettingsOverlay.Transitions = SettingsOpenTransitions;
+                    PART_SettingsOverlay.Opacity = 1.0;
+                });
             }
-
-            if (PART_ShelfDialogOverlay is not null)
+            else if (ReferenceEquals(overlay, PART_ShelfDialogOverlay))
             {
-                PART_ShelfDialogOverlay.Transitions = null;
-                PART_ShelfDialogOverlay.Opacity = 0.0;
-                PART_ShelfDialogOverlay.IsVisible = false;
-            }
-        };
-        _shelfAnimationTimer.Start();
-    }
-
-    private void AnimateBatchEditMetadataOverlay(bool open)
-    {
-        if (PART_BatchEditMetadataOverlay is null)
-        {
-            return;
-        }
-
-        int generation = ++_batchMetadataAnimationGeneration;
-        _batchMetadataAnimationTimer?.Stop();
-
-        if (open)
-        {
-            if (PART_BatchEditMetadataOverlay.IsVisible && PART_BatchEditMetadataOverlay.Opacity > 0.001)
-            {
-                PART_BatchEditMetadataOverlay.IsHitTestVisible = true;
-                PART_BatchEditMetadataOverlay.Transitions = SettingsOpenTransitions;
-                PART_BatchEditMetadataOverlay.Opacity = 1.0;
-                return;
-            }
-
-            PART_BatchEditMetadataOverlay.Transitions = null;
-            PART_BatchEditMetadataOverlay.Opacity = 0.0;
-            PART_BatchEditMetadataOverlay.IsHitTestVisible = true;
-            PART_BatchEditMetadataOverlay.IsVisible = true;
-
-            RequestAnimationFrame(_ =>
-            {
-                if (_batchMetadataAnimationGeneration != generation || PART_BatchEditMetadataOverlay is null)
+                RequestAnimationFrame(_ =>
                 {
-                    return;
-                }
+                    if (_shelfAnimationGeneration != generation || PART_ShelfDialogOverlay is null)
+                    {
+                        return;
+                    }
 
-                PART_BatchEditMetadataOverlay.Transitions = SettingsOpenTransitions;
-                PART_BatchEditMetadataOverlay.Opacity = 1.0;
-            });
+                    PART_ShelfDialogOverlay.Transitions = SettingsOpenTransitions;
+                    PART_ShelfDialogOverlay.Opacity = 1.0;
+                });
+            }
+            else
+            {
+                RequestAnimationFrame(_ =>
+                {
+                    if (_batchMetadataAnimationGeneration != generation || PART_BatchEditMetadataOverlay is null)
+                    {
+                        return;
+                    }
+
+                    PART_BatchEditMetadataOverlay.Transitions = SettingsOpenTransitions;
+                    PART_BatchEditMetadataOverlay.Opacity = 1.0;
+                });
+            }
+
             return;
         }
 
-        PART_BatchEditMetadataOverlay.IsHitTestVisible = false;
-        PART_BatchEditMetadataOverlay.Transitions = SettingsCloseTransitions;
-        PART_BatchEditMetadataOverlay.Opacity = 0.0;
+        overlay.IsHitTestVisible = false;
+        overlay.Transitions = SettingsCloseTransitions;
+        overlay.Opacity = 0.0;
 
-        _batchMetadataAnimationTimer = new DispatcherTimer
+        var timer = new DispatcherTimer
         {
             Interval = SettingsCloseHideDelay
         };
-        _batchMetadataAnimationTimer.Tick += (_, _) =>
+        timerField = timer;
+        timer.Tick += (_, _) =>
         {
-            _batchMetadataAnimationTimer?.Stop();
-            if (_batchMetadataAnimationGeneration != generation)
+            timer.Stop();
+            bool isCurrent = ReferenceEquals(overlay, PART_SettingsOverlay)
+                ? _settingsAnimationGeneration == generation
+                : ReferenceEquals(overlay, PART_ShelfDialogOverlay)
+                    ? _shelfAnimationGeneration == generation
+                    : _batchMetadataAnimationGeneration == generation;
+
+            if (!isCurrent)
             {
                 return;
             }
 
-            if (PART_BatchEditMetadataOverlay is not null)
-            {
-                PART_BatchEditMetadataOverlay.Transitions = null;
-                PART_BatchEditMetadataOverlay.Opacity = 0.0;
-                PART_BatchEditMetadataOverlay.IsVisible = false;
-            }
+            overlay.Transitions = null;
+            overlay.Opacity = 0.0;
+            overlay.IsVisible = false;
+            onCloseCompleted?.Invoke();
         };
-        _batchMetadataAnimationTimer.Start();
+        timer.Start();
     }
 
     private void AnimateHostEntrance(
@@ -1039,10 +954,22 @@ public partial class MainWindow : Window
         }
     }
 
+    private LaunchBatchClassification? _cachedDragClassification;
+
+    private void ClearDragClassificationCache() => _cachedDragClassification = null;
+
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
+        ClearDragClassificationCache();
         _boundViewModel?.CloseAllToolbarPopups();
         _boundViewModel?.ClearDragPreview();
+    }
+
+    private void OnWindowDragEnter(object? sender, DragEventArgs e)
+    {
+        // Always invalidate cached drag classification at the start of any new OS drag session.
+        ClearDragClassificationCache();
+        OnWindowDragOver(sender, e);
     }
 
     private void OnWindowDragOver(object? sender, DragEventArgs e)
@@ -1055,8 +982,13 @@ public partial class MainWindow : Window
 
         try
         {
-            IReadOnlyList<string> rawArgs = ExtractDragRawArguments(e.DataTransfer);
-            LaunchBatchClassification classification = LaunchTargetClassifier.ClassifyArguments(rawArgs);
+            if (_cachedDragClassification is null)
+            {
+                IReadOnlyList<string> rawArgs = ExtractDragRawArguments(e.DataTransfer);
+                _cachedDragClassification = LaunchTargetClassifier.ClassifyArguments(rawArgs);
+            }
+
+            LaunchBatchClassification classification = _cachedDragClassification;
             if (classification.HasAnySupported)
             {
                 e.DragEffects = DragDropEffects.Copy;
@@ -1070,6 +1002,7 @@ public partial class MainWindow : Window
         }
         catch
         {
+            ClearDragClassificationCache();
             e.DragEffects = DragDropEffects.None;
             _boundViewModel.ClearDragPreview();
         }
@@ -1087,12 +1020,14 @@ public partial class MainWindow : Window
         Point pos = e.GetPosition(this);
         if (pos.X <= 0 || pos.Y <= 0 || pos.X >= Bounds.Width || pos.Y >= Bounds.Height)
         {
+            ClearDragClassificationCache();
             _boundViewModel.ClearDragPreview();
         }
     }
 
     private void OnWindowDrop(object? sender, DragEventArgs e)
     {
+        ClearDragClassificationCache();
         if (_boundViewModel is null)
         {
             return;

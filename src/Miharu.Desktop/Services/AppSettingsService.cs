@@ -16,6 +16,7 @@ public sealed class AppSettingsService : IDisposable
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private AppSettings _current;
     private Task _pendingWrite = Task.CompletedTask;
+    private volatile bool _disposing;
     private bool _disposed;
 
     public AppSettingsService(IDatabasePathProvider databasePathProvider)
@@ -27,7 +28,11 @@ public sealed class AppSettingsService : IDisposable
             ? AppContext.BaseDirectory
             : dataDirectory;
         SettingsFilePath = Path.Combine(DataDirectoryPath, SettingsFileName);
-        _current = LoadInitialSettings(SettingsFilePath);
+        (_current, bool needsMigrationSave) = LoadInitialSettings(SettingsFilePath);
+        if (needsMigrationSave)
+        {
+            QueueSave();
+        }
     }
 
     public AppSettingsService(string settingsFilePath)
@@ -35,7 +40,11 @@ public sealed class AppSettingsService : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(settingsFilePath);
         SettingsFilePath = Path.GetFullPath(settingsFilePath);
         DataDirectoryPath = Path.GetDirectoryName(SettingsFilePath) ?? AppContext.BaseDirectory;
-        _current = LoadInitialSettings(SettingsFilePath);
+        (_current, bool needsMigrationSave) = LoadInitialSettings(SettingsFilePath);
+        if (needsMigrationSave)
+        {
+            QueueSave();
+        }
     }
 
     /// <summary>
@@ -87,7 +96,7 @@ public sealed class AppSettingsService : IDisposable
 
         if (changed)
         {
-            QueueSave(updated);
+            QueueSave();
             SettingsChanged?.Invoke(this, updated);
         }
 
@@ -105,7 +114,7 @@ public sealed class AppSettingsService : IDisposable
             _current = defaults;
         }
 
-        QueueSave(defaults);
+        QueueSave();
         SettingsChanged?.Invoke(this, defaults);
         return defaults;
     }
@@ -117,51 +126,63 @@ public sealed class AppSettingsService : IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        if (_disposed || _disposing)
         {
             return;
         }
 
-        _disposed = true;
+        // Prevent new QueueSave calls while allowing the already-queued write to finish cleanly.
+        _disposing = true;
         try
         {
-            _pendingWrite.Wait(TimeSpan.FromSeconds(2));
+            _pendingWrite.Wait(TimeSpan.FromSeconds(3));
         }
         catch (Exception ex)
         {
             CrashLogger.LogException("AppSettingsService.Dispose", ex);
         }
-
-        _writeGate.Dispose();
+        finally
+        {
+            _disposed = true;
+            _writeGate.Dispose();
+        }
     }
 
-    private void QueueSave(AppSettings snapshot)
+    private void QueueSave()
+    {
+        if (_disposing || _disposed)
+        {
+            return;
+        }
+
+        _pendingWrite = Task.Run(SaveAtomicAsync);
+    }
+
+    private async Task SaveAtomicAsync()
     {
         if (_disposed)
         {
             return;
         }
 
-        _pendingWrite = Task.Run(() => SaveAtomicAsync(snapshot));
-    }
-
-    private async Task SaveAtomicAsync(AppSettings snapshot)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
+        string? tempPath = null;
         try
         {
             await _writeGate.WaitAsync().ConfigureAwait(false);
             try
             {
+                // Read Current inside _writeGate so rapid concurrent Updates never write a stale snapshot.
+                AppSettings snapshot = Current;
+                AppSettings persisted = string.IsNullOrWhiteSpace(snapshot.PixivRefreshToken)
+                    ? snapshot
+                    : snapshot with { PixivRefreshToken = WindowsDpapiProtector.Protect(snapshot.PixivRefreshToken) };
+
                 Directory.CreateDirectory(DataDirectoryPath);
-                string tempPath = $"{SettingsFilePath}.{Guid.NewGuid():N}.tmp";
-                string json = JsonSerializer.Serialize(snapshot, AppSettingsJsonContext.Default.AppSettings);
+                tempPath = $"{SettingsFilePath}.{Guid.NewGuid():N}.tmp";
+                string json = JsonSerializer.Serialize(persisted, AppSettingsJsonContext.Default.AppSettings);
                 await File.WriteAllTextAsync(tempPath, json).ConfigureAwait(false);
                 File.Move(tempPath, SettingsFilePath, overwrite: true);
+                tempPath = null;
             }
             finally
             {
@@ -176,30 +197,56 @@ public sealed class AppSettingsService : IDisposable
         {
             CrashLogger.LogException("AppSettingsService.SaveAtomicAsync", ex, $"Path={SettingsFilePath}");
         }
+        finally
+        {
+            if (tempPath is not null)
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch
+                {
+                    // Best-effort temp cleanup.
+                }
+            }
+        }
     }
 
-    private static AppSettings LoadInitialSettings(string path)
+    private static (AppSettings Settings, bool NeedsMigrationSave) LoadInitialSettings(string path)
     {
         try
         {
             if (!File.Exists(path))
             {
-                return AppSettings.CreateDefault();
+                return (AppSettings.CreateDefault(), false);
             }
 
             string json = File.ReadAllText(path);
             if (string.IsNullOrWhiteSpace(json))
             {
-                return AppSettings.CreateDefault();
+                return (AppSettings.CreateDefault(), false);
             }
 
             AppSettings? loaded = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
-            return (loaded ?? AppSettings.CreateDefault()).Sanitize();
+            AppSettings sanitized = (loaded ?? AppSettings.CreateDefault()).Sanitize();
+
+            if (!string.IsNullOrWhiteSpace(sanitized.PixivRefreshToken))
+            {
+                string decrypted = WindowsDpapiProtector.Unprotect(sanitized.PixivRefreshToken, out bool wasPlaintext);
+                sanitized = sanitized with { PixivRefreshToken = decrypted };
+                return (sanitized, wasPlaintext && OperatingSystem.IsWindows());
+            }
+
+            return (sanitized, false);
         }
         catch (Exception ex)
         {
             CrashLogger.LogException("AppSettingsService.LoadInitialSettings", ex, $"Path={path}");
-            return AppSettings.CreateDefault();
+            return (AppSettings.CreateDefault(), false);
         }
     }
 }

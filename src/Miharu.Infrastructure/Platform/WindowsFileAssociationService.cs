@@ -79,7 +79,7 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
 
         try
         {
-            Process.Start(new ProcessStartInfo
+            using Process? _ = Process.Start(new ProcessStartInfo
             {
                 FileName = "ms-settings:defaultapps",
                 UseShellExecute = true
@@ -143,6 +143,14 @@ public sealed partial class WindowsFileAssociationService : IFileAssociationServ
         string classesSubKeyPath = DefaultClassesSubKey,
         bool notifyShell = true)
     {
+        if (string.IsNullOrWhiteSpace(fullExePath))
+        {
+            return new FileAssociationResult(
+                false,
+                "Could not locate Miharu.exe to register file associations.",
+                GetStatusWindows(classesSubKeyPath));
+        }
+
         try
         {
             string openCommand = $"\"{fullExePath}\" \"%1\"";

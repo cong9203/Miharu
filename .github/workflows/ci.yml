@@ -1,5 +1,12 @@
 name: CI
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -26,7 +33,7 @@ jobs:
 
       - name: Build solution (Release)
         shell: pwsh
-        run: dotnet build Miharu.slnx -c Release
+        run: dotnet build Miharu.slnx -c Release -warnaserror
 
       - name: Run unit tests (Release)
         shell: pwsh
@@ -38,6 +45,7 @@ jobs:
           dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj `
             -c Release `
             -r win-x64 `
+            -warnaserror `
             -o artifacts/publish/win-x64
 
           if (-not (Test-Path "artifacts/publish/win-x64/Miharu.exe")) {

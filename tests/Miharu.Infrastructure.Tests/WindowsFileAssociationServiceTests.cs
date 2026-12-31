@@ -107,6 +107,33 @@ public sealed class WindowsFileAssociationServiceTests
                 Assert.Null(owKey?.GetValue("Miharu.PDF"));
                 Assert.NotNull(owKey?.GetValue("OtherPdfViewer.Document"));
             }
+
+            // Unregistering when already unregistered must succeed idempotently.
+            FileAssociationResult idempotent = WindowsFileAssociationService.UnregisterCurrentUserAssociationsWindows(
+                classesPath,
+                fakeExePath,
+                notifyShell: false);
+            Assert.True(idempotent.Succeeded);
+            Assert.False(idempotent.Status.IsRegistered);
+
+            // Empty executable path must fail cleanly.
+            FileAssociationResult invalidExe = WindowsFileAssociationService.RegisterCurrentUserAssociationsWindows(
+                "   ",
+                classesPath,
+                notifyShell: false);
+            Assert.False(invalidExe.Succeeded);
+
+            // Registering with one path and checking against a different exe path reports unregistered with the old registered path.
+            FileAssociationResult registeredA = WindowsFileAssociationService.RegisterCurrentUserAssociationsWindows(
+                fakeExePath,
+                classesPath,
+                notifyShell: false);
+            Assert.True(registeredA.Succeeded);
+
+            string otherExePath = Path.Combine(Path.GetTempPath(), "MovedFolder", "Miharu.exe");
+            FileAssociationStatus staleStatus = WindowsFileAssociationService.GetStatusWindows(classesPath, otherExePath);
+            Assert.False(staleStatus.IsRegistered);
+            Assert.Equal(fakeExePath, staleStatus.RegisteredExecutablePath);
         }
         finally
         {

@@ -1897,9 +1897,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         {
             await _saveProgressAsync(toSave, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Avoid crashing UI on transient shutdown/DB race.
+            CrashLogger.LogException("ReaderViewModel.FlushPendingProgressAsync", ex);
         }
     }
 
@@ -2036,9 +2036,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         {
             await _saveItemSettingsAsync(toSave, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Avoid crashing UI on transient shutdown/DB race.
+            CrashLogger.LogException("ReaderViewModel.FlushPendingItemSettingsAsync", ex);
         }
     }
 
@@ -2124,9 +2124,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         {
             await _saveLastReadStateAsync(toSave, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Avoid crashing UI on transient shutdown/DB race.
+            CrashLogger.LogException("ReaderViewModel.FlushPendingLastReadStateAsync", ex);
         }
     }
 

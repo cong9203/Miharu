@@ -78,22 +78,23 @@ A local manga and comic reader with built-in Pixiv, MangaDex, and download suppo
 ### Reader
 - Read **CBZ**, **ZIP**, **CBR**, **CB7**, and **PDF** files as well as folders of **JPG**, **JPEG**, **PNG**, and **WebP** images.
 - Choose **Single Page**, **Double-Page Spread** (right-to-left or left-to-right, with an optional solo cover page), or vertical **Webtoon** scrolling.
-- Adjust page sizing (**Fit Height**, **Fit Width**, **Fit Best**), background (**Theme**, **Dark**, or **Pure Black**), automatic white-margin cropping, and live color filters (grayscale, brightness, saturation, contrast, sepia, and hue).
+- Use the floating top toolbar for quick zoom (`-` / `100%` / `+`), **Reading Mode**, **Fit Mode** (**Fit Width**, **Fit Height**, **Fit Page**, or **Original**), **Reader Settings**, and fullscreen controls.
+- Adjust reading direction (synced automatically with **Webtoon**), **Page Transition** (**Default** or **Smooth**), background (**Theme**, **Dark**, or **Pure Black**), automatic white-margin cropping, and live color filters (grayscale, brightness, saturation, contrast, sepia, and hue).
 - Switch chapters directly (**Seamless**) or with a prompt (**Chapter Break Screen**), toggle fullscreen, browse pages from the thumbnail strip (**`T`**), and hide or show the floating controls automatically.
 - Zoom with **Ctrl + mouse wheel**, double-click, or **`+` / `-` / `0`**.
 - Navigate with **`←` / `→`**, **`A` / `D`**, **`↑` / `↓`**, **`W` / `S`**, **`Space`**, **`PgUp` / `PgDn`**, and **`Home` / `End`**; press **`F`** or **`F11`** for fullscreen, **`H`** to toggle controls, and **`Esc`** to go back.
 - Reading progress is saved automatically.
 
 ### Pixiv
-- Browse **Rankings** (Daily, Weekly, and Monthly, with All-age and R-18 views; Monthly is All-age only).
+- Browse **Recommended** (default), **Daily**, **Weekly**, and **Monthly** feeds from the top toolbar (**All-age** and **R-18** views; Monthly is All-age only), with unified search results inside **Browse**.
 - Check the **Following Artist** feed and follow your **Favorite Tags** with tag info cards.
 - Keep **Saved** artworks and artists locally inside Miharu, with filtering and sorting on **Saved**.
 - Search by **Tags**, **Title**, or **Artist**, or paste a Pixiv artwork, artist, or tag link directly into the search bar.
 - Open **Artwork Detail** pages with **Related Artworks** and **Artist Profiles**, and read artworks directly in the Reader with selectable image quality (**Fast**, **Good**, **Original**) and configurable next-page preloading (`0`–`5`).
-- Connect your account in **Settings → Online Sources** using a Pixiv refresh token.
+- Connect your account in **Settings → Online Sources** using a Pixiv refresh token (stored encrypted with Windows DPAPI).
 
 ### MangaDex & Downloader
-- Browse MangaDex **Saved**, **Updates**, and **Browse** tabs, save titles for offline access with unread chapter badges, and check saved titles for new releases.
+- Browse MangaDex **Browse** (default), **Saved**, and **Updates** tabs, save titles for offline access with unread chapter badges, and check saved titles for new releases.
 - Download new unread updates in one click, or enable per-title **Auto-Download** to queue new chapters automatically during update checks.
 - Filter by status, demographic, content rating, and included or excluded tags, sort browse or saved lists, open **Random** manga, and paste MangaDex title or chapter links directly into the search bar.
 - View manga details with ratings, follows, clickable tags and creators, **Related Manga**, a volume covers gallery with full-size preview, chapter deduplication and filters, reading progress, mark read/unread controls, and per-title Reader settings.

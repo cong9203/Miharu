@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -178,59 +177,8 @@ public sealed partial class AppToastService : ObservableObject, IDisposable
     /// <summary>
     /// Safely opens a downloaded file (selected in Explorer) or directory, falling back to its parent directory if moved.
     /// </summary>
-    public static bool TryOpenInExplorer(string? rawPath)
-    {
-        if (string.IsNullOrWhiteSpace(rawPath))
-        {
-            return false;
-        }
-
-        try
-        {
-            string fullPath = Path.GetFullPath(rawPath);
-
-            if (File.Exists(fullPath))
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"/select,\"{fullPath}\"",
-                    UseShellExecute = false
-                });
-                return true;
-            }
-
-            if (Directory.Exists(fullPath))
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"\"{fullPath}\"",
-                    UseShellExecute = false
-                });
-                return true;
-            }
-
-            string? parentDir = Path.GetDirectoryName(fullPath);
-            if (!string.IsNullOrWhiteSpace(parentDir) && Directory.Exists(parentDir))
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"\"{parentDir}\"",
-                    UseShellExecute = false
-                });
-                return true;
-            }
-
-            return false;
-        }
-        catch (Exception ex)
-        {
-            CrashLogger.LogException("AppToastService.TryOpenInExplorer", ex, $"Path={rawPath}");
-            return false;
-        }
-    }
+    public static bool TryOpenInExplorer(string? rawPath) =>
+        DesktopShellLauncher.TryOpenInExplorer(rawPath, "AppToastService.TryOpenInExplorer");
 
     private void OnJobCompleted(object? sender, DownloadJob job) => NotifyJobCompleted(job);
 

@@ -319,18 +319,6 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
     }
 
     [RelayCommand]
-    private void SelectFilterAll() => ActiveFilter = DownloadQueueFilter.All;
-
-    [RelayCommand]
-    private void SelectFilterActive() => ActiveFilter = DownloadQueueFilter.Active;
-
-    [RelayCommand]
-    private void SelectFilterCompleted() => ActiveFilter = DownloadQueueFilter.Completed;
-
-    [RelayCommand]
-    private void SelectFilterFailed() => ActiveFilter = DownloadQueueFilter.Failed;
-
-    [RelayCommand]
     private void ClearUrlInput() => UrlInput = string.Empty;
 
     [RelayCommand]
@@ -662,9 +650,20 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
             return;
         }
 
-        string fullPath = Path.GetFullPath(rawPath);
-        bool existsDirectly = File.Exists(fullPath) || Directory.Exists(fullPath);
-        if (!AppToastService.TryOpenInExplorer(rawPath))
+        bool existsDirectly = false;
+        try
+        {
+            string fullPath = Path.GetFullPath(rawPath);
+            existsDirectly = File.Exists(fullPath) || Directory.Exists(fullPath);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("DownloaderViewModel.OpenItemFolder", ex, $"Path={rawPath}");
+            SetFeedback("Downloaded output path is invalid.", isError: true);
+            return;
+        }
+
+        if (!DesktopShellLauncher.TryOpenInExplorer(rawPath, "DownloaderViewModel.OpenItemFolder"))
         {
             SetFeedback("Downloaded output path no longer exists on disk.", isError: true);
         }

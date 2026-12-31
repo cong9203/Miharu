@@ -345,13 +345,6 @@
     </Style>
   </ControlTheme>
 
-  <!-- Indented Sidebar Sub-Item Button (Collapsible Pixiv Group, Pill) -->
-  <ControlTheme x:Key="NavSubItemButtonTheme" TargetType="Button" BasedOn="{StaticResource NavItemButtonTheme}">
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Capsule}" />
-    <Setter Property="Padding" Value="12,8" />
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
-  </ControlTheme>
-
   <!-- Sidebar "+ Add Shelf" Dashed Accent Pill Button (Capsule Radius + Subtle Accent-Tinted Fill) -->
   <ControlTheme x:Key="AddShelfButtonTheme" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />

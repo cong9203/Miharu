@@ -37,6 +37,7 @@ public sealed class PixivAuthService : IPixivAuthService, IDisposable
 
     private string _refreshToken = string.Empty;
     private PixivAuthSession? _session;
+    private long _credentialGeneration;
     private bool _disposed;
 
     public PixivAuthService(
@@ -58,18 +59,36 @@ public sealed class PixivAuthService : IPixivAuthService, IDisposable
     public void ConfigureRefreshToken(string? refreshToken)
     {
         string normalized = refreshToken?.Trim() ?? string.Empty;
-        if (string.Equals(_refreshToken, normalized, StringComparison.Ordinal))
+        _refreshLock.Wait();
+        try
         {
-            return;
-        }
+            if (string.Equals(_refreshToken, normalized, StringComparison.Ordinal))
+            {
+                return;
+            }
 
-        _refreshToken = normalized;
-        _session = null;
+            _credentialGeneration++;
+            _refreshToken = normalized;
+            _session = null;
+        }
+        finally
+        {
+            _refreshLock.Release();
+        }
     }
 
     public void InvalidateAccessToken()
     {
-        _session = null;
+        _refreshLock.Wait();
+        try
+        {
+            _credentialGeneration++;
+            _session = null;
+        }
+        finally
+        {
+            _refreshLock.Release();
+        }
     }
 
     public async Task<PixivAuthValidationResult> ValidateRefreshTokenAsync(
@@ -154,11 +173,19 @@ public sealed class PixivAuthService : IPixivAuthService, IDisposable
                     isAuthenticationRequired: true);
             }
 
+            long generationAtStart = _credentialGeneration;
             (PixivAuthSession? session, string? error) = await ExchangeRefreshTokenCoreAsync(tokenToUse, cancellationToken).ConfigureAwait(false);
             if (session is null)
             {
                 throw new PixivApiException(
                     error ?? "Pixiv authentication failed. Check your Refresh Token in Settings.",
+                    isAuthenticationRequired: true);
+            }
+
+            if (generationAtStart != _credentialGeneration || string.IsNullOrWhiteSpace(_refreshToken))
+            {
+                throw new PixivApiException(
+                    "Sign in with a Pixiv OAuth Refresh Token in Settings to browse Pixiv online.",
                     isAuthenticationRequired: true);
             }
 

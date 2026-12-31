@@ -342,6 +342,10 @@ public partial class ExpandingRefreshButton : TemplatedControl
         SetContentVisible(_completedContent, false);
         SetContentVisible(_failedContent, false);
 
+        PseudoClasses.Set(":refreshing", false);
+        PseudoClasses.Set(":completed", false);
+        PseudoClasses.Set(":failed", false);
+
         if (_pillBorder is not null)
         {
             _pillBorder.Width = IdlePillWidth;

@@ -196,6 +196,7 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
         startInfo.ArgumentList.Add("--download-archive");
         startInfo.ArgumentList.Add(archivePath);
         startInfo.ArgumentList.Add("--no-mtime");
+        startInfo.ArgumentList.Add("--");
         startInfo.ArgumentList.Add(job.SourceUrl);
 
         using var process = Process.Start(startInfo)
@@ -203,6 +204,7 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
 
         var stderrLines = new Queue<string>(MaxCapturedStderrLines + 1);
         using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task? thumbnailTask = null;
 
         using CancellationTokenRegistration cancelRegistration = cancellationToken.Register(() => TryKillProcessTree(process));
 
@@ -309,7 +311,7 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
 
                     if (Interlocked.CompareExchange(ref thumbnailGenerated, 1, 0) == 0)
                     {
-                        _ = TryEmitThumbnailAsync(job.Id, filePath, callbacks, cancellationToken);
+                        thumbnailTask = TryEmitThumbnailAsync(job.Id, filePath, callbacks, cancellationToken);
                     }
                 }
             }
@@ -340,6 +342,18 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
             catch
             {
                 // Ignore background task cleanup timeouts.
+            }
+
+            if (thumbnailTask is not null)
+            {
+                try
+                {
+                    await thumbnailTask.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Best-effort wait so staging cleanup never races with thumbnail decoding.
+                }
             }
         }
 
@@ -502,6 +516,7 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
 
         ProcessStartInfo startInfo = CreateGalleryDlStartInfo(_toolManager.ExecutablePath);
         startInfo.ArgumentList.Add("-j");
+        startInfo.ArgumentList.Add("--");
         startInfo.ArgumentList.Add(url);
 
         using var process = Process.Start(startInfo);
@@ -511,6 +526,8 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
         }
 
         using CancellationTokenRegistration cancelReg = timeoutCts.Token.Register(() => TryKillProcessTree(process));
+
+        Task stderrDrainTask = DrainStreamAsync(process.StandardError, timeoutCts.Token);
 
         try
         {
@@ -548,6 +565,32 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
         {
             TryKillProcessTree(process);
             return null;
+        }
+        finally
+        {
+            try
+            {
+                await stderrDrainTask.WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Ignore stderr drain shutdown errors.
+            }
+        }
+    }
+
+    private static async Task DrainStreamAsync(StreamReader reader, CancellationToken cancellationToken)
+    {
+        char[] scratch = new char[2048];
+        try
+        {
+            while (await reader.ReadAsync(scratch, cancellationToken).ConfigureAwait(false) > 0)
+            {
+            }
+        }
+        catch
+        {
+            // Ignore stream close/cancel on process shutdown.
         }
     }
 
@@ -616,13 +659,16 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
 
         try
         {
-            if (Path.IsPathRooted(candidate))
+            string resolved = Path.IsPathRooted(candidate)
+                ? Path.GetFullPath(candidate)
+                : Path.GetFullPath(Path.Combine(filesDir, candidate));
+
+            if (!DownloadPathTemplateResolver.IsPathInsideRoot(resolved, filesDir))
             {
-                return candidate;
+                return null;
             }
 
-            string combined = Path.Combine(filesDir, candidate);
-            return File.Exists(combined) ? combined : null;
+            return File.Exists(resolved) ? resolved : null;
         }
         catch
         {
@@ -651,7 +697,12 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
                     continue;
                 }
 
-                string full = Path.Combine(filesDir, rel);
+                string full = Path.GetFullPath(Path.Combine(filesDir, rel));
+                if (!DownloadPathTemplateResolver.IsPathInsideRoot(full, filesDir))
+                {
+                    continue;
+                }
+
                 if (File.Exists(full) && new FileInfo(full).Length > 0 && knownRelativeFiles.Add(rel))
                 {
                     orderedRelativeFiles.Add(rel);

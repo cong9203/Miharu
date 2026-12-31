@@ -161,15 +161,6 @@ public sealed partial class MangaDexChapterItemViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ToggleBatchSelection()
-    {
-        if (IsReadable)
-        {
-            IsSelectedForBatch = !IsSelectedForBatch;
-        }
-    }
-
-    [RelayCommand]
     private void Read()
     {
         if (IsReadable)

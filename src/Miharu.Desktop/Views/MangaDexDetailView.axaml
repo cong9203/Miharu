@@ -776,7 +776,7 @@
                                 <TextBlock Text="{Binding RelationshipLabel}"
                                            FontSize="10"
                                            FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                           Foreground="White" />
+                                           Foreground="{DynamicResource Brush.Overlay.Foreground}" />
                               </Border>
                             </Panel>
                           </Border>
@@ -802,7 +802,7 @@
 
     <!-- Solid Opaque Volume Covers Modal (Zero extra live BackdropEffect blur) -->
     <Panel IsVisible="{Binding IsCoversModalOpen}" ZIndex="20">
-      <Border Background="#7A000000" PointerPressed="OnCoversScrimPointerPressed" />
+      <Border Background="{DynamicResource Brush.Modal.Scrim}" PointerPressed="OnCoversScrimPointerPressed" />
       <Border Background="{DynamicResource Brush.Surface.Primary}"
               BorderBrush="{DynamicResource Brush.Border.Strong}"
               BorderThickness="{StaticResource Border.Thin}"
@@ -939,7 +939,7 @@
 
     <!-- Full-Resolution Cover Preview Lightbox Overlay (Top-most, Esc closes first) -->
     <Panel IsVisible="{Binding IsCoverPreviewOpen}" ZIndex="30">
-      <Border Background="#CC0B0D12" PointerPressed="OnCoverPreviewScrimPointerPressed" />
+      <Border Background="{DynamicResource Brush.Lightbox.Scrim}" PointerPressed="OnCoverPreviewScrimPointerPressed" />
       <Grid RowDefinitions="Auto,*" Margin="24">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
           <Border Grid.Column="0"
@@ -977,10 +977,10 @@
                       VerticalAlignment="Center">
             <controls:LoadingSpinner Size="20"
                                      StrokeThickness="2.25"
-                                     Foreground="White"
+                                     Foreground="{DynamicResource Brush.Overlay.Foreground}"
                                      VerticalAlignment="Center" />
             <TextBlock Text="Loading full cover..."
-                       Foreground="White"
+                       Foreground="{DynamicResource Brush.Overlay.Foreground}"
                        VerticalAlignment="Center" />
           </StackPanel>
           <Image IsVisible="{Binding HasPreviewCoverBitmap}"

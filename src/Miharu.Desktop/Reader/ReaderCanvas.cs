@@ -64,13 +64,24 @@ public sealed class ReaderCanvas : Control
     private bool _transitionFrameScheduled;
     private long _transitionStartTimestamp;
     private float _transitionDirectionSign = 1f;
-    private int _transitionTargetPageIndex = -1;
-    private float _transitionProgress = 1f;
+
+    // Cached Webtoon metrics so scroll frames never re-allocate layout lists at 60-120Hz.
+    private WebtoonLayoutMetrics? _cachedWebtoonMetrics;
+    private double _cachedWebtoonStripWidth = -1.0;
+    private int _cachedWebtoonDimCount = -1;
+    private int _cachedWebtoonDimHash;
+
+    // Cached theme colors refreshed on theme or BackgroundTone changes (avoid per-frame TryFindResource).
+    private bool _cachedColorsValid;
+    private ReaderBackgroundTone _cachedBackgroundTone;
+    private SKColor _cachedBackgroundColor;
+    private SKColor _cachedPlaceholderColor;
 
     public ReaderCanvas()
     {
         Focusable = true;
         ClipToBounds = true;
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
     }
 
     /// <summary>
@@ -108,7 +119,7 @@ public sealed class ReaderCanvas : Control
         }
 
         double stripWidth = ComputeWebtoonStripWidth(Bounds.Width, _viewModel.FitMode, _viewModel.ZoomFactor);
-        WebtoonLayoutMetrics metrics = WebtoonLayoutCalculator.BuildMetrics(dimensions, stripWidth, WebtoonOptions);
+        WebtoonLayoutMetrics metrics = GetOrBuildWebtoonMetrics(dimensions, stripWidth);
         int clamped = Math.Clamp(pageIndex, 0, metrics.Pages.Count - 1);
         double maxScroll = Math.Max(0.0, metrics.TotalHeight - Bounds.Height);
         _webtoonScrollY = Math.Clamp(metrics.Pages[clamped].TopY, 0.0, maxScroll);
@@ -137,9 +148,18 @@ public sealed class ReaderCanvas : Control
         AttachViewModel(DataContext as ReaderViewModel);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ActualThemeVariantChanged -= OnActualThemeVariantChanged;
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        _cachedColorsValid = false;
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         CancelTransition();
         DisposeLastRenderedSlots();
         AttachViewModel(null);
@@ -189,7 +209,6 @@ public sealed class ReaderCanvas : Control
             {
                 _transitionClockStarted = true;
                 _transitionStartTimestamp = Stopwatch.GetTimestamp();
-                _transitionProgress = 0f;
                 ScheduleNextTransitionFrame();
             }
 
@@ -205,7 +224,6 @@ public sealed class ReaderCanvas : Control
             double elapsedMs = Stopwatch.GetElapsedTime(_transitionStartTimestamp).TotalMilliseconds;
             float linear = Math.Clamp((float)(elapsedMs / TransitionDurationMs), 0f, 1f);
             float eased = 1f - MathF.Pow(1f - linear, 3f);
-            _transitionProgress = eased;
 
             if (linear >= 1f)
             {
@@ -496,8 +514,6 @@ public sealed class ReaderCanvas : Control
         _transitionArmedForNextReset = true;
         _transitionClockStarted = false;
         _transitionDirectionSign = info.DirectionSign >= 0f ? 1f : -1f;
-        _transitionTargetPageIndex = info.TargetPageIndex;
-        _transitionProgress = 0f;
     }
 
     private void OnViewModelNavigationResetRequested(object? sender, EventArgs e)
@@ -545,8 +561,6 @@ public sealed class ReaderCanvas : Control
         _isTransitionActive = false;
         _transitionArmedForNextReset = false;
         _transitionClockStarted = false;
-        _transitionTargetPageIndex = -1;
-        _transitionProgress = 1f;
         DisposeOutgoingSlots();
     }
 
@@ -796,7 +810,7 @@ public sealed class ReaderCanvas : Control
         }
 
         double stripWidth = ComputeWebtoonStripWidth(bounds.Width, vm.FitMode, vm.ZoomFactor);
-        WebtoonLayoutMetrics metrics = WebtoonLayoutCalculator.BuildMetrics(dimensions, stripWidth, WebtoonOptions);
+        WebtoonLayoutMetrics metrics = GetOrBuildWebtoonMetrics(dimensions, stripWidth);
 
         _lastContentWidth = stripWidth;
         _lastContentHeight = metrics.TotalHeight;
@@ -935,9 +949,53 @@ public sealed class ReaderCanvas : Control
             Math.Clamp(_panOffset.Y, -maxPanY, maxPanY));
     }
 
+    private WebtoonLayoutMetrics GetOrBuildWebtoonMetrics(IReadOnlyList<PageDimensions> dimensions, double stripWidth)
+    {
+        var hash = new HashCode();
+        hash.Add(dimensions.Count);
+        for (int i = 0; i < dimensions.Count; i++)
+        {
+            hash.Add(dimensions[i].Width);
+            hash.Add(dimensions[i].Height);
+        }
+
+        int dimHash = hash.ToHashCode();
+        if (_cachedWebtoonMetrics is not null &&
+            _cachedWebtoonDimCount == dimensions.Count &&
+            _cachedWebtoonDimHash == dimHash &&
+            Math.Abs(_cachedWebtoonStripWidth - stripWidth) < 0.01)
+        {
+            return _cachedWebtoonMetrics;
+        }
+
+        WebtoonLayoutMetrics built = WebtoonLayoutCalculator.BuildMetrics(dimensions, stripWidth, WebtoonOptions);
+        _cachedWebtoonMetrics = built;
+        _cachedWebtoonStripWidth = stripWidth;
+        _cachedWebtoonDimCount = dimensions.Count;
+        _cachedWebtoonDimHash = dimHash;
+        return built;
+    }
+
     private SKColor ResolveBackgroundColor()
     {
+        EnsureThemeColorsCached();
+        return _cachedBackgroundColor;
+    }
+
+    private SKColor ResolvePlaceholderColor()
+    {
+        EnsureThemeColorsCached();
+        return _cachedPlaceholderColor;
+    }
+
+    private void EnsureThemeColorsCached()
+    {
         ReaderBackgroundTone tone = _viewModel?.BackgroundTone ?? ReaderBackgroundTone.Theme;
+        if (_cachedColorsValid && _cachedBackgroundTone == tone)
+        {
+            return;
+        }
+
         string resourceKey = tone switch
         {
             ReaderBackgroundTone.Dark => "Color.Reader.Canvas.Dark",
@@ -945,11 +1003,17 @@ public sealed class ReaderCanvas : Control
             _ => "Color.Canvas.Base"
         };
 
-        return TryResolveThemeColor(resourceKey, new SKColor(17, 19, 24));
+        _cachedBackgroundTone = tone;
+        _cachedBackgroundColor = TryResolveThemeColor(resourceKey, new SKColor(17, 19, 24));
+        _cachedPlaceholderColor = TryResolveThemeColor("Color.Reader.PagePlaceholder", new SKColor(30, 34, 45));
+        _cachedColorsValid = true;
     }
 
-    private SKColor ResolvePlaceholderColor() =>
-        TryResolveThemeColor("Color.Reader.PagePlaceholder", new SKColor(30, 34, 45));
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e)
+    {
+        _cachedColorsValid = false;
+        InvalidateVisual();
+    }
 
     private SKColor TryResolveThemeColor(string key, SKColor fallback)
     {
@@ -1027,11 +1091,7 @@ public sealed class ReaderCanvas : Control
             {
                 SKRect clipRect = new(0, 0, (float)Bounds.Width, (float)Bounds.Height);
                 canvas.ClipRect(clipRect);
-
-                using (var bgPaint = new SKPaint { Color = _backgroundColor, Style = SKPaintStyle.Fill })
-                {
-                    canvas.DrawRect(clipRect, bgPaint);
-                }
+                canvas.Clear(_backgroundColor);
 
                 SKColorFilter? colorFilter = _colorMatrix is not null
                     ? SKColorFilter.CreateColorMatrix(_colorMatrix)
@@ -1103,15 +1163,7 @@ public sealed class ReaderCanvas : Control
                     canvas.SaveLayer(layerBounds, layerPaint);
                 }
 
-                using var placeholderPaint = new SKPaint
-                {
-                    Color = needsAlpha
-                        ? _placeholderColor.WithAlpha((byte)((_placeholderColor.Alpha * alphaByte) / 255))
-                        : _placeholderColor,
-                    Style = SKPaintStyle.Fill,
-                    IsAntialias = true
-                };
-
+                SKPaint? placeholderPaint = null;
                 using SKPaint? imagePaint = colorFilter is not null || needsAlpha
                     ? new SKPaint
                     {
@@ -1120,21 +1172,36 @@ public sealed class ReaderCanvas : Control
                     }
                     : null;
 
-                for (int i = 0; i < commands.Count; i++)
+                try
                 {
-                    PageDrawCommand command = commands[i];
-                    if (command.Lease is null || command.Lease.IsDisposed)
+                    for (int i = 0; i < commands.Count; i++)
                     {
-                        canvas.DrawRoundRect(command.DestRect, 8f, 8f, placeholderPaint);
-                        continue;
-                    }
+                        PageDrawCommand command = commands[i];
+                        if (command.Lease is null || command.Lease.IsDisposed)
+                        {
+                            placeholderPaint ??= new SKPaint
+                            {
+                                Color = needsAlpha
+                                    ? _placeholderColor.WithAlpha((byte)((_placeholderColor.Alpha * alphaByte) / 255))
+                                    : _placeholderColor,
+                                Style = SKPaintStyle.Fill,
+                                IsAntialias = true
+                            };
+                            canvas.DrawRoundRect(command.DestRect, 8f, 8f, placeholderPaint);
+                            continue;
+                        }
 
-                    canvas.DrawImage(
-                        command.Lease.Page.Image,
-                        command.SourceRect,
-                        command.DestRect,
-                        HighQualitySampling,
-                        imagePaint);
+                        canvas.DrawImage(
+                            command.Lease.Page.Image,
+                            command.SourceRect,
+                            command.DestRect,
+                            HighQualitySampling,
+                            imagePaint);
+                    }
+                }
+                finally
+                {
+                    placeholderPaint?.Dispose();
                 }
 
                 if (useSaveLayer)

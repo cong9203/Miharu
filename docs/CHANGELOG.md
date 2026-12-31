@@ -2,7 +2,7 @@
 
 All notable changes to Miharu are documented in this file.
 
-## [0.6.5] - Unreleased
+## [0.6.5] - 2027-01-01
 
 ### Added
 - Added a Pixiv Recommended feed as the default Browse view.
@@ -24,6 +24,9 @@ All notable changes to Miharu are documented in this file.
 - Updated Reader sliders with matching oval thumbs and animated HUD show and hide transitions.
 - Unified dropdown menu appearance across Settings, Pixiv, Downloader, and the Reader.
 - Fixed Original fit mode not saving across sessions.
+- Encrypted stored Pixiv refresh tokens with Windows DPAPI and scrubbed credentials from logs.
+- Improved settings save reliability, Webtoon scrolling smoothness, and download handling safety.
+- Added Inter Font license notices and bundled license files with Windows builds.
 
 ## [0.6.0] - 2026-12-31
 

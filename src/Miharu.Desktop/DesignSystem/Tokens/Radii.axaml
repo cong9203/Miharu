@@ -4,6 +4,7 @@
   <CornerRadius x:Key="Radius.Sm">6</CornerRadius>
   <CornerRadius x:Key="Radius.Md">10</CornerRadius>
   <CornerRadius x:Key="Radius.Card">12</CornerRadius>
+  <CornerRadius x:Key="Radius.Popover">14</CornerRadius>
   <CornerRadius x:Key="Radius.Lg">16</CornerRadius>
   <CornerRadius x:Key="Radius.GlassPanel">16</CornerRadius>
   <CornerRadius x:Key="Radius.Capsule">999</CornerRadius>

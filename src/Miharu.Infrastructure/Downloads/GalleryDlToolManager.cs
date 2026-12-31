@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Miharu.Core.Downloads;
@@ -16,8 +17,26 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
 {
     public const string RepositoryUrl = "https://codeberg.org/mikf/gallery-dl";
     public const string LatestReleaseApiUrl = "https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest";
-    public const string UserAgentVersion = "0.6.5";
+    public static string UserAgentVersion { get; } = ResolveUserAgentVersion();
     private const long MinValidExecutableBytes = 1024L * 1024L;
+
+    private static string ResolveUserAgentVersion()
+    {
+        string? info = typeof(GalleryDlToolManager).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(info))
+        {
+            int plusIndex = info.IndexOf('+');
+            string clean = (plusIndex > 0 ? info[..plusIndex] : info).TrimStart('v', 'V');
+            if (!string.IsNullOrWhiteSpace(clean))
+            {
+                return clean;
+            }
+        }
+
+        return "0.6.5";
+    }
 
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
@@ -178,9 +197,6 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
     {
         if (hasActiveGalleryDlJobs?.Invoke() == true)
         {
-            string? currentVersion = IsInstalled
-                ? await TryReadInstalledVersionAsync(cancellationToken).ConfigureAwait(false)
-                : null;
             throw new InvalidOperationException(
                 "Pause or wait for active Hitomi.la / gallery-dl downloads before updating gallery-dl.exe.");
         }
@@ -423,8 +439,47 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
                 return null;
             }
 
-            string output = await process.StandardOutput.ReadToEndAsync(timeoutCts.Token).ConfigureAwait(false);
+            using CancellationTokenRegistration killReg = timeoutCts.Token.Register(() =>
+            {
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                }
+                catch
+                {
+                    // Best-effort cleanup on version check timeout.
+                }
+            });
+
+            Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            Task stderrDrainTask = Task.Run(async () =>
+            {
+                char[] scratch = new char[1024];
+                try
+                {
+                    while (await process.StandardError.ReadAsync(scratch, timeoutCts.Token).ConfigureAwait(false) > 0)
+                    {
+                    }
+                }
+                catch
+                {
+                    // Ignore stream close/cancel.
+                }
+            }, CancellationToken.None);
+
+            string output = await stdoutTask.ConfigureAwait(false);
             await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            try
+            {
+                await stderrDrainTask.WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Ignore drain shutdown timeout.
+            }
 
             if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(output))
             {

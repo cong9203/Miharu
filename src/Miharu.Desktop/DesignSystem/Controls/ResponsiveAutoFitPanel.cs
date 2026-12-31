@@ -54,7 +54,6 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
     private double _preReflowClipWidth;
     private double _activeClipFromWidth;
     private double _activeClipToWidth;
-    private double _activeClipHeight;
 
     private bool _isSubscribed;
     private bool _hasViewport;
@@ -444,7 +443,6 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
 
         _activeClipFromWidth = _preReflowClipWidth;
         _activeClipToWidth = newWidth;
-        _activeClipHeight = newHeight;
 
         Compositor compositor = presenterVisual.Compositor;
         presenterVisual.StopAnimation("Size");
@@ -546,7 +544,6 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
         _hasPreReflowClipWidth = false;
         _activeClipFromWidth = 0.0;
         _activeClipToWidth = 0.0;
-        _activeClipHeight = 0.0;
         _preReflowBounds.Clear();
         _activeFlipStates.Clear();
 

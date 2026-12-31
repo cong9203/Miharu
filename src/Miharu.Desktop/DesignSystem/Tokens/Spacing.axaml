@@ -26,17 +26,12 @@
   <!-- Shell Dimensions -->
   <x:Double x:Key="TitleBar.Height">40</x:Double>
   <x:Double x:Key="CaptionButton.Width">44</x:Double>
-  <x:Double x:Key="Sidebar.ExpandedWidth">204</x:Double>
-  <x:Double x:Key="Sidebar.CollapsedWidth">64</x:Double>
   <x:Double x:Key="Icon.Size.Sm">16</x:Double>
   <x:Double x:Key="Icon.Size.Md">20</x:Double>
   <x:Double x:Key="Icon.Size.Lg">26</x:Double>
   <x:Double x:Key="Icon.Size.Hero">48</x:Double>
 
   <!-- Manga Card & Shelf Dimensions -->
-  <x:Double x:Key="Card.Width">172</x:Double>
-  <x:Double x:Key="Card.CoverHeight">258</x:Double>
-  <x:Double x:Key="Card.ContinueWidth">340</x:Double>
   <x:Double x:Key="Card.ContinueCoverWidth">76</x:Double>
   <x:Double x:Key="Card.ContinueCoverHeight">114</x:Double>
   <x:Double x:Key="Card.ProgressHeight">3</x:Double>

@@ -102,6 +102,7 @@ public sealed class AppUpdateService
             }
             catch (Exception ex)
             {
+                CrashLogger.LogException("AppUpdateService.CheckForUpdatesAsync", ex);
                 _pendingUpdate = null;
                 return new UpdateCheckResult(
                     IsUpdateAvailable: false,

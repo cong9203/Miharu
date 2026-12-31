@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -1136,7 +1135,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
                 entry: entry,
                 isCompleted: isCompleted,
                 imageLoader: _imageLoader,
-                openMangaAction: OpenMangaFromUpdate,
+                openMangaAction: entry => _ = OpenMangaFromUpdateAsync(entry),
                 readChapterAction: _openUpdateChapterInReader,
                 openExternalAction: OpenExternalUrl));
         }
@@ -1448,13 +1447,23 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         }
     }
 
-    private async void OpenMangaFromUpdate(MangaDexUpdateEntry entry)
+    private async Task OpenMangaFromUpdateAsync(MangaDexUpdateEntry entry)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         try
         {
             MangaDexSavedMangaRecord? saved = await _storageRepository
                 .GetSavedMangaByIdAsync(entry.MangaId)
                 .ConfigureAwait(true);
+
+            if (_disposed)
+            {
+                return;
+            }
 
             MangaDexManga manga = saved?.ToMangaDexManga() ?? new MangaDexManga(
                 Id: entry.MangaId,
@@ -1472,27 +1481,12 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         }
         catch (Exception ex)
         {
-            CrashLogger.LogException("MangaDexViewModel.OpenMangaFromUpdate", ex, $"MangaId={entry.MangaId}");
+            CrashLogger.LogException("MangaDexViewModel.OpenMangaFromUpdateAsync", ex, $"MangaId={entry.MangaId}");
         }
     }
 
-    private static void OpenExternalUrl(string externalUrl)
-    {
-        if (!Uri.TryCreate(externalUrl, UriKind.Absolute, out Uri? uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            return;
-        }
-
-        try
-        {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            CrashLogger.LogException("MangaDexViewModel.OpenExternalUrl", ex, $"Url={uri.AbsoluteUri}");
-        }
-    }
+    private static void OpenExternalUrl(string externalUrl) =>
+        DesktopShellLauncher.TryOpenExternalUrl(externalUrl, "MangaDexViewModel.OpenExternalUrl");
 
     private CancellationToken ResetLoadCts()
     {

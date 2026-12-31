@@ -280,7 +280,23 @@ public sealed class AppServices : IDisposable
     {
         if (!_disposed && e.RootIds.Count > 0)
         {
-            _ = LibraryOrchestrator.RescanRootsAsync(e.RootIds);
+            _ = RescanRootsObservedAsync(e.RootIds);
+        }
+    }
+
+    private async Task RescanRootsObservedAsync(IReadOnlyList<Guid> rootIds)
+    {
+        try
+        {
+            await LibraryOrchestrator.RescanRootsAsync(rootIds).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore shutdown cancellations.
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("AppServices.OnLibraryFoldersChanged", ex);
         }
     }
 

@@ -9,8 +9,8 @@ Miharu uses an **Internal Floating Glass** aesthetic crafted for consistent, cri
 - **Borderless Custom Titlebar:** Clean integrated chrome preserving native Windows 11 rounded corners, Aero Snap, and edge resizing via `WindowDecorations="BorderOnly"`, `ExtendClientAreaToDecorationsHint="True"`, and `ExtendClientAreaTitleBarHeightHint="-1"` (never `None`), paired with `DWMWA_CLOAK` startup gating (`WM_WINDOWPOSCHANGING` + `WM_SHOWWINDOW`) uncloaked only after `Compositor.RequestCompositionBatchCommitAsync().Rendered` and `DwmFlush()` for zero empty-frame flash on launch.
 - **Light & Dark Mode:** First-class parity for both themes (`Light` and `Dark`), plus `Default` following the system preference.
 - **Monochrome vs. Accent Assignment Rule:**
-  - **Monochrome:** `SegmentPill` sliding thumb (frosted glass in Dark mode; elevated crisp white in Light mode), `ComboBox` selected row highlight + right-aligned checkmark, Secondary / Ghost buttons, and resting input/dropdown fills and borders.
-  - **Accent Color (Active 7-Color Palette):** Primary CTA buttons, `TextBox` / `ComboBox` focus rings (`Shadow.FocusRing`, automatically cleared on outside clicks and pointer dropdown close via `FocusDismissHelper`), `ToggleSwitch` ON track, `Slider` active track & hover/pressed thumb ring, active Sidebar nav item, dashed `+ Add Shelf` sidebar CTA, Version Badge (`0.6.0` in Sidebar & About), Ambient Tint, and Adaptive Cover Tint.
+  - **Monochrome:** `SegmentPill` sliding thumb (frosted glass in Dark mode; elevated crisp white in Light mode), Secondary / Ghost buttons, and resting input/dropdown fills and borders.
+  - **Accent Color (Active 7-Color Palette):** Primary CTA buttons, `TextBox` / `ComboBox` focus rings (`Shadow.FocusRing`, automatically cleared on outside clicks and pointer dropdown close via `FocusDismissHelper`), `ComboBox` selected row pill highlight (`Brush.Accent.Subtle` + `Brush.Accent.Primary` text/checkmark), `ToggleSwitch` ON track, `Slider` active track & hover/pressed thumb ring, active Sidebar nav item, dashed `+ Add Shelf` sidebar CTA, Version Badge (`0.6.5` in Sidebar & About), Ambient Tint, and Adaptive Cover Tint.
 
 ## 2. Design Token Categories
 
@@ -23,7 +23,7 @@ All tokens and control templates live in dedicated Avalonia `ResourceDictionary`
 | **Glass Surface** | Internal floating panel fill, backdrop blur radius, specular edge highlight | `Brush.Glass.Fill`, `Blur.Glass.Radius`, `Brush.Glass.SpecularBorder`, `Brush.Glass.InnerShadow` |
 | **Typography** | Embedded hinted Inter 4.1 static TTFs (`Regular`, `Medium`, `SemiBold`, `Bold`), scale for display/title/body/caption, OpenType tabular numbers (`+tnum`) | `Font.Family.Primary` (`avares://Miharu/Assets/Fonts#Inter`), `Font.Size.Title`, `Font.Size.Body`, `Font.Size.Caption` (12), `FontFeatures="+tnum"` |
 | **Spacing** | Consistent rhythm scale (base 4px grid) | `Space.1` (4), `Space.2` (8), `Space.3` (12), `Space.4` (16), `Space.6` (24), `Space.8` (32) |
-| **Radii / Capsule** | Global pill (`999px`) unification across interactive controls (`Button`, `ToggleButton`, `TextBox`, `ComboBox`, Sidebar & Settings nav items, `+ Add Shelf` dashed pill, toolbar pills) paired with concentric multi-line containers (`16px` outer shell/modals, `12px` inner cards/popups/cover frames, `10px` dropdown/menu rows) | `Radius.GlassPanel` / `Radius.Lg` (16), `Radius.Card` (12), `Radius.Md` (10), `Radius.Capsule` (999) |
+| **Radii / Capsule** | Global pill (`999px`) unification across interactive controls (`Button`, `ToggleButton`, `TextBox`, `ComboBox`, Sidebar & Settings nav items, `+ Add Shelf` dashed pill, toolbar pills) paired with concentric multi-line containers (`16px` outer shell/modals, `14px` popovers/dropdowns, `12px` inner cards/cover frames, `10px` dropdown/menu rows) | `Radius.GlassPanel` / `Radius.Lg` (16), `Radius.Popover` (14), `Radius.Card` (12), `Radius.Md` (10), `Radius.Capsule` (999) |
 | **Elevation** | Layered soft shadows distinguishing floating glass from canvas | `Shadow.Card`, `Shadow.GlassPanel`, `Shadow.Popover`, `Shadow.Pill` |
 | **Motion** | Durations and easing curves for hover, sidebar collapse, HUD auto-hide, popovers | `Duration.Fast` (120ms), `Duration.Normal` (200ms), `Duration.Slow` (320ms), `Ease.Standard` |
 
@@ -78,5 +78,6 @@ Miharu uses a dual-format branding asset convention under `src/Miharu.Desktop/As
 ## 6. Theme Rules
 
 - Always verify every new component in **both Light and Dark** themes.
+- Keep lightbox overlays on semantic tokens (`Brush.Lightbox.Scrim`, `Brush.Overlay.Foreground`) instead of literal hex/named colors.
 - Ensure specular borders stay subtle (`1px`, low-alpha white highlight on dark surfaces; crisp high-alpha white edge + subtle dark hairline on light surfaces).
 - Never use pure `#000000` or pure `#FFFFFF` as unlayered glass fills; always use semantic tokens.

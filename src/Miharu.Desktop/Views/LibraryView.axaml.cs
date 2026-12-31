@@ -51,7 +51,38 @@ public partial class LibraryView : UserControl
             _lastSeriesVisible = PART_SeriesScrollViewer.IsVisible;
         }
 
-        AttachedToVisualTree += (_, _) => _hasInitializedVisibility = true;
+        AttachedToVisualTree += OnAttached;
+        DetachedFromVisualTree += OnDetached;
+    }
+
+    private void OnAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _hasInitializedVisibility = true;
+        if (PART_FolderScrollViewer is not null)
+        {
+            PART_FolderScrollViewer.PropertyChanged -= OnScrollViewerPropertyChanged;
+            PART_FolderScrollViewer.PropertyChanged += OnScrollViewerPropertyChanged;
+        }
+
+        if (PART_SeriesScrollViewer is not null)
+        {
+            PART_SeriesScrollViewer.PropertyChanged -= OnScrollViewerPropertyChanged;
+            PART_SeriesScrollViewer.PropertyChanged += OnScrollViewerPropertyChanged;
+        }
+    }
+
+    private void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        ResetAnimatingTarget();
+        if (PART_FolderScrollViewer is not null)
+        {
+            PART_FolderScrollViewer.PropertyChanged -= OnScrollViewerPropertyChanged;
+        }
+
+        if (PART_SeriesScrollViewer is not null)
+        {
+            PART_SeriesScrollViewer.PropertyChanged -= OnScrollViewerPropertyChanged;
+        }
     }
 
     private void OnGridScrollChanged(object? sender, ScrollChangedEventArgs e)

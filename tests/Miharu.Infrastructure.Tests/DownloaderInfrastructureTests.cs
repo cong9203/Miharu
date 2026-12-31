@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Net;
+using System.Text;
 using Microsoft.Data.Sqlite;
 using Miharu.Core.Downloads;
 using Miharu.Core.Models;
@@ -497,6 +499,179 @@ public sealed class DownloaderInfrastructureTests : IAsyncLifetime
         // Job 1 started first, then promoted Job 3 MUST have dispatched before Job 2.
         Assert.Equal([job1.Id, job3.Id, job2.Id], startedOrder);
         Assert.False(await service.MoveToTopAsync(job3.Id, ct));
+    }
+
+    [Fact]
+    public async ValueTask DownloadQueueService_Lifecycle_PauseResumeFailureRetryAndCancelCleanup()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pausedTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new FlakyFakeHandler(started, blockFirstRun: true, failNextRun: true);
+
+        var settings = new DownloadRuntimeSettings(
+            BaseDownloadDirectory: Path.Combine(_tempDir, "lifecycle-out"),
+            FileNamingFormat: DownloadFileNamingFormat.Number,
+            GenerateComicInfoXml: false,
+            MaxConcurrentDownloads: 1,
+            PixivRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            MangaDexRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            HitomiRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            OtherRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"));
+
+        using var service = new DownloadQueueService(
+            _repository,
+            [handler],
+            new DownloadPostProcessor(),
+            () => settings,
+            Path.Combine(_tempDir, "lifecycle-stage"));
+
+        service.JobUpdated += (_, args) =>
+        {
+            if (args.Job.Status == DownloadJobStatus.Paused)
+            {
+                pausedTcs.TrySetResult();
+            }
+        };
+        service.JobFailed += (_, _) => failed.TrySetResult();
+        service.JobCompleted += (_, _) => completed.TrySetResult();
+
+        await service.InitializeAsync(ct);
+
+        (DownloadJob job, _) = await service.EnqueueAsync(
+            new ClassifiedDownloadUrl(DownloadSourceKind.Pixiv, "https://www.pixiv.net/artworks/901", "Pixiv", "901", "Lifecycle"),
+            cancellationToken: ct);
+
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        // Pause active job -> wait for worker cancellation to persist Paused state.
+        await service.PauseAsync(job.Id, ct);
+        await pausedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        DownloadJob? paused = await _repository.GetJobByIdAsync(job.Id, ct);
+        Assert.NotNull(paused);
+        Assert.Equal(DownloadJobStatus.Paused, paused.Status);
+
+        // Resume -> fails once -> Failed state persisted.
+        await service.ResumeAsync(job.Id, ct);
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        DownloadJob? failedJob = await _repository.GetJobByIdAsync(job.Id, ct);
+        Assert.NotNull(failedJob);
+        Assert.Equal(DownloadJobStatus.Failed, failedJob.Status);
+
+        // Retry -> succeeds -> Completed state persisted.
+        await service.RetryAsync(job.Id, ct);
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        DownloadJob? doneJob = await _repository.GetJobByIdAsync(job.Id, ct);
+        Assert.NotNull(doneJob);
+        Assert.Equal(DownloadJobStatus.Completed, doneJob.Status);
+        Assert.False(string.IsNullOrWhiteSpace(doneJob.OutputPath));
+        Assert.True(Directory.Exists(doneJob.OutputPath));
+
+        // CancelOrRemove with deleteCompletedOutputFiles = true deletes output and clears DB row.
+        await service.CancelOrRemoveAsync(job.Id, deleteCompletedOutputFiles: true, ct);
+        Assert.Null(await _repository.GetJobByIdAsync(job.Id, ct));
+        Assert.False(Directory.Exists(doneJob.OutputPath));
+
+        await service.ShutdownAsync();
+    }
+
+    [Fact]
+    public async ValueTask GalleryDlToolManager_DownloadOrUpdate_RejectsInvalidPeAndSwapsValidPeAtomically()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string exePath = Path.Combine(_tempDir, "gallery-dl-dltest.exe");
+        byte[] badPayload = Encoding.UTF8.GetBytes("not-a-windows-executable");
+        byte[] validPe = new byte[(1024 * 1024) + 64];
+        validPe[0] = (byte)'M';
+        validPe[1] = (byte)'Z';
+
+        bool returnValid = false;
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(req =>
+        {
+            if (req.RequestUri?.AbsoluteUri == GalleryDlToolManager.LatestReleaseApiUrl)
+            {
+                const string json = """
+                    {
+                      "tag_name": "v1.31.0",
+                      "assets": [
+                        { "name": "gallery-dl.exe", "browser_download_url": "https://example.test/gallery-dl.exe" }
+                      ]
+                    }
+                    """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, Encoding.UTF8, "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(returnValid ? validPe : badPayload)
+            };
+        }));
+
+        using var manager = new GalleryDlToolManager(exePath, httpClient);
+
+        // Corrupt/non-PE payload must fail and clean up any temp files.
+        await Assert.ThrowsAsync<InvalidDataException>(() => manager.DownloadOrUpdateAsync(cancellationToken: ct));
+        Assert.False(File.Exists(exePath));
+        Assert.Empty(Directory.GetFiles(_tempDir, "*.tmp"));
+
+        // Valid PE payload swaps into place cleanly.
+        returnValid = true;
+        GalleryDlToolStatus status = await manager.DownloadOrUpdateAsync(cancellationToken: ct);
+        Assert.True(File.Exists(exePath));
+        Assert.Equal(GalleryDlInstallState.UpToDate, status.State);
+        Assert.Empty(Directory.GetFiles(_tempDir, "*.tmp"));
+    }
+
+    private sealed class FlakyFakeHandler(
+        TaskCompletionSource started,
+        bool blockFirstRun,
+        bool failNextRun) : IDownloadSourceHandler
+    {
+        private int _attempt;
+
+        public DownloadSourceKind SourceKind => DownloadSourceKind.Pixiv;
+
+        public bool CanHandle(DownloadSourceKind sourceKind) => sourceKind == DownloadSourceKind.Pixiv;
+
+        public async Task<DownloadSourceExecutionResult> DownloadToStagingAsync(
+            DownloadJob job,
+            string stagingDirectory,
+            DownloadExecutionCallbacks callbacks,
+            CancellationToken cancellationToken = default)
+        {
+            int attempt = Interlocked.Increment(ref _attempt);
+            if (attempt == 1 && blockFirstRun)
+            {
+                started.TrySetResult();
+                await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
+            }
+
+            if (attempt == 2 && failNextRun)
+            {
+                throw new InvalidOperationException("Simulated transient network failure.");
+            }
+
+            Directory.CreateDirectory(stagingDirectory);
+            string filePath = Path.Combine(stagingDirectory, "p1.jpg");
+            await File.WriteAllBytesAsync(filePath, [0xFF, 0xD8, 0xFF, 0xD9], cancellationToken).ConfigureAwait(false);
+
+            return new DownloadSourceExecutionResult(
+                [new DownloadStagedFile(filePath, "p1.jpg")],
+                job.Title,
+                "Artist",
+                []);
+        }
+    }
+
+    private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(responder(request));
     }
 
     private sealed class OrderedFakeHandler(

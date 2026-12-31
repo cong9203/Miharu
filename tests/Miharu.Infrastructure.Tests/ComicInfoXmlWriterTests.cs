@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
 using Miharu.Core.Models;
+using Miharu.Infrastructure.Archives;
 using Miharu.Infrastructure.Metadata;
 
 namespace Miharu.Infrastructure.Tests;
@@ -167,6 +168,73 @@ public sealed class ComicInfoXmlWriterTests : IDisposable
         Assert.Equal(3, result.SkippedUnsupportedCount);
         Assert.False(result.HasAnyFailure);
         Assert.Equal("Updated ComicInfo.xml for 1 item (3 skipped: unsupported format).", result.FormatSummary());
+    }
+
+    [Fact]
+    public async ValueTask WriteSeriesMetadataAsync_MalformedExistingXmlAndControlChars_RecoversAndSanitizes()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string rootDir = Path.Combine(_tempDir, "RecoveryRoot");
+        string seriesDir = Path.Combine(rootDir, "BadXmlSeries");
+        Directory.CreateDirectory(seriesDir);
+
+        await File.WriteAllTextAsync(Path.Combine(seriesDir, "ComicInfo.xml"), "<ComicInfo><Broken", Encoding.UTF8, ct);
+
+        Series series = CreateSeries("BadXmlSeries", "Clean\u0001Title\u000B", "Series\u0008Name", "Author\u000C", 2026, "Tag\u0002One", "Char\u001F");
+        var writer = new ComicInfoXmlWriter();
+        ComicInfoBatchWriteResult result = await writer.WriteSeriesMetadataAsync(
+            [new ComicInfoWriteTarget(series, seriesDir, [], rootDir)], ct);
+
+        Assert.Equal(1, result.UpdatedCount);
+        Assert.False(result.HasAnyFailure);
+
+        string written = await File.ReadAllTextAsync(Path.Combine(seriesDir, "ComicInfo.xml"), Encoding.UTF8, ct);
+        XDocument doc = XDocument.Parse(written);
+        Assert.Equal("CleanTitle", doc.Root?.Element("Title")?.Value);
+        Assert.Equal("SeriesName", doc.Root?.Element("Series")?.Value);
+        Assert.Equal("Author", doc.Root?.Element("Writer")?.Value);
+        Assert.Equal("TagOne", doc.Root?.Element("Tags")?.Value);
+        Assert.Equal("Char", doc.Root?.Element("Characters")?.Value);
+    }
+
+    [Fact]
+    public void WriteToArchive_RejectsTraversalEntryAndCleansUpTempFile()
+    {
+        string cbzPath = Path.Combine(_tempDir, "Traversal.cbz");
+        using (var fs = File.Create(cbzPath))
+        using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
+        {
+            ZipArchiveEntry bad = zip.CreateEntry("../evil.jpg", CompressionLevel.NoCompression);
+            using var s = bad.Open();
+            s.Write([0xFF, 0xD8, 0xFF, 0xD9]);
+        }
+
+        Series series = CreateSeries("Traversal.cbz", "Evil", null, null, null, null, null);
+        Assert.Throws<ArchiveSecurityException>(() =>
+            ComicInfoXmlWriter.WriteToArchive(cbzPath, series, TestContext.Current.CancellationToken));
+        Assert.Empty(Directory.GetFiles(_tempDir, "*.miharu.tmp"));
+    }
+
+    [Fact]
+    public async ValueTask WriteSeriesMetadataAsync_MissingPathAndPreCanceledToken_BehaveSafely()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string rootDir = Path.Combine(_tempDir, "MissingRoot");
+        Directory.CreateDirectory(rootDir);
+        string missingPath = Path.Combine(rootDir, "DoesNotExist.cbz");
+        Series missingSeries = CreateSeries("DoesNotExist.cbz", "Missing", null, null, null, null, null);
+
+        var writer = new ComicInfoXmlWriter();
+        ComicInfoBatchWriteResult missingResult = await writer.WriteSeriesMetadataAsync(
+            [new ComicInfoWriteTarget(missingSeries, missingPath, [], rootDir)], ct);
+
+        Assert.Equal(0, missingResult.UpdatedCount);
+        Assert.Equal(1, missingResult.SkippedMissingCount);
+
+        using var canceledCts = new CancellationTokenSource();
+        canceledCts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            writer.WriteSeriesMetadataAsync([new ComicInfoWriteTarget(missingSeries, missingPath, [], rootDir)], canceledCts.Token));
     }
 
     private static void CreateTestCbz(string path, bool includeComicInfo)

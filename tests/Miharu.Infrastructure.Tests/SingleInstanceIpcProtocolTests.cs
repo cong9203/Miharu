@@ -94,6 +94,35 @@ public sealed class SingleInstanceIpcProtocolTests
         Assert.Equal(12345, ackPid);
     }
 
+    [Fact]
+    public async Task ReadRequestAsync_RejectsOversizedSingleArgumentAndTruncatedFrames()
+    {
+        byte[] oversize = new byte[12];
+        BinaryPrimitives.WriteUInt32LittleEndian(oversize.AsSpan(0, 4), SingleInstanceIpcProtocol.ProtocolVersion);
+        BinaryPrimitives.WriteUInt32LittleEndian(oversize.AsSpan(4, 4), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(oversize.AsSpan(8, 4), (uint)(SingleInstanceIpcProtocol.MaxArgumentBytes + 1));
+
+        using (var oversizeStream = new MemoryStream(oversize))
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                SingleInstanceIpcProtocol.ReadRequestAsync(oversizeStream, TestContext.Current.CancellationToken));
+        }
+
+        byte[] truncatedHeader = [0x01, 0x00, 0x00];
+        using (var truncatedStream = new MemoryStream(truncatedHeader))
+        {
+            await Assert.ThrowsAnyAsync<IOException>(() =>
+                SingleInstanceIpcProtocol.ReadRequestAsync(truncatedStream, TestContext.Current.CancellationToken));
+        }
+
+        byte[] truncatedAck = [0x01, 0x02];
+        using (var ackStream = new MemoryStream(truncatedAck))
+        {
+            await Assert.ThrowsAnyAsync<IOException>(() =>
+                SingleInstanceIpcProtocol.ReadAckAsync(ackStream, TestContext.Current.CancellationToken));
+        }
+    }
+
     public static TheoryData<string[]> ValidArgumentBatches =>
         new()
         {

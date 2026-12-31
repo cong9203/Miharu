@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -617,12 +616,13 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         [
             new("Avalonia UI", "MIT", "Cross-platform .NET UI framework powering Miharu's Zero-Theme desktop interface."),
             new("SkiaSharp", "MIT", "2D graphics engine used for zero-copy manga page rendering and cover processing."),
-            new("Microsoft.Data.Sqlite", "MIT", "Embedded SQLite persistence for local library and Pixiv storage."),
+            new("Microsoft.Data.Sqlite", "MIT", "Embedded SQLite persistence for library, Pixiv, MangaDex, download queue, and reader settings."),
             new("CommunityToolkit.Mvvm", "MIT", "Source-generated MVVM observables and relay commands."),
             new("Velopack", "MIT", "Desktop packaging and GitHub Releases auto-update framework."),
             new("SharpCompress", "MIT", "Pure C# decompression engine for CBR (RAR/RAR5) and CB7 (7-Zip) comic archives."),
-            new("PDFium", "Apache-2.0", "Open-source PDF rendering engine (via bblanchon/pdfium-binaries) for high-DPI PDF pages."),
+            new("PDFium", "Apache-2.0 / BSD-3-Clause", "Open-source PDF rendering engine (via bblanchon/pdfium-binaries) for high-DPI PDF pages."),
             new("Phosphor Icons", "MIT", "Official Bold and Fill SVG icon geometry rendered via MiharuIcon."),
+            new("Inter Font", "SIL OFL 1.1", "Embedded UI typeface (v4.1) by Rasmus Andersson and The Inter Project Authors."),
             new("gallery-dl (External Tool)", "GPL-2.0", "Optional on-demand sidecar downloaded directly from https://codeberg.org/mikf/gallery-dl (never bundled).")
         ];
 
@@ -2305,37 +2305,17 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _pendingConfirmationAction = null;
     }
 
-    private static void OpenExternalUrl(string url)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = url,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            CrashLogger.LogException("SettingsViewModel.OpenExternalUrl", ex, $"Url={url}");
-        }
-    }
+    private static void OpenExternalUrl(string url) =>
+        DesktopShellLauncher.TryOpenExternalUrl(url, "SettingsViewModel.OpenExternalUrl");
 
     private void OpenDirectoryInExplorer(string directoryPath)
     {
-        try
+        if (!DesktopShellLauncher.TryOpenInExplorer(
+                directoryPath,
+                "SettingsViewModel.OpenDirectoryInExplorer",
+                createIfMissingDirectory: true))
         {
-            Directory.CreateDirectory(directoryPath);
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = directoryPath,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            CrashLogger.LogException("SettingsViewModel.OpenDirectoryInExplorer", ex, $"Path={directoryPath}");
-            StorageStatusText = $"Could not open folder: {ex.Message}";
+            StorageStatusText = "Could not open folder.";
         }
     }
 

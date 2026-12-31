@@ -322,4 +322,96 @@ public sealed class AppSettingsSerializationTests
         Assert.NotNull(legacy);
         Assert.Equal(PageTransitionMode.Default, legacy.Sanitize().DefaultPageTransition);
     }
+
+    [Fact]
+    public void WindowsDpapiProtector_RoundTripsAndDegradesSafelyOnCorruptBlob()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const string secret = "test-pixiv-refresh-token-123456";
+        string protectedValue = WindowsDpapiProtector.Protect(secret);
+        Assert.StartsWith(WindowsDpapiProtector.Prefix, protectedValue, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, protectedValue, StringComparison.Ordinal);
+
+        string roundTripped = WindowsDpapiProtector.Unprotect(protectedValue, out bool wasPlaintext);
+        Assert.False(wasPlaintext);
+        Assert.Equal(secret, roundTripped);
+
+        // Corrupt DPAPI payload must degrade safely without throwing.
+        string corrupt = WindowsDpapiProtector.Unprotect($"{WindowsDpapiProtector.Prefix}!!!not-base64!!!", out bool corruptWasPlain);
+        Assert.False(corruptWasPlain);
+        Assert.Equal(string.Empty, corrupt);
+
+        // Legacy plaintext sets wasPlaintext = true.
+        string legacyPlain = WindowsDpapiProtector.Unprotect(secret, out bool legacyWasPlain);
+        Assert.True(legacyWasPlain);
+        Assert.Equal(secret, legacyPlain);
+    }
+
+    [Fact]
+    public async Task AppSettingsService_MigratesPlaintextTokenToDpapiAndPreservesLastUpdateOnDispose()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string tempDir = Path.Combine(Path.GetTempPath(), $"miharu-settings-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        string settingsPath = Path.Combine(tempDir, AppSettingsService.SettingsFileName);
+
+        try
+        {
+            await File.WriteAllTextAsync(
+                settingsPath,
+                """{"PixivRefreshToken":"legacy-plaintext-token","DefaultFitMode":"Original","DefaultPageTransition":"Smooth"}""",
+                TestContext.Current.CancellationToken);
+
+            using (var service = new AppSettingsService(settingsPath))
+            {
+                Assert.Equal("legacy-plaintext-token", service.Current.PixivRefreshToken);
+                Assert.Equal(Miharu.ReadingEngine.Layout.FitMode.Original, service.Current.DefaultFitMode);
+                Assert.Equal(PageTransitionMode.Smooth, service.Current.DefaultPageTransition);
+
+                // Rapid sequential updates must persist the latest snapshot cleanly even when Dispose runs immediately.
+                service.Update(s => s with { BrowseViewMode = BrowseViewMode.Small });
+                service.Update(s => s with { BrowseViewMode = BrowseViewMode.List });
+            }
+
+            string diskJson = await File.ReadAllTextAsync(settingsPath, TestContext.Current.CancellationToken);
+            Assert.Contains($"\"{WindowsDpapiProtector.Prefix}", diskJson, StringComparison.Ordinal);
+            Assert.DoesNotContain("legacy-plaintext-token", diskJson, StringComparison.Ordinal);
+            Assert.Empty(Directory.GetFiles(tempDir, "*.tmp"));
+
+            using var reloaded = new AppSettingsService(settingsPath);
+            Assert.Equal("legacy-plaintext-token", reloaded.Current.PixivRefreshToken);
+            Assert.Equal(BrowseViewMode.List, reloaded.Current.BrowseViewMode);
+            Assert.Equal(Miharu.ReadingEngine.Layout.FitMode.Original, reloaded.Current.DefaultFitMode);
+            Assert.Equal(PageTransitionMode.Smooth, reloaded.Current.DefaultPageTransition);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void CrashLogger_RedactSensitiveData_MasksTokensBearerAndCookies()
+    {
+        const string raw =
+            "refresh_token=secret123 access_token=\"tok456\" Authorization: Bearer my-jwt-token Cookie: PHPSESSID=abc; device_token=xyz";
+
+        string redacted = CrashLogger.RedactSensitiveData(raw);
+        Assert.DoesNotContain("secret123", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("tok456", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("my-jwt-token", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("PHPSESSID=abc", redacted, StringComparison.Ordinal);
+        Assert.Contains("[REDACTED]", redacted, StringComparison.Ordinal);
+    }
 }

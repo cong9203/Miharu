@@ -58,6 +58,26 @@ public sealed partial class MetadataChipInput : TemplatedControl
         _chipsPanel = e.NameScope.Find<WrapPanel>("PART_ChipsPanel");
         _inputTextBox = e.NameScope.Find<TextBox>("PART_InputTextBox");
 
+        AttachTemplateHandlers();
+        RebuildChips();
+        UpdatePlaceholder();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        DetachTemplateHandlers();
+        AttachTemplateHandlers();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        DetachTemplateHandlers();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void AttachTemplateHandlers()
+    {
         if (_outerBorder is not null)
         {
             _outerBorder.PointerPressed += OnOuterBorderPointerPressed;
@@ -70,15 +90,6 @@ public sealed partial class MetadataChipInput : TemplatedControl
             _inputTextBox.LostFocus += OnInputLostFocus;
             _inputTextBox.GotFocus += OnInputGotFocus;
         }
-
-        RebuildChips();
-        UpdatePlaceholder();
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        DetachTemplateHandlers();
-        base.OnDetachedFromVisualTree(e);
     }
 
     private void DetachTemplateHandlers()

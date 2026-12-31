@@ -209,6 +209,7 @@ public sealed class ReaderThumbnailCache : IDisposable
     public void Release(ThumbnailCacheKey key)
     {
         IDisposable? toDispose = null;
+        List<IDisposable>? evicted = null;
 
         lock (_gate)
         {
@@ -228,12 +229,8 @@ public sealed class ReaderThumbnailCache : IDisposable
                 }
                 else if (node.Value.RefCount == 0)
                 {
-                    List<IDisposable> evicted = [];
+                    evicted = [];
                     EvictUnpinnedLocked(evicted);
-                    if (evicted.Count > 0)
-                    {
-                        DisposeAll(evicted);
-                    }
                 }
             }
         }
@@ -241,6 +238,11 @@ public sealed class ReaderThumbnailCache : IDisposable
         if (toDispose is not null)
         {
             _disposeBitmap(toDispose);
+        }
+
+        if (evicted is { Count: > 0 })
+        {
+            DisposeAll(evicted);
         }
     }
 

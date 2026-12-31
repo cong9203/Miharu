@@ -25,14 +25,26 @@ jobs:
 
       - name: Extract release version
         shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $version = "${{ inputs.version }}".TrimStart('v')
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $rawVersion = $env:INPUT_VERSION
           } else {
-            $version = "${{ github.ref_name }}".TrimStart('v')
+            $rawVersion = $env:REF_NAME
           }
-          Write-Host "Resolved release version: $version"
+
+          $version = $rawVersion.Trim().TrimStart('v', 'V')
+          if ($version -notmatch '^(?<core>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid release version '$rawVersion'. Expected SemVer format (e.g. 0.6.5 or 0.7.0-beta.1)."
+          }
+
+          $numericVersion = "$($Matches['core']).0"
+          Write-Host "Resolved release version: $version (assembly/file: $numericVersion)"
           "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_FILE_VERSION=$numericVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
@@ -45,7 +57,7 @@ jobs:
 
       - name: Build solution (Release)
         shell: pwsh
-        run: dotnet build Miharu.slnx -c Release
+        run: dotnet build Miharu.slnx -c Release -warnaserror
 
       - name: Run unit tests (Release)
         shell: pwsh
@@ -57,7 +69,10 @@ jobs:
           dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj `
             -c Release `
             -r win-x64 `
+            -warnaserror `
             -p:Version=$env:RELEASE_VERSION `
+            -p:AssemblyVersion=$env:RELEASE_FILE_VERSION `
+            -p:FileVersion=$env:RELEASE_FILE_VERSION `
             -o artifacts/publish/win-x64
 
           if (-not (Test-Path "artifacts/publish/win-x64/Miharu.exe")) {
@@ -65,6 +80,12 @@ jobs:
           }
           if (-not (Test-Path "artifacts/publish/win-x64/pdfium.dll")) {
             throw "Expected native dependency artifacts/publish/win-x64/pdfium.dll was not found."
+          }
+          if (-not (Test-Path "artifacts/publish/win-x64/LICENSE")) {
+            throw "Expected license file artifacts/publish/win-x64/LICENSE was not found."
+          }
+          if (-not (Test-Path "artifacts/publish/win-x64/THIRD-PARTY-NOTICES.md")) {
+            throw "Expected notices file artifacts/publish/win-x64/THIRD-PARTY-NOTICES.md was not found."
           }
 
           # Remove debug symbols before packing so the standalone installer stays lean

@@ -422,10 +422,18 @@ public static class DownloadPathTemplateResolver
         return sb.Length > 1 ? sb.ToString() : ".jpg";
     }
 
-    private static bool IsPathInsideRoot(string fullPath, string fullRoot)
+    /// <summary>
+    /// Returns <see langword="true"/> when <paramref name="fullPath"/> is strictly inside <paramref name="fullRoot"/>.
+    /// </summary>
+    public static bool IsPathInsideRoot(string fullPath, string fullRoot)
     {
-        string normalizedPath = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        string normalizedRoot = fullRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.IsNullOrWhiteSpace(fullPath) || string.IsNullOrWhiteSpace(fullRoot))
+        {
+            return false;
+        }
+
+        string normalizedPath = Path.GetFullPath(fullPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string normalizedRoot = Path.GetFullPath(fullRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string rootWithSeparator = normalizedRoot + Path.DirectorySeparatorChar;
         return normalizedPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase);
     }

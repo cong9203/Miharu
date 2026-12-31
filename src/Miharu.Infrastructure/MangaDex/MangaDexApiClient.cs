@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Reflection;
 using System.Text;
 using Miharu.Core.MangaDex;
 
@@ -14,7 +15,25 @@ namespace Miharu.Infrastructure.MangaDex;
 public sealed class MangaDexApiClient : IMangaDexApiClient, IDisposable
 {
     public const string ApiBaseUrl = "https://api.mangadex.org";
-    public const string UserAgent = "Miharu/0.6.5";
+    public static string UserAgent { get; } = ResolveUserAgent();
+
+    private static string ResolveUserAgent()
+    {
+        string? info = typeof(MangaDexApiClient).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(info))
+        {
+            int plusIndex = info.IndexOf('+');
+            string clean = (plusIndex > 0 ? info[..plusIndex] : info).TrimStart('v', 'V');
+            if (!string.IsNullOrWhiteSpace(clean))
+            {
+                return $"Miharu/{clean}";
+            }
+        }
+
+        return "Miharu/0.6.5";
+    }
 
     private const int GeneralMinIntervalMs = 260;
     private const int AtHomeMinIntervalMs = 1600;

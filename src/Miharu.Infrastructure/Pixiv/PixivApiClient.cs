@@ -14,7 +14,8 @@ public sealed class PixivApiClient : IPixivApiClient, IDisposable
     private readonly IPixivAuthService _authService;
     private readonly HttpClient _appHttpClient;
     private readonly HttpClient _webHttpClient;
-    private readonly bool _ownsHttpClients;
+    private readonly bool _ownsAppHttpClient;
+    private readonly bool _ownsWebHttpClient;
     private bool _disposed;
 
     public PixivApiClient(
@@ -25,7 +26,8 @@ public sealed class PixivApiClient : IPixivApiClient, IDisposable
         ArgumentNullException.ThrowIfNull(authService);
 
         _authService = authService;
-        _ownsHttpClients = appHttpClient is null && webHttpClient is null;
+        _ownsAppHttpClient = appHttpClient is null;
+        _ownsWebHttpClient = webHttpClient is null;
         _appHttpClient = appHttpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
         _webHttpClient = webHttpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
     }
@@ -328,9 +330,13 @@ public sealed class PixivApiClient : IPixivApiClient, IDisposable
         }
 
         _disposed = true;
-        if (_ownsHttpClients)
+        if (_ownsAppHttpClient)
         {
             _appHttpClient.Dispose();
+        }
+
+        if (_ownsWebHttpClient)
+        {
             _webHttpClient.Dispose();
         }
     }

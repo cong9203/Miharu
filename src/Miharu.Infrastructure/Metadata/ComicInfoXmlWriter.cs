@@ -5,6 +5,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
+using Miharu.Infrastructure.Archives;
 
 namespace Miharu.Infrastructure.Metadata;
 
@@ -17,6 +18,7 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
 {
     private const string ComicInfoFileName = "ComicInfo.xml";
     private const long MaxExistingXmlChars = 2_000_000;
+    private const long MaxExistingXmlBytes = 4L * 1024L * 1024L;
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -153,13 +155,22 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
             using (var sourceStream = new FileStream(fullArchivePath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var sourceArchive = new ZipArchive(sourceStream, ZipArchiveMode.Read, leaveOpen: false))
             {
+                ArchiveSecurityOptions securityOptions = ArchiveSecurityOptions.Default;
+                ArchiveSecurityGuard.ValidateEntryCount(sourceArchive.Entries.Count, securityOptions);
+                foreach (ZipArchiveEntry validationEntry in sourceArchive.Entries)
+                {
+                    ArchiveSecurityGuard.ValidateEntryPath(validationEntry.FullName);
+                }
+
                 string? existingXml = null;
                 ZipArchiveEntry? existingComicInfo = sourceArchive.Entries.FirstOrDefault(
                     static e => IsRootComicInfoEntry(e.FullName));
                 if (existingComicInfo is not null)
                 {
-                    using var entryStream = existingComicInfo.Open();
-                    using var reader = new StreamReader(entryStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                    ArchiveSecurityGuard.ValidateEntrySize(existingComicInfo, MaxExistingXmlBytes, securityOptions);
+                    using Stream entryStream = existingComicInfo.Open();
+                    using var boundedStream = new BoundedReadStream(entryStream, MaxExistingXmlBytes, existingComicInfo.FullName);
+                    using var reader = new StreamReader(boundedStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
                     existingXml = reader.ReadToEnd();
                 }
 
@@ -186,6 +197,8 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
                             continue;
                         }
 
+                        ArchiveSecurityGuard.ValidateEntrySize(entry, securityOptions.MaxEntryUncompressedBytes, securityOptions);
+
                         // Preserve Store vs Deflate without re-encoding already-compressed images.
                         CompressionLevel level = ShouldStoreUncompressed(entry)
                             ? CompressionLevel.NoCompression
@@ -195,8 +208,9 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
                         copiedEntry.LastWriteTime = entry.LastWriteTime;
 
                         using Stream srcEntryStream = entry.Open();
+                        using var boundedSrc = new BoundedReadStream(srcEntryStream, securityOptions.MaxEntryUncompressedBytes, entry.FullName);
                         using Stream dstEntryStream = copiedEntry.Open();
-                        srcEntryStream.CopyTo(dstEntryStream);
+                        boundedSrc.CopyTo(dstEntryStream);
                     }
 
                     ZipArchiveEntry infoEntry = destArchive.CreateEntry(ComicInfoFileName, CompressionLevel.Optimal);
@@ -330,6 +344,10 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
                     skipped++;
                 }
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 _logError?.Invoke($"ComicInfoXmlWriter chapter write failed for '{path}'", ex);
@@ -441,8 +459,41 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
         return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string? NormalizeOptional(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? NormalizeOptional(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string trimmed = value.Trim();
+        bool hasInvalid = false;
+        foreach (char ch in trimmed)
+        {
+            if (!XmlConvert.IsXmlChar(ch))
+            {
+                hasInvalid = true;
+                break;
+            }
+        }
+
+        if (!hasInvalid)
+        {
+            return trimmed;
+        }
+
+        var sb = new StringBuilder(trimmed.Length);
+        foreach (char ch in trimmed)
+        {
+            if (XmlConvert.IsXmlChar(ch))
+            {
+                sb.Append(ch);
+            }
+        }
+
+        string sanitized = sb.ToString().Trim();
+        return sanitized.Length == 0 ? null : sanitized;
+    }
 
     private static void TryDeleteFile(string path)
     {

@@ -327,6 +327,15 @@ public sealed class PageCacheCoordinator<TPage> : IAsyncDisposable, IDisposable
         }
 
         _cache.Dispose();
+
+        lock (_gate)
+        {
+            if (!_limiterDisposed)
+            {
+                _limiterDisposed = true;
+                _concurrencyLimiter.Dispose();
+            }
+        }
     }
 
     /// <summary>
