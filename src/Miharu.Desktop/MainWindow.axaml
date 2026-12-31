@@ -1666,6 +1666,9 @@
         </Border>
       </Border>
 
+      <!-- In-App Download Notification Toast Overlay (Zero Live Blur, Hit-Test Transparent Outer Host) -->
+      <controls:ToastHost DataContext="{Binding ToastService}" />
+
       <!-- Window-Wide Drag-and-Drop Overlay (Hit-Test Transparent to Prevent Flicker, Zero Live Blur) -->
       <Border x:Name="PART_DropOverlay"
               IsHitTestVisible="False"

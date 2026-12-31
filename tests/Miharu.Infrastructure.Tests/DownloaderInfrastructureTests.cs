@@ -438,6 +438,107 @@ public sealed class DownloaderInfrastructureTests : IAsyncLifetime
         Assert.Equal("1.30.2", reprobed.InstalledVersion);
     }
 
+    [Fact]
+    public async ValueTask DownloadQueueService_MoveToTop_PersistsPriorityAndDispatchesPrioritizedJobFirst()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var startedOrder = new List<Guid>();
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var handler = new OrderedFakeHandler(startedOrder, firstStarted, releaseFirst);
+        var settings = new DownloadRuntimeSettings(
+            BaseDownloadDirectory: Path.Combine(_tempDir, "priority-out"),
+            FileNamingFormat: DownloadFileNamingFormat.Number,
+            GenerateComicInfoXml: false,
+            MaxConcurrentDownloads: 1,
+            PixivRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            MangaDexRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            HitomiRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            OtherRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"));
+
+        using var service = new DownloadQueueService(
+            _repository,
+            [handler],
+            new DownloadPostProcessor(),
+            () => settings,
+            Path.Combine(_tempDir, "priority-stage"));
+
+        int completedCount = 0;
+        service.JobCompleted += (_, _) =>
+        {
+            if (Interlocked.Increment(ref completedCount) == 3)
+            {
+                allCompleted.TrySetResult();
+            }
+        };
+
+        await service.InitializeAsync(ct);
+
+        (DownloadJob job1, _) = await service.EnqueueAsync(new ClassifiedDownloadUrl(DownloadSourceKind.Pixiv, "https://www.pixiv.net/artworks/101", "Pixiv", "101", "First"), cancellationToken: ct);
+        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        (DownloadJob job2, _) = await service.EnqueueAsync(new ClassifiedDownloadUrl(DownloadSourceKind.Pixiv, "https://www.pixiv.net/artworks/102", "Pixiv", "102", "Second"), cancellationToken: ct);
+        (DownloadJob job3, _) = await service.EnqueueAsync(new ClassifiedDownloadUrl(DownloadSourceKind.Pixiv, "https://www.pixiv.net/artworks/103", "Pixiv", "103", "Third"), cancellationToken: ct);
+
+        // Moving an actively downloading job must be a no-op returning false.
+        Assert.False(await service.MoveToTopAsync(job1.Id, ct));
+
+        // Promote job3 above job2 and verify SQLite persisted the higher QueuePriority.
+        Assert.True(await service.MoveToTopAsync(job3.Id, ct));
+        DownloadJob? persistedJob3 = await _repository.GetJobByIdAsync(job3.Id, ct);
+        Assert.NotNull(persistedJob3);
+        Assert.True(persistedJob3.QueuePriority > 0);
+
+        releaseFirst.TrySetResult();
+        await allCompleted.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+        // Job 1 started first, then promoted Job 3 MUST have dispatched before Job 2.
+        Assert.Equal([job1.Id, job3.Id, job2.Id], startedOrder);
+        Assert.False(await service.MoveToTopAsync(job3.Id, ct));
+    }
+
+    private sealed class OrderedFakeHandler(
+        List<Guid> startedOrder,
+        TaskCompletionSource firstStarted,
+        TaskCompletionSource releaseFirst) : IDownloadSourceHandler
+    {
+        public DownloadSourceKind SourceKind => DownloadSourceKind.Pixiv;
+
+        public bool CanHandle(DownloadSourceKind sourceKind) => sourceKind == DownloadSourceKind.Pixiv;
+
+        public async Task<DownloadSourceExecutionResult> DownloadToStagingAsync(
+            DownloadJob job,
+            string stagingDirectory,
+            DownloadExecutionCallbacks callbacks,
+            CancellationToken cancellationToken = default)
+        {
+            bool isFirst;
+            lock (startedOrder)
+            {
+                isFirst = startedOrder.Count == 0;
+                startedOrder.Add(job.Id);
+            }
+
+            if (isFirst)
+            {
+                firstStarted.TrySetResult();
+                await releaseFirst.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            Directory.CreateDirectory(stagingDirectory);
+            string filePath = Path.Combine(stagingDirectory, "p1.jpg");
+            await File.WriteAllBytesAsync(filePath, [0xFF, 0xD8, 0xFF, 0xD9], cancellationToken).ConfigureAwait(false);
+
+            return new DownloadSourceExecutionResult(
+                [new DownloadStagedFile(filePath, "p1.jpg")],
+                job.Title,
+                "Artist",
+                []);
+        }
+    }
+
     private sealed class FakeSourceHandler : IDownloadSourceHandler
     {
         public DownloadSourceKind SourceKind => DownloadSourceKind.Pixiv;

@@ -55,6 +55,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly MangaDexDownloadBridge _mangaDexDownloadBridge;
     private readonly IMangaDexStorageRepository _mangaDexStorageRepository;
     private readonly MangaDexDataSyncBus _mangaDexSyncBus;
+    private readonly AppToastService _toastService;
     private readonly IReadOnlyDictionary<NavSection, SectionViewModelBase> _sections;
     private readonly Stack<ObservableObject> _pixivDetailStack = new();
     private readonly Stack<MangaDexManga> _mangaDexDetailHistory = new();
@@ -232,7 +233,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         MangaDexRemoteImageLoader mangaDexImageLoader,
         MangaDexDownloadBridge mangaDexDownloadBridge,
         IMangaDexStorageRepository mangaDexStorageRepository,
-        MangaDexDataSyncBus mangaDexSyncBus)
+        MangaDexDataSyncBus mangaDexSyncBus,
+        AppToastService toastService)
     {
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
@@ -259,6 +261,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(mangaDexDownloadBridge);
         ArgumentNullException.ThrowIfNull(mangaDexStorageRepository);
         ArgumentNullException.ThrowIfNull(mangaDexSyncBus);
+        ArgumentNullException.ThrowIfNull(toastService);
 
         _settingsService = settingsService;
         _themeService = themeService;
@@ -283,12 +286,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _mangaDexDownloadBridge = mangaDexDownloadBridge;
         _mangaDexStorageRepository = mangaDexStorageRepository;
         _mangaDexSyncBus = mangaDexSyncBus;
+        _toastService = toastService;
 
         _showPixivInSidebar = settingsService.Current.ShowPixivInSidebar;
         _showMangaDexInSidebar = settingsService.Current.ShowMangaDexInSidebar;
 
         _pixivDownloadBridge.AttachNavigateToDownloader(() => Dispatcher.UIThread.Post(() => SelectSection(NavSection.Downloader)));
         _mangaDexDownloadBridge.AttachNavigateToDownloader(() => Dispatcher.UIThread.Post(() => SelectSection(NavSection.Downloader)));
+        _toastService.AttachNavigateToDownloader(() => Dispatcher.UIThread.Post(NavigateToDownloaderFromToast));
 
         LibraryNavItem = new NavItemViewModel(NavSection.Library, "Library", MiharuIconKind.Books, new RelayCommand(() => SelectSection(NavSection.Library))) { IsSelected = true };
         ContinueReadingNavItem = new NavItemViewModel(NavSection.ContinueReading, "Continue Reading", MiharuIconKind.ClockCounterClockwise, new RelayCommand(() => SelectSection(NavSection.ContinueReading)));
@@ -382,6 +387,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             mangaDexImageLoader,
             mangaDexStorageRepository,
             mangaDexSyncBus,
+            mangaDexDownloadBridge,
             settingsService,
             themeService,
             manga => OpenMangaDexDetail(manga, pushCurrentToHistory: false),
@@ -468,6 +474,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public PixivViewModel PixivSection { get; }
     public DownloaderViewModel DownloaderSection { get; }
     public MangaDexViewModel MangaDexSection { get; }
+    public AppToastService ToastService => _toastService;
 
     public bool IsOnlineSectionVisible => ShowPixivInSidebar || ShowMangaDexInSidebar;
 
@@ -2743,6 +2750,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             CrashLogger.LogException("MainWindowViewModel.OpenAdHocLocalPathAsync", ex, $"Path={path}");
+        }
+    }
+
+    private void NavigateToDownloaderFromToast()
+    {
+        CloseTransientOverlays();
+        if (IsInReaderMode)
+        {
+            _ = ExitReaderToSectionAsync(NavSection.Downloader);
+        }
+        else
+        {
+            SelectSection(NavSection.Downloader);
         }
     }
 

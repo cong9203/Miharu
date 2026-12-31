@@ -26,6 +26,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     private readonly MangaDexRemoteImageLoader _imageLoader;
     private readonly IMangaDexStorageRepository _storageRepository;
     private readonly MangaDexDataSyncBus _syncBus;
+    private readonly MangaDexDownloadBridge _downloadBridge;
     private readonly AppSettingsService _settingsService;
     private readonly ThemeService _themeService;
     private readonly Action<MangaDexManga> _openMangaDetail;
@@ -89,6 +90,12 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     private bool _isCheckingUpdates;
 
     [ObservableProperty]
+    private bool _isDownloadingNewUpdates;
+
+    [ObservableProperty]
+    private int _pendingDownloadableUpdatesCount;
+
+    [ObservableProperty]
     private string _updateCheckStatusText = "Check saved titles for new chapters.";
 
     [ObservableProperty]
@@ -99,6 +106,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         MangaDexRemoteImageLoader imageLoader,
         IMangaDexStorageRepository storageRepository,
         MangaDexDataSyncBus syncBus,
+        MangaDexDownloadBridge downloadBridge,
         AppSettingsService settingsService,
         ThemeService themeService,
         Action<MangaDexManga> openMangaDetail,
@@ -112,6 +120,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         ArgumentNullException.ThrowIfNull(imageLoader);
         ArgumentNullException.ThrowIfNull(storageRepository);
         ArgumentNullException.ThrowIfNull(syncBus);
+        ArgumentNullException.ThrowIfNull(downloadBridge);
         ArgumentNullException.ThrowIfNull(settingsService);
         ArgumentNullException.ThrowIfNull(themeService);
         ArgumentNullException.ThrowIfNull(openMangaDetail);
@@ -121,6 +130,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         _imageLoader = imageLoader;
         _storageRepository = storageRepository;
         _syncBus = syncBus;
+        _downloadBridge = downloadBridge;
         _settingsService = settingsService;
         _themeService = themeService;
         _openMangaDetail = openMangaDetail;
@@ -136,6 +146,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         _syncBus.SavedMangaChanged += OnSavedMangaChanged;
         _syncBus.ReadingProgressChanged += OnReadingProgressChanged;
         _syncBus.UpdatesFeedChanged += OnUpdatesFeedChanged;
+        _downloadBridge.MangaDexDownloadStatesChanged += OnDownloadStatesChanged;
     }
 
     public event EventHandler? FilterStateChanged;
@@ -165,6 +176,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
     public bool HasItems => Items.Count > 0;
     public bool HasUpdateItems => UpdateItems.Count > 0;
+    public bool CanDownloadNewUpdates => !IsCheckingUpdates && !IsDownloadingNewUpdates && PendingDownloadableUpdatesCount > 0;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
     public bool HasActiveFilters => ActiveFilterChips.Count > 0;
     public bool ShowActiveFilterBanner => HasActiveFilters && IsBrowseOrSavedTab;
@@ -693,6 +705,8 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
             int checkedCount = 0;
             int errorCount = 0;
+            int totalNewChapters = 0;
+            int totalAutoQueued = 0;
 
             for (int i = 0; i < savedList.Count; i++)
             {
@@ -704,6 +718,12 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
 
                 try
                 {
+                    IReadOnlySet<string> previousCachedIds = await _storageRepository
+                        .GetUpdateChapterIdsForMangaAsync(saved.MangaId, ct)
+                        .ConfigureAwait(true);
+
+                    bool isFirstCheck = saved.LastCheckedAtUtc is null && previousCachedIds.Count == 0;
+
                     MangaDexPagedResult<MangaDexChapter> feed = await _apiClient
                         .GetMangaChaptersAsync(
                             mangaId: saved.MangaId,
@@ -729,6 +749,39 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
                         languages,
                         ascending: false);
 
+                    // Count newly discovered unread non-external chapters across checked titles.
+                    IReadOnlyList<MangaDexChapter> newCandidates = MangaDexUpdateAutoQueueSelector.SelectDownloadableChapters(
+                        chapters: feed.Items,
+                        progressByChapterId: progressMap,
+                        preferredLanguages: languages,
+                        isAlreadyInQueueOrCompleted: _ => false,
+                        onlyNewlyDiscovered: true,
+                        previousCachedChapterIds: previousCachedIds,
+                        firstCheckBaselineUtc: isFirstCheck ? saved.SavedAtUtc : null);
+                    totalNewChapters += newCandidates.Count;
+
+                    if (settings.MangaDexAutoDownloadUpdates && saved.AutoDownloadUpdates)
+                    {
+                        IReadOnlyList<MangaDexChapter> toAutoQueue = MangaDexUpdateAutoQueueSelector.SelectDownloadableChapters(
+                            chapters: feed.Items,
+                            progressByChapterId: progressMap,
+                            preferredLanguages: languages,
+                            isAlreadyInQueueOrCompleted: chId => _downloadBridge.GetChapterDownloadStatus(chId) is not null,
+                            onlyNewlyDiscovered: true,
+                            previousCachedChapterIds: previousCachedIds,
+                            firstCheckBaselineUtc: isFirstCheck ? saved.SavedAtUtc : null);
+
+                        if (toAutoQueue.Count > 0)
+                        {
+                            (int added, _) = await _downloadBridge
+                                .EnqueueChaptersBatchAsync(saved.ToMangaDexManga(), toAutoQueue, ct)
+                                .ConfigureAwait(true);
+                            totalAutoQueued += added;
+                        }
+                    }
+
+                    // Always persist LastCheckedAtUtc even when 0 new chapters were found so subsequent
+                    // checks transition cleanly past the first-check SavedAtUtc baseline.
                     MangaDexChapter? latest = dedupDesc.Count > 0 ? dedupDesc[0] : null;
                     await _storageRepository.UpdateSavedMangaCheckStateAsync(
                         mangaId: saved.MangaId,
@@ -780,9 +833,24 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
                 return;
             }
 
-            UpdateCheckStatusText = errorCount > 0
-                ? string.Create(CultureInfo.InvariantCulture, $"Checked {checkedCount} / {savedList.Count} ({errorCount} failed).")
-                : string.Create(CultureInfo.InvariantCulture, $"Checked {checkedCount} saved {(checkedCount == 1 ? "title" : "titles")} · {DateTimeOffset.Now:HH:mm}");
+            if (totalAutoQueued > 0)
+            {
+                UpdateCheckStatusText = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Found {totalNewChapters} new {(totalNewChapters == 1 ? "chapter" : "chapters")} · {totalAutoQueued} queued for download");
+            }
+            else if (totalNewChapters > 0)
+            {
+                UpdateCheckStatusText = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Found {totalNewChapters} new {(totalNewChapters == 1 ? "chapter" : "chapters")} · {DateTimeOffset.Now:HH:mm}");
+            }
+            else
+            {
+                UpdateCheckStatusText = errorCount > 0
+                    ? string.Create(CultureInfo.InvariantCulture, $"Checked {checkedCount} / {savedList.Count} ({errorCount} failed).")
+                    : string.Create(CultureInfo.InvariantCulture, $"Checked {checkedCount} saved {(checkedCount == 1 ? "title" : "titles")} · {DateTimeOffset.Now:HH:mm}");
+            }
 
             _syncBus.NotifyUpdatesFeedChanged();
             _syncBus.NotifySavedMangaChanged();
@@ -812,9 +880,100 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
             if (!_disposed)
             {
                 IsCheckingUpdates = false;
+                OnPropertyChanged(nameof(CanDownloadNewUpdates));
             }
         }
     }
+
+    [RelayCommand]
+    private async Task DownloadNewUpdatesAsync()
+    {
+        if (_disposed || IsCheckingUpdates || IsDownloadingNewUpdates || UpdateItems.Count == 0)
+        {
+            return;
+        }
+
+        IsDownloadingNewUpdates = true;
+        OnPropertyChanged(nameof(CanDownloadNewUpdates));
+
+        try
+        {
+            IReadOnlyList<string> languages = _settingsService.Current.MangaDexChapterLanguages;
+            int totalAdded = 0;
+            int totalSkipped = 0;
+
+            var grouped = UpdateItems
+                .Select(static item => item.Entry)
+                .GroupBy(static e => e.MangaId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (IGrouping<string, MangaDexUpdateEntry> group in grouped)
+            {
+                MangaDexSavedMangaRecord? saved = await _storageRepository
+                    .GetSavedMangaByIdAsync(group.Key)
+                    .ConfigureAwait(true);
+                if (saved is null)
+                {
+                    continue;
+                }
+
+                IReadOnlyDictionary<string, MangaDexReadingProgress> progressMap = await _storageRepository
+                    .GetReadingProgressForMangaAsync(group.Key)
+                    .ConfigureAwait(true);
+
+                IReadOnlyList<MangaDexChapter> chapters = group
+                    .Select(static e => e.ToMangaDexChapter())
+                    .ToList();
+
+                IReadOnlyList<MangaDexChapter> toDownload = MangaDexUpdateAutoQueueSelector.SelectDownloadableChapters(
+                    chapters: chapters,
+                    progressByChapterId: progressMap,
+                    preferredLanguages: languages,
+                    isAlreadyInQueueOrCompleted: chId => _downloadBridge.GetChapterDownloadStatus(chId) is not null);
+
+                if (toDownload.Count == 0)
+                {
+                    continue;
+                }
+
+                (int added, int duplicates) = await _downloadBridge
+                    .EnqueueChaptersBatchAsync(saved.ToMangaDexManga(), toDownload)
+                    .ConfigureAwait(true);
+                totalAdded += added;
+                totalSkipped += duplicates;
+            }
+
+            RefreshPendingDownloadableUpdatesCount();
+
+            if (totalAdded > 0)
+            {
+                UpdateCheckStatusText = totalSkipped > 0
+                    ? string.Create(CultureInfo.InvariantCulture, $"Queued {totalAdded} {(totalAdded == 1 ? "chapter" : "chapters")} ({totalSkipped} already active).")
+                    : string.Create(CultureInfo.InvariantCulture, $"Queued {totalAdded} {(totalAdded == 1 ? "chapter" : "chapters")} for download.");
+            }
+            else
+            {
+                UpdateCheckStatusText = "No new unread chapters to download.";
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MangaDexViewModel.DownloadNewUpdatesAsync", ex);
+            ErrorMessage = $"Could not queue updates: {ex.Message}";
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                IsDownloadingNewUpdates = false;
+                OnPropertyChanged(nameof(CanDownloadNewUpdates));
+            }
+        }
+    }
+
+    partial void OnIsCheckingUpdatesChanged(bool value) => OnPropertyChanged(nameof(CanDownloadNewUpdates));
+    partial void OnIsDownloadingNewUpdatesChanged(bool value) => OnPropertyChanged(nameof(CanDownloadNewUpdates));
+    partial void OnPendingDownloadableUpdatesCountChanged(int value) => OnPropertyChanged(nameof(CanDownloadNewUpdates));
 
     private Task ReloadCurrentTabAsync() => ActiveTab switch
     {
@@ -988,8 +1147,51 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
             UpdateCheckStatusText = $"Last checked {latestCheck:yyyy-MM-dd HH:mm}";
         }
 
+        RefreshPendingDownloadableUpdatesCount();
         OnPropertyChanged(nameof(HasUpdateItems));
         OnPropertyChanged(nameof(ShowEmptyState));
+    }
+
+    private void RefreshPendingDownloadableUpdatesCount()
+    {
+        if (UpdateItems.Count == 0)
+        {
+            PendingDownloadableUpdatesCount = 0;
+            return;
+        }
+
+        IReadOnlyList<string> languages = _settingsService.Current.MangaDexChapterLanguages;
+        int count = 0;
+
+        foreach (IGrouping<string, MangaDexUpdateItemViewModel> group in UpdateItems.GroupBy(static i => i.Entry.MangaId, StringComparer.OrdinalIgnoreCase))
+        {
+            var progressMap = new Dictionary<string, MangaDexReadingProgress>(StringComparer.OrdinalIgnoreCase);
+            var chapters = new List<MangaDexChapter>();
+
+            foreach (MangaDexUpdateItemViewModel item in group)
+            {
+                chapters.Add(item.Entry.ToMangaDexChapter());
+                if (item.IsCompleted)
+                {
+                    progressMap[item.Entry.ChapterId] = new MangaDexReadingProgress(
+                        item.Entry.MangaId,
+                        item.Entry.ChapterId,
+                        LastPageIndex: 0,
+                        TotalPages: Math.Max(0, item.Entry.PageCount),
+                        IsCompleted: true,
+                        UpdatedAtUtc: DateTimeOffset.UtcNow);
+                }
+            }
+
+            IReadOnlyList<MangaDexChapter> downloadable = MangaDexUpdateAutoQueueSelector.SelectDownloadableChapters(
+                chapters: chapters,
+                progressByChapterId: progressMap,
+                preferredLanguages: languages,
+                isAlreadyInQueueOrCompleted: chId => _downloadBridge.GetChapterDownloadStatus(chId) is not null);
+            count += downloadable.Count;
+        }
+
+        PendingDownloadableUpdatesCount = count;
     }
 
     private async Task LoadBrowsePageAsync(bool reset)
@@ -1362,6 +1564,22 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         }, DispatcherPriority.Background);
     }
 
+    private void OnDownloadStatesChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed && UpdateItems.Count > 0)
+            {
+                RefreshPendingDownloadableUpdatesCount();
+            }
+        }, DispatcherPriority.Background);
+    }
+
     private void OnUpdatesFeedChanged(object? sender, EventArgs e)
     {
         if (_disposed)
@@ -1469,6 +1687,7 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         _syncBus.SavedMangaChanged -= OnSavedMangaChanged;
         _syncBus.ReadingProgressChanged -= OnReadingProgressChanged;
         _syncBus.UpdatesFeedChanged -= OnUpdatesFeedChanged;
+        _downloadBridge.MangaDexDownloadStatesChanged -= OnDownloadStatesChanged;
 
         CancellationTokenSource? cts = Interlocked.Exchange(ref _loadCts, null);
         cts?.Cancel();

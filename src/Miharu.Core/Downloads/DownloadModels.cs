@@ -118,7 +118,8 @@ public sealed record DownloadJob(
     string? ExternalItemId = null,
     string? ChapterLabel = null,
     string? SiteName = null,
-    string? Summary = null)
+    string? Summary = null,
+    int QueuePriority = 0)
 {
     public bool IsActive => Status is DownloadJobStatus.Queued or DownloadJobStatus.Downloading or DownloadJobStatus.Packaging;
 }

@@ -343,6 +343,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private double _mangaDexPreloadNextPages = 2.0;
 
+    [ObservableProperty]
+    private bool _mangaDexAutoDownloadUpdates = true;
+
     // Downloader — Location, gallery-dl.exe Manager, General Options & Per-Source Rules
     [ObservableProperty]
     private string _downloadDirectory = AppSettings.GetDefaultDownloadDirectory();
@@ -1198,6 +1201,14 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         if (!_isSyncing)
         {
             _settingsService.Update(s => s with { MangaDexPreloadNextPages = clamped });
+        }
+    }
+
+    partial void OnMangaDexAutoDownloadUpdatesChanged(bool value)
+    {
+        if (!_isSyncing)
+        {
+            _settingsService.Update(s => s with { MangaDexAutoDownloadUpdates = value });
         }
     }
 
@@ -2321,6 +2332,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             SyncMangaDexRatingToggles(s.MangaDexContentRatings);
             MangaDexReadingQuality = s.MangaDexReadingQuality;
             MangaDexPreloadNextPages = s.MangaDexPreloadNextPages;
+            MangaDexAutoDownloadUpdates = s.MangaDexAutoDownloadUpdates;
             OnPropertyChanged(nameof(MangaDexPreloadValueLabel));
 
             DownloadDirectory = s.DownloadDirectory;

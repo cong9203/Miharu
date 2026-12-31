@@ -131,6 +131,8 @@ public interface IMangaDexStorageRepository
 
     Task UpdateSavedMangaUnreadCountAsync(string mangaId, int unreadCount, CancellationToken cancellationToken = default);
 
+    Task SetMangaAutoDownloadAsync(string mangaId, bool enabled, CancellationToken cancellationToken = default);
+
     Task UnsaveMangaAsync(string mangaId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyDictionary<string, MangaDexReadingProgress>> GetReadingProgressForMangaAsync(
@@ -163,6 +165,10 @@ public interface IMangaDexStorageRepository
 
     Task<IReadOnlyList<MangaDexUpdateEntry>> GetRecentUpdatesAsync(
         int limit = 150,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlySet<string>> GetUpdateChapterIdsForMangaAsync(
+        string mangaId,
         CancellationToken cancellationToken = default);
 
     Task ReplaceUpdatesForMangaAsync(

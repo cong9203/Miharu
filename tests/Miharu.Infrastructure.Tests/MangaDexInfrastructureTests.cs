@@ -362,6 +362,18 @@ public sealed class MangaDexInfrastructureTests : IDisposable
         Assert.NotNull(reloaded);
         Assert.Equal("Updated description", reloaded.Description);
         Assert.Equal(3, reloaded.UnreadCount);
+        Assert.False(reloaded.AutoDownloadUpdates);
+
+        // Toggle AutoDownloadUpdates and confirm re-saving metadata preserves the flag.
+        await repo.SetMangaAutoDownloadAsync(mangaId, true, ct);
+        MangaDexSavedMangaRecord? autoOn = await repo.GetSavedMangaByIdAsync(mangaId, ct);
+        Assert.NotNull(autoOn);
+        Assert.True(autoOn.AutoDownloadUpdates);
+
+        await repo.SaveMangaAsync(savedRecord with { Description = "Refreshed description", AutoDownloadUpdates = false }, ct);
+        MangaDexSavedMangaRecord? preserved = await repo.GetSavedMangaByIdAsync(mangaId, ct);
+        Assert.NotNull(preserved);
+        Assert.True(preserved.AutoDownloadUpdates);
 
         // Save per-item ReaderItemSettings and LastReadState for Saved MangaDex title.
         await readerSettingsRepo.UpsertReaderItemSettingsAsync(
@@ -410,6 +422,10 @@ public sealed class MangaDexInfrastructureTests : IDisposable
         IReadOnlyList<MangaDexUpdateEntry> updates = await repo.GetRecentUpdatesAsync(20, ct);
         Assert.Single(updates);
         Assert.Equal("ch-3", updates[0].ChapterId);
+
+        IReadOnlySet<string> cachedIds = await repo.GetUpdateChapterIdsForMangaAsync(mangaId, ct);
+        Assert.Contains("ch-3", cachedIds);
+        Assert.Single(cachedIds);
 
         // Unsave removes Saved row, cached Updates, and per-item Reader settings, while preserving ReadingProgress.
         await repo.UnsaveMangaAsync(mangaId, ct);

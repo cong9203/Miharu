@@ -2,7 +2,7 @@
 
 All notable changes to Miharu are documented in this file.
 
-## [0.6.0] - Unreleased
+## [0.6.0] - 2026-12-31
 
 ### Added
 - Added single-instance startup forwarding and direct opening of local files and folders.
@@ -13,6 +13,10 @@ All notable changes to Miharu are documented in this file.
 - Added automatic background monitoring for library folder changes.
 - Added ComicInfo.xml write-back for series folders and standalone CBZ archives.
 - Added custom icon choices for user shelves.
+- Added status and source filters to the Downloader queue.
+- Added queue priority control to move pending downloads to the top.
+- Added in-app notifications when downloads finish or fail.
+- Added one-click downloading and per-title auto-download for MangaDex updates.
 
 ### Changed
 - Upgraded metadata editing to chip-based inputs for Series, Author, Tags, and Characters.

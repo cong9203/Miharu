@@ -15,6 +15,7 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
     private readonly Func<DownloadJobItemViewModel, Task> _pauseAction;
     private readonly Func<DownloadJobItemViewModel, Task> _resumeAction;
     private readonly Func<DownloadJobItemViewModel, Task> _retryAction;
+    private readonly Func<DownloadJobItemViewModel, Task> _moveToTopAction;
     private readonly Action<DownloadJobItemViewModel> _openFolderAction;
     private readonly Action<DownloadJobItemViewModel> _requestCancelOrRemoveAction;
 
@@ -50,6 +51,9 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
     private string? _errorMessage;
 
     [ObservableProperty]
+    private int _queuePriority;
+
+    [ObservableProperty]
     private Bitmap? _thumbnailBitmap;
 
     public DownloadJobItemViewModel(
@@ -58,6 +62,7 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
         Func<DownloadJobItemViewModel, Task> pauseAction,
         Func<DownloadJobItemViewModel, Task> resumeAction,
         Func<DownloadJobItemViewModel, Task> retryAction,
+        Func<DownloadJobItemViewModel, Task> moveToTopAction,
         Action<DownloadJobItemViewModel> openFolderAction,
         Action<DownloadJobItemViewModel> requestCancelOrRemoveAction)
     {
@@ -65,6 +70,7 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
         ArgumentNullException.ThrowIfNull(pauseAction);
         ArgumentNullException.ThrowIfNull(resumeAction);
         ArgumentNullException.ThrowIfNull(retryAction);
+        ArgumentNullException.ThrowIfNull(moveToTopAction);
         ArgumentNullException.ThrowIfNull(openFolderAction);
         ArgumentNullException.ThrowIfNull(requestCancelOrRemoveAction);
 
@@ -77,6 +83,7 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
         _pauseAction = pauseAction;
         _resumeAction = resumeAction;
         _retryAction = retryAction;
+        _moveToTopAction = moveToTopAction;
         _openFolderAction = openFolderAction;
         _requestCancelOrRemoveAction = requestCancelOrRemoveAction;
 
@@ -113,6 +120,7 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
     public bool CanPause => Status is DownloadJobStatus.Queued or DownloadJobStatus.Downloading;
     public bool CanResume => Status == DownloadJobStatus.Paused;
     public bool CanRetry => Status == DownloadJobStatus.Failed;
+    public bool CanMoveToTop => Status is DownloadJobStatus.Queued or DownloadJobStatus.Paused;
     public bool CanOpenFolder => Status == DownloadJobStatus.Completed && !string.IsNullOrWhiteSpace(OutputPath);
 
     public bool HasError => Status == DownloadJobStatus.Failed && !string.IsNullOrWhiteSpace(ErrorMessage);
@@ -150,6 +158,7 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
         BytesPerSecond = job.Status == DownloadJobStatus.Downloading ? Math.Max(0.0, bytesPerSecond) : 0.0;
         OutputPath = job.OutputPath;
         ErrorMessage = job.ErrorMessage;
+        QueuePriority = job.QueuePriority;
 
         NotifyComputedProperties();
 
@@ -186,6 +195,9 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
     private Task RetryAsync() => _retryAction(this);
 
     [RelayCommand]
+    private Task MoveToTopAsync() => _moveToTopAction(this);
+
+    [RelayCommand]
     private void OpenFolder() => _openFolderAction(this);
 
     [RelayCommand]
@@ -204,6 +216,7 @@ public sealed partial class DownloadJobItemViewModel : ObservableObject, IDispos
         OnPropertyChanged(nameof(CanPause));
         OnPropertyChanged(nameof(CanResume));
         OnPropertyChanged(nameof(CanRetry));
+        OnPropertyChanged(nameof(CanMoveToTop));
         OnPropertyChanged(nameof(CanOpenFolder));
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(ProgressPercent));

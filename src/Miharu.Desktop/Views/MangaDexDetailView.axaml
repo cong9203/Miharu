@@ -333,6 +333,21 @@
                   </StackPanel>
                 </Button>
 
+                <Button IsVisible="{Binding IsSaved}"
+                        Classes.active="{Binding IsAutoDownloadEnabled}"
+                        Command="{Binding ToggleAutoDownloadCommand}"
+                        IsEnabled="{Binding !IsUpdatingAutoDownload}"
+                        ToolTip.Tip="Automatically queue new chapters when checking MangaDex updates"
+                        Margin="0,0,8,6">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <controls:MiharuIcon Kind="DownloadSimple"
+                                         IsFilled="{Binding IsAutoDownloadEnabled}"
+                                         IconSize="15"
+                                         VerticalAlignment="Center" />
+                    <TextBlock Text="Auto-Download" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+
                 <Button Command="{Binding DownloadSelectedCommand}"
                         IsVisible="{Binding HasSelectedChapters}"
                         IsEnabled="{Binding !IsBatchDownloading}"

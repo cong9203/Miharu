@@ -285,4 +285,56 @@ public sealed class MangaDexCoreTests
         Assert.False(MangaDexUrlParser.TryParse("https://mangadex.org/tag/391b0423-d847-456f-aff0-8b0cfc03066b", out _));
         Assert.False(MangaDexUrlParser.TryParse("not a url", out _));
     }
+
+    [Fact]
+    public void MangaDexUpdateAutoQueueSelector_DeduplicatesSkipsExternalCompletedQueuedAndRespectsBaseline()
+    {
+        DateTimeOffset savedAt = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var ch1En = new MangaDexChapter("ch-1-en", SampleMangaId, "1", "1", "Start", "en", "GroupA", 20, null, savedAt.AddDays(-5));
+        var ch1Vi = new MangaDexChapter("ch-1-vi", SampleMangaId, "1", "1", "Start", "vi", "GroupB", 20, null, savedAt.AddDays(-4));
+        var ch2CompletedAlt = new MangaDexChapter("ch-2-alt", SampleMangaId, "1", "2", "Second", "vi", "GroupB", 18, null, savedAt.AddDays(-3));
+        var ch2En = new MangaDexChapter("ch-2-en", SampleMangaId, "1", "2", "Second", "en", "GroupA", 20, null, savedAt.AddDays(-2));
+        var ch3External = new MangaDexChapter("ch-3-ext", SampleMangaId, "1", "3", "Ext", "en", "Official", 0, "https://example.com/ch3", savedAt.AddDays(1));
+        var ch4Queued = new MangaDexChapter("ch-4-en", SampleMangaId, "1", "4", "Queued", "en", "GroupA", 22, null, savedAt.AddDays(2));
+        var ch5New = new MangaDexChapter("ch-5-en", SampleMangaId, "1", "5", "Fresh", "en", "GroupA", 24, null, savedAt.AddDays(3));
+
+        var progress = new Dictionary<string, MangaDexReadingProgress>(StringComparer.OrdinalIgnoreCase)
+        {
+            [ch2CompletedAlt.Id] = new MangaDexReadingProgress(SampleMangaId, ch2CompletedAlt.Id, 17, 18, IsCompleted: true, savedAt)
+        };
+
+        var chapters = new[] { ch1Vi, ch1En, ch2CompletedAlt, ch2En, ch3External, ch4Queued, ch5New };
+        var queued = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ch4Queued.Id };
+
+        // Download New mode (all unread, non-external, deduplicated, non-queued chapters)
+        IReadOnlyList<MangaDexChapter> downloadNew = MangaDexUpdateAutoQueueSelector.SelectDownloadableChapters(
+            chapters,
+            progress,
+            preferredLanguages: ["en", "vi"],
+            isAlreadyInQueueOrCompleted: queued.Contains,
+            onlyNewlyDiscovered: false);
+        Assert.Equal(["ch-1-en", "ch-5-en"], downloadNew.Select(static c => c.Id).ToArray());
+
+        // First-ever check baseline (only chapters published strictly after SavedAtUtc)
+        IReadOnlyList<MangaDexChapter> firstCheck = MangaDexUpdateAutoQueueSelector.SelectDownloadableChapters(
+            chapters,
+            progress,
+            preferredLanguages: ["en", "vi"],
+            isAlreadyInQueueOrCompleted: queued.Contains,
+            onlyNewlyDiscovered: true,
+            firstCheckBaselineUtc: savedAt);
+        Assert.Equal(["ch-5-en"], firstCheck.Select(static c => c.Id).ToArray());
+
+        // Subsequent check (excludes previously cached chapter IDs even if cleared from Downloader queue)
+        var previousCached = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ch1En.Id, ch5New.Id };
+        IReadOnlyList<MangaDexChapter> subsequentCheck = MangaDexUpdateAutoQueueSelector.SelectDownloadableChapters(
+            chapters,
+            progress,
+            preferredLanguages: ["en", "vi"],
+            isAlreadyInQueueOrCompleted: _ => false,
+            onlyNewlyDiscovered: true,
+            previousCachedChapterIds: previousCached);
+        Assert.Equal(["ch-4-en"], subsequentCheck.Select(static c => c.Id).ToArray());
+    }
 }

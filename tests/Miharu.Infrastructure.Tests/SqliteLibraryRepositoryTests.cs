@@ -53,7 +53,7 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         Assert.Equal("wal", journalMode, ignoreCase: true);
         Assert.Equal(1, foreignKeys);
-        Assert.Equal(9, migrationCount);
+        Assert.Equal(10, migrationCount);
     }
 
     [Fact]
@@ -385,6 +385,32 @@ public sealed class SqliteLibraryRepositoryTests : IAsyncLifetime
 
         Assert.Equal("Writer Name", author1);
         Assert.Equal("Fallback Artist", author2);
+    }
+
+    [Fact]
+    public async ValueTask Initialize_V010DownloaderProAndAutoQueue_AddsColumnsAndIsIdempotent()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await _initializer.InitializeAsync(ct);
+        await _initializer.InitializeAsync(ct);
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(ct);
+        long downloadColExists = await QueryScalarAsync<long>(
+            connection,
+            "SELECT COUNT(*) FROM pragma_table_info('DownloadJobs') WHERE name = 'QueuePriority';",
+            ct);
+        long mangaDexColExists = await QueryScalarAsync<long>(
+            connection,
+            "SELECT COUNT(*) FROM pragma_table_info('MangaDexSavedManga') WHERE name = 'AutoDownloadUpdates';",
+            ct);
+        long indexExists = await QueryScalarAsync<long>(
+            connection,
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_DownloadJobs_StatusPriority';",
+            ct);
+
+        Assert.Equal(1, downloadColExists);
+        Assert.Equal(1, mangaDexColExists);
+        Assert.Equal(1, indexExists);
     }
 
     [Fact]

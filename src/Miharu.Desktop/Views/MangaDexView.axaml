@@ -75,6 +75,25 @@
                       Command="{Binding CancelUpdateCheckCommand}"
                       Content="Cancel" />
 
+              <Button IsVisible="{Binding !IsCheckingUpdates}"
+                      Classes="size-sm"
+                      Command="{Binding DownloadNewUpdatesCommand}"
+                      IsEnabled="{Binding CanDownloadNewUpdates}"
+                      ToolTip.Tip="Queue unread, non-external update chapters not yet downloaded">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <controls:LoadingSpinner IsVisible="{Binding IsDownloadingNewUpdates}"
+                                           Size="13"
+                                           StrokeThickness="2"
+                                           Foreground="{DynamicResource Brush.Accent.Primary}"
+                                           VerticalAlignment="Center" />
+                  <controls:MiharuIcon IsVisible="{Binding !IsDownloadingNewUpdates}"
+                                       Kind="DownloadSimple"
+                                       IconSize="13"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Text="Download New" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
               <Button Theme="{StaticResource PrimaryButtonTheme}"
                       IsVisible="{Binding !IsCheckingUpdates}"
                       Classes="size-sm"

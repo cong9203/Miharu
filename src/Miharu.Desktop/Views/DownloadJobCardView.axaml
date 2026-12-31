@@ -58,6 +58,53 @@
           CornerRadius="{StaticResource Radius.Card}"
           BorderThickness="{StaticResource Border.Thin}"
           HorizontalAlignment="Stretch">
+    <Border.ContextMenu>
+      <ContextMenu x:DataType="vm:DownloadJobItemViewModel">
+        <MenuItem Header="Move to Top"
+                  IsVisible="{Binding CanMoveToTop}"
+                  Command="{Binding MoveToTopCommand}">
+          <MenuItem.Icon>
+            <controls:MiharuIcon Kind="ArrowUp" IconSize="14" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Pause"
+                  IsVisible="{Binding CanPause}"
+                  Command="{Binding PauseCommand}">
+          <MenuItem.Icon>
+            <controls:MiharuIcon Kind="Pause" IconSize="14" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Resume"
+                  IsVisible="{Binding CanResume}"
+                  Command="{Binding ResumeCommand}">
+          <MenuItem.Icon>
+            <controls:MiharuIcon Kind="Play" IsFilled="True" IconSize="13" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Retry"
+                  IsVisible="{Binding CanRetry}"
+                  Command="{Binding RetryCommand}">
+          <MenuItem.Icon>
+            <controls:MiharuIcon Kind="ArrowCounterClockwise" IconSize="14" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Open Folder"
+                  IsVisible="{Binding CanOpenFolder}"
+                  Command="{Binding OpenFolderCommand}">
+          <MenuItem.Icon>
+            <controls:MiharuIcon Kind="FolderOpen" IconSize="14" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Classes="danger"
+                  Header="{Binding CancelRemoveTooltip}"
+                  Command="{Binding RequestCancelOrRemoveCommand}">
+          <MenuItem.Icon>
+            <controls:MiharuIcon Kind="X" IconSize="14" />
+          </MenuItem.Icon>
+        </MenuItem>
+      </ContextMenu>
+    </Border.ContextMenu>
     <Border.Transitions>
       <Transitions>
         <BrushTransition Property="Background" Duration="{StaticResource Duration.Fast}" Easing="CubicEaseOut" />
@@ -179,6 +226,17 @@
                   Orientation="Horizontal"
                   Spacing="6"
                   VerticalAlignment="Center">
+        <!-- Move to Top -->
+        <Button IsVisible="{Binding CanMoveToTop}"
+                Theme="{StaticResource IconButtonTheme}"
+                Command="{Binding MoveToTopCommand}"
+                ToolTip.Tip="Move to top"
+                Width="34"
+                Height="34"
+                Padding="0">
+          <controls:MiharuIcon Kind="ArrowUp" IconSize="{StaticResource Icon.Size.Sm}" />
+        </Button>
+
         <!-- Pause -->
         <Button IsVisible="{Binding CanPause}"
                 Theme="{StaticResource IconButtonTheme}"

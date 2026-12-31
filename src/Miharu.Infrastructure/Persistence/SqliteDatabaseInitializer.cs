@@ -285,7 +285,12 @@ public sealed class SqliteDatabaseInitializer
             Version: 9,
             Name: "v009_CustomShelfIcons",
             Sql: string.Empty,
-            CustomApplyAsync: ApplyCustomShelfIconsMigrationAsync)
+            CustomApplyAsync: ApplyCustomShelfIconsMigrationAsync),
+        new(
+            Version: 10,
+            Name: "v010_DownloaderProAndAutoQueue",
+            Sql: string.Empty,
+            CustomApplyAsync: ApplyDownloaderProAndAutoQueueMigrationAsync)
     ];
 
     public SqliteDatabaseInitializer(SqliteConnectionFactory connectionFactory)
@@ -524,6 +529,45 @@ public sealed class SqliteDatabaseInitializer
         {
             await connection.ExecuteNonQueryAsync(
                 "ALTER TABLE Shelves ADD COLUMN IconKey TEXT NOT NULL DEFAULT 'BookOpen';",
+                transaction,
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task ApplyDownloaderProAndAutoQueueMigrationAsync(
+        SqliteConnection connection,
+        DbTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var downloadColumns = await ReadTableColumnNamesAsync(
+            connection,
+            "PRAGMA table_info(DownloadJobs);",
+            transaction,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!downloadColumns.Contains("QueuePriority"))
+        {
+            await connection.ExecuteNonQueryAsync(
+                "ALTER TABLE DownloadJobs ADD COLUMN QueuePriority INTEGER NOT NULL DEFAULT 0;",
+                transaction,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        await connection.ExecuteNonQueryAsync(
+            "CREATE INDEX IF NOT EXISTS IX_DownloadJobs_StatusPriority ON DownloadJobs(Status, QueuePriority DESC, CreatedAtUtc ASC);",
+            transaction,
+            cancellationToken).ConfigureAwait(false);
+
+        var mangaDexColumns = await ReadTableColumnNamesAsync(
+            connection,
+            "PRAGMA table_info(MangaDexSavedManga);",
+            transaction,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!mangaDexColumns.Contains("AutoDownloadUpdates"))
+        {
+            await connection.ExecuteNonQueryAsync(
+                "ALTER TABLE MangaDexSavedManga ADD COLUMN AutoDownloadUpdates INTEGER NOT NULL DEFAULT 0;",
                 transaction,
                 cancellationToken).ConfigureAwait(false);
         }

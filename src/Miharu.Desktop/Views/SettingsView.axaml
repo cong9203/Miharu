@@ -1343,6 +1343,25 @@
                               IsSnapToTickEnabled="True"
                               Value="{Binding MangaDexPreloadNextPages, Mode=TwoWay}" />
                     </StackPanel>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Auto-download MangaDex Updates -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Auto-download MangaDex updates"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Automatically queue new chapters for saved titles marked for auto-download when checking updates."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+
+                      <ToggleSwitch Grid.Column="1"
+                                    IsChecked="{Binding MangaDexAutoDownloadUpdates, Mode=TwoWay}"
+                                    VerticalAlignment="Center" />
+                    </Grid>
                   </StackPanel>
                 </Border>
               </StackPanel>

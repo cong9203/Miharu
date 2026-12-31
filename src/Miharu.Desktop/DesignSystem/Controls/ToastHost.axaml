@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:services="using:Miharu.Desktop.Services"
+             x:Class="Miharu.Desktop.DesignSystem.Controls.ToastHost"
+             x:DataType="services:AppToastService"
+             IsHitTestVisible="False">
+  <UserControl.Styles>
+    <Style Selector="Border.toast-card">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+    </Style>
+    <Style Selector="Border.toast-card.error">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.DangerBorder}" />
+    </Style>
+    <Style Selector="controls|MiharuIcon.toast-icon">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Success}" />
+    </Style>
+    <Style Selector="controls|MiharuIcon.toast-icon.error">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Danger}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Outer panel is hit-test-transparent so clicks outside the card never get blocked -->
+  <Panel IsHitTestVisible="False">
+    <Border x:Name="PART_ToastCard"
+            Classes="toast-card"
+            Classes.error="{Binding IsError}"
+            IsVisible="False"
+            IsHitTestVisible="True"
+            Opacity="0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Margin="0,0,20,20"
+            MinWidth="260"
+            MaxWidth="360"
+            CornerRadius="{StaticResource Radius.Lg}"
+            BorderThickness="{StaticResource Border.Thin}"
+            BoxShadow="{DynamicResource Shadow.Popover}"
+            Padding="14,12"
+            PointerEntered="OnToastPointerEntered"
+            PointerExited="OnToastPointerExited">
+      <Border.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity"
+                            Duration="0:0:0.16"
+                            Easing="CubicEaseOut" />
+          <TransformOperationsTransition Property="RenderTransform"
+                                         Duration="0:0:0.16"
+                                         Easing="CubicEaseOut" />
+        </Transitions>
+      </Border.Transitions>
+
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+        <controls:MiharuIcon Grid.Column="0"
+                             Classes="toast-icon"
+                             Classes.error="{Binding IsError}"
+                             Kind="{Binding IconKind}"
+                             IsFilled="True"
+                             IconSize="20"
+                             VerticalAlignment="Top"
+                             Margin="0,1,0,0" />
+
+        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Title}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     MaxLines="1"
+                     TextTrimming="CharacterEllipsis" />
+
+          <TextBlock Text="{Binding Message}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     FontFeatures="+tnum"
+                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                     MaxLines="2"
+                     TextWrapping="Wrap"
+                     TextTrimming="CharacterEllipsis" />
+
+          <Button IsVisible="{Binding HasAction}"
+                  Focusable="False"
+                  Command="{Binding InvokeActionCommand}"
+                  Classes="size-sm"
+                  HorizontalAlignment="Left"
+                  Margin="0,4,0,0"
+                  Padding="12,0"
+                  Content="{Binding ActionLabel}" />
+        </StackPanel>
+
+        <Button Grid.Column="2"
+                Theme="{StaticResource IconButtonTheme}"
+                Focusable="False"
+                Command="{Binding DismissCommand}"
+                ToolTip.Tip="Dismiss"
+                Width="26"
+                Height="26"
+                MinWidth="26"
+                MinHeight="26"
+                Padding="0"
+                VerticalAlignment="Top">
+          <controls:MiharuIcon Kind="X" IconSize="12" />
+        </Button>
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

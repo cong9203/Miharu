@@ -21,7 +21,8 @@ public sealed record MangaDexSavedMangaRecord(
     string? LatestChapterNumber = null,
     string? LatestChapterTitle = null,
     DateTimeOffset? LatestChapterPublishAtUtc = null,
-    int UnreadCount = 0)
+    int UnreadCount = 0,
+    bool AutoDownloadUpdates = false)
 {
     public int SafeUnreadCount => Math.Max(0, UnreadCount);
 
@@ -45,7 +46,8 @@ public sealed record MangaDexSavedMangaRecord(
         string? latestChapterNumber = null,
         string? latestChapterTitle = null,
         DateTimeOffset? latestChapterPublishAtUtc = null,
-        int unreadCount = 0)
+        int unreadCount = 0,
+        bool autoDownloadUpdates = false)
     {
         ArgumentNullException.ThrowIfNull(manga);
         return new MangaDexSavedMangaRecord(
@@ -65,7 +67,8 @@ public sealed record MangaDexSavedMangaRecord(
             LatestChapterNumber: latestChapterNumber,
             LatestChapterTitle: latestChapterTitle,
             LatestChapterPublishAtUtc: latestChapterPublishAtUtc,
-            UnreadCount: Math.Max(0, unreadCount));
+            UnreadCount: Math.Max(0, unreadCount),
+            AutoDownloadUpdates: autoDownloadUpdates);
     }
 }
 

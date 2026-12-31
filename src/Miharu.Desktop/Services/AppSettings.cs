@@ -69,6 +69,7 @@ public sealed record AppSettings
     public string[] MangaDexContentRatings { get; init; } = [.. MangaDexContentRating.DefaultRatings];
     public MangaDexReadingQuality MangaDexReadingQuality { get; init; } = MangaDexReadingQuality.Original;
     public int MangaDexPreloadNextPages { get; init; } = 2;
+    public bool MangaDexAutoDownloadUpdates { get; init; } = true;
 
     // Downloader — General & Per-Source Rules
     public string DownloadDirectory { get; init; } = GetDefaultDownloadDirectory();
@@ -241,6 +242,7 @@ public sealed record AppSettings
             && MangaDexContentRatings.SequenceEqual(other.MangaDexContentRatings, StringComparer.OrdinalIgnoreCase)
             && MangaDexReadingQuality == other.MangaDexReadingQuality
             && MangaDexPreloadNextPages == other.MangaDexPreloadNextPages
+            && MangaDexAutoDownloadUpdates == other.MangaDexAutoDownloadUpdates
             && string.Equals(DownloadDirectory, other.DownloadDirectory, StringComparison.Ordinal)
             && DownloadFileNamingFormat == other.DownloadFileNamingFormat
             && DownloadGenerateComicInfoXml == other.DownloadGenerateComicInfoXml
@@ -263,6 +265,7 @@ public sealed record AppSettings
         hash.Add(PixivRefreshToken);
         hash.Add(MangaDexReadingQuality);
         hash.Add(MangaDexPreloadNextPages);
+        hash.Add(MangaDexAutoDownloadUpdates);
         hash.Add(DownloadDirectory);
         hash.Add(DownloadMaxConcurrent);
         return hash.ToHashCode();

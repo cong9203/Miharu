@@ -30,7 +30,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
                 Id, SourceKind, SourceUrl, Title, Artist, TagsJson, ThumbnailPath,
                 WorkingDirectory, OutputPath, Status, TotalPages, CompletedPages,
                 DownloadedBytes, ErrorMessage, ExternalItemId, ChapterLabel,
-                SiteName, Summary, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc
+                SiteName, Summary, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc, QueuePriority
             FROM DownloadJobs
             ORDER BY CreatedAtUtc DESC;
             """);
@@ -54,7 +54,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
                 Id, SourceKind, SourceUrl, Title, Artist, TagsJson, ThumbnailPath,
                 WorkingDirectory, OutputPath, Status, TotalPages, CompletedPages,
                 DownloadedBytes, ErrorMessage, ExternalItemId, ChapterLabel,
-                SiteName, Summary, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc
+                SiteName, Summary, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc, QueuePriority
             FROM DownloadJobs
             WHERE Id = @Id
             LIMIT 1;
@@ -78,13 +78,13 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
                 Id, SourceKind, SourceUrl, Title, Artist, TagsJson, ThumbnailPath,
                 WorkingDirectory, OutputPath, Status, TotalPages, CompletedPages,
                 DownloadedBytes, ErrorMessage, ExternalItemId, ChapterLabel,
-                SiteName, Summary, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc
+                SiteName, Summary, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc, QueuePriority
             )
             VALUES (
                 @Id, @SourceKind, @SourceUrl, @Title, @Artist, @TagsJson, @ThumbnailPath,
                 @WorkingDirectory, @OutputPath, @Status, @TotalPages, @CompletedPages,
                 @DownloadedBytes, @ErrorMessage, @ExternalItemId, @ChapterLabel,
-                @SiteName, @Summary, @CreatedAtUtc, @UpdatedAtUtc, @CompletedAtUtc
+                @SiteName, @Summary, @CreatedAtUtc, @UpdatedAtUtc, @CompletedAtUtc, @QueuePriority
             );
             """);
 
@@ -119,11 +119,33 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
                 SiteName = @SiteName,
                 Summary = @Summary,
                 UpdatedAtUtc = @UpdatedAtUtc,
-                CompletedAtUtc = @CompletedAtUtc
+                CompletedAtUtc = @CompletedAtUtc,
+                QueuePriority = @QueuePriority
             WHERE Id = @Id;
             """);
 
         BindJobParameters(command, job);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task UpdateJobPriorityAsync(
+        Guid id,
+        int queuePriority,
+        DateTimeOffset updatedAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await using SqliteConnection connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using SqliteCommand command = connection.CreateCommand(
+            """
+            UPDATE DownloadJobs
+            SET QueuePriority = @QueuePriority,
+                UpdatedAtUtc = @UpdatedAtUtc
+            WHERE Id = @Id;
+            """);
+
+        command.AddParam("@Id", id.ToString("D"));
+        command.AddParam("@QueuePriority", queuePriority);
+        command.AddParam("@UpdatedAtUtc", updatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -184,6 +206,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
         command.AddParam("@CreatedAtUtc", job.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
         command.AddParam("@UpdatedAtUtc", job.UpdatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
         command.AddParam("@CompletedAtUtc", job.CompletedAtUtc?.ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@QueuePriority", job.QueuePriority);
     }
 
     private static DownloadJob ReadJob(SqliteDataReader reader)
@@ -215,6 +238,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
         DateTimeOffset? completedAt = reader.GetNullableString(20) is { } completedRaw
             ? ParseTimestamp(completedRaw)
             : null;
+        int queuePriority = reader.GetInt32(21);
 
         return new DownloadJob(
             Id: id,
@@ -237,7 +261,8 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
             ExternalItemId: externalItemId,
             ChapterLabel: chapterLabel,
             SiteName: siteName,
-            Summary: summary);
+            Summary: summary,
+            QueuePriority: queuePriority);
     }
 
     private static string? SerializeTags(IReadOnlyList<string>? tags)

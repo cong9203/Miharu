@@ -74,8 +74,8 @@
             </StackPanel>
           </Grid>
 
-          <!-- Row 2: Pill URL Input (Single or Multi-Line Paste) + Primary Pill Add Button + Filter SegmentPill -->
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+          <!-- Row 2: Pill URL Input (Single or Multi-Line Paste) + Primary Pill Add Button -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
             <Grid Grid.Column="0">
               <TextBox x:Name="PART_UrlInputTextBox"
                        Classes="pill search-pill"
@@ -114,26 +114,40 @@
                 <TextBlock Text="Add" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-
-            <controls:SegmentPill Grid.Column="2" VerticalAlignment="Center">
-              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                      Classes.active="{Binding IsFilterAllSelected}"
-                      Command="{Binding SelectFilterAllCommand}"
-                      Content="All" />
-              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                      Classes.active="{Binding IsFilterActiveSelected}"
-                      Command="{Binding SelectFilterActiveCommand}"
-                      Content="Active" />
-              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                      Classes.active="{Binding IsFilterCompletedSelected}"
-                      Command="{Binding SelectFilterCompletedCommand}"
-                      Content="Completed" />
-              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                      Classes.active="{Binding IsFilterFailedSelected}"
-                      Command="{Binding SelectFilterFailedCommand}"
-                      Content="Failed" />
-            </controls:SegmentPill>
           </Grid>
+
+          <!-- Row 3: Status & Source Pill Dropdown Filters (Keeps URL Input Wide at MinWidth="760") -->
+          <WrapPanel Orientation="Horizontal"
+                     ItemSpacing="{StaticResource Space.2}"
+                     LineSpacing="6">
+            <ComboBox ItemsSource="{Binding StatusFilterOptions}"
+                      SelectedIndex="{Binding SelectedStatusFilterIndex, Mode=TwoWay}"
+                      MinWidth="132"
+                      Height="34"
+                      MinHeight="34"
+                      ToolTip.Tip="Filter queue by status" />
+
+            <ComboBox ItemsSource="{Binding SourceFilterOptions}"
+                      SelectedIndex="{Binding SelectedSourceFilterIndex, Mode=TwoWay}"
+                      MinWidth="132"
+                      Height="34"
+                      MinHeight="34"
+                      ToolTip.Tip="Filter queue by source" />
+
+            <Button IsVisible="{Binding HasActiveFilters}"
+                    Classes="size-sm"
+                    Theme="{StaticResource GhostButtonTheme}"
+                    Command="{Binding ResetFiltersCommand}"
+                    Height="34"
+                    MinHeight="34"
+                    Padding="12,0"
+                    ToolTip.Tip="Reset status and source filters">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="X" IconSize="11" VerticalAlignment="Center" />
+                <TextBlock Text="Reset Filters" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </WrapPanel>
 
           <!-- Subtle Inline Warning Banner When gallery-dl.exe Is Missing -->
           <Border IsVisible="{Binding ShowGalleryDlMissingBanner}"
@@ -237,13 +251,15 @@
                                  IconSize="{StaticResource Icon.Size.Hero}"
                                  Foreground="{DynamicResource Brush.Text.Muted}"
                                  HorizontalAlignment="Center" />
-            <TextBlock Text="No downloads in this filter"
+            <TextBlock Text="No downloads match the current filters"
                        FontSize="{StaticResource Font.Size.Title}"
                        FontWeight="{StaticResource Font.Weight.SemiBold}"
                        Foreground="{DynamicResource Brush.Text.Primary}"
-                       HorizontalAlignment="Center" />
-            <Button Command="{Binding SelectFilterAllCommand}"
-                    Content="Show All"
+                       HorizontalAlignment="Center"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center" />
+            <Button Command="{Binding ResetFiltersCommand}"
+                    Content="Reset Filters"
                     HorizontalAlignment="Center" />
           </StackPanel>
         </Border>

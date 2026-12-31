@@ -28,7 +28,8 @@ public sealed class SqliteMangaDexStorageRepository : IMangaDexStorageRepository
             """
             SELECT MangaId, Title, Author, Artist, CoverFileName, CoverUrl, Status, ContentRating,
                    Year, Description, SavedAtUtc, LastCheckedAtUtc, LatestChapterId,
-                   LatestChapterNumber, LatestChapterTitle, LatestChapterPublishAtUtc, UnreadCount
+                   LatestChapterNumber, LatestChapterTitle, LatestChapterPublishAtUtc, UnreadCount,
+                   AutoDownloadUpdates
             FROM MangaDexSavedManga
             ORDER BY SavedAtUtc DESC, Title COLLATE NOCASE ASC;
             """);
@@ -55,7 +56,8 @@ public sealed class SqliteMangaDexStorageRepository : IMangaDexStorageRepository
             """
             SELECT MangaId, Title, Author, Artist, CoverFileName, CoverUrl, Status, ContentRating,
                    Year, Description, SavedAtUtc, LastCheckedAtUtc, LatestChapterId,
-                   LatestChapterNumber, LatestChapterTitle, LatestChapterPublishAtUtc, UnreadCount
+                   LatestChapterNumber, LatestChapterTitle, LatestChapterPublishAtUtc, UnreadCount,
+                   AutoDownloadUpdates
             FROM MangaDexSavedManga
             WHERE MangaId = @MangaId
             LIMIT 1;
@@ -113,12 +115,14 @@ public sealed class SqliteMangaDexStorageRepository : IMangaDexStorageRepository
             INSERT INTO MangaDexSavedManga (
                 MangaId, Title, Author, Artist, CoverFileName, CoverUrl, Status, ContentRating,
                 Year, Description, SavedAtUtc, LastCheckedAtUtc, LatestChapterId,
-                LatestChapterNumber, LatestChapterTitle, LatestChapterPublishAtUtc, UnreadCount
+                LatestChapterNumber, LatestChapterTitle, LatestChapterPublishAtUtc, UnreadCount,
+                AutoDownloadUpdates
             )
             VALUES (
                 @MangaId, @Title, @Author, @Artist, @CoverFileName, @CoverUrl, @Status, @ContentRating,
                 @Year, @Description, @SavedAtUtc, @LastCheckedAtUtc, @LatestChapterId,
-                @LatestChapterNumber, @LatestChapterTitle, @LatestChapterPublishAtUtc, @UnreadCount
+                @LatestChapterNumber, @LatestChapterTitle, @LatestChapterPublishAtUtc, @UnreadCount,
+                @AutoDownloadUpdates
             )
             ON CONFLICT(MangaId) DO UPDATE SET
                 Title = excluded.Title,
@@ -149,6 +153,7 @@ public sealed class SqliteMangaDexStorageRepository : IMangaDexStorageRepository
         command.AddParam("@LatestChapterTitle", record.LatestChapterTitle);
         command.AddParam("@LatestChapterPublishAtUtc", FormatNullableUtc(record.LatestChapterPublishAtUtc));
         command.AddParam("@UnreadCount", Math.Max(0, record.UnreadCount));
+        command.AddParam("@AutoDownloadUpdates", record.AutoDownloadUpdates ? 1 : 0);
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -209,6 +214,27 @@ public sealed class SqliteMangaDexStorageRepository : IMangaDexStorageRepository
 
         command.AddParam("@MangaId", mangaId.Trim());
         command.AddParam("@UnreadCount", Math.Max(0, unreadCount));
+
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SetMangaAutoDownloadAsync(string mangaId, bool enabled, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(mangaId))
+        {
+            return;
+        }
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            """
+            UPDATE MangaDexSavedManga
+            SET AutoDownloadUpdates = @Enabled
+            WHERE MangaId = @MangaId;
+            """);
+
+        command.AddParam("@MangaId", mangaId.Trim());
+        command.AddParam("@Enabled", enabled ? 1 : 0);
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -558,6 +584,30 @@ public sealed class SqliteMangaDexStorageRepository : IMangaDexStorageRepository
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlySet<string>> GetUpdateChapterIdsForMangaAsync(
+        string mangaId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(mangaId))
+        {
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        await using var connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand(
+            "SELECT ChapterId FROM MangaDexUpdateFeed WHERE MangaId = @MangaId;");
+        command.AddParam("@MangaId", mangaId.Trim());
+
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            ids.Add(reader.GetString(0));
+        }
+
+        return ids;
+    }
+
     private static MangaDexSavedMangaRecord ReadSavedManga(SqliteDataReader reader) => new(
         MangaId: reader.GetString(0),
         Title: reader.GetString(1),
@@ -575,7 +625,8 @@ public sealed class SqliteMangaDexStorageRepository : IMangaDexStorageRepository
         LatestChapterNumber: reader.GetNullableString(13),
         LatestChapterTitle: reader.GetNullableString(14),
         LatestChapterPublishAtUtc: ParseNullableUtc(reader.GetNullableString(15)),
-        UnreadCount: Math.Max(0, reader.GetInt32(16)));
+        UnreadCount: Math.Max(0, reader.GetInt32(16)),
+        AutoDownloadUpdates: reader.GetInt32(17) != 0);
 
     private static MangaDexReadingProgress ReadProgress(SqliteDataReader reader) => new(
         MangaId: reader.GetString(0),

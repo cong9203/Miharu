@@ -273,4 +273,20 @@ public sealed class AppSettingsSerializationTests
         Assert.False(sanitized.AutoWatchLibraryFolders);
         Assert.True(sanitized.SyncMetadataToComicInfoXml);
     }
+
+    [Fact]
+    public void AppSettingsJsonContext_RoundTripsBrief26MangaDexAutoDownloadUpdatesDefault()
+    {
+        AppSettings defaults = AppSettings.CreateDefault();
+        Assert.True(defaults.MangaDexAutoDownloadUpdates);
+
+        AppSettings modified = defaults with { MangaDexAutoDownloadUpdates = false };
+        Assert.NotEqual(defaults, modified);
+
+        string json = JsonSerializer.Serialize(modified, AppSettingsJsonContext.Default.AppSettings);
+        AppSettings? deserialized = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
+        Assert.NotNull(deserialized);
+
+        Assert.False(deserialized.Sanitize().MangaDexAutoDownloadUpdates);
+    }
 }

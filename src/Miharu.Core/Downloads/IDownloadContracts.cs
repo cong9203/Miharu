@@ -13,6 +13,12 @@ public interface IDownloadQueueRepository
 
     Task UpdateJobAsync(DownloadJob job, CancellationToken cancellationToken = default);
 
+    Task UpdateJobPriorityAsync(
+        Guid id,
+        int queuePriority,
+        DateTimeOffset updatedAtUtc,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Transitions any interrupted <see cref="DownloadJobStatus.Downloading"/> or
     /// <see cref="DownloadJobStatus.Packaging"/> jobs to <see cref="DownloadJobStatus.Paused"/>

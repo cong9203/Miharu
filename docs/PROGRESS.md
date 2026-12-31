@@ -2,9 +2,22 @@
 
 ## Current Status
 
-- **Milestone:** v0.6.0 (Part 3: Brief #25) — **Completed**
-- **Active Brief:** Brief #25 (`v0.6.0` Part 3: Chip Metadata Editor, Multi-Select & Batch Actions, Library Auto-Watch, `ComicInfo.xml` Write-Back & Custom Shelf Icons)
-- **Overall State:** Brief #1 through Brief #25 implemented and verified
+- **Milestone:** v0.6.0 (Part 4 & Release Finalization: Brief #26) — **Completed**
+- **Active Brief:** Brief #26 (`v0.6.0` Part 4 & Finalization: Downloader Pro & `v0.6.0` Release Finalization) — ready for manual `v0.6.0` git tag
+- **Overall State:** Brief #1 through Brief #26 implemented and verified
+
+## Brief #26 (`v0.6.0` Part 4 & Finalization: Downloader Pro & `v0.6.0` Release Finalization) Checklist
+
+- [x] **`DownloaderView` Status & Source Dropdown Filters (`DownloaderViewModel.cs`, `DownloaderView.axaml`):** Replaced the 4-way Status `SegmentPill` with compact Row 3 pill `ComboBox` dropdowns (`All Statuses`/`Active`/`Completed`/`Failed` + `All Sources`/`Pixiv`/`MangaDex`/`Hitomi.la`/`Other`) preserving wide URL input at `MinWidth="760"`, combined Status+Source filtering, and `Reset Filters` action on active filter/empty states
+- [x] **Queue Priority & `Move to Top` (`DownloadModels.cs`, `IDownloadContracts.cs`, `SqliteDatabaseInitializer.cs`, `SqliteDownloadQueueRepository.cs`, `DownloadQueueService.cs`, `DownloadJobItemViewModel.cs`, `DownloadJobCardView.axaml`):** Added idempotent `v010_DownloaderProAndAutoQueue` migration (`DownloadJobs.QueuePriority` + `IX_DownloadJobs_StatusPriority`, `MangaDexSavedManga.AutoDownloadUpdates`); implemented `MoveToTopAsync` (no-op on `Downloading`/`Packaging`/`Completed`/`Failed`), priority-first scheduler dispatch (`QueuePriority DESC, CreatedAtUtc ASC`), immediate pending-queue sort reflection, `ArrowUp` pill button, and Zero-Theme `ContextMenu` on job cards
+- [x] **In-App Download Notification Toasts (`AppToastService.cs`, `ToastHost.axaml/.cs`, `AppServices.cs`, `MainWindowViewModel.cs`, `MainWindow.axaml`):** Built testable, Native AOT-safe coalescing toast service (separate completion/failure categories preventing stale `OutputPath` leaks, safe `TryOpenInExplorer` shared with `DownloaderViewModel`, hover-paused `4s` auto-dismiss, clean Reader/modal close on `View Queue`) and hit-test-transparent solid opaque `ToastHost` (`160ms` fade+slide, zero live blur, `Focusable="False"`)
+- [x] **MangaDex `Updates` Auto-Queue (`MangaDexUpdateAutoQueueSelector.cs`, `MangaDexStorageModels.cs`, `IMangaDexContracts.cs`, `SqliteMangaDexStorageRepository.cs`, `AppSettings.cs`, `SettingsViewModel.cs`, `SettingsView.axaml`, `MangaDexDetailViewModel.cs`, `MangaDexDetailView.axaml`, `MangaDexViewModel.cs`, `MangaDexView.axaml`):** Added pure deduplicated selector enforcing first-check `SavedAtUtc` baseline and subsequent cached-ID exclusion; added global `Auto-download MangaDex updates` toggle (default `true`), per-manga `Auto-Download` toggle on `MangaDexDetailView`, live-refreshed `Download New` button in `Updates` bar, and inline auto-queue status summaries while always updating `LastCheckedAtUtc`
+- [x] **Unit Tests & `v0.6.0` Release Finalization:** Added xUnit v3 tests in `MangaDexCoreTests`, `SqliteLibraryRepositoryTests` (`v010` + count `10`), `DownloaderInfrastructureTests` (`MoveToTopAsync` + dispatch order), `MangaDexInfrastructureTests` (`AutoDownloadUpdates` + `GetUpdateChapterIdsForMangaAsync`), `AppSettingsSerializationTests` (`MangaDexAutoDownloadUpdates`), and new `AppToastServiceTests`; finalized `docs/CHANGELOG.md` under `## [0.6.0] - 2026-12-31` and synced `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/PROGRESS.md`, and `README.md`
+- [x] `dotnet format Miharu.slnx --no-restore --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release --no-restore` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release --no-build` passes (353/353 passed: Core 157, ReadingEngine 36, Infrastructure 137, Desktop 23)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 --no-restore -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; `Miharu.exe` 39.36 MB and 64-bit `pdfium.dll` `0x8664` verified)
+- [x] Published Native AOT `Miharu.exe` smoke test passed (`FileVersion=0.6.0.0`, `ProductName=Miharu`, `PdfiumMachine=0x8664`, `DwmCloaked=0`, `CornerPref=2`, `CompositorCommit (222ms)`, `OverlayLayer=True`, graceful `ExitCode=0`, `ErrorCount=0`; temporary `artifacts/` deleted)
 
 ## Brief #25 (`v0.6.0` Part 3: Chip Metadata Editor, Multi-Select & Batch Actions, Library Auto-Watch, `ComicInfo.xml` Write-Back & Custom Shelf Icons) Checklist
 

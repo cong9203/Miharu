@@ -13,7 +13,7 @@ using Miharu.Infrastructure.Downloads;
 namespace Miharu.Desktop.ViewModels;
 
 /// <summary>
-/// Filter tabs displayed in the <see cref="DownloaderViewModel"/> action strip.
+/// Status filter options displayed in the <see cref="DownloaderViewModel"/> filter bar.
 /// </summary>
 public enum DownloadQueueFilter
 {
@@ -21,6 +21,18 @@ public enum DownloadQueueFilter
     Active = 1,
     Completed = 2,
     Failed = 3
+}
+
+/// <summary>
+/// Source filter options displayed in the <see cref="DownloaderViewModel"/> filter bar.
+/// </summary>
+public enum DownloadSourceFilter
+{
+    All = 0,
+    Pixiv = 1,
+    MangaDex = 2,
+    Hitomi = 3,
+    Other = 4
 }
 
 /// <summary>
@@ -51,6 +63,15 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
 
     [ObservableProperty]
     private DownloadQueueFilter _activeFilter = DownloadQueueFilter.All;
+
+    [ObservableProperty]
+    private DownloadSourceFilter _activeSourceFilter = DownloadSourceFilter.All;
+
+    [ObservableProperty]
+    private int _selectedStatusFilterIndex;
+
+    [ObservableProperty]
+    private int _selectedSourceFilterIndex;
 
     [ObservableProperty]
     private string _statusSummaryText = "Queue is empty";
@@ -127,8 +148,15 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
 
     public ObservableCollection<DownloadJobItemViewModel> VisibleJobs { get; } = [];
 
+    public IReadOnlyList<string> StatusFilterOptions { get; } =
+        ["All Statuses", "Active", "Completed", "Failed"];
+
+    public IReadOnlyList<string> SourceFilterOptions { get; } =
+        ["All Sources", "Pixiv", "MangaDex", "Hitomi.la", "Other"];
+
     public bool HasUrlInput => !string.IsNullOrWhiteSpace(UrlInput);
     public bool HasInputFeedback => !string.IsNullOrWhiteSpace(InputFeedbackText);
+    public bool HasActiveFilters => ActiveFilter != DownloadQueueFilter.All || ActiveSourceFilter != DownloadSourceFilter.All;
     public bool HasAnyJobs => _allItems.Count > 0;
     public bool HasVisibleJobs => VisibleJobs.Count > 0;
     public bool ShowEmptyQueueState => !HasAnyJobs;
@@ -172,6 +200,7 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
                     pauseAction: PauseItemAsync,
                     resumeAction: ResumeItemAsync,
                     retryAction: RetryItemAsync,
+                    moveToTopAction: MoveItemToTopAsync,
                     openFolderAction: OpenItemFolder,
                     requestCancelOrRemoveAction: RequestCancelOrRemoveItem);
 
@@ -192,8 +221,28 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
             }
         }
 
-        // Keep newest items first.
-        _allItems.Sort(static (a, b) => b.CreatedAtUtc.CompareTo(a.CreatedAtUtc));
+        // Order: active (Downloading/Packaging) -> pending (Queued/Paused by QueuePriority DESC, CreatedAtUtc ASC) -> finished (newest first).
+        _allItems.Sort(static (a, b) =>
+        {
+            int groupCmp = GetDisplaySortGroup(a.Status).CompareTo(GetDisplaySortGroup(b.Status));
+            if (groupCmp != 0)
+            {
+                return groupCmp;
+            }
+
+            if (GetDisplaySortGroup(a.Status) < 2)
+            {
+                int priorityCmp = b.QueuePriority.CompareTo(a.QueuePriority);
+                if (priorityCmp != 0)
+                {
+                    return priorityCmp;
+                }
+
+                return a.CreatedAtUtc.CompareTo(b.CreatedAtUtc);
+            }
+
+            return b.CreatedAtUtc.CompareTo(a.CreatedAtUtc);
+        });
 
         if (_galleryDlManager.IsInstalled && ShowGalleryDlMissingBanner)
         {
@@ -218,12 +267,55 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
 
     partial void OnActiveFilterChanged(DownloadQueueFilter value)
     {
+        int expectedIndex = (int)value;
+        if (SelectedStatusFilterIndex != expectedIndex)
+        {
+            SelectedStatusFilterIndex = expectedIndex;
+        }
+
         OnPropertyChanged(nameof(IsFilterAllSelected));
         OnPropertyChanged(nameof(IsFilterActiveSelected));
         OnPropertyChanged(nameof(IsFilterCompletedSelected));
         OnPropertyChanged(nameof(IsFilterFailedSelected));
+        OnPropertyChanged(nameof(HasActiveFilters));
         RebuildVisibleJobs();
         UpdateSummaryAndFlags();
+    }
+
+    partial void OnActiveSourceFilterChanged(DownloadSourceFilter value)
+    {
+        int expectedIndex = (int)value;
+        if (SelectedSourceFilterIndex != expectedIndex)
+        {
+            SelectedSourceFilterIndex = expectedIndex;
+        }
+
+        OnPropertyChanged(nameof(HasActiveFilters));
+        RebuildVisibleJobs();
+        UpdateSummaryAndFlags();
+    }
+
+    partial void OnSelectedStatusFilterIndexChanged(int value)
+    {
+        if (value >= 0 && value <= (int)DownloadQueueFilter.Failed)
+        {
+            ActiveFilter = (DownloadQueueFilter)value;
+        }
+    }
+
+    partial void OnSelectedSourceFilterIndexChanged(int value)
+    {
+        if (value >= 0 && value <= (int)DownloadSourceFilter.Other)
+        {
+            ActiveSourceFilter = (DownloadSourceFilter)value;
+        }
+    }
+
+    [RelayCommand]
+    private void ResetFilters()
+    {
+        ActiveFilter = DownloadQueueFilter.All;
+        ActiveSourceFilter = DownloadSourceFilter.All;
     }
 
     [RelayCommand]
@@ -545,6 +637,18 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
         }
     }
 
+    private async Task MoveItemToTopAsync(DownloadJobItemViewModel item)
+    {
+        try
+        {
+            await _queueService.MoveToTopAsync(item.JobId).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("DownloaderViewModel.MoveItemToTopAsync", ex, $"JobId={item.JobId}");
+        }
+    }
+
     /// <summary>
     /// Opens the completed download location in Windows Explorer.
     /// Uses properly formatted <c>/select,"&lt;fullPath&gt;"</c> via <c>Arguments</c> (never <c>ArgumentList</c>)
@@ -558,51 +662,15 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
             return;
         }
 
-        try
+        string fullPath = Path.GetFullPath(rawPath);
+        bool existsDirectly = File.Exists(fullPath) || Directory.Exists(fullPath);
+        if (!AppToastService.TryOpenInExplorer(rawPath))
         {
-            string fullPath = Path.GetFullPath(rawPath);
-
-            if (File.Exists(fullPath))
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"/select,\"{fullPath}\"",
-                    UseShellExecute = false
-                });
-                return;
-            }
-
-            if (Directory.Exists(fullPath))
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"\"{fullPath}\"",
-                    UseShellExecute = false
-                });
-                return;
-            }
-
-            string? parentDir = Path.GetDirectoryName(fullPath);
-            if (!string.IsNullOrWhiteSpace(parentDir) && Directory.Exists(parentDir))
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"\"{parentDir}\"",
-                    UseShellExecute = false
-                });
-                SetFeedback("Original file or folder was moved; opened its parent folder instead.", isError: false);
-                return;
-            }
-
             SetFeedback("Downloaded output path no longer exists on disk.", isError: true);
         }
-        catch (Exception ex)
+        else if (!existsDirectly)
         {
-            CrashLogger.LogException("DownloaderViewModel.OpenItemFolder", ex, $"Path={rawPath}");
-            SetFeedback("Unable to open folder in Windows Explorer.", isError: true);
+            SetFeedback("Original file or folder was moved; opened its parent folder instead.", isError: false);
         }
     }
 
@@ -723,7 +791,7 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
         var desired = new List<DownloadJobItemViewModel>(_allItems.Count);
         foreach (DownloadJobItemViewModel item in _allItems)
         {
-            if (MatchesFilter(item, ActiveFilter))
+            if (MatchesFilter(item, ActiveFilter, ActiveSourceFilter))
             {
                 desired.Add(item);
             }
@@ -755,13 +823,40 @@ public sealed partial class DownloaderViewModel : SectionViewModelBase, IDisposa
         }
     }
 
-    private static bool MatchesFilter(DownloadJobItemViewModel item, DownloadQueueFilter filter) => filter switch
+    private static int GetDisplaySortGroup(DownloadJobStatus status) => status switch
     {
-        DownloadQueueFilter.Active => item.Status is DownloadJobStatus.Queued or DownloadJobStatus.Downloading or DownloadJobStatus.Paused or DownloadJobStatus.Packaging,
-        DownloadQueueFilter.Completed => item.Status == DownloadJobStatus.Completed,
-        DownloadQueueFilter.Failed => item.Status == DownloadJobStatus.Failed,
-        _ => true
+        DownloadJobStatus.Downloading or DownloadJobStatus.Packaging => 0,
+        DownloadJobStatus.Queued or DownloadJobStatus.Paused => 1,
+        _ => 2
     };
+
+    private static bool MatchesFilter(
+        DownloadJobItemViewModel item,
+        DownloadQueueFilter statusFilter,
+        DownloadSourceFilter sourceFilter)
+    {
+        bool statusMatches = statusFilter switch
+        {
+            DownloadQueueFilter.Active => item.Status is DownloadJobStatus.Queued or DownloadJobStatus.Downloading or DownloadJobStatus.Paused or DownloadJobStatus.Packaging,
+            DownloadQueueFilter.Completed => item.Status == DownloadJobStatus.Completed,
+            DownloadQueueFilter.Failed => item.Status == DownloadJobStatus.Failed,
+            _ => true
+        };
+
+        if (!statusMatches)
+        {
+            return false;
+        }
+
+        return sourceFilter switch
+        {
+            DownloadSourceFilter.Pixiv => item.SourceKind == DownloadSourceKind.Pixiv,
+            DownloadSourceFilter.MangaDex => item.SourceKind == DownloadSourceKind.MangaDex,
+            DownloadSourceFilter.Hitomi => item.SourceKind == DownloadSourceKind.Hitomi,
+            DownloadSourceFilter.Other => item.SourceKind == DownloadSourceKind.GalleryDl,
+            _ => true
+        };
+    }
 
     private void UpdateSummaryAndFlags()
     {

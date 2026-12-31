@@ -88,6 +88,12 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
     private bool _isSaving;
 
     [ObservableProperty]
+    private bool _isAutoDownloadEnabled;
+
+    [ObservableProperty]
+    private bool _isUpdatingAutoDownload;
+
+    [ObservableProperty]
     private bool _isChaptersAscending;
 
     [ObservableProperty]
@@ -370,7 +376,7 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
 
         try
         {
-            bool saved = await _storageRepository.IsMangaSavedAsync(_manga.Id).ConfigureAwait(true);
+            MangaDexSavedMangaRecord? savedRecord = await _storageRepository.GetSavedMangaByIdAsync(_manga.Id).ConfigureAwait(true);
             IReadOnlyDictionary<string, MangaDexReadingProgress> progress = await _storageRepository
                 .GetReadingProgressForMangaAsync(_manga.Id)
                 .ConfigureAwait(true);
@@ -380,7 +386,8 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
                 return;
             }
 
-            IsSaved = saved;
+            IsSaved = savedRecord is not null;
+            IsAutoDownloadEnabled = savedRecord?.AutoDownloadUpdates ?? false;
             _progressByChapterId = new Dictionary<string, MangaDexReadingProgress>(progress, StringComparer.OrdinalIgnoreCase);
 
             foreach (MangaDexChapterItemViewModel item in Chapters)
@@ -478,6 +485,7 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
             {
                 await _storageRepository.UnsaveMangaAsync(_manga.Id).ConfigureAwait(true);
                 IsSaved = false;
+                IsAutoDownloadEnabled = false;
             }
             else
             {
@@ -491,9 +499,11 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
                 var record = MangaDexSavedMangaRecord.FromManga(
                     _manga,
                     savedAtUtc: DateTimeOffset.UtcNow,
-                    unreadCount: unreadCount);
+                    unreadCount: unreadCount,
+                    autoDownloadUpdates: false);
                 await _storageRepository.SaveMangaAsync(record).ConfigureAwait(true);
                 IsSaved = true;
+                IsAutoDownloadEnabled = false;
             }
 
             _syncBus.NotifySavedMangaChanged(_manga.Id);
@@ -507,6 +517,34 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         finally
         {
             IsSaving = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleAutoDownloadAsync()
+    {
+        if (_disposed || !IsSaved || IsUpdatingAutoDownload)
+        {
+            return;
+        }
+
+        IsUpdatingAutoDownload = true;
+        bool nextState = !IsAutoDownloadEnabled;
+        try
+        {
+            await _storageRepository.SetMangaAutoDownloadAsync(_manga.Id, nextState).ConfigureAwait(true);
+            IsAutoDownloadEnabled = nextState;
+            _syncBus.NotifySavedMangaChanged(_manga.Id);
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("MangaDexDetailViewModel.ToggleAutoDownloadAsync", ex, $"MangaId={_manga.Id}");
+            IsBatchFeedbackError = true;
+            BatchFeedbackText = $"Could not update auto-download state: {ex.Message}";
+        }
+        finally
+        {
+            IsUpdatingAutoDownload = false;
         }
     }
 
@@ -1562,7 +1600,9 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
 
             try
             {
-                IsSaved = await _storageRepository.IsMangaSavedAsync(_manga.Id).ConfigureAwait(true);
+                MangaDexSavedMangaRecord? savedRecord = await _storageRepository.GetSavedMangaByIdAsync(_manga.Id).ConfigureAwait(true);
+                IsSaved = savedRecord is not null;
+                IsAutoDownloadEnabled = savedRecord?.AutoDownloadUpdates ?? false;
             }
             catch
             {

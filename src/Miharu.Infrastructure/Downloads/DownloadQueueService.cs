@@ -68,6 +68,7 @@ public sealed class DownloadQueueService : IDisposable
     public event EventHandler<DownloadJobUpdateEventArgs>? JobUpdated;
     public event EventHandler? JobsChanged;
     public event EventHandler<DownloadJob>? JobCompleted;
+    public event EventHandler<DownloadJob>? JobFailed;
 
     public string StagingRootDirectory => _stagingRootDirectory;
 
@@ -413,6 +414,42 @@ public sealed class DownloadQueueService : IDisposable
         }
     }
 
+    public async Task<bool> MoveToTopAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        DownloadJob? updated = null;
+        lock (_stateLock)
+        {
+            if (!_jobs.TryGetValue(jobId, out DownloadJob? current) ||
+                current.Status is not (DownloadJobStatus.Queued or DownloadJobStatus.Paused))
+            {
+                return false;
+            }
+
+            int maxPriority = 0;
+            foreach (DownloadJob job in _jobs.Values)
+            {
+                if (job.QueuePriority > maxPriority)
+                {
+                    maxPriority = job.QueuePriority;
+                }
+            }
+
+            int nextPriority = maxPriority + 1;
+            updated = current with
+            {
+                QueuePriority = nextPriority,
+                UpdatedAtUtc = DateTimeOffset.UtcNow
+            };
+            _jobs[jobId] = updated;
+        }
+
+        await _repository.UpdateJobPriorityAsync(updated.Id, updated.QueuePriority, updated.UpdatedAtUtc, cancellationToken).ConfigureAwait(false);
+        RaiseJobUpdated(updated, 0.0);
+        RaiseJobsChanged();
+        SignalScheduler();
+        return true;
+    }
+
     public async Task RetryAsync(Guid jobId, CancellationToken cancellationToken = default)
     {
         DownloadJob? updated = null;
@@ -715,7 +752,8 @@ public sealed class DownloadQueueService : IDisposable
 
             List<DownloadJob> queuedJobs = _jobs.Values
                 .Where(static j => j.Status == DownloadJobStatus.Queued)
-                .OrderBy(static j => j.CreatedAtUtc)
+                .OrderByDescending(static j => j.QueuePriority)
+                .ThenBy(static j => j.CreatedAtUtc)
                 .ToList();
 
             foreach (DownloadJob queued in queuedJobs)
@@ -915,6 +953,7 @@ public sealed class DownloadQueueService : IDisposable
 
                 RaiseJobUpdated(failedJob, 0.0);
                 RaiseJobsChanged();
+                JobFailed?.Invoke(this, failedJob);
             }
         }
         finally

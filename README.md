@@ -65,20 +65,21 @@ A local manga and comic reader with built-in Pixiv, MangaDex, and download suppo
 ## Features
 
 ### Local Library
-- Scan local folders containing **CBZ**, **ZIP**, **CBR**, **CB7**, **PDF**, or loose image folders (**JPG**, **JPEG**, **PNG**, **WebP**).
+- Scan local folders containing **CBZ**, **ZIP**, **CBR**, **CB7**, **PDF**, or loose image folders (**JPG**, **JPEG**, **PNG**, **WebP**), with automatic background folder monitoring.
+- Drag and drop local comics, PDFs, or image folders onto the window to read immediately, or register Miharu under **Open with** in Windows from **Settings → General**.
 - Browse by subfolder or view all series together with item counts and folder sizes.
 - Pick up where you left off from **Continue Reading**, and mark titles as **Favorites**.
-- Group series into up to **4 custom shelves** — create, rename, reorder, delete, and assign titles without moving files on disk.
+- Group series into up to **4 custom shelves** with custom icons — create, rename, reorder, delete, and assign titles without moving files on disk.
 - Search by title, series, author, tag, character, or release year, and click metadata chips on Series Details to filter the library.
 - Filter by **Author**, **Tag**, and **Reading Status**, sort by title, recently added, or recently read (ascending or descending), and switch between **Large**, **Small**, and **List** views.
-- Start reading directly from library cards or open Series Details to manage chapters and mark them read or unread.
-- Edit series metadata (title, series, author, release year, tags, characters) with saved suggestions; edits are kept across rescans. Reads existing `ComicInfo.xml` details when available.
+- Select multiple items with **Select**, **Ctrl + Click**, or **Shift + Click** to batch-update shelves, read status, favorites, or metadata.
+- Edit series metadata (title, series, author, release year, tags, characters) using chips with saved suggestions, and optionally write changes back to `ComicInfo.xml` for series folders and standalone CBZ files.
 
 ### Reader
 - Read **CBZ**, **ZIP**, **CBR**, **CB7**, and **PDF** files as well as folders of **JPG**, **JPEG**, **PNG**, and **WebP** images.
 - Choose **Single Page**, **Double-Page Spread** (right-to-left or left-to-right, with an optional solo cover page), or vertical **Webtoon** scrolling.
 - Adjust page sizing (**Fit Height**, **Fit Width**, **Fit Best**), background (**Theme**, **Dark**, or **Pure Black**), automatic white-margin cropping, and live color filters (grayscale, brightness, saturation, contrast, sepia, and hue).
-- Switch chapters directly or with a prompt between chapters, toggle fullscreen, and hide or show the floating controls automatically.
+- Switch chapters directly (**Seamless**) or with a prompt (**Chapter Break Screen**), toggle fullscreen, browse pages from the thumbnail strip (**`T`**), and hide or show the floating controls automatically.
 - Zoom with **Ctrl + mouse wheel**, double-click, or **`+` / `-` / `0`**.
 - Navigate with **`←` / `→`**, **`A` / `D`**, **`↑` / `↓`**, **`W` / `S`**, **`Space`**, **`PgUp` / `PgDn`**, and **`Home` / `End`**; press **`F`** or **`F11`** for fullscreen, **`H`** to toggle controls, and **`Esc`** to go back.
 - Reading progress is saved automatically.
@@ -92,11 +93,12 @@ A local manga and comic reader with built-in Pixiv, MangaDex, and download suppo
 - Connect your account in **Settings → Online Sources** using a Pixiv refresh token.
 
 ### MangaDex & Downloader
-- Browse MangaDex **Saved**, **Updates**, **Latest**, **Popular**, and **Search** tabs, save titles for offline access with unread chapter badges, and check saved titles for new releases.
+- Browse MangaDex **Saved**, **Updates**, and **Browse** tabs, save titles for offline access with unread chapter badges, and check saved titles for new releases.
+- Download new unread updates in one click, or enable per-title **Auto-Download** to queue new chapters automatically during update checks.
 - Filter by status, demographic, content rating, and included or excluded tags, sort browse or saved lists, open **Random** manga, and paste MangaDex title or chapter links directly into the search bar.
 - View manga details with ratings, follows, clickable tags and creators, **Related Manga**, a volume covers gallery with full-size preview, chapter deduplication and filters, reading progress, mark read/unread controls, and per-title Reader settings.
-- Configure MangaDex chapter languages, content ratings, reading quality (**Data Saver** or **Original**), and sidebar visibility in **Settings → Online Sources**.
-- Download from **Pixiv**, **MangaDex**, **Hitomi.la**, and other `gallery-dl`-supported sites from the **Downloader** view (with `gallery-dl` fetched from Codeberg) with persistent pause/resume, per-source **Folder / ZIP / CBZ** packaging, subfolder templates, optional `ComicInfo.xml`, and automatic library rescanning.
+- Configure MangaDex chapter languages, content ratings, reading quality (**Data Saver** or **Original**), auto-downloading, and sidebar visibility in **Settings → Online Sources**.
+- Download from **Pixiv**, **MangaDex**, **Hitomi.la**, and other `gallery-dl`-supported sites (or drop links onto the window) with status and source filters, move-to-top queue priority, completion notifications, persistent pause/resume, per-source **Folder / ZIP / CBZ** packaging, subfolder templates, optional `ComicInfo.xml`, and automatic library rescanning.
 
 ### Customization & Data
 - Switch between **System**, **Light**, and **Dark** themes, with **7 accent colors**.

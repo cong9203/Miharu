@@ -119,6 +119,7 @@ public sealed class AppServices : IDisposable
         PixivDownloadBridge = new PixivDownloadBridge(DownloadQueueService);
         PixivDataSyncBus.AttachDownloadBridge(PixivDownloadBridge);
         MangaDexDownloadBridge = new MangaDexDownloadBridge(DownloadQueueService);
+        ToastService = new AppToastService(DownloadQueueService);
 
         SettingsService.SettingsChanged += OnSettingsChangedForDownloader;
         DownloadQueueService.JobCompleted += OnDownloadJobCompleted;
@@ -163,7 +164,8 @@ public sealed class AppServices : IDisposable
             MangaDexRemoteImageLoader,
             MangaDexDownloadBridge,
             MangaDexStorageRepository,
-            MangaDexDataSyncBus);
+            MangaDexDataSyncBus,
+            ToastService);
     }
 
     public DefaultDatabasePathProvider DatabasePathProvider { get; }
@@ -211,6 +213,7 @@ public sealed class AppServices : IDisposable
     public DownloadQueueService DownloadQueueService { get; }
     public PixivDownloadBridge PixivDownloadBridge { get; }
     public MangaDexDownloadBridge MangaDexDownloadBridge { get; }
+    public AppToastService ToastService { get; }
     public SettingsViewModel SettingsViewModel { get; }
     public MainWindowViewModel MainWindowViewModel { get; }
 
@@ -244,6 +247,7 @@ public sealed class AppServices : IDisposable
         debounceCts?.Dispose();
 
         DownloadQueueService.Dispose();
+        ToastService.Dispose();
         PixivDownloadBridge.Dispose();
         MangaDexDownloadBridge.Dispose();
         GalleryDlToolManager.Dispose();
