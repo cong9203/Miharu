@@ -382,6 +382,62 @@ public sealed class DownloaderInfrastructureTests : IAsyncLifetime
             Summary: null);
     }
 
+    [Fact]
+    public async ValueTask GalleryDlToolManager_QuickStatusAndVersionCache_WorkAndInvalidateOnChange()
+    {
+        string fakeExePath = Path.Combine(_tempDir, "fake-gallery-dl.exe");
+        using var manager = new GalleryDlToolManager(fakeExePath);
+
+        // Missing file -> NotInstalled synchronously.
+        GalleryDlToolStatus missing = manager.GetQuickInstalledStatus();
+        Assert.Equal(GalleryDlInstallState.NotInstalled, missing.State);
+        Assert.Null(missing.InstalledVersion);
+
+        // Present file -> UpToDate synchronously without spawning a subprocess.
+        await File.WriteAllBytesAsync(fakeExePath, [0x4D, 0x5A, 0x90, 0x00], TestContext.Current.CancellationToken);
+        GalleryDlToolStatus quickPresent = manager.GetQuickInstalledStatus();
+        Assert.Equal(GalleryDlInstallState.UpToDate, quickPresent.State);
+        Assert.Null(quickPresent.InstalledVersion);
+
+        // Create a real tiny cmd script or verify cache invalidation via deletion:
+        // deleting the executable immediately resets quick status back to NotInstalled.
+        File.Delete(fakeExePath);
+        GalleryDlToolStatus afterDelete = manager.GetQuickInstalledStatus();
+        Assert.Equal(GalleryDlInstallState.NotInstalled, afterDelete.State);
+        Assert.Null(afterDelete.InstalledVersion);
+    }
+
+    [Fact]
+    public async ValueTask GalleryDlToolManager_CachesVersionAcrossCallsAndInvalidatesOnFileModification()
+    {
+        string cmdPath = Path.Combine(_tempDir, "gallery-dl-mock.cmd");
+        await File.WriteAllTextAsync(cmdPath, "@echo off\r\necho 1.29.0\r\n", TestContext.Current.CancellationToken);
+
+        using var manager = new GalleryDlToolManager(cmdPath);
+
+        GalleryDlToolStatus first = await manager.GetInstalledStatusAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(GalleryDlInstallState.UpToDate, first.State);
+        Assert.Equal("1.29.0", first.InstalledVersion);
+
+        // Quick check now surfaces cached version instantaneously.
+        GalleryDlToolStatus quickCached = manager.GetQuickInstalledStatus();
+        Assert.Equal(GalleryDlInstallState.UpToDate, quickCached.State);
+        Assert.Equal("1.29.0", quickCached.InstalledVersion);
+
+        // Replace script with new version and different size/timestamp -> cache invalidates automatically.
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(cmdPath, "@echo off\r\necho 1.30.2\r\nrem updated\r\n", TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(cmdPath, DateTime.UtcNow.AddSeconds(5));
+
+        GalleryDlToolStatus afterUpdate = manager.GetQuickInstalledStatus();
+        Assert.Equal(GalleryDlInstallState.UpToDate, afterUpdate.State);
+        Assert.Null(afterUpdate.InstalledVersion);
+
+        GalleryDlToolStatus reprobed = await manager.GetInstalledStatusAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(GalleryDlInstallState.UpToDate, reprobed.State);
+        Assert.Equal("1.30.2", reprobed.InstalledVersion);
+    }
+
     private sealed class FakeSourceHandler : IDownloadSourceHandler
     {
         public DownloadSourceKind SourceKind => DownloadSourceKind.Pixiv;

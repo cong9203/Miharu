@@ -8,12 +8,25 @@ using Velopack.Sources;
 namespace Miharu.Desktop.Services;
 
 /// <summary>
+/// Categorized result of checking GitHub Releases for a newer Velopack package.
+/// </summary>
+public enum UpdateCheckOutcome
+{
+    None = 0,
+    UpToDate = 1,
+    UpdateAvailable = 2,
+    DevBuild = 3,
+    Failed = 4
+}
+
+/// <summary>
 /// Result of checking GitHub Releases for a newer Velopack package.
 /// </summary>
 public sealed record UpdateCheckResult(
     bool IsUpdateAvailable,
     string StatusMessage,
-    string? TargetVersion = null);
+    string? TargetVersion = null,
+    UpdateCheckOutcome Outcome = UpdateCheckOutcome.None);
 
 /// <summary>
 /// Lightweight Velopack GitHub Releases update coordinator that handles unpacked/development
@@ -63,7 +76,8 @@ public sealed class AppUpdateService
                 _pendingUpdate = null;
                 return new UpdateCheckResult(
                     IsUpdateAvailable: false,
-                    StatusMessage: $"Running unpacked/development build ({CurrentVersionLabel}). Auto-updates are active in installed releases.");
+                    StatusMessage: $"Running unpacked/development build ({CurrentVersionLabel}). Auto-updates are active in installed releases.",
+                    Outcome: UpdateCheckOutcome.DevBuild);
             }
 
             try
@@ -74,7 +88,8 @@ public sealed class AppUpdateService
                     _pendingUpdate = null;
                     return new UpdateCheckResult(
                         IsUpdateAvailable: false,
-                        StatusMessage: $"Miharu {CurrentVersionLabel} is up to date.");
+                        StatusMessage: $"Miharu {CurrentVersionLabel} is up to date.",
+                        Outcome: UpdateCheckOutcome.UpToDate);
                 }
 
                 _pendingUpdate = update;
@@ -82,14 +97,16 @@ public sealed class AppUpdateService
                 return new UpdateCheckResult(
                     IsUpdateAvailable: true,
                     StatusMessage: $"Update available: {targetVersion}",
-                    TargetVersion: targetVersion);
+                    TargetVersion: targetVersion,
+                    Outcome: UpdateCheckOutcome.UpdateAvailable);
             }
             catch (Exception ex)
             {
                 _pendingUpdate = null;
                 return new UpdateCheckResult(
                     IsUpdateAvailable: false,
-                    StatusMessage: FormatUpdateError(ex));
+                    StatusMessage: FormatUpdateError(ex),
+                    Outcome: UpdateCheckOutcome.Failed);
             }
         }, cancellationToken);
 
@@ -200,6 +217,6 @@ public sealed class AppUpdateService
             return clean.TrimStart('v', 'V');
         }
 
-        return "0.5.0";
+        return "0.6.0";
     }
 }

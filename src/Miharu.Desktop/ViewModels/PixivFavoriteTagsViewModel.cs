@@ -128,7 +128,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         Action<PixivArtwork?, long> readArtwork,
         Action openPixivSettings,
         BrowseViewMode initialViewMode = BrowseViewMode.Large)
-        : base(NavSection.PixivFavoriteTags, "Favorite Tag", "Manage app-local favorite tags and browse matching Pixiv artworks.")
+        : base(NavSection.Pixiv, "Favorite Tag", "Manage app-local favorite tags and browse matching Pixiv artworks.")
     {
         _storage = storage;
         _apiClient = apiClient;
@@ -170,6 +170,11 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
     public bool ShowEmptyTagsState => !HasFavoriteTags;
     public bool ShowFilteredEmptyState => HasSelectedTag && !IsLoading && !RequiresAuth && !HasError && _rawArtworks.Count > 0 && !HasArtworks && HasActiveToolbarFilter;
     public bool ShowEmptyResultsState => HasSelectedTag && !IsLoading && !RequiresAuth && !HasError && _rawArtworks.Count == 0;
+
+    public IReadOnlyList<int> GridSkeletonItems => BrowseViewMetrics.GridSkeletonItems;
+    public IReadOnlyList<int> ListSkeletonItems => BrowseViewMetrics.ListSkeletonItems;
+    public bool ShowGridSkeleton => IsLoading && !HasArtworks && IsGridView;
+    public bool ShowListSkeleton => IsLoading && !HasArtworks && IsListView;
 
     public bool IsGridView => CurrentViewMode != BrowseViewMode.List;
     public bool IsListView => CurrentViewMode == BrowseViewMode.List;
@@ -222,6 +227,7 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         OnPropertyChanged(nameof(GridMinItemWidth));
         OnPropertyChanged(nameof(GridMaxItemWidth));
         OnPropertyChanged(nameof(GridSpacing));
+        NotifyVisibilityProperties();
     }
 
     public void OnActivated()
@@ -616,6 +622,8 @@ public sealed partial class PixivFavoriteTagsViewModel : SectionViewModelBase, I
         OnPropertyChanged(nameof(HasArtworks));
         OnPropertyChanged(nameof(ShowEmptyResultsState));
         OnPropertyChanged(nameof(ShowFilteredEmptyState));
+        OnPropertyChanged(nameof(ShowGridSkeleton));
+        OnPropertyChanged(nameof(ShowListSkeleton));
     }
 
     private void ClearTagInfo()

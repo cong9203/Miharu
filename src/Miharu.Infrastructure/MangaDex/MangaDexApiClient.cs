@@ -8,13 +8,13 @@ namespace Miharu.Infrastructure.MangaDex;
 
 /// <summary>
 /// Polite, rate-limited, zero-reflection MangaDex REST API v5 client (<c>https://api.mangadex.org</c>).
-/// Enforces <c>User-Agent: Miharu/0.5.0</c>, <c>&lt;= 4 req/s</c> general pacing, dedicated
+/// Enforces <c>User-Agent: Miharu/0.6.0</c>, <c>&lt;= 4 req/s</c> general pacing, dedicated
 /// <c>/at-home/server</c> pacing, and <c>429 Retry-After</c> backoff.
 /// </summary>
 public sealed class MangaDexApiClient : IMangaDexApiClient, IDisposable
 {
     public const string ApiBaseUrl = "https://api.mangadex.org";
-    public const string UserAgent = "Miharu/0.5.0";
+    public const string UserAgent = "Miharu/0.6.0";
 
     private const int GeneralMinIntervalMs = 260;
     private const int AtHomeMinIntervalMs = 1600;

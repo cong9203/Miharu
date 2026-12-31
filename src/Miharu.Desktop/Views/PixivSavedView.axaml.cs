@@ -5,6 +5,10 @@ namespace Miharu.Desktop.Views;
 
 public partial class PixivSavedView : UserControl
 {
+    public event EventHandler<bool>? ScrollBlurChanged;
+
+    public bool IsScrolled { get; private set; }
+
     public PixivSavedView()
     {
         InitializeComponent();
@@ -32,13 +36,13 @@ public partial class PixivSavedView : UserControl
 
     private void UpdateHeaderBlur()
     {
-        if (PART_HeaderBlur is null)
-        {
-            return;
-        }
-
         bool artworksScrolled = PART_ArtworksScrollViewer is { IsVisible: true } a && a.Offset.Y > 0.5;
         bool artistsScrolled = PART_ArtistsScrollViewer is { IsVisible: true } b && b.Offset.Y > 0.5;
-        PART_HeaderBlur.IsScrolled = artworksScrolled || artistsScrolled;
+        bool next = artworksScrolled || artistsScrolled;
+        if (IsScrolled != next)
+        {
+            IsScrolled = next;
+            ScrollBlurChanged?.Invoke(this, next);
+        }
     }
 }

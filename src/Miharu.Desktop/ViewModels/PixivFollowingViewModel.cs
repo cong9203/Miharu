@@ -73,7 +73,7 @@ public sealed partial class PixivFollowingViewModel : SectionViewModelBase, IPix
         Action<PixivArtwork?, long> readArtwork,
         Action openPixivSettings,
         BrowseViewMode initialViewMode = BrowseViewMode.Large)
-        : base(NavSection.PixivFollowing, "Following Artist", "Latest online artworks from artists you follow on Pixiv.")
+        : base(NavSection.Pixiv, "Following Artist", "Latest online artworks from artists you follow on Pixiv.")
     {
         _apiClient = apiClient;
         _authService = authService;
@@ -106,6 +106,11 @@ public sealed partial class PixivFollowingViewModel : SectionViewModelBase, IPix
         ? $"{Artworks.Count} of {_rawArtworks.Count} artworks"
         : (Artworks.Count == 1 ? "1 artwork" : $"{Artworks.Count} artworks");
 
+    public IReadOnlyList<int> GridSkeletonItems => BrowseViewMetrics.GridSkeletonItems;
+    public IReadOnlyList<int> ListSkeletonItems => BrowseViewMetrics.ListSkeletonItems;
+    public bool ShowGridSkeleton => IsLoading && !HasArtworks && IsGridView;
+    public bool ShowListSkeleton => IsLoading && !HasArtworks && IsListView;
+
     public bool IsGridView => CurrentViewMode != BrowseViewMode.List;
     public bool IsListView => CurrentViewMode == BrowseViewMode.List;
     public bool IsSmallView => CurrentViewMode == BrowseViewMode.Small;
@@ -135,6 +140,7 @@ public sealed partial class PixivFollowingViewModel : SectionViewModelBase, IPix
         OnPropertyChanged(nameof(GridMinItemWidth));
         OnPropertyChanged(nameof(GridMaxItemWidth));
         OnPropertyChanged(nameof(GridSpacing));
+        NotifyVisibilityProperties();
     }
 
     public void OnActivated()
@@ -367,6 +373,8 @@ public sealed partial class PixivFollowingViewModel : SectionViewModelBase, IPix
         OnPropertyChanged(nameof(CountLabel));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(ShowFilteredEmptyState));
+        OnPropertyChanged(nameof(ShowGridSkeleton));
+        OnPropertyChanged(nameof(ShowListSkeleton));
     }
 
     private async Task ToggleArtworkSaveAsync(PixivArtworkCardViewModel card)

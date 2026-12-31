@@ -157,6 +157,12 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
     public double GridMaxItemWidth => ViewMode == BrowseViewMode.Small ? 176.0 : 248.0;
     public double GridSpacing => ViewMode == BrowseViewMode.Small ? 12.0 : 16.0;
 
+    public IReadOnlyList<int> GridSkeletonItems => BrowseViewMetrics.GridSkeletonItems;
+    public IReadOnlyList<int> ListSkeletonItems => BrowseViewMetrics.ListSkeletonItems;
+    public bool ShowGridSkeleton => IsBrowseOrSavedTab && IsLoading && !HasItems && IsGridView;
+    public bool ShowListSkeleton => IsBrowseOrSavedTab && IsLoading && !HasItems && IsListView;
+    public bool ShowUpdatesSkeleton => IsUpdatesSelected && IsLoading && !HasUpdateItems;
+
     public bool HasItems => Items.Count > 0;
     public bool HasUpdateItems => UpdateItems.Count > 0;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
@@ -520,6 +526,9 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         OnPropertyChanged(nameof(ShowLoadMoreButton));
         OnPropertyChanged(nameof(ShowActiveFilterBanner));
         OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowGridSkeleton));
+        OnPropertyChanged(nameof(ShowListSkeleton));
+        OnPropertyChanged(nameof(ShowUpdatesSkeleton));
         OnPropertyChanged(nameof(EmptyStateTitle));
         OnPropertyChanged(nameof(EmptyStateMessage));
 
@@ -537,6 +546,8 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         OnPropertyChanged(nameof(GridMinItemWidth));
         OnPropertyChanged(nameof(GridMaxItemWidth));
         OnPropertyChanged(nameof(GridSpacing));
+        OnPropertyChanged(nameof(ShowGridSkeleton));
+        OnPropertyChanged(nameof(ShowListSkeleton));
     }
 
     partial void OnActiveSearchQueryChanged(string value)
@@ -546,7 +557,13 @@ public sealed partial class MangaDexViewModel : SectionViewModelBase, IDisposabl
         OnPropertyChanged(nameof(EmptyStateMessage));
     }
 
-    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyState));
+    partial void OnIsLoadingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowGridSkeleton));
+        OnPropertyChanged(nameof(ShowListSkeleton));
+        OnPropertyChanged(nameof(ShowUpdatesSkeleton));
+    }
     partial void OnErrorMessageChanged(string? value)
     {
         OnPropertyChanged(nameof(HasError));

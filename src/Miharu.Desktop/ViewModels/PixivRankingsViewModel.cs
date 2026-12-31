@@ -79,7 +79,7 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IPixi
         Action<PixivArtwork?, long> readArtwork,
         Action openPixivSettings,
         BrowseViewMode initialViewMode = BrowseViewMode.Large)
-        : base(NavSection.PixivRankings, "Rankings", "Browse Pixiv artwork rankings by age filter and period.")
+        : base(NavSection.Pixiv, "Rankings", "Browse Pixiv artwork rankings by age filter and period.")
     {
         _apiClient = apiClient;
         _authService = authService;
@@ -119,6 +119,11 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IPixi
     public bool HasActiveToolbarFilter => ActiveToolbarFilter.HasActiveFilters;
     public bool ShowFilteredEmptyState => !IsLoading && !RequiresAuth && !HasError && _rawArtworks.Count > 0 && !HasArtworks && HasActiveToolbarFilter;
     public bool ShowEmptyState => !IsLoading && !RequiresAuth && !HasError && _rawArtworks.Count == 0;
+
+    public IReadOnlyList<int> GridSkeletonItems => BrowseViewMetrics.GridSkeletonItems;
+    public IReadOnlyList<int> ListSkeletonItems => BrowseViewMetrics.ListSkeletonItems;
+    public bool ShowGridSkeleton => IsLoading && !HasArtworks && IsGridView;
+    public bool ShowListSkeleton => IsLoading && !HasArtworks && IsListView;
 
     public bool IsGridView => CurrentViewMode != BrowseViewMode.List;
     public bool IsListView => CurrentViewMode == BrowseViewMode.List;
@@ -179,6 +184,7 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IPixi
         OnPropertyChanged(nameof(GridMinItemWidth));
         OnPropertyChanged(nameof(GridMaxItemWidth));
         OnPropertyChanged(nameof(GridSpacing));
+        NotifyVisibilityProperties();
     }
 
     public void OnActivated()
@@ -441,6 +447,8 @@ public sealed partial class PixivRankingsViewModel : SectionViewModelBase, IPixi
         OnPropertyChanged(nameof(HasArtworks));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(ShowFilteredEmptyState));
+        OnPropertyChanged(nameof(ShowGridSkeleton));
+        OnPropertyChanged(nameof(ShowListSkeleton));
     }
 
     private async Task ToggleArtworkSaveAsync(PixivArtworkCardViewModel card)

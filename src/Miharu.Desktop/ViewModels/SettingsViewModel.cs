@@ -35,6 +35,15 @@ public enum SettingsCategory
     About
 }
 
+public enum UpdateCheckButtonPhase
+{
+    Idle = 0,
+    Checking = 1,
+    UpToDate = 2,
+    DevBuild = 3,
+    Failed = 4
+}
+
 /// <summary>
 /// Category navigation item for <see cref="SettingsViewModel"/>.
 /// </summary>
@@ -133,6 +142,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     private CancellationTokenSource? _pixivCheckCts;
     private CancellationTokenSource? _galleryDlCts;
+    private DispatcherTimer? _updatePhaseResetTimer;
+    private int _updatePhaseResetGeneration;
+    private int _scheduledUpdateResetGeneration;
     private bool _isSyncing;
     private bool _disposed;
     private Func<Task>? _pendingConfirmationAction;
@@ -247,6 +259,12 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     [ObservableProperty]
     private string _updateStatusText = string.Empty;
+
+    [ObservableProperty]
+    private UpdateCheckButtonPhase _updateCheckPhase = UpdateCheckButtonPhase.Idle;
+
+    [ObservableProperty]
+    private string _updateCheckTooltip = "Check GitHub Releases for updates";
 
     // Online Sources — Sidebar Visibility
     [ObservableProperty]
@@ -506,8 +524,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
         ChapterTransitionOptions =
         [
-            new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Interstitial, "Interstitial"),
-            new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Seamless, "Direct")
+            new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Interstitial, "Chapter Break Screen"),
+            new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Seamless, "Seamless")
         ];
 
         DownloadFileNamingOptions =
@@ -578,6 +596,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _selectedOtherOutputFormat = DownloadOutputFormatOptions[0];
 
         SyncFromServices();
+        ApplyGalleryDlQuickStatus();
         _themeService.ThemeChanged += OnThemeChanged;
         _settingsService.SettingsChanged += OnSettingsChanged;
         _orchestrator.ScanStateChanged += OnScanStateChanged;
@@ -696,6 +715,13 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public bool CanDownloadUpdate => HasPendingUpdate && !IsDownloadingUpdate && !IsUpdateDownloaded;
     public bool CanInstallUpdate => HasPendingUpdate && IsUpdateDownloaded && !IsDownloadingUpdate;
     public bool ShowRecheckUpdateIconButton => HasPendingUpdate && !IsDownloadingUpdate && !IsCheckingUpdates;
+    public bool IsUpdateButtonIdle => UpdateCheckPhase == UpdateCheckButtonPhase.Idle;
+    public bool IsUpdateButtonChecking => UpdateCheckPhase == UpdateCheckButtonPhase.Checking;
+    public bool IsUpdateButtonUpToDate => UpdateCheckPhase == UpdateCheckButtonPhase.UpToDate;
+    public bool IsUpdateButtonDevBuild => UpdateCheckPhase == UpdateCheckButtonPhase.DevBuild;
+    public bool IsUpdateButtonFailed => UpdateCheckPhase == UpdateCheckButtonPhase.Failed;
+    public bool IsUpdateButtonSuccessState => UpdateCheckPhase == UpdateCheckButtonPhase.UpToDate;
+    public bool IsUpdateButtonErrorState => UpdateCheckPhase == UpdateCheckButtonPhase.Failed;
 
     partial void OnSelectedCategoryChanged(SettingsCategory value)
     {
@@ -719,6 +745,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
         else if (value == SettingsCategory.Downloader)
         {
+            ApplyGalleryDlQuickStatus();
             _ = RefreshGalleryDlInstalledStatusAsync();
         }
     }
@@ -744,6 +771,17 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     {
         OnPropertyChanged(nameof(ShowRecheckUpdateIconButton));
         CheckForUpdatesCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnUpdateCheckPhaseChanged(UpdateCheckButtonPhase value)
+    {
+        OnPropertyChanged(nameof(IsUpdateButtonIdle));
+        OnPropertyChanged(nameof(IsUpdateButtonChecking));
+        OnPropertyChanged(nameof(IsUpdateButtonUpToDate));
+        OnPropertyChanged(nameof(IsUpdateButtonDevBuild));
+        OnPropertyChanged(nameof(IsUpdateButtonFailed));
+        OnPropertyChanged(nameof(IsUpdateButtonSuccessState));
+        OnPropertyChanged(nameof(IsUpdateButtonErrorState));
     }
 
     partial void OnIsDownloadingUpdateChanged(bool value)
@@ -1321,6 +1359,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
         else if (SelectedCategory == SettingsCategory.Downloader)
         {
+            ApplyGalleryDlQuickStatus();
             _ = RefreshGalleryDlInstalledStatusAsync();
         }
     }
@@ -1583,10 +1622,43 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     private bool CanRunGalleryDlAction() => !IsGalleryDlBusy;
 
+    private void ApplyGalleryDlQuickStatus()
+    {
+        if (_disposed || IsGalleryDlBusy)
+        {
+            return;
+        }
+
+        GalleryDlToolStatus quick = _galleryDlToolManager.GetQuickInstalledStatus();
+        if (GalleryDlState == GalleryDlInstallState.UpdateAvailable &&
+            quick.State == GalleryDlInstallState.UpToDate &&
+            !string.IsNullOrWhiteSpace(GalleryDlLatestVersionLabel))
+        {
+            return;
+        }
+
+        ApplyGalleryDlStatus(quick, isError: false);
+    }
+
     private async Task RefreshGalleryDlInstalledStatusAsync()
     {
         if (_disposed || IsGalleryDlBusy)
         {
+            return;
+        }
+
+        // Skip subprocess probe when quick check already confirmed missing or has a cached version.
+        GalleryDlToolStatus quick = _galleryDlToolManager.GetQuickInstalledStatus();
+        if (quick.State == GalleryDlInstallState.NotInstalled ||
+            !string.IsNullOrWhiteSpace(quick.InstalledVersion))
+        {
+            if (!(GalleryDlState == GalleryDlInstallState.UpdateAvailable &&
+                  quick.State == GalleryDlInstallState.UpToDate &&
+                  !string.IsNullOrWhiteSpace(GalleryDlLatestVersionLabel)))
+            {
+                ApplyGalleryDlStatus(quick, isError: false);
+            }
+
             return;
         }
 
@@ -1657,6 +1729,14 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         ArgumentNullException.ThrowIfNull(result);
         HasPendingUpdate = result.IsUpdateAvailable;
         UpdateStatusText = result.StatusMessage;
+        UpdateCheckTooltip = string.IsNullOrWhiteSpace(result.StatusMessage)
+            ? "Check GitHub Releases for updates"
+            : result.StatusMessage;
+        if (result.IsUpdateAvailable)
+        {
+            CancelUpdatePhaseResetTimer();
+            UpdateCheckPhase = UpdateCheckButtonPhase.Idle;
+        }
     }
 
     [RelayCommand]
@@ -1784,21 +1864,91 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
     private async Task CheckForUpdatesAsync()
     {
+        CancelUpdatePhaseResetTimer();
         IsCheckingUpdates = true;
         IsUpdateDownloaded = false;
         UpdateDownloadProgress = 0.0;
         UpdateDownloadPercentText = "0%";
         UpdateStatusText = "Checking for updates...";
+        UpdateCheckPhase = UpdateCheckButtonPhase.Checking;
+        UpdateCheckTooltip = "Checking GitHub Releases for updates...";
         try
         {
             UpdateCheckResult result = await _updateService.CheckForUpdatesAsync().ConfigureAwait(true);
             HasPendingUpdate = result.IsUpdateAvailable;
             UpdateStatusText = result.StatusMessage;
+            UpdateCheckTooltip = string.IsNullOrWhiteSpace(result.StatusMessage)
+                ? "Check GitHub Releases for updates"
+                : result.StatusMessage;
+
+            if (result.IsUpdateAvailable)
+            {
+                UpdateCheckPhase = UpdateCheckButtonPhase.Idle;
+            }
+            else
+            {
+                UpdateCheckPhase = result.Outcome switch
+                {
+                    UpdateCheckOutcome.UpToDate => UpdateCheckButtonPhase.UpToDate,
+                    UpdateCheckOutcome.DevBuild => UpdateCheckButtonPhase.DevBuild,
+                    UpdateCheckOutcome.Failed => UpdateCheckButtonPhase.Failed,
+                    _ => UpdateCheckButtonPhase.Idle
+                };
+                ScheduleUpdatePhaseReset();
+            }
+        }
+        catch (Exception ex)
+        {
+            CrashLogger.LogException("SettingsViewModel.CheckForUpdatesAsync", ex);
+            string message = AppUpdateService.FormatUpdateError(ex);
+            UpdateStatusText = message;
+            UpdateCheckTooltip = message;
+            UpdateCheckPhase = UpdateCheckButtonPhase.Failed;
+            ScheduleUpdatePhaseReset();
         }
         finally
         {
             IsCheckingUpdates = false;
         }
+    }
+
+    private void ScheduleUpdatePhaseReset()
+    {
+        if (_disposed || UpdateCheckPhase is UpdateCheckButtonPhase.Idle or UpdateCheckButtonPhase.Checking)
+        {
+            return;
+        }
+
+        _scheduledUpdateResetGeneration = ++_updatePhaseResetGeneration;
+        if (_updatePhaseResetTimer is null)
+        {
+            _updatePhaseResetTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(2800)
+            };
+            _updatePhaseResetTimer.Tick += (_, _) =>
+            {
+                _updatePhaseResetTimer?.Stop();
+                if (_disposed || _scheduledUpdateResetGeneration != _updatePhaseResetGeneration || IsCheckingUpdates || HasPendingUpdate)
+                {
+                    return;
+                }
+
+                UpdateCheckPhase = UpdateCheckButtonPhase.Idle;
+            };
+        }
+        else
+        {
+            _updatePhaseResetTimer.Stop();
+        }
+
+        _updatePhaseResetTimer.Start();
+    }
+
+    private void CancelUpdatePhaseResetTimer()
+    {
+        _updatePhaseResetGeneration++;
+        _updatePhaseResetTimer?.Stop();
     }
 
     private bool CanCheckForUpdates() => !IsCheckingUpdates && !IsDownloadingUpdate;
@@ -1936,6 +2086,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
 
         _disposed = true;
+        CancelUpdatePhaseResetTimer();
+        _updatePhaseResetTimer = null;
         CancellationTokenSource? pixivCts = Interlocked.Exchange(ref _pixivCheckCts, null);
         pixivCts?.Cancel();
         pixivCts?.Dispose();

@@ -12,7 +12,63 @@
                   HorizontalScrollBarVisibility="Disabled"
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
-      <StackPanel Margin="20,74,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+      <StackPanel Margin="20,68,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}" VerticalAlignment="Center">
+          <controls:SegmentPill VerticalAlignment="Center">
+            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                    Classes.active="{Binding IsShowingArtworksMode}"
+                    Command="{Binding ShowArtworksCommand}"
+                    Content="Artworks" />
+            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                    Classes.active="{Binding IsShowingArtistsMode}"
+                    Command="{Binding ShowArtistsCommand}"
+                    Content="Artists" />
+          </controls:SegmentPill>
+
+          <TextBlock Text="{Binding ItemCountLabel}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     FontFeatures="+tnum"
+                     Foreground="{DynamicResource Brush.Text.Muted}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Skeleton Loading Placeholders -->
+        <ItemsControl ItemsSource="{Binding GridSkeletonItems}"
+                      IsVisible="{Binding ShowSavedGridSkeleton}"
+                      Padding="0,6,0,0"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:PixivSavedViewModel)DataContext).GridMinItemWidth}"
+                                               MaxItemWidth="{Binding $parent[UserControl].((vm:PixivSavedViewModel)DataContext).GridMaxItemWidth}"
+                                               ItemSpacing="{Binding $parent[UserControl].((vm:PixivSavedViewModel)DataContext).GridSpacing}"
+                                               LineSpacing="{Binding $parent[UserControl].((vm:PixivSavedViewModel)DataContext).GridSpacing}"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32">
+              <controls:SkeletonCardView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding ListSkeletonItems}"
+                      IsVisible="{Binding ShowSavedListSkeleton}"
+                      Padding="0,6,0,0"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel IsListMode="True" LineSpacing="8" ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32">
+              <controls:SkeletonListRowView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <Panel IsVisible="{Binding HasSavedArtworks}" ClipToBounds="False">
           <ItemsControl ItemsSource="{Binding SavedArtworks}"
                         IsVisible="{Binding IsGridView}"
@@ -61,7 +117,26 @@
                   HorizontalScrollBarVisibility="Disabled"
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
-      <StackPanel Margin="20,70,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+      <StackPanel Margin="20,68,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}" VerticalAlignment="Center">
+          <controls:SegmentPill VerticalAlignment="Center">
+            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                    Classes.active="{Binding IsShowingArtworksMode}"
+                    Command="{Binding ShowArtworksCommand}"
+                    Content="Artworks" />
+            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                    Classes.active="{Binding IsShowingArtistsMode}"
+                    Command="{Binding ShowArtistsCommand}"
+                    Content="Artists" />
+          </controls:SegmentPill>
+
+          <TextBlock Text="{Binding ItemCountLabel}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     FontFeatures="+tnum"
+                     Foreground="{DynamicResource Brush.Text.Muted}"
+                     VerticalAlignment="Center" />
+        </StackPanel>
+
         <!-- Saved Artist Filter Bar (All Saved Artists + Individual Artists) -->
         <StackPanel IsVisible="{Binding HasSavedArtists}" Spacing="{StaticResource Space.3}">
           <ItemsControl ItemsSource="{Binding ArtistChips}">
@@ -142,6 +217,43 @@
                      Foreground="{DynamicResource Brush.Status.Danger}"
                      TextWrapping="Wrap" />
         </Border>
+
+        <!-- Artist Feed Skeleton Placeholders -->
+        <ItemsControl ItemsSource="{Binding GridSkeletonItems}"
+                      IsVisible="{Binding ShowArtistFeedGridSkeleton}"
+                      Padding="0,6,0,0"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:PixivSavedViewModel)DataContext).GridMinItemWidth}"
+                                               MaxItemWidth="{Binding $parent[UserControl].((vm:PixivSavedViewModel)DataContext).GridMaxItemWidth}"
+                                               ItemSpacing="{Binding $parent[UserControl].((vm:PixivSavedViewModel)DataContext).GridSpacing}"
+                                               LineSpacing="{Binding $parent[UserControl].((vm:PixivSavedViewModel)DataContext).GridSpacing}"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32">
+              <controls:SkeletonCardView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding ListSkeletonItems}"
+                      IsVisible="{Binding ShowArtistFeedListSkeleton}"
+                      Padding="0,6,0,0"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel IsListMode="True" LineSpacing="8" ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32">
+              <controls:SkeletonListRowView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <!-- Artist Feed Artworks Grid & List -->
         <Panel IsVisible="{Binding HasArtistFeedArtworks}" ClipToBounds="False">
@@ -355,73 +467,6 @@
         </StackPanel>
       </Border>
 
-      <Border IsVisible="{Binding IsLoading}"
-              Padding="16,10"
-              CornerRadius="{StaticResource Radius.Capsule}"
-              Background="{DynamicResource Brush.Surface.Card}"
-              BorderBrush="{DynamicResource Brush.Border.Subtle}"
-              BorderThickness="{StaticResource Border.Thin}"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <controls:LoadingSpinner Size="16"
-                                   StrokeThickness="2"
-                                   Foreground="{DynamicResource Brush.Accent.Primary}"
-                                   VerticalAlignment="Center" />
-          <TextBlock Text="Loading..."
-                     FontSize="{StaticResource Font.Size.Body}"
-                     Foreground="{DynamicResource Brush.Text.Secondary}"
-                     VerticalAlignment="Center" />
-        </StackPanel>
-      </Border>
     </Panel>
-
-    <!-- Scroll-Triggered 20px Top Header Backdrop Blur -->
-    <controls:HeaderBlurBackdrop x:Name="PART_HeaderBlur"
-                                 Height="58"
-                                 BlurRadius="20"
-                                 VerticalAlignment="Top"
-                                 Margin="0,0,12,0"
-                                 TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"
-                                 FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
-                                 IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
-
-    <!-- Floating Header Row -->
-    <Border VerticalAlignment="Top" Height="58" Padding="18,0" Background="Transparent">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
-        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space.3}" VerticalAlignment="Center">
-          <TextBlock Text="Saved"
-                     FontSize="{StaticResource Font.Size.Title}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}"
-                     VerticalAlignment="Center" />
-
-          <!-- Segmented Switch: Artworks | Artists -->
-          <controls:SegmentPill VerticalAlignment="Center">
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsShowingArtworksMode}"
-                    Command="{Binding ShowArtworksCommand}"
-                    Content="Artworks" />
-            <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
-                    Classes.active="{Binding IsShowingArtistsMode}"
-                    Command="{Binding ShowArtistsCommand}"
-                    Content="Artists" />
-          </controls:SegmentPill>
-
-          <TextBlock Text="{Binding ItemCountLabel}"
-                     FontSize="{StaticResource Font.Size.Caption}"
-                     FontFeatures="+tnum"
-                     Foreground="{DynamicResource Brush.Text.Muted}"
-                     VerticalAlignment="Center" />
-        </StackPanel>
-
-        <controls:ExpandingRefreshButton Grid.Column="1"
-                                         Command="{Binding RefreshCommand}"
-                                         IsRefreshing="{Binding IsLoading}"
-                                         HasError="{Binding HasError}"
-                                         ActiveText="Refreshing..."
-                                         IdleToolTip="Refresh" />
-      </Grid>
-    </Border>
   </Panel>
 </UserControl>

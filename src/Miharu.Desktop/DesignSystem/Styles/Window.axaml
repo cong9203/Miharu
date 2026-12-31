@@ -5,6 +5,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="FontFamily" Value="{StaticResource Font.Family.Primary}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
+    <Setter Property="UseLayoutRounding" Value="True" />
     <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource Brush.Canvas.Base}" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -14,7 +15,10 @@
                   Background="{TemplateBinding TransparencyBackgroundFallback}" />
           <Border Background="{TemplateBinding Background}" IsHitTestVisible="False" />
           <VisualLayerManager EnableOverlayLayer="True"
-                              EnableAdornerLayer="True">
+                              EnableAdornerLayer="True"
+                              TextOptions.TextRenderingMode="Antialias"
+                              TextOptions.TextHintingMode="Light"
+                              TextOptions.BaselinePixelAlignment="Aligned">
             <ContentPresenter x:Name="PART_ContentPresenter"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"

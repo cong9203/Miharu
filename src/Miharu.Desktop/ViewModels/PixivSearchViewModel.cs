@@ -144,7 +144,7 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
         Action<long, PixivArtistSummary?> openArtist,
         Action openPixivSettings,
         BrowseViewMode initialViewMode = BrowseViewMode.Large)
-        : base(NavSection.PixivSearch, "Pixiv Search", "Online Pixiv search results.")
+        : base(NavSection.Pixiv, "Pixiv Search", "Online Pixiv search results.")
     {
         _apiClient = apiClient;
         _authService = authService;
@@ -181,6 +181,21 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
     public bool HasActiveToolbarFilter => ActiveToolbarFilter.HasActiveFilters;
     public bool ShowFilteredEmptyState => IsArtworkSearch && !IsLoading && !RequiresAuth && !HasError && _rawArtworks.Count > 0 && !HasArtworks && HasActiveToolbarFilter;
     public bool ShowEmptyState => !IsLoading && !RequiresAuth && !HasError && (IsArtistSearch ? !HasArtists : _rawArtworks.Count == 0);
+
+    public event EventHandler? ExitSearchRequested;
+
+    public IReadOnlyList<int> GridSkeletonItems => BrowseViewMetrics.GridSkeletonItems;
+    public IReadOnlyList<int> ListSkeletonItems => BrowseViewMetrics.ListSkeletonItems;
+    public bool ShowGridSkeleton => IsLoading && !HasArtworks && !HasArtists && IsGridView;
+    public bool ShowListSkeleton => IsLoading && !HasArtworks && !HasArtists && IsListView;
+
+    [RelayCommand]
+    private void ExitSearch() => ExitSearchRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    public Task RefreshAsync() => string.IsNullOrWhiteSpace(ActiveQuery)
+        ? Task.CompletedTask
+        : ExecuteSearchAsync(ActiveQuery, ActiveScope);
 
     public bool IsGridView => CurrentViewMode != BrowseViewMode.List;
     public bool IsListView => CurrentViewMode == BrowseViewMode.List;
@@ -545,6 +560,8 @@ public sealed partial class PixivSearchViewModel : SectionViewModelBase, IPixivB
         OnPropertyChanged(nameof(HasArtists));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(ShowFilteredEmptyState));
+        OnPropertyChanged(nameof(ShowGridSkeleton));
+        OnPropertyChanged(nameof(ShowListSkeleton));
     }
 
     private async Task ToggleArtworkSaveAsync(PixivArtworkCardViewModel card)

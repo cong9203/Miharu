@@ -16,11 +16,17 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
 {
     public const string RepositoryUrl = "https://codeberg.org/mikf/gallery-dl";
     public const string LatestReleaseApiUrl = "https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest";
+    public const string UserAgentVersion = "0.6.0";
     private const long MinValidExecutableBytes = 1024L * 1024L;
 
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
     private readonly SemaphoreSlim _operationGate = new(1, 1);
+    private readonly Lock _cacheLock = new();
+    private bool _hasCachedSignature;
+    private long _cachedFileLength;
+    private DateTime _cachedLastWriteUtc;
+    private string? _cachedVersion;
     private bool _disposed;
 
     public GalleryDlToolManager(string? executablePath = null, HttpClient? httpClient = null)
@@ -35,7 +41,33 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
 
     public string ExecutablePath { get; }
 
-    public bool IsInstalled => File.Exists(ExecutablePath) && new FileInfo(ExecutablePath).Length > 0;
+    public bool IsInstalled => TryGetFileSignature(out _, out _);
+
+    public GalleryDlToolStatus GetQuickInstalledStatus()
+    {
+        if (!TryGetFileSignature(out long length, out DateTime lastWriteUtc))
+        {
+            ClearVersionCache();
+            return new GalleryDlToolStatus(
+                State: GalleryDlInstallState.NotInstalled,
+                InstalledVersion: null,
+                LatestVersion: null,
+                DownloadUrl: null,
+                StatusMessage: "Not installed.");
+        }
+
+        string? cachedVersion = TryGetCachedVersion(length, lastWriteUtc);
+        string statusMessage = string.IsNullOrWhiteSpace(cachedVersion)
+            ? "Installed."
+            : $"Installed (v{cachedVersion}).";
+
+        return new GalleryDlToolStatus(
+            State: GalleryDlInstallState.UpToDate,
+            InstalledVersion: cachedVersion,
+            LatestVersion: null,
+            DownloadUrl: null,
+            StatusMessage: statusMessage);
+    }
 
     public static string GetDefaultExecutablePath()
     {
@@ -45,8 +77,9 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
 
     public async Task<GalleryDlToolStatus> GetInstalledStatusAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsInstalled)
+        if (!TryGetFileSignature(out long length, out DateTime lastWriteUtc))
         {
+            ClearVersionCache();
             return new GalleryDlToolStatus(
                 State: GalleryDlInstallState.NotInstalled,
                 InstalledVersion: null,
@@ -55,7 +88,17 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
                 StatusMessage: "Not installed.");
         }
 
-        string? installedVersion = await TryReadInstalledVersionAsync(cancellationToken).ConfigureAwait(false);
+        string? installedVersion = TryGetCachedVersion(length, lastWriteUtc);
+        if (string.IsNullOrWhiteSpace(installedVersion))
+        {
+            installedVersion = await TryReadInstalledVersionAsync(cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(installedVersion) &&
+                TryGetFileSignature(out long currentLength, out DateTime currentWriteUtc))
+            {
+                SetVersionCache(currentLength, currentWriteUtc, installedVersion);
+            }
+        }
+
         string versionLabel = string.IsNullOrWhiteSpace(installedVersion) ? "Installed" : $"v{installedVersion}";
         return new GalleryDlToolStatus(
             State: GalleryDlInstallState.UpToDate,
@@ -67,9 +110,21 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
 
     public async Task<GalleryDlToolStatus> CheckLatestReleaseAsync(CancellationToken cancellationToken = default)
     {
-        string? installedVersion = IsInstalled
-            ? await TryReadInstalledVersionAsync(cancellationToken).ConfigureAwait(false)
-            : null;
+        string? installedVersion = null;
+        if (TryGetFileSignature(out long length, out DateTime lastWriteUtc))
+        {
+            installedVersion = TryGetCachedVersion(length, lastWriteUtc)
+                ?? await TryReadInstalledVersionAsync(cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(installedVersion) &&
+                TryGetFileSignature(out long curLen, out DateTime curWrite))
+            {
+                SetVersionCache(curLen, curWrite, installedVersion);
+            }
+        }
+        else
+        {
+            ClearVersionCache();
+        }
 
         try
         {
@@ -151,7 +206,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
-                request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Miharu", "0.5.0"));
+                request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Miharu", UserAgentVersion));
 
                 using HttpResponseMessage response = await _httpClient
                     .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -198,6 +253,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
                 }
 
                 File.Move(tempPath, ExecutablePath, overwrite: true);
+                ClearVersionCache();
                 progress?.Report(100.0);
             }
             catch
@@ -208,6 +264,11 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
 
             string? verifiedVersion = await TryReadInstalledVersionAsync(cancellationToken).ConfigureAwait(false)
                 ?? latestVersion;
+            if (TryGetFileSignature(out long newLen, out DateTime newWrite) &&
+                !string.IsNullOrWhiteSpace(verifiedVersion))
+            {
+                SetVersionCache(newLen, newWrite, verifiedVersion);
+            }
 
             return new GalleryDlToolStatus(
                 State: GalleryDlInstallState.UpToDate,
@@ -264,7 +325,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
     private async Task<(string Version, string DownloadUrl)> FetchLatestReleaseAsync(CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApiUrl);
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Miharu", "0.5.0"));
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Miharu", UserAgentVersion));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using HttpResponseMessage response = await _httpClient
@@ -440,6 +501,68 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
         }
 
         return ex.Message;
+    }
+
+    private bool TryGetFileSignature(out long length, out DateTime lastWriteUtc)
+    {
+        try
+        {
+            var info = new FileInfo(ExecutablePath);
+            if (!info.Exists || info.Length <= 0)
+            {
+                length = 0;
+                lastWriteUtc = default;
+                return false;
+            }
+
+            length = info.Length;
+            lastWriteUtc = info.LastWriteTimeUtc;
+            return true;
+        }
+        catch
+        {
+            length = 0;
+            lastWriteUtc = default;
+            return false;
+        }
+    }
+
+    private string? TryGetCachedVersion(long length, DateTime lastWriteUtc)
+    {
+        lock (_cacheLock)
+        {
+            if (_hasCachedSignature &&
+                _cachedFileLength == length &&
+                _cachedLastWriteUtc == lastWriteUtc &&
+                !string.IsNullOrWhiteSpace(_cachedVersion))
+            {
+                return _cachedVersion;
+            }
+
+            return null;
+        }
+    }
+
+    private void SetVersionCache(long length, DateTime lastWriteUtc, string version)
+    {
+        lock (_cacheLock)
+        {
+            _hasCachedSignature = true;
+            _cachedFileLength = length;
+            _cachedLastWriteUtc = lastWriteUtc;
+            _cachedVersion = version;
+        }
+    }
+
+    private void ClearVersionCache()
+    {
+        lock (_cacheLock)
+        {
+            _hasCachedSignature = false;
+            _cachedFileLength = 0;
+            _cachedLastWriteUtc = default;
+            _cachedVersion = null;
+        }
     }
 
     private static HttpClient CreateDefaultHttpClient() => new()

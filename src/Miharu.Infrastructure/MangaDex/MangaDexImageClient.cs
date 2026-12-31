@@ -5,7 +5,7 @@ namespace Miharu.Infrastructure.MangaDex;
 
 /// <summary>
 /// HTTP image client for MangaDex cover art (<c>uploads.mangadex.org</c>) and MangaDex@Home
-/// chapter pages, enforcing <c>User-Agent: Miharu/0.5.0</c> and atomic <c>.part</c> file downloads.
+/// chapter pages, enforcing <c>User-Agent: Miharu/0.6.0</c> and atomic <c>.part</c> file downloads.
 /// </summary>
 public sealed class MangaDexImageClient : IMangaDexImageClient, IDisposable
 {

@@ -2,6 +2,17 @@
 
 All notable changes to Miharu are documented in this file.
 
+## [0.6.0] - Unreleased
+
+### Changed
+- Improved text clarity and sharpness on Windows displays across Light and Dark themes.
+- Eliminated the brief false "not installed" flash when checking gallery-dl status.
+- Consolidated Pixiv navigation into a single sidebar entry with tabbed browsing.
+- Replaced online loading badges with animated placeholders across Pixiv and MangaDex.
+- Moved update check status messages inside the Check for Updates button in Settings.
+- Renamed chapter transition options to "Chapter Break Screen" and "Seamless".
+- Added smooth animations when collapsing the sidebar and navigating inside Library.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

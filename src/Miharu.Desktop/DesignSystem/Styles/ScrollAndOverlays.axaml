@@ -77,10 +77,14 @@
     <Setter Property="FontFamily" Value="{StaticResource Font.Family.Primary}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="UseLayoutRounding" Value="True" />
     <Setter Property="Template">
       <ControlTemplate>
         <VisualLayerManager EnableOverlayLayer="True"
-                            EnableAdornerLayer="True">
+                            EnableAdornerLayer="True"
+                            TextOptions.TextRenderingMode="Antialias"
+                            TextOptions.TextHintingMode="Light"
+                            TextOptions.BaselinePixelAlignment="Aligned">
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Background="{TemplateBinding Background}"
                             Content="{TemplateBinding Content}"
@@ -97,10 +101,14 @@
     <Setter Property="FontFamily" Value="{StaticResource Font.Family.Primary}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="UseLayoutRounding" Value="True" />
     <Setter Property="Template">
       <ControlTemplate>
         <VisualLayerManager EnableOverlayLayer="True"
-                            EnableAdornerLayer="True">
+                            EnableAdornerLayer="True"
+                            TextOptions.TextRenderingMode="Antialias"
+                            TextOptions.TextHintingMode="Light"
+                            TextOptions.BaselinePixelAlignment="Aligned">
           <ContentPresenter x:Name="PART_ContentPresenter"
                             Background="{TemplateBinding Background}"
                             Content="{TemplateBinding Content}"

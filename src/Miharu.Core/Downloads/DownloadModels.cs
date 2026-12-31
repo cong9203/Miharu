@@ -180,7 +180,8 @@ public enum GalleryDlInstallState
 {
     NotInstalled = 0,
     UpToDate = 1,
-    UpdateAvailable = 2
+    UpdateAvailable = 2,
+    Checking = 3
 }
 
 /// <summary>

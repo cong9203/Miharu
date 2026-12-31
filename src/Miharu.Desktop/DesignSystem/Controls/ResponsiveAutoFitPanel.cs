@@ -1,9 +1,13 @@
 using System.Collections.Specialized;
+using System.Numerics;
 using Avalonia;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Generators;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Rendering.Composition;
+using Avalonia.Rendering.Composition.Animations;
 
 namespace Miharu.Desktop.DesignSystem.Controls;
 
@@ -21,9 +25,15 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
     private static bool s_isGlobalLayoutDeferred;
     private static event EventHandler? GlobalLayoutDeferralEnded;
 
+    private static readonly TimeSpan ReflowAnimationDuration = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan ReflowFadeInDuration = TimeSpan.FromMilliseconds(160);
+    private static readonly CubicEaseOut ReflowEasing = new();
+
     private readonly Dictionary<int, RealizedEntry> _realized = new(48);
     private readonly Dictionary<object, Stack<Control>> _recyclePool = [];
+    private readonly Dictionary<Control, Rect> _preReflowBounds = new(48);
     private readonly List<int> _recycleScratch = new(32);
+    private bool _pendingReflowAnimation;
 
     private bool _isSubscribed;
     private bool _hasCachedLayout;
@@ -121,6 +131,23 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
 
     private void OnGlobalLayoutDeferralEnded(object? sender, EventArgs e)
     {
+        _preReflowBounds.Clear();
+        _pendingReflowAnimation = false;
+
+        // Arm FLIP compositor animation exclusively in Grid mode (never stretch List rows).
+        if (!IsListMode && _realized.Count > 0 && IsEffectivelyVisible)
+        {
+            foreach (RealizedEntry entry in _realized.Values)
+            {
+                if (entry.Container.IsVisible && entry.Container.Bounds.Width > 0.5 && entry.Container.Bounds.Height > 0.5)
+                {
+                    _preReflowBounds[entry.Container] = entry.Container.Bounds;
+                }
+            }
+
+            _pendingReflowAnimation = _preReflowBounds.Count > 0;
+        }
+
         InvalidateMeasure();
     }
 
@@ -290,15 +317,85 @@ public partial class ResponsiveAutoFitPanel : VirtualizingPanel
 
         double rowStride = rowHeight + gapY;
         double colStride = cellWidth + gapX;
+        bool runFlip = _pendingReflowAnimation && !s_isGlobalLayoutDeferred && !IsListMode;
+        if (runFlip)
+        {
+            _pendingReflowAnimation = false;
+        }
 
         foreach ((int index, RealizedEntry entry) in _realized)
         {
             int row = index / columns;
             int col = index % columns;
-            entry.Container.Arrange(new Rect(col * colStride, row * rowStride, cellWidth, rowHeight));
+            var newRect = new Rect(col * colStride, row * rowStride, cellWidth, rowHeight);
+            entry.Container.Arrange(newRect);
+
+            if (runFlip)
+            {
+                AnimateContainerFlip(entry.Container, newRect);
+            }
+        }
+
+        if (runFlip)
+        {
+            _preReflowBounds.Clear();
         }
 
         return new Size(finalSize.Width, Math.Max(finalSize.Height, _lastTotalHeight));
+    }
+
+    private void AnimateContainerFlip(Control container, Rect newRect)
+    {
+        CompositionVisual? visual = ElementComposition.GetElementVisual(container);
+        if (visual is null)
+        {
+            return;
+        }
+
+        Compositor compositor = visual.Compositor;
+
+        if (_preReflowBounds.TryGetValue(container, out Rect oldRect))
+        {
+            double dx = oldRect.X - newRect.X;
+            double dy = oldRect.Y - newRect.Y;
+            double dw = Math.Abs(oldRect.Width - newRect.Width);
+            double dh = Math.Abs(oldRect.Height - newRect.Height);
+
+            if (Math.Abs(dx) <= 1.0 && Math.Abs(dy) <= 1.0 && dw <= 1.0 && dh <= 1.0)
+            {
+                return;
+            }
+
+            visual.StopAnimation("Offset");
+            visual.StopAnimation("Scale");
+            visual.CenterPoint = new Vector3D(0.0, 0.0, 0.0);
+
+            Vector3KeyFrameAnimation offsetAnim = compositor.CreateVector3KeyFrameAnimation();
+            offsetAnim.Duration = ReflowAnimationDuration;
+            offsetAnim.InsertKeyFrame(0f, new Vector3((float)oldRect.X, (float)oldRect.Y, 0f));
+            offsetAnim.InsertKeyFrame(1f, new Vector3((float)newRect.X, (float)newRect.Y, 0f), ReflowEasing);
+            visual.StartAnimation("Offset", offsetAnim);
+
+            if (dw > 1.0 || dh > 1.0)
+            {
+                float sx = (float)Math.Clamp(oldRect.Width / Math.Max(1.0, newRect.Width), 0.72, 1.38);
+                float sy = (float)Math.Clamp(oldRect.Height / Math.Max(1.0, newRect.Height), 0.72, 1.38);
+                Vector3KeyFrameAnimation scaleAnim = compositor.CreateVector3KeyFrameAnimation();
+                scaleAnim.Duration = ReflowAnimationDuration;
+                scaleAnim.InsertKeyFrame(0f, new Vector3(sx, sy, 1f));
+                scaleAnim.InsertKeyFrame(1f, new Vector3(1f, 1f, 1f), ReflowEasing);
+                visual.StartAnimation("Scale", scaleAnim);
+            }
+        }
+        else
+        {
+            visual.StopAnimation("Opacity");
+            ScalarKeyFrameAnimation fadeAnim = compositor.CreateScalarKeyFrameAnimation();
+            fadeAnim.Duration = ReflowFadeInDuration;
+            fadeAnim.InsertKeyFrame(0f, 0f);
+            fadeAnim.InsertKeyFrame(1f, 1f, ReflowEasing);
+            visual.StartAnimation("Opacity", fadeAnim);
+        }
     }
 
     protected override Control? ContainerFromIndex(int index) =>

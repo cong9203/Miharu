@@ -5,6 +5,10 @@ namespace Miharu.Desktop.Views;
 
 public partial class PixivRankingsView : UserControl
 {
+    public event EventHandler<bool>? ScrollBlurChanged;
+
+    public bool IsScrolled { get; private set; }
+
     public PixivRankingsView()
     {
         InitializeComponent();
@@ -12,9 +16,14 @@ public partial class PixivRankingsView : UserControl
 
     private void OnGridScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        if (PART_HeaderBlur is not null && PART_ScrollViewer is not null)
+        if (PART_ScrollViewer is not null)
         {
-            PART_HeaderBlur.IsScrolled = PART_ScrollViewer.Offset.Y > 0.5;
+            bool next = PART_ScrollViewer.Offset.Y > 0.5;
+            if (IsScrolled != next)
+            {
+                IsScrolled = next;
+                ScrollBlurChanged?.Invoke(this, next);
+            }
         }
 
         if (PART_ScrollViewer is not null

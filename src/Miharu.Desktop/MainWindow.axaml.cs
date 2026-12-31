@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -49,6 +50,29 @@ public partial class MainWindow : Window
             Easing = new CubicEaseIn()
         }
     ];
+
+    private static readonly TimeSpan SeriesDetailsOpenDuration = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan SeriesDetailsBackDuration = TimeSpan.FromMilliseconds(160);
+    private static readonly TransformOperations SeriesDetailsOpenStart = TransformOperations.Parse("translateY(10px)");
+    private static readonly TransformOperations SeriesDetailsBackStart = TransformOperations.Parse("translateY(-6px)");
+    private static readonly TransformOperations DetailsIdentityTransform = TransformOperations.Parse("translateY(0px)");
+
+    private static readonly Transitions SeriesDetailsOpenTransitions =
+    [
+        new DoubleTransition { Property = OpacityProperty, Duration = SeriesDetailsOpenDuration, Easing = new CubicEaseOut() },
+        new TransformOperationsTransition { Property = RenderTransformProperty, Duration = SeriesDetailsOpenDuration, Easing = new CubicEaseOut() }
+    ];
+
+    private static readonly Transitions SeriesDetailsBackTransitions =
+    [
+        new DoubleTransition { Property = OpacityProperty, Duration = SeriesDetailsBackDuration, Easing = new CubicEaseOut() },
+        new TransformOperationsTransition { Property = RenderTransformProperty, Duration = SeriesDetailsBackDuration, Easing = new CubicEaseOut() }
+    ];
+
+    private int _detailsTransitionGeneration;
+    private int _scheduledDetailsResetGeneration;
+    private DispatcherTimer? _detailsTransitionTimer;
+    private Control? _animatingDetailsTarget;
 
     private MainWindowViewModel? _boundViewModel;
     private WindowState _preFullscreenWindowState = WindowState.Normal;
@@ -242,6 +266,8 @@ public partial class MainWindow : Window
             _boundViewModel = null;
         }
 
+        _detailsTransitionTimer?.Stop();
+        _detailsTransitionTimer = null;
         base.OnClosed(e);
     }
 
@@ -295,6 +321,28 @@ public partial class MainWindow : Window
                 _lastTopCardVisible = visible;
                 BeginShellTransition(cacheTopCard: true);
                 UpdateBottomCardMargin();
+            }
+        }
+        else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsViewingSeriesDetails), StringComparison.Ordinal))
+        {
+            if (_boundViewModel.IsViewingSeriesDetails && PART_SeriesDetailsHost is not null)
+            {
+                AnimateHostEntrance(PART_SeriesDetailsHost, SeriesDetailsOpenStart, SeriesDetailsOpenTransitions, SeriesDetailsOpenDuration);
+            }
+            else if (!_boundViewModel.IsViewingSeriesDetails && !_boundViewModel.IsInReaderMode)
+            {
+                Control? returningHost = _boundViewModel.IsFavoritesTabActive
+                    ? PART_FavoritesHost
+                    : _boundViewModel.IsContinueReadingTabActive
+                        ? PART_ContinueReadingHost
+                        : _boundViewModel.IsLibraryTabActive
+                            ? PART_LibraryHost
+                            : null;
+
+                if (returningHost is not null)
+                {
+                    AnimateHostEntrance(returningHost, SeriesDetailsBackStart, SeriesDetailsBackTransitions, SeriesDetailsBackDuration);
+                }
             }
         }
         else if (string.Equals(e.PropertyName, nameof(MainWindowViewModel.IsSettingsOpen), StringComparison.Ordinal))
@@ -607,6 +655,69 @@ public partial class MainWindow : Window
             }
         };
         _shelfAnimationTimer.Start();
+    }
+
+    private void AnimateHostEntrance(
+        Control target,
+        TransformOperations startTransform,
+        Transitions transitions,
+        TimeSpan duration)
+    {
+        ResetDetailsAnimatingTarget();
+
+        int generation = ++_detailsTransitionGeneration;
+        _animatingDetailsTarget = target;
+
+        target.Transitions = null;
+        target.Opacity = 0.0;
+        target.RenderTransform = startTransform;
+
+        RequestAnimationFrame(_ =>
+        {
+            if (generation != _detailsTransitionGeneration || _animatingDetailsTarget != target)
+            {
+                return;
+            }
+
+            target.Transitions = transitions;
+            target.Opacity = 1.0;
+            target.RenderTransform = DetailsIdentityTransform;
+
+            _scheduledDetailsResetGeneration = generation;
+            if (_detailsTransitionTimer is null)
+            {
+                _detailsTransitionTimer = new DispatcherTimer();
+                _detailsTransitionTimer.Tick += (_, _) =>
+                {
+                    _detailsTransitionTimer?.Stop();
+                    if (_scheduledDetailsResetGeneration == _detailsTransitionGeneration)
+                    {
+                        ResetDetailsAnimatingTarget();
+                    }
+                };
+            }
+            else
+            {
+                _detailsTransitionTimer.Stop();
+            }
+
+            _detailsTransitionTimer.Interval = duration + TimeSpan.FromMilliseconds(25);
+            _detailsTransitionTimer.Start();
+        });
+    }
+
+    private void ResetDetailsAnimatingTarget()
+    {
+        _detailsTransitionGeneration++;
+        _detailsTransitionTimer?.Stop();
+
+        if (_animatingDetailsTarget is { } target)
+        {
+            target.Transitions = null;
+            target.Opacity = 1.0;
+            target.RenderTransform = null;
+            _animatingDetailsTarget = null;
+        }
     }
 
     private void UpdateBottomCardMargin()

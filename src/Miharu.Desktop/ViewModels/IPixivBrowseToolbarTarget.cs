@@ -18,6 +18,9 @@ public static class BrowseViewMetrics
 
     public const double ListLineSpacing = 8.0;
 
+    public static readonly IReadOnlyList<int> GridSkeletonItems = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    public static readonly IReadOnlyList<int> ListSkeletonItems = [0, 1, 2, 3, 4, 5];
+
     public static double GetGridMinItemWidth(BrowseViewMode mode) =>
         mode == BrowseViewMode.Small ? SmallMinItemWidth : LargeMinItemWidth;
 

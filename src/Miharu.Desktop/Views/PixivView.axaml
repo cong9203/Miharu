@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:views="using:Miharu.Desktop.Views"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.PixivView"
+             x:DataType="vm:PixivViewModel">
+  <Panel>
+    <!-- Persistent Mounted Tab Views (preserves scroll positions & realized containers) -->
+    <views:PixivSavedView x:Name="PART_SavedView"
+                          DataContext="{Binding SavedSection}"
+                          IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsSavedVisible}"
+                          ScrollBlurChanged="OnChildScrollBlurChanged" />
+
+    <views:PixivFollowingView x:Name="PART_FollowingView"
+                              DataContext="{Binding FollowingSection}"
+                              IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsFollowingVisible}"
+                              ScrollBlurChanged="OnChildScrollBlurChanged" />
+
+    <views:PixivFavoriteTagsView x:Name="PART_FavoriteTagsView"
+                                 DataContext="{Binding FavoriteTagsSection}"
+                                 IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsFavoriteTagsVisible}"
+                                 ScrollBlurChanged="OnChildScrollBlurChanged" />
+
+    <views:PixivRankingsView x:Name="PART_RankingsView"
+                             DataContext="{Binding RankingsSection}"
+                             IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsRankingsVisible}"
+                             ScrollBlurChanged="OnChildScrollBlurChanged" />
+
+    <views:PixivSearchView x:Name="PART_SearchView"
+                           DataContext="{Binding SearchSection}"
+                           IsVisible="{Binding $parent[UserControl].((vm:PixivViewModel)DataContext).IsSearchVisible}"
+                           ScrollBlurChanged="OnChildScrollBlurChanged" />
+
+    <!-- Shared Scroll-Triggered Blurred Header Backdrop -->
+    <controls:HeaderBlurBackdrop x:Name="PART_HeaderBlur"
+                                 Height="58"
+                                 BlurRadius="20"
+                                 VerticalAlignment="Top"
+                                 Margin="0,0,12,0"
+                                 TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"
+                                 FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
+                                 IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
+
+    <!-- Unified Header Strip: Title + 4-Tab SegmentPill + Expanding Refresh (fits cleanly down to 760px MinWidth) -->
+    <Border VerticalAlignment="Top" Height="58" Padding="18,0" Background="Transparent">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+        <TextBlock Grid.Column="0"
+                   Text="Pixiv"
+                   FontSize="{StaticResource Font.Size.Title}"
+                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                   Foreground="{DynamicResource Brush.Text.Primary}"
+                   VerticalAlignment="Center" />
+
+        <controls:SegmentPill Grid.Column="1"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center">
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Padding="10,0"
+                  Classes.active="{Binding IsSavedSelected}"
+                  Command="{Binding SelectSavedTabCommand}"
+                  Content="Saved" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Padding="10,0"
+                  Classes.active="{Binding IsFollowingSelected}"
+                  Command="{Binding SelectFollowingTabCommand}"
+                  Content="Following" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Padding="10,0"
+                  Classes.active="{Binding IsFavoriteTagsSelected}"
+                  Command="{Binding SelectFavoriteTagsTabCommand}"
+                  ToolTip.Tip="Favorite Tags"
+                  Content="Fav Tags" />
+          <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                  Padding="10,0"
+                  Classes.active="{Binding IsRankingsSelected}"
+                  Command="{Binding SelectRankingsTabCommand}"
+                  Content="Rankings" />
+        </controls:SegmentPill>
+
+        <controls:ExpandingRefreshButton Grid.Column="2"
+                                         IsVisible="{Binding ShowRefreshButton}"
+                                         Command="{Binding ActiveRefreshCommand}"
+                                         IsRefreshing="{Binding IsActiveTabLoading}"
+                                         HasError="{Binding HasActiveTabError}"
+                                         ActiveText="Refreshing..."
+                                         IdleToolTip="Refresh Pixiv" />
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

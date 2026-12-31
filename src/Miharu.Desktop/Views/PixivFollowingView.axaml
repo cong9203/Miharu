@@ -10,7 +10,14 @@
                   HorizontalScrollBarVisibility="Disabled"
                   controls:SmoothScrollBehavior.IsEnabled="True"
                   ScrollChanged="OnGridScrollChanged">
-      <StackPanel Margin="20,74,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+      <StackPanel Margin="20,68,20,24" Spacing="{StaticResource Space.4}" ClipToBounds="False">
+        <TextBlock Text="{Binding CountLabel}"
+                   IsVisible="{Binding HasArtworks}"
+                   FontSize="{StaticResource Font.Size.Caption}"
+                   FontFeatures="+tnum"
+                   Foreground="{DynamicResource Brush.Text.Muted}"
+                   VerticalAlignment="Center" />
+
         <Border IsVisible="{Binding HasError}"
                 Padding="{StaticResource Padding.Card}"
                 CornerRadius="{StaticResource Radius.Card}"
@@ -21,6 +28,43 @@
                      Foreground="{DynamicResource Brush.Status.Danger}"
                      TextWrapping="Wrap" />
         </Border>
+
+        <!-- Skeleton Loading Placeholders -->
+        <ItemsControl ItemsSource="{Binding GridSkeletonItems}"
+                      IsVisible="{Binding ShowGridSkeleton}"
+                      Padding="0,6,0,0"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel MinItemWidth="{Binding $parent[UserControl].((vm:PixivFollowingViewModel)DataContext).GridMinItemWidth}"
+                                               MaxItemWidth="{Binding $parent[UserControl].((vm:PixivFollowingViewModel)DataContext).GridMaxItemWidth}"
+                                               ItemSpacing="{Binding $parent[UserControl].((vm:PixivFollowingViewModel)DataContext).GridSpacing}"
+                                               LineSpacing="{Binding $parent[UserControl].((vm:PixivFollowingViewModel)DataContext).GridSpacing}"
+                                               ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32">
+              <controls:SkeletonCardView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding ListSkeletonItems}"
+                      IsVisible="{Binding ShowListSkeleton}"
+                      Padding="0,6,0,0"
+                      ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:ResponsiveAutoFitPanel IsListMode="True" LineSpacing="8" ClipToBounds="False" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:Int32">
+              <controls:SkeletonListRowView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <Panel IsVisible="{Binding HasArtworks}" ClipToBounds="False">
           <ItemsControl ItemsSource="{Binding Artworks}"
@@ -174,60 +218,6 @@
         </StackPanel>
       </Border>
 
-      <Border IsVisible="{Binding IsLoading}"
-              Padding="16,10"
-              CornerRadius="{StaticResource Radius.Capsule}"
-              Background="{DynamicResource Brush.Surface.Card}"
-              BorderBrush="{DynamicResource Brush.Border.Subtle}"
-              BorderThickness="{StaticResource Border.Thin}"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <controls:LoadingSpinner Size="16"
-                                   StrokeThickness="2"
-                                   Foreground="{DynamicResource Brush.Accent.Primary}"
-                                   VerticalAlignment="Center" />
-          <TextBlock Text="Loading following feed..."
-                     FontSize="{StaticResource Font.Size.Body}"
-                     Foreground="{DynamicResource Brush.Text.Secondary}"
-                     VerticalAlignment="Center" />
-        </StackPanel>
-      </Border>
     </Panel>
-
-    <controls:HeaderBlurBackdrop x:Name="PART_HeaderBlur"
-                                 Height="58"
-                                 BlurRadius="20"
-                                 VerticalAlignment="Top"
-                                 Margin="0,0,12,0"
-                                 TintBrush="{DynamicResource Brush.HeaderBlur.Tint}"
-                                 FallbackBrush="{DynamicResource Brush.HeaderBlur.OpaqueFallback}"
-                                 IsGlassTransparencyEnabled="{Binding IsGlassTransparencyEnabled}" />
-
-    <Border VerticalAlignment="Top" Height="58" Padding="18,0" Background="Transparent">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
-        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
-          <TextBlock Text="Following Artist"
-                     FontSize="{StaticResource Font.Size.Title}"
-                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                     Foreground="{DynamicResource Brush.Text.Primary}"
-                     VerticalAlignment="Center" />
-          <TextBlock Text="{Binding CountLabel}"
-                     IsVisible="{Binding HasArtworks}"
-                     FontSize="{StaticResource Font.Size.Caption}"
-                     FontFeatures="+tnum"
-                     Foreground="{DynamicResource Brush.Text.Muted}"
-                     VerticalAlignment="Center"
-                     Margin="4,1,0,0" />
-        </StackPanel>
-
-        <controls:ExpandingRefreshButton Grid.Column="1"
-                                         Command="{Binding RefreshCommand}"
-                                         IsRefreshing="{Binding IsLoading}"
-                                         HasError="{Binding HasError}"
-                                         ActiveText="Refreshing..."
-                                         IdleToolTip="Refresh following feed" />
-      </Grid>
-    </Border>
   </Panel>
 </UserControl>

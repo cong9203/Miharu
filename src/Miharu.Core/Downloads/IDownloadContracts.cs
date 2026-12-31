@@ -63,6 +63,12 @@ public interface IGalleryDlToolManager
 
     bool IsInstalled { get; }
 
+    /// <summary>
+    /// Synchronously inspects disk presence and any cached local version without spawning
+    /// <c>gallery-dl.exe --version</c>, preventing false "Not installed" flashes on UI open.
+    /// </summary>
+    GalleryDlToolStatus GetQuickInstalledStatus();
+
     Task<GalleryDlToolStatus> GetInstalledStatusAsync(CancellationToken cancellationToken = default);
 
     Task<GalleryDlToolStatus> CheckLatestReleaseAsync(CancellationToken cancellationToken = default);

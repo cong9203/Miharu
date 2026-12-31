@@ -66,7 +66,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private SeriesDetailsViewModel? _activeSeriesDetails;
     private ObservableObject? _activePixivDetail;
     private MangaDexDetailViewModel? _activeMangaDexDetail;
-    private NavSection _lastPixivSection = NavSection.PixivSaved;
     private Series? _metadataFilterReturnSeries;
     private NavSection _metadataFilterReturnSection = NavSection.Library;
     private bool _readerReturnToSeriesDetails;
@@ -130,13 +129,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _settingsModalHeight = 596.0;
 
-    // Collapsible Pixiv Sidebar Group & Top Card Search State
-    [ObservableProperty]
-    private bool _isPixivGroupExpanded;
-
-    [ObservableProperty]
-    private bool _isPixivParentHighlighted;
-
+    // Top Card Search State
     [ObservableProperty]
     private string _pixivSearchQuery = string.Empty;
 
@@ -280,13 +273,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         FavoritesNavItem = new NavItemViewModel(NavSection.Favorites, "Favorites", MiharuIconKind.Heart, new RelayCommand(() => SelectSection(NavSection.Favorites)));
         SettingsNavItem = new NavItemViewModel(NavSection.Settings, "Settings", MiharuIconKind.GearSix, new RelayCommand(OpenSettings));
 
-        PixivSavedNavItem = new NavItemViewModel(NavSection.PixivSaved, "Saved", MiharuIconKind.BookmarkSimple, new RelayCommand(() => SelectSection(NavSection.PixivSaved)));
-        PixivFollowingNavItem = new NavItemViewModel(NavSection.PixivFollowing, "Following Artist", MiharuIconKind.Users, new RelayCommand(() => SelectSection(NavSection.PixivFollowing)));
-        PixivFavoriteTagsNavItem = new NavItemViewModel(NavSection.PixivFavoriteTags, "Favorite Tag", MiharuIconKind.Tag, new RelayCommand(() => SelectSection(NavSection.PixivFavoriteTags)));
-        PixivRankingsNavItem = new NavItemViewModel(NavSection.PixivRankings, "Rankings", MiharuIconKind.ChartBar, new RelayCommand(() => SelectSection(NavSection.PixivRankings)));
-
         PrimaryNavItems = [LibraryNavItem, ContinueReadingNavItem, FavoritesNavItem];
-        PixivSubNavItems = [PixivSavedNavItem, PixivFollowingNavItem, PixivFavoriteTagsNavItem, PixivRankingsNavItem];
 
         ReadingStatusFilterOptions =
         [
@@ -349,6 +336,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             pixivApiClient, pixivAuthService, pixivStorage, pixivImageLoader, themeService, pixivSyncBus,
             OpenPixivArtworkDetail, QuickReadPixivArtwork, OpenPixivArtistProfile, OpenPixivSettings, initialViewMode);
 
+        PixivSection = new PixivViewModel(
+            PixivSavedSection,
+            PixivFollowingSection,
+            PixivFavoriteTagsSection,
+            PixivRankingsSection,
+            PixivSearchSection,
+            themeService,
+            OpenPixivSettings);
+        PixivSection.ActiveContextChanged += OnPixivActiveContextChanged;
+
         DownloaderSection = new DownloaderViewModel(
             downloadQueueService,
             galleryDlToolManager,
@@ -377,11 +374,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             [NavSection.ContinueReading] = ContinueReadingSection,
             [NavSection.Favorites] = FavoritesSection,
             [NavSection.Settings] = SettingsSection,
-            [NavSection.PixivSaved] = PixivSavedSection,
-            [NavSection.PixivFollowing] = PixivFollowingSection,
-            [NavSection.PixivFavoriteTags] = PixivFavoriteTagsSection,
-            [NavSection.PixivRankings] = PixivRankingsSection,
-            [NavSection.PixivSearch] = PixivSearchSection,
+            [NavSection.Pixiv] = PixivSection,
             [NavSection.Downloader] = DownloaderSection,
             [NavSection.MangaDex] = MangaDexSection
         };
@@ -418,14 +411,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public NavItemViewModel FavoritesNavItem { get; }
     public NavItemViewModel SettingsNavItem { get; }
 
-    public NavItemViewModel PixivSavedNavItem { get; }
-    public NavItemViewModel PixivFollowingNavItem { get; }
-    public NavItemViewModel PixivFavoriteTagsNavItem { get; }
-    public NavItemViewModel PixivRankingsNavItem { get; }
-
     public IReadOnlyList<NavItemViewModel> PrimaryNavItems { get; }
     public ObservableCollection<ShelfNavItemViewModel> CustomShelves { get; } = [];
-    public IReadOnlyList<NavItemViewModel> PixivSubNavItems { get; }
     public IReadOnlyList<SettingsOptionItem<ReadingStatusFilter>> ReadingStatusFilterOptions { get; }
     public ObservableCollection<string> FilterAuthorOptions { get; } = [AllLibraryAuthorsLabel];
     public ObservableCollection<string> FilterTagOptions { get; } = [AllTagsLabel];
@@ -452,6 +439,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public PixivFavoriteTagsViewModel PixivFavoriteTagsSection { get; }
     public PixivRankingsViewModel PixivRankingsSection { get; }
     public PixivSearchViewModel PixivSearchSection { get; }
+    public PixivViewModel PixivSection { get; }
     public DownloaderViewModel DownloaderSection { get; }
     public MangaDexViewModel MangaDexSection { get; }
 
@@ -491,28 +479,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public bool IsContinueReadingTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, ContinueReadingSection);
 
-    public bool IsPixivSavedTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, PixivSavedSection);
-
-    public bool IsPixivFollowingTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, PixivFollowingSection);
-
-    public bool IsPixivFavoriteTagsTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, PixivFavoriteTagsSection);
-
-    public bool IsPixivRankingsTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, PixivRankingsSection);
-
-    public bool IsPixivSearchTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, PixivSearchSection);
+    public bool IsPixivTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, PixivSection);
 
     public bool IsDownloaderTabActive => !IsInReaderMode && ReferenceEquals(CurrentContent, DownloaderSection);
 
-    public bool IsOnPixivBrowseSection =>
-        IsPixivSavedTabActive
-        || IsPixivFollowingTabActive
-        || IsPixivFavoriteTagsTabActive
-        || IsPixivRankingsTabActive
-        || IsPixivSearchTabActive;
+    public bool IsOnPixivBrowseSection => IsPixivTabActive;
 
-    public bool IsPixivGroupActive => IsOnPixivBrowseSection || IsViewingPixivDetail;
-
-    public MiharuIconKind PixivGroupChevronIcon => IsPixivGroupExpanded ? MiharuIconKind.CaretDown : MiharuIconKind.CaretRight;
+    public bool IsPixivGroupActive => IsPixivTabActive || IsViewingPixivDetail;
 
     public bool HasPixivSearchQuery => !string.IsNullOrWhiteSpace(PixivSearchQuery);
 
@@ -525,7 +498,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsShowingLibraryTopControls => !IsInReaderMode &&
         (ReferenceEquals(CurrentContent, LibrarySection) || ReferenceEquals(CurrentContent, FavoritesSection));
 
-    public bool IsShowingPixivTopControls => !IsInReaderMode && IsOnPixivBrowseSection;
+    public bool IsShowingPixivTopControls => !IsInReaderMode && IsPixivTabActive;
 
     public bool IsShowingMangaDexTopControls => !IsInReaderMode && IsMangaDexTabActive;
 
@@ -536,12 +509,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
              && !LibrarySection.IsShowingFolderGrid
              && !LibrarySection.ShowEmptyLibraryState
              && !LibrarySection.ShowEmptyRootsState)
-         || IsPixivSavedTabActive
+         || (IsPixivTabActive && PixivSection.IsSavedSelected)
          || (IsMangaDexTabActive && !MangaDexSection.IsUpdatesSelected));
 
     public bool IsShowingBrowseViewSwitcher =>
         !IsInReaderMode &&
-        (IsShowingBrowseFilterAndSort || IsOnPixivBrowseSection || (IsMangaDexTabActive && !MangaDexSection.IsUpdatesSelected));
+        (IsShowingBrowseFilterAndSort || IsPixivTabActive || (IsMangaDexTabActive && !MangaDexSection.IsUpdatesSelected));
 
     public bool IsShowingBrowseToolbarDivider =>
         IsShowingBrowseFilterAndSort || IsShowingBrowseViewSwitcher;
@@ -556,7 +529,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsMangaDexSavedFilterContext => IsMangaDexTabActive && MangaDexSection.IsSavedSelected;
     public double FilterPopupWidth => IsMangaDexRemoteFilterContext ? 336.0 : 288.0;
 
-    public bool IsPixivSortContext => IsPixivSavedTabActive;
+    public bool IsPixivSortContext => IsPixivTabActive && PixivSection.IsSavedSelected;
+
+    private IPixivBrowseToolbarTarget? ActivePixivBrowseTarget =>
+        CurrentContent is PixivViewModel pixivView ? pixivView.ActiveToolbarTarget : null;
     public bool IsLibrarySortContext => IsShowingLibraryTopControls;
     public bool IsMangaDexRemoteSortContext => IsMangaDexTabActive && MangaDexSection.IsRemoteBrowseTab;
     public bool IsMangaDexSavedSortContext => IsMangaDexTabActive && MangaDexSection.IsSavedSelected;
@@ -599,7 +575,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         LibraryViewModel library => library.HasActiveToolbarFilter,
         FavoritesViewModel favorites => favorites.HasActiveToolbarFilter,
-        IPixivBrowseToolbarTarget pixiv => pixiv.ActiveToolbarFilter.HasActiveFilters,
+        PixivViewModel pixiv => pixiv.ActiveToolbarTarget.ActiveToolbarFilter.HasActiveFilters,
         MangaDexViewModel mangaDex => mangaDex.HasActiveFilters,
         _ => false
     };
@@ -633,7 +609,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     : mangaDex.ActiveRemoteSortField.GetDisplayLabel();
             }
 
-            if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+            if (ActivePixivBrowseTarget is { } pixiv)
             {
                 return pixiv.ActiveSortField switch
                 {
@@ -737,9 +713,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsListViewSelected));
     }
 
-    partial void OnIsPixivGroupExpandedChanged(bool value) => OnPropertyChanged(nameof(PixivGroupChevronIcon));
-
     partial void OnPixivSearchQueryChanged(string value) => OnPropertyChanged(nameof(HasPixivSearchQuery));
+
+    private void OnPixivActiveContextChanged(object? sender, EventArgs e)
+    {
+        CloseAllToolbarPopups();
+        NotifyContentVisibilityProperties();
+        NotifyToolbarStateProperties();
+    }
 
     partial void OnMangaDexSearchQueryChanged(string value)
     {
@@ -797,11 +778,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsLibraryTabActive));
         OnPropertyChanged(nameof(IsFavoritesTabActive));
         OnPropertyChanged(nameof(IsContinueReadingTabActive));
-        OnPropertyChanged(nameof(IsPixivSavedTabActive));
-        OnPropertyChanged(nameof(IsPixivFollowingTabActive));
-        OnPropertyChanged(nameof(IsPixivFavoriteTagsTabActive));
-        OnPropertyChanged(nameof(IsPixivRankingsTabActive));
-        OnPropertyChanged(nameof(IsPixivSearchTabActive));
+        OnPropertyChanged(nameof(IsPixivTabActive));
         OnPropertyChanged(nameof(IsDownloaderTabActive));
         OnPropertyChanged(nameof(IsMangaDexTabActive));
         OnPropertyChanged(nameof(IsMangaDexGroupActive));
@@ -952,7 +929,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void ApplyPixivSort(PixivSortField field, SortDirection direction)
     {
-        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        if (ActivePixivBrowseTarget is { } pixiv)
         {
             pixiv.SetSort(field, direction);
         }
@@ -967,7 +944,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             mangaDex.SetSortDirection(direction);
         }
-        else if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        else if (ActivePixivBrowseTarget is { } pixiv)
         {
             pixiv.SetSort(pixiv.ActiveSortField, direction);
         }
@@ -1018,7 +995,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 mangaDex.ApplyRemoteFilters(status, demographic, ratings, included, excluded);
             }
         }
-        else if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        else if (ActivePixivBrowseTarget is { } pixiv)
         {
             string? author = string.Equals(DraftFilterAuthor, AllPixivArtistsLabel, StringComparison.OrdinalIgnoreCase)
                 ? null
@@ -1053,7 +1030,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        if (ActivePixivBrowseTarget is { } pixiv)
         {
             pixiv.ResetToolbarFilter();
             DraftFilterAuthor = AllPixivArtistsLabel;
@@ -1102,7 +1079,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (CurrentContent is IPixivBrowseToolbarTarget pixiv)
+        if (ActivePixivBrowseTarget is { } pixiv)
         {
             IReadOnlyList<string> authors = pixiv.GetFilterAuthorOptions();
             IReadOnlyList<string> tags = pixiv.GetFilterTagOptions();
@@ -1166,14 +1143,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             : LibrarySection.ActiveSortField;
 
     private PixivSortField GetActivePixivSortField() =>
-        CurrentContent is IPixivBrowseToolbarTarget pixiv
+        ActivePixivBrowseTarget is { } pixiv
             ? pixiv.ActiveSortField
             : PixivSortField.Default;
 
     private SortDirection GetActiveSortDirection() => CurrentContent switch
     {
         MangaDexViewModel mangaDex => mangaDex.ActiveSortDirection,
-        IPixivBrowseToolbarTarget pixiv => pixiv.ActiveSortDirection,
+        PixivViewModel pixiv => pixiv.ActiveToolbarTarget.ActiveSortDirection,
         FavoritesViewModel favorites => favorites.ActiveSortDirection,
         _ => LibrarySection.ActiveSortDirection
     };
@@ -1416,11 +1393,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             shelf.IsExpanded = expanded;
         }
 
-        foreach (NavItemViewModel item in PixivSubNavItems)
-        {
-            item.IsExpanded = expanded;
-        }
-
         SettingsNavItem.IsExpanded = expanded;
     }
 
@@ -1518,19 +1490,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void OnSettingsCloseRequested(object? sender, EventArgs e) => CloseSettings();
 
     [RelayCommand]
-    private void TogglePixivGroupOrNavigate()
-    {
-        if (IsSidebarCollapsed)
-        {
-            IsPixivParentHighlighted = false;
-            SelectSection(_lastPixivSection);
-            return;
-        }
-
-        bool expanding = !IsPixivGroupExpanded;
-        IsPixivGroupExpanded = expanding;
-        IsPixivParentHighlighted = expanding;
-    }
+    private void SelectPixiv() => SelectSection(NavSection.Pixiv);
 
     [RelayCommand]
     public void SubmitPixivSearch()
@@ -1820,20 +1780,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ClearMangaDexDetailStack();
         _themeService.SetDynamicOverride(null);
 
-        if (IsPixivSubSection(section))
-        {
-            _lastPixivSection = section;
-            if (!IsSidebarCollapsed)
-            {
-                IsPixivGroupExpanded = true;
-            }
-        }
-
         SelectedSection = section;
         CurrentContent = _sections[section];
         UpdateNavSelection(section);
-        ActivatePixivSectionIfNeeded(section);
-        if (section == NavSection.MangaDex)
+        if (section == NavSection.Pixiv)
+        {
+            PixivSection.EnsureActiveTabLoaded();
+        }
+        else if (section == NavSection.MangaDex)
         {
             MangaDexSection.EnsureLoaded();
         }
@@ -2137,6 +2091,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         FavoritesSection.SeriesQuickReadRequested -= OnSeriesQuickReadRequested;
         FavoritesSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         ContinueReadingSection.ResumeRequested -= OnContinueReadingResumeRequested;
+        PixivSection.ActiveContextChanged -= OnPixivActiveContextChanged;
         PixivSavedSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         PixivFollowingSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
         PixivFavoriteTagsSection.FilterOptionsChanged -= OnActiveFilterOptionsChanged;
@@ -2163,6 +2118,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LibrarySection.Dispose();
         ContinueReadingSection.Dispose();
         FavoritesSection.Dispose();
+        PixivSection.Dispose();
         PixivSavedSection.Dispose();
         PixivFollowingSection.Dispose();
         PixivFavoriteTagsSection.Dispose();
@@ -2758,20 +2714,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             ClearPixivDetailStack();
             _themeService.SetDynamicOverride(null);
 
-            if (IsPixivSubSection(section))
-            {
-                _lastPixivSection = section;
-                if (!IsSidebarCollapsed)
-                {
-                    IsPixivGroupExpanded = true;
-                }
-            }
-
             SelectedSection = section;
             UpdateNavSelection(section);
             CurrentContent = _sections[section];
-            ActivatePixivSectionIfNeeded(section);
-            if (section == NavSection.Settings)
+            if (section == NavSection.Pixiv)
+            {
+                PixivSection.EnsureActiveTabLoaded();
+            }
+            else if (section == NavSection.Settings)
             {
                 SettingsSection.OnActivated();
             }
@@ -2782,28 +2732,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static bool IsPixivSubSection(NavSection section) =>
-        section is NavSection.PixivSaved or NavSection.PixivFollowing or NavSection.PixivFavoriteTags or NavSection.PixivRankings;
-
-    private void ActivatePixivSectionIfNeeded(NavSection section)
-    {
-        switch (section)
-        {
-            case NavSection.PixivSaved:
-                PixivSavedSection.OnActivated();
-                break;
-            case NavSection.PixivFollowing:
-                PixivFollowingSection.OnActivated();
-                break;
-            case NavSection.PixivFavoriteTags:
-                PixivFavoriteTagsSection.OnActivated();
-                break;
-            case NavSection.PixivRankings:
-                PixivRankingsSection.OnActivated();
-                break;
-        }
-    }
-
     private void NavigateToPixivSearch(string query, PixivSearchScope scope)
     {
         IsSettingsOpen = false;
@@ -2811,10 +2739,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ClearPixivDetailStack();
         _themeService.SetDynamicOverride(null);
 
-        SelectedSection = NavSection.PixivSearch;
-        CurrentContent = PixivSearchSection;
-        UpdateNavSelection(NavSection.PixivSearch);
-        _ = PixivSearchSection.ExecuteSearchAsync(query, scope);
+        SelectedSection = NavSection.Pixiv;
+        CurrentContent = PixivSection;
+        UpdateNavSelection(NavSection.Pixiv);
+        PixivSection.SubmitSearch(query, scope);
     }
 
     private void SearchPixivByTag(string tagName)
@@ -2907,7 +2835,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _themeService.SetDynamicOverride(null);
         NavSection target = _sections.ContainsKey(SelectedSection) && SelectedSection != NavSection.Settings
             ? SelectedSection
-            : _lastPixivSection;
+            : NavSection.Pixiv;
         SelectedSection = target;
         UpdateNavSelection(target);
         CurrentContent = _sections[target];
@@ -2925,15 +2853,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return "Back to Artist";
         }
 
-        return SelectedSection switch
-        {
-            NavSection.PixivSaved => "Back to Saved",
-            NavSection.PixivFollowing => "Back to Following",
-            NavSection.PixivFavoriteTags => "Back to Favorite Tag",
-            NavSection.PixivRankings => "Back to Rankings",
-            NavSection.PixivSearch => "Back to Search",
-            _ => "Back"
-        };
+        return SelectedSection == NavSection.Pixiv
+            ? PixivSection.BackLabel
+            : "Back";
     }
 
     private void ClearPixivDetailStack()
@@ -3143,9 +3065,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void UpdateNavSelection(NavSection section)
     {
-        // Clicking any child Pixiv item or non-Pixiv nav item clears the Pixiv parent highlight.
-        IsPixivParentHighlighted = false;
-
         foreach (NavItemViewModel item in PrimaryNavItems)
         {
             item.IsSelected = item.Section == NavSection.Library
@@ -3156,11 +3075,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (ShelfNavItemViewModel shelf in CustomShelves)
         {
             shelf.IsSelected = section == NavSection.Library && ActiveShelfId == shelf.ShelfId;
-        }
-
-        foreach (NavItemViewModel item in PixivSubNavItems)
-        {
-            item.IsSelected = item.Section == section;
         }
 
         SettingsNavItem.IsSelected = section == NavSection.Settings;

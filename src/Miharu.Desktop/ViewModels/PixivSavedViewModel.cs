@@ -157,7 +157,7 @@ public sealed partial class PixivSavedViewModel : SectionViewModelBase, IPixivBr
         Action<long, PixivArtistSummary?> openArtistProfile,
         Action openPixivSettings,
         BrowseViewMode initialViewMode = BrowseViewMode.Large)
-        : base(NavSection.PixivSaved, "Saved", "App-local saved Pixiv artworks and artists.")
+        : base(NavSection.Pixiv, "Saved", "App-local saved Pixiv artworks and artists.")
     {
         _storage = storage;
         _apiClient = apiClient;
@@ -199,6 +199,13 @@ public sealed partial class PixivSavedViewModel : SectionViewModelBase, IPixivBr
     public bool ShowArtistFeedAuthPrompt => IsShowingArtistsMode && HasSavedArtists && RequiresAuth && !IsLoading;
     public bool ShowArtistFeedEmpty => IsShowingArtistsMode && HasSavedArtists && !RequiresAuth && !IsLoading && !HasError && _rawArtistFeedArtworks.Count == 0;
     public bool ShowFilteredEmptyArtistFeed => IsShowingArtistsMode && HasSavedArtists && !RequiresAuth && !IsLoading && !HasError && _rawArtistFeedArtworks.Count > 0 && !HasArtistFeedArtworks && HasActiveToolbarFilter;
+
+    public IReadOnlyList<int> GridSkeletonItems => BrowseViewMetrics.GridSkeletonItems;
+    public IReadOnlyList<int> ListSkeletonItems => BrowseViewMetrics.ListSkeletonItems;
+    public bool ShowSavedGridSkeleton => IsShowingArtworksMode && IsLoading && !HasSavedArtworks && IsGridView;
+    public bool ShowSavedListSkeleton => IsShowingArtworksMode && IsLoading && !HasSavedArtworks && IsListView;
+    public bool ShowArtistFeedGridSkeleton => IsShowingArtistsMode && IsLoading && !HasArtistFeedArtworks && IsGridView;
+    public bool ShowArtistFeedListSkeleton => IsShowingArtistsMode && IsLoading && !HasArtistFeedArtworks && IsListView;
 
     public bool IsGridView => CurrentViewMode != BrowseViewMode.List;
     public bool IsListView => CurrentViewMode == BrowseViewMode.List;
@@ -250,6 +257,7 @@ public sealed partial class PixivSavedViewModel : SectionViewModelBase, IPixivBr
         OnPropertyChanged(nameof(GridMinItemWidth));
         OnPropertyChanged(nameof(GridMaxItemWidth));
         OnPropertyChanged(nameof(GridSpacing));
+        NotifyVisibilityStates();
     }
 
     public void OnActivated()
@@ -734,6 +742,10 @@ public sealed partial class PixivSavedViewModel : SectionViewModelBase, IPixivBr
         OnPropertyChanged(nameof(ShowArtistFeedAuthPrompt));
         OnPropertyChanged(nameof(ShowArtistFeedEmpty));
         OnPropertyChanged(nameof(ShowFilteredEmptyArtistFeed));
+        OnPropertyChanged(nameof(ShowSavedGridSkeleton));
+        OnPropertyChanged(nameof(ShowSavedListSkeleton));
+        OnPropertyChanged(nameof(ShowArtistFeedGridSkeleton));
+        OnPropertyChanged(nameof(ShowArtistFeedListSkeleton));
     }
 
     private void OnDownloadStatesChanged(object? sender, EventArgs e)

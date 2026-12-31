@@ -160,6 +160,8 @@
       <SolidColorBrush x:Key="Brush.Surface.CardHover" Color="#D9FFFFFF" />
       <SolidColorBrush x:Key="Brush.Surface.CardBorder" Color="#1F000000" />
       <SolidColorBrush x:Key="Brush.Modal.Scrim" Color="#590F172A" />
+      <SolidColorBrush x:Key="Brush.Skeleton.Base" Color="#120F172A" />
+      <SolidColorBrush x:Key="Brush.Skeleton.Highlight" Color="#240F172A" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Dark">
@@ -321,6 +323,8 @@
       <SolidColorBrush x:Key="Brush.Surface.CardHover" Color="#22FFFFFF" />
       <SolidColorBrush x:Key="Brush.Surface.CardBorder" Color="#24FFFFFF" />
       <SolidColorBrush x:Key="Brush.Modal.Scrim" Color="#8005070C" />
+      <SolidColorBrush x:Key="Brush.Skeleton.Base" Color="#12FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Skeleton.Highlight" Color="#24FFFFFF" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

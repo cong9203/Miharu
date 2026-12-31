@@ -3,6 +3,7 @@ using Miharu.Core.Downloads;
 using Miharu.Core.MangaDex;
 using Miharu.Core.Models;
 using Miharu.Desktop.Services;
+using Miharu.ReadingEngine.Session;
 
 namespace Miharu.Desktop.Tests;
 
@@ -233,5 +234,19 @@ public sealed class AppSettingsSerializationTests
         Assert.Equal(["safe", "suggestive"], defaults.MangaDexContentRatings);
         Assert.Equal(MangaDexReadingQuality.Original, defaults.MangaDexReadingQuality);
         Assert.Equal(2, defaults.MangaDexPreloadNextPages);
+    }
+
+    [Theory]
+    [InlineData(ChapterTransitionMode.Interstitial)]
+    [InlineData(ChapterTransitionMode.Seamless)]
+    public void AppSettingsJsonContext_RoundTripsChapterTransitionMode(ChapterTransitionMode mode)
+    {
+        AppSettings original = AppSettings.CreateDefault() with { DefaultChapterTransition = mode };
+        string json = JsonSerializer.Serialize(original, AppSettingsJsonContext.Default.AppSettings);
+        Assert.Contains($"\"{mode}\"", json, StringComparison.Ordinal);
+
+        AppSettings? deserialized = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
+        Assert.NotNull(deserialized);
+        Assert.Equal(mode, deserialized.Sanitize().DefaultChapterTransition);
     }
 }
