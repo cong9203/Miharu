@@ -22,6 +22,8 @@ public sealed partial class ReaderThumbnailItemViewModel : ObservableObject
 
     public string PageNumberText { get; }
 
+    public string PageTooltipText => $"Page {PageNumberText}";
+
     [ObservableProperty]
     private Bitmap? _thumbnail;
 

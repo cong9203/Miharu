@@ -289,4 +289,37 @@ public sealed class AppSettingsSerializationTests
 
         Assert.False(deserialized.Sanitize().MangaDexAutoDownloadUpdates);
     }
+
+    [Theory]
+    [InlineData(PageTransitionMode.Default)]
+    [InlineData(PageTransitionMode.Smooth)]
+    public void AppSettingsJsonContext_RoundTripsPageTransitionMode(PageTransitionMode mode)
+    {
+        AppSettings original = AppSettings.CreateDefault() with { DefaultPageTransition = mode };
+        string json = JsonSerializer.Serialize(original, AppSettingsJsonContext.Default.AppSettings);
+        Assert.Contains($"\"{mode}\"", json, StringComparison.Ordinal);
+
+        AppSettings? deserialized = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
+        Assert.NotNull(deserialized);
+        Assert.Equal(mode, deserialized.Sanitize().DefaultPageTransition);
+    }
+
+    [Fact]
+    public void AppSettings_Sanitize_PreservesOriginalFitModeAndDefaultsMissingPageTransition()
+    {
+        AppSettings withOriginal = AppSettings.CreateDefault() with
+        {
+            DefaultFitMode = Miharu.ReadingEngine.Layout.FitMode.Original,
+            DefaultPageTransition = (PageTransitionMode)999
+        };
+
+        AppSettings sanitized = withOriginal.Sanitize();
+        Assert.Equal(Miharu.ReadingEngine.Layout.FitMode.Original, sanitized.DefaultFitMode);
+        Assert.Equal(PageTransitionMode.Default, sanitized.DefaultPageTransition);
+
+        const string legacyJson = """{"ThemeMode":"Dark"}""";
+        AppSettings? legacy = JsonSerializer.Deserialize(legacyJson, AppSettingsJsonContext.Default.AppSettings);
+        Assert.NotNull(legacy);
+        Assert.Equal(PageTransitionMode.Default, legacy.Sanitize().DefaultPageTransition);
+    }
 }

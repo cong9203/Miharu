@@ -36,7 +36,7 @@ public sealed class SqliteReaderSettingsRepository : IReaderSettingsRepository
             """
             SELECT SourceKind, ItemKey, ReadingMode, ReadingDirection, FitMode,
                    OffsetFirstPage, AutoCropWhiteMargins, IsGrayscale,
-                   Brightness, Saturation, Contrast, Sepia, Hue, UpdatedAtUtc
+                   Brightness, Saturation, Contrast, Sepia, Hue, UpdatedAtUtc, PageTransition
             FROM ReaderItemSettings
             WHERE SourceKind = @SourceKind AND ItemKey = @ItemKey;
             """);
@@ -69,12 +69,12 @@ public sealed class SqliteReaderSettingsRepository : IReaderSettingsRepository
             INSERT INTO ReaderItemSettings (
                 SourceKind, ItemKey, ReadingMode, ReadingDirection, FitMode,
                 OffsetFirstPage, AutoCropWhiteMargins, IsGrayscale,
-                Brightness, Saturation, Contrast, Sepia, Hue, UpdatedAtUtc
+                Brightness, Saturation, Contrast, Sepia, Hue, UpdatedAtUtc, PageTransition
             )
             VALUES (
                 @SourceKind, @ItemKey, @ReadingMode, @ReadingDirection, @FitMode,
                 @OffsetFirstPage, @AutoCropWhiteMargins, @IsGrayscale,
-                @Brightness, @Saturation, @Contrast, @Sepia, @Hue, @UpdatedAtUtc
+                @Brightness, @Saturation, @Contrast, @Sepia, @Hue, @UpdatedAtUtc, @PageTransition
             )
             ON CONFLICT(SourceKind, ItemKey) DO UPDATE SET
                 ReadingMode = excluded.ReadingMode,
@@ -88,7 +88,8 @@ public sealed class SqliteReaderSettingsRepository : IReaderSettingsRepository
                 Contrast = excluded.Contrast,
                 Sepia = excluded.Sepia,
                 Hue = excluded.Hue,
-                UpdatedAtUtc = excluded.UpdatedAtUtc;
+                UpdatedAtUtc = excluded.UpdatedAtUtc,
+                PageTransition = excluded.PageTransition;
             """);
 
         command.AddParam("@SourceKind", (int)clean.SourceKind);
@@ -105,6 +106,7 @@ public sealed class SqliteReaderSettingsRepository : IReaderSettingsRepository
         command.AddParam("@Sepia", clean.ColorFilter.Sepia);
         command.AddParam("@Hue", clean.ColorFilter.Hue);
         command.AddParam("@UpdatedAtUtc", clean.UpdatedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@PageTransition", (int)clean.PageTransition);
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -205,7 +207,8 @@ public sealed class SqliteReaderSettingsRepository : IReaderSettingsRepository
             OffsetFirstPage: reader.GetInt64(5) != 0,
             AutoCropWhiteMargins: reader.GetInt64(6) != 0,
             ColorFilter: filter,
-            UpdatedAtUtc: ParseTimestamp(reader.GetString(13)));
+            UpdatedAtUtc: ParseTimestamp(reader.GetString(13)),
+            PageTransition: (PageTransitionMode)reader.GetInt32(14));
 
         return settings.Sanitize();
     }

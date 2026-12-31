@@ -1,9 +1,12 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Miharu.Core.Models;
@@ -15,13 +18,42 @@ public partial class ReaderView : UserControl
 {
     private const double WebtoonKeyScrollStep = 180.0;
     private const double ThumbnailWheelStep = 110.0;
+    private const double TopHudMaxWidthDefault = 860.0;
     private static readonly TimeSpan HudAutoHideDelay = TimeSpan.FromSeconds(2.5);
+    private static readonly TimeSpan HudMotionDuration = TimeSpan.FromMilliseconds(170);
+    private static readonly TimeSpan HudSettleDelay = TimeSpan.FromMilliseconds(185);
+    private static readonly TimeSpan DrawerMotionDuration = TimeSpan.FromMilliseconds(185);
+    private static readonly TimeSpan DrawerSettleDelay = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan StripMotionDuration = TimeSpan.FromMilliseconds(160);
+    private static readonly TimeSpan StripSettleDelay = TimeSpan.FromMilliseconds(175);
+
+    private static readonly TransformOperations TopHudHiddenTransform = TransformOperations.Parse("translateY(-10px)");
+    private static readonly TransformOperations BottomHudHiddenTransform = TransformOperations.Parse("translateY(10px)");
+    private static readonly TransformOperations DrawerHiddenTransform = TransformOperations.Parse("translateX(24px)");
+    private static readonly TransformOperations StripHiddenTransform = TransformOperations.Parse("translateY(12px)");
+    private static readonly TransformOperations IdentityTransform = TransformOperations.Parse("translateX(0px) translateY(0px)");
 
     private readonly DispatcherTimer _hudHideTimer;
+    private readonly DispatcherTimer _hudSettleTimer;
+    private readonly DispatcherTimer _drawerSettleTimer;
+    private readonly DispatcherTimer _stripSettleTimer;
+
     private ReaderViewModel? _viewModel;
     private ScrollViewer? _thumbnailScrollViewer;
     private bool _isPointerOverHud;
     private bool _isAttached;
+
+    private int _hudAnimGeneration;
+    private int _scheduledHudGeneration;
+    private bool _hudTargetVisible = true;
+
+    private int _drawerAnimGeneration;
+    private int _scheduledDrawerGeneration;
+    private bool _drawerTargetVisible;
+
+    private int _stripAnimGeneration;
+    private int _scheduledStripGeneration;
+    private bool _stripTargetVisible;
 
     public ReaderView()
     {
@@ -29,6 +61,15 @@ public partial class ReaderView : UserControl
 
         _hudHideTimer = new DispatcherTimer { Interval = HudAutoHideDelay };
         _hudHideTimer.Tick += OnHudHideTimerTick;
+
+        _hudSettleTimer = new DispatcherTimer { Interval = HudSettleDelay };
+        _hudSettleTimer.Tick += OnHudSettleTimerTick;
+
+        _drawerSettleTimer = new DispatcherTimer { Interval = DrawerSettleDelay };
+        _drawerSettleTimer.Tick += OnDrawerSettleTimerTick;
+
+        _stripSettleTimer = new DispatcherTimer { Interval = StripSettleDelay };
+        _stripSettleTimer.Tick += OnStripSettleTimerTick;
 
         PART_ReaderCanvas.EdgeRevealRequested += OnCanvasEdgeRevealRequested;
 
@@ -48,6 +89,12 @@ public partial class ReaderView : UserControl
         AddHandler(KeyDownEvent, OnReaderKeyDown, RoutingStrategies.Tunnel);
     }
 
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        UpdateTopHudMaxWidth();
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -58,6 +105,7 @@ public partial class ReaderView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _isAttached = true;
+        UpdateTopHudMaxWidth();
         FocusReaderCanvasDeferred();
         RestartHudTimer();
     }
@@ -67,7 +115,21 @@ public partial class ReaderView : UserControl
         base.OnDetachedFromVisualTree(e);
         _isAttached = false;
         _hudHideTimer.Stop();
+        _hudSettleTimer.Stop();
+        _drawerSettleTimer.Stop();
+        _stripSettleTimer.Stop();
+        _hudAnimGeneration++;
+        _drawerAnimGeneration++;
+        _stripAnimGeneration++;
         AttachViewModel(null);
+    }
+
+    private void UpdateTopHudMaxWidth()
+    {
+        if (double.IsFinite(Bounds.Width) && Bounds.Width > 0)
+        {
+            PART_TopHud.MaxWidth = Math.Clamp(Bounds.Width - 32.0, 320.0, TopHudMaxWidthDefault);
+        }
     }
 
     private void AttachViewModel(ReaderViewModel? viewModel)
@@ -91,6 +153,10 @@ public partial class ReaderView : UserControl
             _viewModel.HudActivityDetected += OnViewModelHudActivity;
             _viewModel.ThumbnailScrollToPageRequested += OnThumbnailScrollToPageRequested;
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+            ApplyHudVisibility(_viewModel.IsHudVisible, immediate: true);
+            ApplyDrawerVisibility(_viewModel.IsSettingsOpen, immediate: true);
+            ApplyStripVisibility(_viewModel.IsThumbnailStripOpen, immediate: true);
             RestartHudTimer();
         }
     }
@@ -106,6 +172,7 @@ public partial class ReaderView : UserControl
 
         if (e.PropertyName == nameof(ReaderViewModel.IsSettingsOpen))
         {
+            ApplyDrawerVisibility(_viewModel.IsSettingsOpen, immediate: false);
             if (_viewModel.IsSettingsOpen)
             {
                 _hudHideTimer.Stop();
@@ -118,6 +185,7 @@ public partial class ReaderView : UserControl
         }
         else if (e.PropertyName == nameof(ReaderViewModel.IsThumbnailStripOpen))
         {
+            ApplyStripVisibility(_viewModel.IsThumbnailStripOpen, immediate: false);
             if (_viewModel.IsThumbnailStripOpen)
             {
                 _hudHideTimer.Stop();
@@ -129,9 +197,25 @@ public partial class ReaderView : UserControl
                 RestartHudTimer();
             }
         }
+        else if (e.PropertyName == nameof(ReaderViewModel.IsAnyTopMenuOpen))
+        {
+            if (_viewModel.IsAnyTopMenuOpen)
+            {
+                _hudHideTimer.Stop();
+            }
+            else
+            {
+                RestartHudTimer();
+            }
+        }
         else if (e.PropertyName == nameof(ReaderViewModel.IsHudVisible) ||
                  e.PropertyName == nameof(ReaderViewModel.IsHudAutoHideEnabled))
         {
+            if (e.PropertyName == nameof(ReaderViewModel.IsHudVisible))
+            {
+                ApplyHudVisibility(_viewModel.IsHudVisible, immediate: false);
+            }
+
             if (_viewModel.IsHudVisible && _viewModel.IsHudAutoHideEnabled)
             {
                 RestartHudTimer();
@@ -142,6 +226,278 @@ public partial class ReaderView : UserControl
             }
         }
     }
+
+    private void ApplyHudVisibility(bool visible, bool immediate)
+    {
+        _hudTargetVisible = visible;
+        int generation = ++_hudAnimGeneration;
+        _hudSettleTimer.Stop();
+
+        if (immediate || !_isAttached)
+        {
+            PART_TopHud.Transitions = null;
+            PART_BottomHud.Transitions = null;
+            PART_TopHud.RenderTransform = null;
+            PART_BottomHud.RenderTransform = null;
+            PART_TopHud.Opacity = visible ? 1.0 : 0.0;
+            PART_BottomHud.Opacity = visible ? 1.0 : 0.0;
+            PART_TopHud.IsHitTestVisible = visible;
+            PART_BottomHud.IsHitTestVisible = visible;
+            PART_TopHud.IsBlurEnabled = visible;
+            PART_BottomHud.IsBlurEnabled = visible;
+            PART_TopHud.IsVisible = visible;
+            PART_BottomHud.IsVisible = visible;
+            return;
+        }
+
+        if (visible)
+        {
+            bool startingFromHidden = !PART_TopHud.IsVisible;
+            PART_TopHud.IsVisible = true;
+            PART_BottomHud.IsVisible = true;
+            PART_TopHud.IsHitTestVisible = true;
+            PART_BottomHud.IsHitTestVisible = true;
+            PART_TopHud.IsBlurEnabled = true;
+            PART_BottomHud.IsBlurEnabled = true;
+
+            if (startingFromHidden)
+            {
+                PART_TopHud.Transitions = null;
+                PART_BottomHud.Transitions = null;
+                PART_TopHud.Opacity = 0.0;
+                PART_BottomHud.Opacity = 0.0;
+                PART_TopHud.RenderTransform = TopHudHiddenTransform;
+                PART_BottomHud.RenderTransform = BottomHudHiddenTransform;
+            }
+        }
+        else
+        {
+            // Click-through immediately even mid-fade; keep blur alive until fade completes to avoid pop.
+            PART_TopHud.IsHitTestVisible = false;
+            PART_BottomHud.IsHitTestVisible = false;
+        }
+
+        _scheduledHudGeneration = generation;
+        ScheduleAnimationFrame(() =>
+        {
+            if (generation != _hudAnimGeneration || !_isAttached)
+            {
+                return;
+            }
+
+            PART_TopHud.Transitions = CreateFadeSlideTransitions(HudMotionDuration);
+            PART_BottomHud.Transitions = CreateFadeSlideTransitions(HudMotionDuration);
+
+            if (visible)
+            {
+                PART_TopHud.Opacity = 1.0;
+                PART_BottomHud.Opacity = 1.0;
+                PART_TopHud.RenderTransform = IdentityTransform;
+                PART_BottomHud.RenderTransform = IdentityTransform;
+            }
+            else
+            {
+                PART_TopHud.Opacity = 0.0;
+                PART_BottomHud.Opacity = 0.0;
+                PART_TopHud.RenderTransform = TopHudHiddenTransform;
+                PART_BottomHud.RenderTransform = BottomHudHiddenTransform;
+            }
+
+            _hudSettleTimer.Stop();
+            _hudSettleTimer.Start();
+        });
+    }
+
+    private void OnHudSettleTimerTick(object? sender, EventArgs e)
+    {
+        _hudSettleTimer.Stop();
+        if (_scheduledHudGeneration != _hudAnimGeneration)
+        {
+            return;
+        }
+
+        PART_TopHud.Transitions = null;
+        PART_BottomHud.Transitions = null;
+        PART_TopHud.RenderTransform = null;
+        PART_BottomHud.RenderTransform = null;
+
+        if (!_hudTargetVisible)
+        {
+            PART_TopHud.IsBlurEnabled = false;
+            PART_BottomHud.IsBlurEnabled = false;
+            PART_TopHud.IsVisible = false;
+            PART_BottomHud.IsVisible = false;
+        }
+    }
+
+    private void ApplyDrawerVisibility(bool visible, bool immediate)
+    {
+        _drawerTargetVisible = visible;
+        int generation = ++_drawerAnimGeneration;
+        _drawerSettleTimer.Stop();
+
+        if (immediate || !_isAttached)
+        {
+            PART_SettingsDrawer.Transitions = null;
+            PART_SettingsDrawer.RenderTransform = null;
+            PART_SettingsDrawer.Opacity = visible ? 1.0 : 0.0;
+            PART_SettingsDrawer.IsHitTestVisible = visible;
+            PART_SettingsDrawer.IsBlurEnabled = visible;
+            PART_SettingsDrawer.IsVisible = visible;
+            return;
+        }
+
+        if (visible)
+        {
+            bool startingFromHidden = !PART_SettingsDrawer.IsVisible;
+            PART_SettingsDrawer.IsVisible = true;
+            PART_SettingsDrawer.IsHitTestVisible = true;
+            PART_SettingsDrawer.IsBlurEnabled = true;
+            if (startingFromHidden)
+            {
+                PART_SettingsDrawer.Transitions = null;
+                PART_SettingsDrawer.Opacity = 0.0;
+                PART_SettingsDrawer.RenderTransform = DrawerHiddenTransform;
+            }
+        }
+        else
+        {
+            PART_SettingsDrawer.IsHitTestVisible = false;
+        }
+
+        _scheduledDrawerGeneration = generation;
+        ScheduleAnimationFrame(() =>
+        {
+            if (generation != _drawerAnimGeneration || !_isAttached)
+            {
+                return;
+            }
+
+            PART_SettingsDrawer.Transitions = CreateFadeSlideTransitions(DrawerMotionDuration);
+            PART_SettingsDrawer.Opacity = visible ? 1.0 : 0.0;
+            PART_SettingsDrawer.RenderTransform = visible ? IdentityTransform : DrawerHiddenTransform;
+
+            _drawerSettleTimer.Stop();
+            _drawerSettleTimer.Start();
+        });
+    }
+
+    private void OnDrawerSettleTimerTick(object? sender, EventArgs e)
+    {
+        _drawerSettleTimer.Stop();
+        if (_scheduledDrawerGeneration != _drawerAnimGeneration)
+        {
+            return;
+        }
+
+        PART_SettingsDrawer.Transitions = null;
+        PART_SettingsDrawer.RenderTransform = null;
+
+        if (!_drawerTargetVisible)
+        {
+            PART_SettingsDrawer.IsBlurEnabled = false;
+            PART_SettingsDrawer.IsVisible = false;
+        }
+    }
+
+    private void ApplyStripVisibility(bool visible, bool immediate)
+    {
+        _stripTargetVisible = visible;
+        int generation = ++_stripAnimGeneration;
+        _stripSettleTimer.Stop();
+
+        if (immediate || !_isAttached)
+        {
+            PART_ThumbnailStrip.Transitions = null;
+            PART_ThumbnailStrip.RenderTransform = null;
+            PART_ThumbnailStrip.Opacity = visible ? 1.0 : 0.0;
+            PART_ThumbnailStrip.IsHitTestVisible = visible;
+            PART_ThumbnailStrip.IsBlurEnabled = visible;
+            PART_ThumbnailStrip.IsVisible = visible;
+            return;
+        }
+
+        if (visible)
+        {
+            bool startingFromHidden = !PART_ThumbnailStrip.IsVisible;
+            PART_ThumbnailStrip.IsVisible = true;
+            PART_ThumbnailStrip.IsHitTestVisible = true;
+            PART_ThumbnailStrip.IsBlurEnabled = true;
+            if (startingFromHidden)
+            {
+                PART_ThumbnailStrip.Transitions = null;
+                PART_ThumbnailStrip.Opacity = 0.0;
+                PART_ThumbnailStrip.RenderTransform = StripHiddenTransform;
+            }
+        }
+        else
+        {
+            PART_ThumbnailStrip.IsHitTestVisible = false;
+        }
+
+        _scheduledStripGeneration = generation;
+        ScheduleAnimationFrame(() =>
+        {
+            if (generation != _stripAnimGeneration || !_isAttached)
+            {
+                return;
+            }
+
+            PART_ThumbnailStrip.Transitions = CreateFadeSlideTransitions(StripMotionDuration);
+            PART_ThumbnailStrip.Opacity = visible ? 1.0 : 0.0;
+            PART_ThumbnailStrip.RenderTransform = visible ? IdentityTransform : StripHiddenTransform;
+
+            _stripSettleTimer.Stop();
+            _stripSettleTimer.Start();
+        });
+    }
+
+    private void OnStripSettleTimerTick(object? sender, EventArgs e)
+    {
+        _stripSettleTimer.Stop();
+        if (_scheduledStripGeneration != _stripAnimGeneration)
+        {
+            return;
+        }
+
+        PART_ThumbnailStrip.Transitions = null;
+        PART_ThumbnailStrip.RenderTransform = null;
+
+        if (!_stripTargetVisible)
+        {
+            PART_ThumbnailStrip.IsBlurEnabled = false;
+            PART_ThumbnailStrip.IsVisible = false;
+        }
+    }
+
+    private void ScheduleAnimationFrame(Action action)
+    {
+        TopLevel? topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel is not null)
+        {
+            topLevel.RequestAnimationFrame(_ => action());
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(action, DispatcherPriority.Render);
+        }
+    }
+
+    private static Transitions CreateFadeSlideTransitions(TimeSpan duration) =>
+    [
+        new DoubleTransition
+        {
+            Property = OpacityProperty,
+            Duration = duration,
+            Easing = new CubicEaseOut()
+        },
+        new TransformOperationsTransition
+        {
+            Property = RenderTransformProperty,
+            Duration = duration,
+            Easing = new CubicEaseOut()
+        }
+    ];
 
     private void OnCanvasEdgeRevealRequested(object? sender, EventArgs e)
     {
@@ -164,7 +520,13 @@ public partial class ReaderView : UserControl
     private void OnHudHideTimerTick(object? sender, EventArgs e)
     {
         _hudHideTimer.Stop();
-        if (_isPointerOverHud || _viewModel is null || !_viewModel.IsHudAutoHideEnabled || _viewModel.IsSettingsOpen || _viewModel.IsThumbnailStripOpen || _viewModel.IsShowingInterstitial)
+        if (_isPointerOverHud ||
+            _viewModel is null ||
+            !_viewModel.IsHudAutoHideEnabled ||
+            _viewModel.IsSettingsOpen ||
+            _viewModel.IsThumbnailStripOpen ||
+            _viewModel.IsAnyTopMenuOpen ||
+            _viewModel.IsShowingInterstitial)
         {
             return;
         }
@@ -175,7 +537,14 @@ public partial class ReaderView : UserControl
     private void RestartHudTimer()
     {
         _hudHideTimer.Stop();
-        if (_viewModel is null || !_viewModel.IsHudAutoHideEnabled || !_viewModel.IsHudVisible || _viewModel.IsSettingsOpen || _viewModel.IsThumbnailStripOpen || _viewModel.IsShowingInterstitial || _isPointerOverHud)
+        if (_viewModel is null ||
+            !_viewModel.IsHudAutoHideEnabled ||
+            !_viewModel.IsHudVisible ||
+            _viewModel.IsSettingsOpen ||
+            _viewModel.IsThumbnailStripOpen ||
+            _viewModel.IsAnyTopMenuOpen ||
+            _viewModel.IsShowingInterstitial ||
+            _isPointerOverHud)
         {
             return;
         }
@@ -385,7 +754,11 @@ public partial class ReaderView : UserControl
                 break;
 
             case Key.Escape:
-                if (_viewModel.IsSettingsOpen)
+                if (_viewModel.IsAnyTopMenuOpen)
+                {
+                    _viewModel.CloseTopPopupsCommand.Execute(null);
+                }
+                else if (_viewModel.IsSettingsOpen)
                 {
                     _viewModel.CloseSettingsCommand.Execute(null);
                 }

@@ -8,26 +8,6 @@
              x:Class="Miharu.Desktop.Views.ReaderView"
              x:DataType="vm:ReaderViewModel"
              Focusable="True">
-  <UserControl.Styles>
-    <Style Selector="Border#PART_SettingsDrawer">
-      <Setter Property="Opacity" Value="0" />
-      <Setter Property="RenderTransform" Value="translateX(366px)" />
-    </Style>
-    <Style Selector="Border#PART_SettingsDrawer.open">
-      <Setter Property="Opacity" Value="1" />
-      <Setter Property="RenderTransform" Value="translateX(0px)" />
-    </Style>
-
-    <Style Selector="Border#PART_ThumbnailStrip">
-      <Setter Property="Opacity" Value="0" />
-      <Setter Property="RenderTransform" Value="translateY(12px)" />
-    </Style>
-    <Style Selector="Border#PART_ThumbnailStrip.open">
-      <Setter Property="Opacity" Value="1" />
-      <Setter Property="RenderTransform" Value="translateY(0px)" />
-    </Style>
-  </UserControl.Styles>
-
   <UserControl.Resources>
     <!-- Explicit Zero-Theme ListBox & ListBoxItem templates for the virtualized horizontal thumbnail strip -->
     <ControlTheme x:Key="ThumbnailStripListBoxTheme" TargetType="ListBox">
@@ -163,86 +143,403 @@
       <controls:GlassSurface Grid.Column="1"
                              x:Name="PART_TopHud"
                              Classes="reader-hud"
-                             IsVisible="{Binding IsHudVisible}"
-                             IsBlurEnabled="{Binding IsHudVisible}"
+                             IsVisible="True"
+                             IsBlurEnabled="True"
                              UseLiveBackdrop="True"
                              IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
                              VerticalAlignment="Top"
                              HorizontalAlignment="Center"
                              Margin="16,14,16,0"
-                             Padding="10,7"
+                             Padding="8,6"
                              CornerRadius="{StaticResource Radius.Capsule}"
-                             MinWidth="420"
-                             MaxWidth="760">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
-          <!-- Back Button -->
+                             MaxWidth="860">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+          <!-- 1. Prominent Accent Back Button -->
           <Button Grid.Column="0"
-                  Theme="{StaticResource ReaderHudIconButtonTheme}"
+                  Theme="{StaticResource ReaderHudAccentBackButtonTheme}"
                   Focusable="False"
                   Command="{Binding ExitReaderCommand}"
                   ToolTip.Tip="Back (Esc)">
             <controls:MiharuIcon Kind="ArrowLeft" IconSize="{StaticResource Icon.Size.Md}" />
           </Button>
 
-          <!-- Series + Chapter Title -->
+          <!-- 2. 2-Line Title Block (Top: Chapter / Artwork; Bottom: Series / Artist; Deduplicated when equal) -->
           <StackPanel Grid.Column="1"
-                      Orientation="Horizontal"
-                      Spacing="{StaticResource Space.2}"
+                      Spacing="0"
+                      Margin="10,0,10,0"
+                      MinWidth="64"
+                      MaxWidth="280"
                       VerticalAlignment="Center">
-            <TextBlock Text="{Binding SeriesTitle}"
+            <TextBlock Text="{Binding PrimaryHudTitle}"
                        FontSize="{StaticResource Font.Size.CardTitle}"
                        FontWeight="{StaticResource Font.Weight.SemiBold}"
                        Foreground="{DynamicResource Brush.Text.Primary}"
                        TextTrimming="CharacterEllipsis"
-                       MaxWidth="280"
-                       VerticalAlignment="Center" />
-            <TextBlock Text="·"
-                       FontSize="{StaticResource Font.Size.Body}"
-                       Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
-                       VerticalAlignment="Center" />
-            <TextBlock Text="{Binding ChapterTitle}"
-                       FontSize="{StaticResource Font.Size.Body}"
-                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       LineHeight="18" />
+            <TextBlock Text="{Binding SecondaryHudTitle}"
+                       IsVisible="{Binding HasSecondaryHudTitle}"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontWeight="{StaticResource Font.Weight.Regular}"
                        Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
                        TextTrimming="CharacterEllipsis"
-                       VerticalAlignment="Center" />
+                       LineHeight="15" />
           </StackPanel>
 
-          <!-- Right Quick Controls -->
-          <StackPanel Grid.Column="2"
+          <!-- 3. Vertical Divider after Title -->
+          <Border Grid.Column="2"
+                  Width="1"
+                  Height="20"
+                  Margin="0,0,8,0"
+                  VerticalAlignment="Center"
+                  Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 4. Grouped Zoom Cluster (- | 100% | +) -->
+          <Border Grid.Column="3"
+                  Background="{DynamicResource Brush.Toolbar.ControlFill}"
+                  BorderBrush="{DynamicResource Brush.Toolbar.ControlBorder}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Margin="0,0,8,0"
+                  VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Theme="{StaticResource ReaderHudTriggerButtonTheme}"
+                      Width="28"
+                      MinHeight="30"
+                      Padding="0"
+                      Focusable="False"
+                      Command="{Binding ZoomOutCommand}"
+                      ToolTip.Tip="Zoom out (-)">
+                <controls:MiharuIcon Kind="Minus" IconSize="12" />
+              </Button>
+
+              <Border Width="1"
+                      Height="14"
+                      VerticalAlignment="Center"
+                      Background="{DynamicResource Brush.Border.Subtle}" />
+
+              <Button Theme="{StaticResource ReaderHudTriggerButtonTheme}"
+                      MinWidth="48"
+                      MinHeight="30"
+                      Padding="6,0"
+                      Focusable="False"
+                      Command="{Binding ResetZoomCommand}"
+                      ToolTip.Tip="Reset zoom (0 / Double-click center)">
+                <TextBlock Text="{Binding ZoomPercentText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           FontFeatures="+tnum"
+                           TextAlignment="Center" />
+              </Button>
+
+              <Border Width="1"
+                      Height="14"
+                      VerticalAlignment="Center"
+                      Background="{DynamicResource Brush.Border.Subtle}" />
+
+              <Button Theme="{StaticResource ReaderHudTriggerButtonTheme}"
+                      Width="28"
+                      MinHeight="30"
+                      Padding="0"
+                      Focusable="False"
+                      Command="{Binding ZoomInCommand}"
+                      ToolTip.Tip="Zoom in (+)">
+                <controls:MiharuIcon Kind="Plus" IconSize="12" />
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <!-- 5. Vertical Divider after Zoom Cluster -->
+          <Border Grid.Column="4"
+                  Width="1"
+                  Height="20"
+                  Margin="0,0,6,0"
+                  VerticalAlignment="Center"
+                  Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 6. Seamless Control Group (Reading Mode Dropdown, Fit Mode Dropdown, Settings — ZERO dividers between them) -->
+          <StackPanel Grid.Column="5"
                       Orientation="Horizontal"
-                      Spacing="{StaticResource Space.1}"
+                      Spacing="2"
                       VerticalAlignment="Center">
-            <Button IsVisible="{Binding IsZoomed}"
-                    Focusable="False"
-                    Classes="size-sm"
-                    Command="{Binding ResetZoomCommand}"
-                    Padding="10,0"
-                    ToolTip.Tip="Reset zoom (0 / Double-click center)">
-              <TextBlock Text="{Binding ZoomPercentText}"
-                         FontSize="{StaticResource Font.Size.Caption}"
-                         FontWeight="{StaticResource Font.Weight.SemiBold}"
-                         FontFeatures="+tnum" />
-            </Button>
+            <!-- Reading Mode Dropdown -->
+            <Panel>
+              <Button x:Name="PART_ModeButton"
+                      Theme="{StaticResource ReaderHudTriggerButtonTheme}"
+                      Classes.open="{Binding IsModePopupOpen}"
+                      Focusable="False"
+                      Padding="10,0"
+                      Command="{Binding ToggleModePopupCommand}"
+                      ToolTip.Tip="Reading Mode">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <controls:MiharuIcon Kind="{Binding CurrentReadingModeIcon}"
+                                       IconSize="14"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding CurrentReadingModeLabel}" VerticalAlignment="Center" />
+                  <controls:MiharuIcon Classes="toolbar-chevron"
+                                       Kind="CaretDown"
+                                       IconSize="11"
+                                       Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
+                                       VerticalAlignment="Center"
+                                       RenderTransformOrigin="50%,50%"
+                                       RenderTransform="rotate(0deg)">
+                    <controls:MiharuIcon.Transitions>
+                      <Transitions>
+                        <TransformOperationsTransition Property="RenderTransform"
+                                                       Duration="{StaticResource Duration.Fast}"
+                                                       Easing="QuinticEaseOut" />
+                      </Transitions>
+                    </controls:MiharuIcon.Transitions>
+                  </controls:MiharuIcon>
+                </StackPanel>
+              </Button>
 
-            <Button Theme="{StaticResource ReaderHudIconButtonTheme}"
-                    Focusable="False"
-                    Command="{Binding ToggleFullscreenCommand}"
-                    ToolTip.Tip="{Binding FullscreenTooltip}">
-              <controls:MiharuIcon Kind="{Binding FullscreenIcon}"
-                                   IconSize="{StaticResource Icon.Size.Md}" />
-            </Button>
+              <Popup x:Name="PART_ModePopup"
+                     IsOpen="{Binding IsModePopupOpen, Mode=TwoWay}"
+                     Placement="BottomEdgeAlignedLeft"
+                     PlacementTarget="{Binding #PART_ModeButton}"
+                     IsLightDismissEnabled="True"
+                     WindowManagerAddShadowHint="False"
+                     HorizontalOffset="-14"
+                     VerticalOffset="4">
+                <Border Background="Transparent" Padding="14,6,14,18">
+                  <Border Width="156"
+                          Background="{DynamicResource Brush.Surface.Primary}"
+                          BorderBrush="{DynamicResource Brush.Border.Strong}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="14"
+                          BoxShadow="{DynamicResource Shadow.Popover}"
+                          Padding="6"
+                          controls:PopupMotionBehavior.IsEnabled="True">
+                    <StackPanel Spacing="2">
+                      <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                              Classes.active="{Binding IsSinglePageMode}"
+                              Focusable="False"
+                              Command="{Binding SelectReadingModeFromMenuCommand}"
+                              CommandParameter="{x:Static core:ReadingMode.SinglePage}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <controls:MiharuIcon Grid.Column="0"
+                                               Kind="BookOpenText"
+                                               IsFilled="{Binding IsSinglePageMode}"
+                                               IconSize="15"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="Single" VerticalAlignment="Center" />
+                          <controls:MiharuIcon Grid.Column="2"
+                                               Kind="Check"
+                                               IconSize="14"
+                                               IsVisible="{Binding IsSinglePageMode}"
+                                               VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
 
+                      <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                              Classes.active="{Binding IsDoublePageMode}"
+                              Focusable="False"
+                              Command="{Binding SelectReadingModeFromMenuCommand}"
+                              CommandParameter="{x:Static core:ReadingMode.DoublePage}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <controls:MiharuIcon Grid.Column="0"
+                                               Kind="Columns"
+                                               IsFilled="{Binding IsDoublePageMode}"
+                                               IconSize="15"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="Double" VerticalAlignment="Center" />
+                          <controls:MiharuIcon Grid.Column="2"
+                                               Kind="Check"
+                                               IconSize="14"
+                                               IsVisible="{Binding IsDoublePageMode}"
+                                               VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+
+                      <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                              Classes.active="{Binding IsWebtoonMode}"
+                              Focusable="False"
+                              Command="{Binding SelectReadingModeFromMenuCommand}"
+                              CommandParameter="{x:Static core:ReadingMode.Webtoon}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <controls:MiharuIcon Grid.Column="0"
+                                               Kind="Rows"
+                                               IsFilled="{Binding IsWebtoonMode}"
+                                               IconSize="15"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="Webtoon" VerticalAlignment="Center" />
+                          <controls:MiharuIcon Grid.Column="2"
+                                               Kind="Check"
+                                               IconSize="14"
+                                               IsVisible="{Binding IsWebtoonMode}"
+                                               VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </Border>
+              </Popup>
+            </Panel>
+
+            <!-- Fit Mode Dropdown -->
+            <Panel>
+              <Button x:Name="PART_FitButton"
+                      Theme="{StaticResource ReaderHudTriggerButtonTheme}"
+                      Classes.open="{Binding IsFitPopupOpen}"
+                      Focusable="False"
+                      Padding="10,0"
+                      Command="{Binding ToggleFitPopupCommand}"
+                      ToolTip.Tip="Fit Mode">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <controls:MiharuIcon Kind="{Binding CurrentFitModeIcon}"
+                                       IconSize="14"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding CurrentFitModeLabel}" VerticalAlignment="Center" />
+                  <controls:MiharuIcon Classes="toolbar-chevron"
+                                       Kind="CaretDown"
+                                       IconSize="11"
+                                       Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
+                                       VerticalAlignment="Center"
+                                       RenderTransformOrigin="50%,50%"
+                                       RenderTransform="rotate(0deg)">
+                    <controls:MiharuIcon.Transitions>
+                      <Transitions>
+                        <TransformOperationsTransition Property="RenderTransform"
+                                                       Duration="{StaticResource Duration.Fast}"
+                                                       Easing="QuinticEaseOut" />
+                      </Transitions>
+                    </controls:MiharuIcon.Transitions>
+                  </controls:MiharuIcon>
+                </StackPanel>
+              </Button>
+
+              <Popup x:Name="PART_FitPopup"
+                     IsOpen="{Binding IsFitPopupOpen, Mode=TwoWay}"
+                     Placement="BottomEdgeAlignedLeft"
+                     PlacementTarget="{Binding #PART_FitButton}"
+                     IsLightDismissEnabled="True"
+                     WindowManagerAddShadowHint="False"
+                     HorizontalOffset="-14"
+                     VerticalOffset="4">
+                <Border Background="Transparent" Padding="14,6,14,18">
+                  <Border Width="160"
+                          Background="{DynamicResource Brush.Surface.Primary}"
+                          BorderBrush="{DynamicResource Brush.Border.Strong}"
+                          BorderThickness="{StaticResource Border.Thin}"
+                          CornerRadius="14"
+                          BoxShadow="{DynamicResource Shadow.Popover}"
+                          Padding="6"
+                          controls:PopupMotionBehavior.IsEnabled="True">
+                    <StackPanel Spacing="2">
+                      <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                              Classes.active="{Binding IsFitWidth}"
+                              Focusable="False"
+                              Command="{Binding SelectFitModeFromMenuCommand}"
+                              CommandParameter="{x:Static layout:FitMode.FitWidth}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <controls:MiharuIcon Grid.Column="0"
+                                               Kind="ArrowsOutLineHorizontal"
+                                               IsFilled="{Binding IsFitWidth}"
+                                               IconSize="15"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="Fit Width" VerticalAlignment="Center" />
+                          <controls:MiharuIcon Grid.Column="2"
+                                               Kind="Check"
+                                               IconSize="14"
+                                               IsVisible="{Binding IsFitWidth}"
+                                               VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+
+                      <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                              Classes.active="{Binding IsFitHeight}"
+                              Focusable="False"
+                              Command="{Binding SelectFitModeFromMenuCommand}"
+                              CommandParameter="{x:Static layout:FitMode.FitHeight}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <controls:MiharuIcon Grid.Column="0"
+                                               Kind="ArrowsOutLineVertical"
+                                               IsFilled="{Binding IsFitHeight}"
+                                               IconSize="15"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="Fit Height" VerticalAlignment="Center" />
+                          <controls:MiharuIcon Grid.Column="2"
+                                               Kind="Check"
+                                               IconSize="14"
+                                               IsVisible="{Binding IsFitHeight}"
+                                               VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+
+                      <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                              Classes.active="{Binding IsFitBest}"
+                              Focusable="False"
+                              Command="{Binding SelectFitModeFromMenuCommand}"
+                              CommandParameter="{x:Static layout:FitMode.FitPage}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <controls:MiharuIcon Grid.Column="0"
+                                               Kind="FrameCorners"
+                                               IsFilled="{Binding IsFitBest}"
+                                               IconSize="15"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="Fit Page" VerticalAlignment="Center" />
+                          <controls:MiharuIcon Grid.Column="2"
+                                               Kind="Check"
+                                               IconSize="14"
+                                               IsVisible="{Binding IsFitBest}"
+                                               VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+
+                      <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                              Classes.active="{Binding IsFitOriginal}"
+                              Focusable="False"
+                              Command="{Binding SelectFitModeFromMenuCommand}"
+                              CommandParameter="{x:Static layout:FitMode.Original}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <controls:MiharuIcon Grid.Column="0"
+                                               Kind="File"
+                                               IsFilled="{Binding IsFitOriginal}"
+                                               IconSize="15"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="Original" VerticalAlignment="Center" />
+                          <controls:MiharuIcon Grid.Column="2"
+                                               Kind="Check"
+                                               IconSize="14"
+                                               IsVisible="{Binding IsFitOriginal}"
+                                               VerticalAlignment="Center" />
+                        </Grid>
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </Border>
+              </Popup>
+            </Panel>
+
+            <!-- Settings Button -->
             <Button Theme="{StaticResource ReaderHudIconButtonTheme}"
                     Classes.active="{Binding IsSettingsOpen}"
                     Focusable="False"
                     Command="{Binding ToggleSettingsCommand}"
-                    ToolTip.Tip="Reader Menu">
+                    ToolTip.Tip="Reader Settings">
               <controls:MiharuIcon Kind="SlidersHorizontal"
                                    IsFilled="{Binding IsSettingsOpen}"
                                    IconSize="{StaticResource Icon.Size.Md}" />
             </Button>
           </StackPanel>
+
+          <!-- 7. Vertical Divider between Settings and Fullscreen -->
+          <Border Grid.Column="6"
+                  Width="1"
+                  Height="20"
+                  Margin="6,0,6,0"
+                  VerticalAlignment="Center"
+                  Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- 8. Fullscreen Button -->
+          <Button Grid.Column="7"
+                  Theme="{StaticResource ReaderHudIconButtonTheme}"
+                  Focusable="False"
+                  Command="{Binding ToggleFullscreenCommand}"
+                  ToolTip.Tip="{Binding FullscreenTooltip}">
+            <controls:MiharuIcon Kind="{Binding FullscreenIcon}"
+                                 IconSize="{StaticResource Icon.Size.Md}" />
+          </Button>
         </Grid>
       </controls:GlassSurface>
 
@@ -253,32 +550,21 @@
               WindowDecorationProperties.ElementRole="TitleBar" />
     </Grid>
 
-    <!-- Layer 4: Floating Solid Slide-Over Menu (2 Tabs via SegmentPill, Zero Blur, Non-Blocking When Closed) -->
-    <Border x:Name="PART_SettingsDrawer"
-            Classes.open="{Binding IsSettingsOpen}"
-            IsHitTestVisible="{Binding IsSettingsOpen}"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Center"
-            Margin="0,16,16,16"
-            Width="326"
-            MaxHeight="590"
-            Background="{DynamicResource Brush.Surface.Primary}"
-            BorderBrush="{DynamicResource Brush.Border.Strong}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource Radius.Lg}"
-            BoxShadow="{DynamicResource Shadow.Popover}"
-            ClipToBounds="True">
-      <Border.Transitions>
-        <Transitions>
-          <TransformOperationsTransition Property="RenderTransform"
-                                         Duration="0:0:0.22"
-                                         Easing="CubicEaseOut" />
-          <DoubleTransition Property="Opacity"
-                            Duration="0:0:0.18"
-                            Easing="CubicEaseOut" />
-        </Transitions>
-      </Border.Transitions>
-
+    <!-- Layer 4: Floating Glass Slide-Over Menu (Matching Reader HUD Blur, 0% Idle GPU When Closed) -->
+    <controls:GlassSurface x:Name="PART_SettingsDrawer"
+                           Classes="reader-hud"
+                           IsVisible="False"
+                           IsBlurEnabled="False"
+                           UseLiveBackdrop="True"
+                           IsHitTestVisible="False"
+                           IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           Margin="0,16,16,16"
+                           Padding="0"
+                           Width="344"
+                           MaxHeight="590"
+                           CornerRadius="{StaticResource Radius.Lg}">
       <Grid RowDefinitions="Auto,Auto,*" ClipToBounds="False">
         <!-- Header: 2-Tab SegmentPill (Reader Settings | Color Filter) + Close Button -->
         <Grid Grid.Row="0"
@@ -334,56 +620,45 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
           <Panel Margin="16,14,16,18">
-            <!-- TAB 1: Reader Settings -->
+            <!-- TAB 1: Reader Settings (Reading Mode, Fit Mode, and Zoom live on the Top Pill) -->
             <StackPanel IsVisible="{Binding IsReaderSettingsTabSelected}" Spacing="{StaticResource Space.4}">
-              <!-- Reading Mode -->
+              <!-- Reading Direction (2-Way Synced with Top Pill Reading Mode) -->
               <StackPanel Spacing="{StaticResource Space.2}">
-                <TextBlock Text="Reading Mode"
+                <TextBlock Text="Direction"
                            FontSize="{StaticResource Font.Size.Caption}"
                            FontWeight="{StaticResource Font.Weight.SemiBold}"
                            Foreground="{DynamicResource Brush.Text.Secondary}" />
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{StaticResource Space.1}">
+                <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="{StaticResource Space.1}">
                   <ToggleButton Grid.Column="0"
                                 Theme="{StaticResource SegmentedToggleTheme}"
                                 Focusable="False"
-                                IsChecked="{Binding IsSinglePageMode, Mode=OneWay}"
-                                Command="{Binding SetReadingModeCommand}"
-                                CommandParameter="{x:Static core:ReadingMode.SinglePage}">
-                    <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
-                      <controls:MiharuIcon Kind="BookOpenText" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
-                      <TextBlock Text="Single" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </ToggleButton>
-
+                                Padding="8,6"
+                                IsChecked="{Binding IsLeftToRightDirection, Mode=OneWay}"
+                                Command="{Binding SetReadingDirectionCommand}"
+                                CommandParameter="{x:Static core:ReadingDirection.LeftToRight}"
+                                Content="Left to Right" />
                   <ToggleButton Grid.Column="1"
                                 Theme="{StaticResource SegmentedToggleTheme}"
                                 Focusable="False"
-                                IsChecked="{Binding IsDoublePageMode, Mode=OneWay}"
-                                Command="{Binding SetReadingModeCommand}"
-                                CommandParameter="{x:Static core:ReadingMode.DoublePage}">
-                    <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
-                      <controls:MiharuIcon Kind="Columns" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
-                      <TextBlock Text="Double" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </ToggleButton>
-
+                                Padding="8,6"
+                                IsChecked="{Binding IsRightToLeftDirection, Mode=OneWay}"
+                                Command="{Binding SetReadingDirectionCommand}"
+                                CommandParameter="{x:Static core:ReadingDirection.RightToLeft}"
+                                Content="Right to Left" />
                   <ToggleButton Grid.Column="2"
                                 Theme="{StaticResource SegmentedToggleTheme}"
                                 Focusable="False"
-                                IsChecked="{Binding IsWebtoonMode, Mode=OneWay}"
-                                Command="{Binding SetReadingModeCommand}"
-                                CommandParameter="{x:Static core:ReadingMode.Webtoon}">
-                    <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
-                      <controls:MiharuIcon Kind="Rows" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
-                      <TextBlock Text="Webtoon" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </ToggleButton>
+                                Padding="12,6"
+                                IsChecked="{Binding IsVerticalDirection, Mode=OneWay}"
+                                Command="{Binding SetReadingDirectionCommand}"
+                                CommandParameter="{x:Static core:ReadingDirection.TopToBottom}"
+                                Content="Vertical" />
                 </Grid>
               </StackPanel>
 
-              <!-- Reading Direction -->
+              <!-- Page Transition -->
               <StackPanel Spacing="{StaticResource Space.2}">
-                <TextBlock Text="Direction"
+                <TextBlock Text="Page Transition"
                            FontSize="{StaticResource Font.Size.Caption}"
                            FontWeight="{StaticResource Font.Weight.SemiBold}"
                            Foreground="{DynamicResource Brush.Text.Secondary}" />
@@ -391,83 +666,17 @@
                   <ToggleButton Grid.Column="0"
                                 Theme="{StaticResource SegmentedToggleTheme}"
                                 Focusable="False"
-                                IsChecked="{Binding IsRightToLeft, Mode=OneWay}"
-                                Command="{Binding SetReadingDirectionCommand}"
-                                CommandParameter="{x:Static core:ReadingDirection.RightToLeft}"
-                                Content="RTL (Manga)" />
+                                IsChecked="{Binding IsDefaultPageTransition, Mode=OneWay}"
+                                Command="{Binding SetPageTransitionModeCommand}"
+                                CommandParameter="{x:Static core:PageTransitionMode.Default}"
+                                Content="Default" />
                   <ToggleButton Grid.Column="1"
                                 Theme="{StaticResource SegmentedToggleTheme}"
                                 Focusable="False"
-                                IsChecked="{Binding IsLeftToRight, Mode=OneWay}"
-                                Command="{Binding SetReadingDirectionCommand}"
-                                CommandParameter="{x:Static core:ReadingDirection.LeftToRight}"
-                                Content="LTR (Comic)" />
-                </Grid>
-              </StackPanel>
-
-              <!-- Fit Mode -->
-              <StackPanel Spacing="{StaticResource Space.2}">
-                <TextBlock Text="Fit Mode"
-                           FontSize="{StaticResource Font.Size.Caption}"
-                           FontWeight="{StaticResource Font.Weight.SemiBold}"
-                           Foreground="{DynamicResource Brush.Text.Secondary}" />
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="{StaticResource Space.1}">
-                  <ToggleButton Grid.Column="0"
-                                Theme="{StaticResource SegmentedToggleTheme}"
-                                Focusable="False"
-                                IsChecked="{Binding IsFitHeight, Mode=OneWay}"
-                                Command="{Binding SetFitModeCommand}"
-                                CommandParameter="{x:Static layout:FitMode.FitHeight}"
-                                Content="Height" />
-                  <ToggleButton Grid.Column="1"
-                                Theme="{StaticResource SegmentedToggleTheme}"
-                                Focusable="False"
-                                IsChecked="{Binding IsFitWidth, Mode=OneWay}"
-                                Command="{Binding SetFitModeCommand}"
-                                CommandParameter="{x:Static layout:FitMode.FitWidth}"
-                                Content="Width" />
-                  <ToggleButton Grid.Column="2"
-                                Theme="{StaticResource SegmentedToggleTheme}"
-                                Focusable="False"
-                                IsChecked="{Binding IsFitBest, Mode=OneWay}"
-                                Command="{Binding SetFitModeCommand}"
-                                CommandParameter="{x:Static layout:FitMode.FitPage}"
-                                Content="Best" />
-                </Grid>
-              </StackPanel>
-
-              <!-- Zoom Controls -->
-              <StackPanel Spacing="{StaticResource Space.2}">
-                <TextBlock Text="Zoom"
-                           FontSize="{StaticResource Font.Size.Caption}"
-                           FontWeight="{StaticResource Font.Weight.SemiBold}"
-                           Foreground="{DynamicResource Brush.Text.Secondary}" />
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                  <Button Grid.Column="0"
-                          Classes="size-sm icon-square"
-                          Focusable="False"
-                          Command="{Binding ZoomOutCommand}"
-                          ToolTip.Tip="Zoom out (-)">
-                    <controls:MiharuIcon Kind="Minus" IconSize="13" />
-                  </Button>
-                  <Button Grid.Column="1"
-                          Classes="size-sm"
-                          Focusable="False"
-                          Command="{Binding ResetZoomCommand}"
-                          HorizontalAlignment="Stretch"
-                          ToolTip.Tip="Reset zoom (0)">
-                    <TextBlock Text="{Binding ZoomPercentText}"
-                               FontSize="{StaticResource Font.Size.Caption}"
-                               FontWeight="{StaticResource Font.Weight.SemiBold}"
-                               FontFeatures="+tnum" />
-                  </Button>
-                  <Button Grid.Column="2"
-                          Classes="size-sm icon-square"
-                          Focusable="False"
-                          Command="{Binding ZoomInCommand}"
-                          ToolTip.Tip="Zoom in (+)">
-                    <controls:MiharuIcon Kind="Plus" IconSize="13" />
-                  </Button>
+                                IsChecked="{Binding IsSmoothPageTransition, Mode=OneWay}"
+                                Command="{Binding SetPageTransitionModeCommand}"
+                                CommandParameter="{x:Static core:PageTransitionMode.Smooth}"
+                                Content="Smooth" />
                 </Grid>
               </StackPanel>
 
@@ -709,38 +918,26 @@
           </Panel>
         </ScrollViewer>
       </Grid>
-    </Border>
+    </controls:GlassSurface>
 
     <!-- Layer 5: Docked Horizontal Page Thumbnail Strip + Bottom Floating Glass Capsule Bar -->
     <StackPanel VerticalAlignment="Bottom"
                 HorizontalAlignment="Stretch"
                 Margin="20,0,20,20"
                 Spacing="10">
-      <!-- Solid Opaque Virtualized Page Thumbnail Strip (Zero Extra Blur, Slide+Fade 160ms CubicEaseOut) -->
-      <Border x:Name="PART_ThumbnailStrip"
-              Classes.open="{Binding IsThumbnailStripOpen}"
-              IsHitTestVisible="{Binding IsThumbnailStripOpen}"
-              HorizontalAlignment="Stretch"
-              MaxWidth="960"
-              Height="162"
-              Padding="12,10,12,8"
-              CornerRadius="{StaticResource Radius.Lg}"
-              Background="{DynamicResource Brush.Surface.Primary}"
-              BorderBrush="{DynamicResource Brush.Border.Strong}"
-              BorderThickness="1"
-              BoxShadow="{DynamicResource Shadow.Popover}"
-              ClipToBounds="True">
-        <Border.Transitions>
-          <Transitions>
-            <DoubleTransition Property="Opacity"
-                              Duration="0:0:0.16"
-                              Easing="CubicEaseOut" />
-            <TransformOperationsTransition Property="RenderTransform"
-                                           Duration="0:0:0.16"
-                                           Easing="CubicEaseOut" />
-          </Transitions>
-        </Border.Transitions>
-
+      <!-- Glass-Blurred Virtualized Page Thumbnail Strip (Matching Reader HUD Blur, 0% Idle GPU When Closed) -->
+      <controls:GlassSurface x:Name="PART_ThumbnailStrip"
+                             Classes="reader-hud"
+                             IsVisible="False"
+                             IsBlurEnabled="False"
+                             UseLiveBackdrop="True"
+                             IsHitTestVisible="False"
+                             IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
+                             HorizontalAlignment="Stretch"
+                             MaxWidth="960"
+                             Height="136"
+                             Padding="12,10"
+                             CornerRadius="{StaticResource Radius.Lg}">
         <ListBox x:Name="PART_ThumbnailListBox"
                  Theme="{StaticResource ThumbnailStripListBoxTheme}"
                  ItemContainerTheme="{StaticResource ThumbnailStripListBoxItemTheme}"
@@ -756,55 +953,47 @@
             <DataTemplate x:DataType="vm:ReaderThumbnailItemViewModel">
               <Button Theme="{StaticResource ThumbnailTileButtonTheme}"
                       Margin="0,0,8,0"
+                      ToolTip.Tip="{Binding PageTooltipText}"
                       Command="{Binding $parent[UserControl].((vm:ReaderViewModel)DataContext).JumpToThumbnailPageCommand}"
                       CommandParameter="{Binding}">
-                <StackPanel Width="76" Spacing="4" VerticalAlignment="Center">
-                  <Panel Width="76" Height="114">
-                    <Border CornerRadius="{StaticResource Radius.Sm}"
-                            Background="{DynamicResource Brush.Surface.Secondary}"
-                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                            BorderThickness="1"
-                            ClipToBounds="True">
-                      <Panel>
-                        <TextBlock Text="{Binding PageNumberText}"
-                                   IsVisible="{Binding !HasThumbnail}"
-                                   FontSize="{StaticResource Font.Size.Caption}"
-                                   FontWeight="{StaticResource Font.Weight.Medium}"
-                                   FontFeatures="+tnum"
-                                   Foreground="{DynamicResource Brush.Text.Muted}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                        <Image Source="{Binding Thumbnail}"
-                               IsVisible="{Binding HasThumbnail}"
-                               Stretch="UniformToFill"
-                               RenderOptions.BitmapInterpolationMode="MediumQuality" />
-                      </Panel>
-                    </Border>
-                    <Border CornerRadius="{StaticResource Radius.Sm}"
-                            BorderBrush="{DynamicResource Brush.Accent.Primary}"
-                            BorderThickness="2"
-                            IsVisible="{Binding IsCurrentPage}"
-                            IsHitTestVisible="False" />
-                  </Panel>
-                  <TextBlock Text="{Binding PageNumberText}"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.SemiBold}"
-                             FontFeatures="+tnum"
-                             Foreground="{DynamicResource Brush.Text.Secondary}"
-                             HorizontalAlignment="Center"
-                             TextAlignment="Center" />
-                </StackPanel>
+                <Panel Width="76" Height="114" VerticalAlignment="Center">
+                  <Border CornerRadius="{StaticResource Radius.Sm}"
+                          Background="{DynamicResource Brush.Surface.Secondary}"
+                          BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                          BorderThickness="1"
+                          ClipToBounds="True">
+                    <Panel>
+                      <TextBlock Text="{Binding PageNumberText}"
+                                 IsVisible="{Binding !HasThumbnail}"
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 FontWeight="{StaticResource Font.Weight.Medium}"
+                                 FontFeatures="+tnum"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                      <Image Source="{Binding Thumbnail}"
+                             IsVisible="{Binding HasThumbnail}"
+                             Stretch="UniformToFill"
+                             RenderOptions.BitmapInterpolationMode="MediumQuality" />
+                    </Panel>
+                  </Border>
+                  <Border CornerRadius="{StaticResource Radius.Sm}"
+                          BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                          BorderThickness="2"
+                          IsVisible="{Binding IsCurrentPage}"
+                          IsHitTestVisible="False" />
+                </Panel>
               </Button>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-      </Border>
+      </controls:GlassSurface>
 
       <!-- Bottom Floating Glass Capsule Bar (20px Live Blur strictly disabled when hidden) -->
       <controls:GlassSurface x:Name="PART_BottomHud"
                              Classes="reader-hud"
-                             IsVisible="{Binding IsHudVisible}"
-                             IsBlurEnabled="{Binding IsHudVisible}"
+                             IsVisible="True"
+                             IsBlurEnabled="True"
                              UseLiveBackdrop="True"
                              IsGlobalTransparencyEnabled="{Binding IsGlassTransparencyEnabled}"
                              HorizontalAlignment="Stretch"

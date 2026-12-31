@@ -7,14 +7,23 @@ All notable changes to Miharu are documented in this file.
 ### Added
 - Added a Pixiv Recommended feed as the default Browse view.
 - Added a toggle to register or remove Windows file associations in General settings.
+- Added a Smooth page transition option in the Reader and Settings.
 
 ### Changed
 - Improved sidebar collapse and expand animations so library cards reflow smoothly in sync.
-- Improved text sharpness and stroke consistency on 1080p displays.
+- Improved text sharpness and stroke weight consistency on 1080p displays.
 - Fixed toggle animations across all Settings tabs.
 - Reordered MangaDex tabs with Browse first.
 - Renamed Pixiv Rankings to Browse with search unified inside the tab.
 - Moved Pixiv feed and rating filters into the top toolbar.
+- Redesigned the Reader top toolbar with zoom, reading mode, and fit mode controls.
+- Moved reading mode, fit mode, and zoom out of the Reader settings menu.
+- Synced Reader direction with Webtoon mode automatically.
+- Applied matching frosted glass styling to the Reader settings menu and thumbnail strip.
+- Removed page numbers below Reader thumbnails and kept page tooltips on hover.
+- Updated Reader sliders with matching oval thumbs and animated HUD show and hide transitions.
+- Unified dropdown menu appearance across Settings, Pixiv, Downloader, and the Reader.
+- Fixed Original fit mode not saving across sessions.
 
 ## [0.6.0] - 2026-12-31
 

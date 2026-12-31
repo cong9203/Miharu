@@ -219,6 +219,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private SettingsOptionItem<ChapterTransitionMode> _selectedDefaultChapterTransition;
 
     [ObservableProperty]
+    private SettingsOptionItem<PageTransitionMode> _selectedDefaultPageTransition;
+
+    [ObservableProperty]
     private bool _isHudAutoHideEnabled = true;
 
     [ObservableProperty]
@@ -548,7 +551,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         [
             new SettingsOptionItem<FitMode>(FitMode.FitHeight, "Fit Height"),
             new SettingsOptionItem<FitMode>(FitMode.FitWidth, "Fit Width"),
-            new SettingsOptionItem<FitMode>(FitMode.FitPage, "Fit Best")
+            new SettingsOptionItem<FitMode>(FitMode.FitPage, "Fit Best"),
+            new SettingsOptionItem<FitMode>(FitMode.Original, "Original")
         ];
 
         ReaderBackgroundOptions =
@@ -562,6 +566,12 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         [
             new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Interstitial, "Chapter Break Screen"),
             new SettingsOptionItem<ChapterTransitionMode>(ChapterTransitionMode.Seamless, "Seamless")
+        ];
+
+        PageTransitionOptions =
+        [
+            new SettingsOptionItem<PageTransitionMode>(PageTransitionMode.Default, "Default"),
+            new SettingsOptionItem<PageTransitionMode>(PageTransitionMode.Smooth, "Smooth")
         ];
 
         DownloadFileNamingOptions =
@@ -623,6 +633,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         _selectedDefaultFitMode = FitModeOptions[0];
         _selectedDefaultReaderBackground = ReaderBackgroundOptions[1];
         _selectedDefaultChapterTransition = ChapterTransitionOptions[0];
+        _selectedDefaultPageTransition = PageTransitionOptions[0];
         _ramCacheLimitIndex = 1.0;
 
         _selectedDownloadFileNamingFormat = DownloadFileNamingOptions[1];
@@ -655,6 +666,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public IReadOnlyList<SettingsOptionItem<FitMode>> FitModeOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ReaderBackgroundTone>> ReaderBackgroundOptions { get; }
     public IReadOnlyList<SettingsOptionItem<ChapterTransitionMode>> ChapterTransitionOptions { get; }
+    public IReadOnlyList<SettingsOptionItem<PageTransitionMode>> PageTransitionOptions { get; }
     public IReadOnlyList<SettingsOptionItem<DownloadFileNamingFormat>> DownloadFileNamingOptions { get; }
     public IReadOnlyList<SettingsOptionItem<DownloadOutputFormat>> DownloadOutputFormatOptions { get; }
     public IReadOnlyList<SettingsOptionItem<int>> MaxConcurrentDownloadOptions { get; }
@@ -1039,6 +1051,16 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         }
 
         _settingsService.Update(s => s with { DefaultChapterTransition = value.Value });
+    }
+
+    partial void OnSelectedDefaultPageTransitionChanged(SettingsOptionItem<PageTransitionMode> value)
+    {
+        if (_isSyncing || value is null)
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s with { DefaultPageTransition = value.Value });
     }
 
     partial void OnIsHudAutoHideEnabledChanged(bool value)
@@ -2366,6 +2388,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             SelectedDefaultFitMode = FindOption(FitModeOptions, s.DefaultFitMode);
             SelectedDefaultReaderBackground = FindOption(ReaderBackgroundOptions, s.DefaultReaderBackground);
             SelectedDefaultChapterTransition = FindOption(ChapterTransitionOptions, s.DefaultChapterTransition);
+            SelectedDefaultPageTransition = FindOption(PageTransitionOptions, s.DefaultPageTransition);
             IsHudAutoHideEnabled = s.IsHudAutoHideEnabled;
             DefaultAutoCropWhiteMargins = s.DefaultAutoCropWhiteMargins;
             StartReadingInFullscreen = s.StartReadingInFullscreen;

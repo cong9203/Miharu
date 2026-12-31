@@ -2,9 +2,25 @@
 
 ## Current Status
 
-- **Milestone:** v0.6.5 (Part 1: Brief #27) — **Completed**
-- **Active Brief:** Brief #27 (`v0.6.5` Part 1: Synced Library Card Reflow, Hinted Inter 4.1, `ToggleSwitch` Fix, `File Associations` Toggle, MangaDex `Browse`-First & Pixiv Unified `Browse`)
-- **Overall State:** Brief #1 through Brief #27 implemented and verified
+- **Milestone:** v0.6.5 (Part 2: Brief #28) — **Completed**
+- **Active Brief:** Brief #28 (`v0.6.5` Part 2: Reader Overhaul, Global `ComboBox` Unification & Inter 4.1 Vertical-Stretch Fix)
+- **Overall State:** Brief #1 through Brief #28 implemented and verified
+
+## Brief #28 (`v0.6.5` Part 2) Checklist
+
+- [x] **Inter 4.1 Vertical-Stretch Fix (`MainWindow.axaml`, `Window.axaml`, `ScrollAndOverlays.axaml`):** Switched global `TextOptions.TextHintingMode` from `"Strong"` to `"None"` while keeping embedded hinted Inter 4.1, `Font.Size.Caption="12"`, `UseLayoutRounding="True"`, `TextRenderingMode="Antialias"`, and `BaselinePixelAlignment="Aligned"` for true glyph proportions and uniform stroke weight at 1080p
+- [x] **Global `ComboBox` Unification (`Inputs.axaml`):** Aligned `ComboBox` / `ComboBoxItem` globally with `PopupOptionButtonTheme` (`14px` solid opaque `Brush.Surface.Primary` container, `Padding="6"`, `Shadow.Popover`, `PopupMotionBehavior`, compact `32px` rows, `Brush.Surface.Hover`, `Brush.Accent.Subtle` + `Brush.Accent.Primary` selected pill & checkmark)
+- [x] **Synchronized Oval Slider Thumbs (`Inputs.axaml`):** Upgraded `SliderThumbTheme` to `24×16` horizontal oval capsule matching `TickSliderThumbTheme` across the Bottom HUD page scrubber (LTR & RTL) and Color Filter sliders
+- [x] **New Verified `@phosphor-icons/core@2.1.1` Icons (`MiharuIconKind.cs`, `PhosphorIconData.cs`):** Added exact Bold & Fill paths for `CornersOut`, `CornersIn`, `ArrowsOutLineHorizontal`, `ArrowsOutLineVertical`, `FrameCorners`, and `File`
+- [x] **`PageTransitionMode`, `FitMode.Original` Fix & `v011_ReaderPageTransition` (`PageTransitionMode.cs`, `ReaderItemSettings.cs`, `SqliteDatabaseInitializer.cs`, `SqliteReaderSettingsRepository.cs`, `AppSettings.cs`, `SettingsViewModel.cs`, `SettingsView.axaml`):** Added `PageTransitionMode` (`Default`/`Smooth`), idempotent SQLite migration `v011_ReaderPageTransition`, `Page Transition` selector in `Settings → Library & Reader` and Reader Settings popup, and fixed `FitMode.Original` sanitization in both `AppSettings` and `ReaderItemSettings`
+- [x] **Reader Top Pill Overhaul (`Buttons.axaml`, `ReaderViewModel.cs`, `ReaderView.axaml`):** Implemented circular accent Back button (`Brush.Accent.Primary` + `Brush.Text.OnAccent`), deduplicated 2-line title (`Chapter`/`Series` for Local & MangaDex; `Artwork`/`Artist` for Pixiv), grouped `- | 100% | +` zoom capsule, seamless `Reading Mode` + `Fit Mode` solid opaque dropdowns + Settings button, exact divider placement, `CornersOut`/`CornersIn` fullscreen toggle, and dynamic `MaxWidth` clamp fitting down to `MinWidth="760"`
+- [x] **Reader Settings Popup, Thumbnail Strip & Smooth GPU Transitions (`ReaderCanvas.cs`, `ReaderViewModel.cs`, `ReaderThumbnailItemViewModel.cs`, `ReaderView.axaml/.cs`):** Removed redundant Mode/Fit/Zoom controls from `PART_SettingsDrawer`; added full-label 2-way synced `Direction` (`Left to Right | Right to Left | Vertical` ↔ `Webtoon` preserving last non-Webtoon mode and horizontal direction); implemented zero-shared-paint ref-counted GPU Skia `Smooth` page cross-fade+slide (`155ms CubicEaseOut`, `SaveLayer` alpha isolation when color filters are active); upgraded `PART_SettingsDrawer` (`344px`) and `PART_ThumbnailStrip` (`136px`, bottom numbers removed, `Page X` tooltip + loading placeholder) to matching `20px` `GlassSurface` (`Classes="reader-hud"`); added generation-guarded `170ms` slide+fade HUD transitions (`IsHitTestVisible="False"` immediately while hiding, `RenderTransform = null` at rest for sharp 1080p text, `IsVisible="False"` + `IsBlurEnabled="False"` when closed for `0%` idle GPU cost)
+- [x] **Unit Tests & Verification:** Added `ReaderViewModelOverhaulTests` and extended `AppSettingsSerializationTests`, `SqliteLibraryRepositoryTests` (`11` migrations), and `ReaderSettingsAndImagingTests`; synced `docs/CHANGELOG.md` (`## [0.6.5] - Unreleased`), `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, and `docs/PROGRESS.md`
+- [x] `dotnet format Miharu.slnx --no-restore --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release --no-restore` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release --no-build` passes (367/367 passed: Core 157, ReadingEngine 36, Infrastructure 139, Desktop 35)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 --no-restore -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; `Miharu.exe` 39.29 MB and 64-bit `pdfium.dll` `0x8664` verified)
+- [x] Published Native AOT `Miharu.exe` smoke test passed (`FileVersion=0.6.5.0`, `ProductName=Miharu`, `PdfiumMachine=0x8664`, `DwmCloaked=0`, `CornerPref=2`, `CompositorCommit (229ms)`, `OverlayLayer=True`, graceful `ExitCode=0`, `ErrorCount=0`; temporary `artifacts/` deleted)
 
 ## Brief #27 (`v0.6.5` Part 1) Checklist
 

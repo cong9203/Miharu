@@ -63,18 +63,20 @@ public sealed class ReaderSettingsAndImagingTests : IDisposable
             OffsetFirstPage: false,
             AutoCropWhiteMargins: true,
             new ReaderColorFilterSettings(IsGrayscale: true, Brightness: 15, Saturation: -20, Contrast: 25, Sepia: 10, Hue: -45),
-            now);
+            now,
+            PageTransition: PageTransitionMode.Smooth);
 
         var pixivSettings = new ReaderItemSettings(
             ReaderItemSourceKind.PixivSavedArtwork,
             "12345678",
             ReadingMode.Webtoon,
             ReadingDirection.RightToLeft,
-            ReaderFitPreference.FitPage,
+            ReaderFitPreference.Original,
             OffsetFirstPage: true,
             AutoCropWhiteMargins: false,
             new ReaderColorFilterSettings(IsGrayscale: false, Brightness: -10, Saturation: 40, Contrast: 5, Sepia: 30, Hue: 60),
-            now);
+            now,
+            PageTransition: PageTransitionMode.Default);
 
         await settingsRepo.UpsertReaderItemSettingsAsync(localSettings, ct);
         await settingsRepo.UpsertReaderItemSettingsAsync(pixivSettings, ct);
@@ -91,10 +93,12 @@ public sealed class ReaderSettingsAndImagingTests : IDisposable
         Assert.True(loadedLocal.ColorFilter.IsGrayscale);
         Assert.Equal(15, loadedLocal.ColorFilter.Brightness);
         Assert.Equal(-45, loadedLocal.ColorFilter.Hue);
+        Assert.Equal(PageTransitionMode.Smooth, loadedLocal.PageTransition);
 
         Assert.NotNull(loadedPixiv);
         Assert.Equal(ReadingMode.Webtoon, loadedPixiv.ReadingMode);
-        Assert.Equal(ReaderFitPreference.FitPage, loadedPixiv.FitMode);
+        Assert.Equal(ReaderFitPreference.Original, loadedPixiv.FitMode);
+        Assert.Equal(PageTransitionMode.Default, loadedPixiv.PageTransition);
         Assert.False(loadedPixiv.ColorFilter.IsGrayscale);
         Assert.Equal(40, loadedPixiv.ColorFilter.Saturation);
         Assert.Equal(30, loadedPixiv.ColorFilter.Sepia);

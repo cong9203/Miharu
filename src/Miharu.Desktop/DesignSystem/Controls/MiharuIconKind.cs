@@ -77,5 +77,11 @@ public enum MiharuIconKind
     Flame,
     Crown,
     Lightning,
-    Archive
+    Archive,
+    CornersOut,
+    CornersIn,
+    ArrowsOutLineHorizontal,
+    ArrowsOutLineVertical,
+    FrameCorners,
+    File
 }

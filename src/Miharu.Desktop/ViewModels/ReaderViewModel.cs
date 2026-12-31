@@ -50,8 +50,11 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     private readonly Func<Task> _onExitRequested;
     private readonly Action<bool> _onFullscreenRequested;
     private readonly bool _isOnlinePixivStream;
+    private readonly bool _isPixivArtworkTitleOrder;
 
     private int? _forwardPreloadNextPages;
+    private ReadingMode _lastNonWebtoonMode;
+    private ReadingDirection _lastHorizontalDirection;
 
     private readonly ReadingSession _session;
     private readonly PageCacheCoordinator<DecodedPage> _cacheCoordinator;
@@ -128,6 +131,15 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
     [ObservableProperty]
     private bool _isSettingsOpen;
+
+    [ObservableProperty]
+    private bool _isModePopupOpen;
+
+    [ObservableProperty]
+    private bool _isFitPopupOpen;
+
+    [ObservableProperty]
+    private PageTransitionMode _pageTransitionMode;
 
     [ObservableProperty]
     private bool _isThumbnailStripOpen;
@@ -277,6 +289,10 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _onExitRequested = onExitRequested;
         _onFullscreenRequested = onFullscreenRequested;
         _isOnlinePixivStream = series.SourceType == SourceType.Online;
+        _isPixivArtworkTitleOrder =
+            series.SourceType == SourceType.Online &&
+            ((series.ExternalId?.StartsWith("pixiv:", StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (initialChapter.ExternalId?.StartsWith("pixiv:", StringComparison.OrdinalIgnoreCase) ?? false));
         _forwardPreloadNextPages = forwardPreloadNextPages.HasValue
             ? PixivPreloadWindowCalculator.ClampPreloadCount(forwardPreloadNextPages.Value)
             : null;
@@ -317,7 +333,11 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
         bool initialOffsetFirstPage = cleanItemSettings?.OffsetFirstPage ?? settings.DefaultOffsetFirstPage;
         bool initialAutoCrop = cleanItemSettings?.AutoCropWhiteMargins ?? settings.DefaultAutoCropWhiteMargins;
+        PageTransitionMode initialPageTransition = cleanItemSettings?.PageTransition ?? settings.DefaultPageTransition;
         ReaderColorFilterSettings initialColor = cleanItemSettings?.ColorFilter ?? ReaderColorFilterSettings.Default;
+
+        _lastNonWebtoonMode = initialMode != ReadingMode.Webtoon ? initialMode : ReadingMode.SinglePage;
+        _lastHorizontalDirection = initialDirection;
 
         var sessionOptions = new ReadingSessionOptions
         {
@@ -363,6 +383,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         _zoomFactor = _session.ZoomFactor;
         _isGlassTransparencyEnabled = _themeService.IsGlassTransparencyEnabled;
         _autoCropWhiteMargins = initialAutoCrop;
+        _pageTransitionMode = initialPageTransition;
         _isGrayscaleFilter = initialColor.IsGrayscale;
         _brightnessFilter = initialColor.Brightness;
         _saturationFilter = initialColor.Saturation;
@@ -412,11 +433,84 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
     public bool IsLeftToRight => ReadingDirection == ReadingDirection.LeftToRight;
 
+    public bool IsLeftToRightDirection => ReadingMode != ReadingMode.Webtoon && ReadingDirection == ReadingDirection.LeftToRight;
+
+    public bool IsRightToLeftDirection => ReadingMode != ReadingMode.Webtoon && ReadingDirection == ReadingDirection.RightToLeft;
+
+    public bool IsVerticalDirection => ReadingMode == ReadingMode.Webtoon;
+
+    public bool IsDefaultPageTransition => PageTransitionMode == PageTransitionMode.Default;
+
+    public bool IsSmoothPageTransition => PageTransitionMode == PageTransitionMode.Smooth;
+
+    public bool IsAnyTopMenuOpen => IsModePopupOpen || IsFitPopupOpen;
+
+    public string CurrentReadingModeLabel => ReadingMode switch
+    {
+        ReadingMode.DoublePage => "Double",
+        ReadingMode.Webtoon => "Webtoon",
+        _ => "Single"
+    };
+
+    public MiharuIconKind CurrentReadingModeIcon => ReadingMode switch
+    {
+        ReadingMode.DoublePage => MiharuIconKind.Columns,
+        ReadingMode.Webtoon => MiharuIconKind.Rows,
+        _ => MiharuIconKind.BookOpenText
+    };
+
+    public string CurrentFitModeLabel => FitMode switch
+    {
+        FitMode.FitWidth => "Width",
+        FitMode.FitPage => "Page",
+        FitMode.Original => "Original",
+        _ => "Height"
+    };
+
+    public MiharuIconKind CurrentFitModeIcon => FitMode switch
+    {
+        FitMode.FitWidth => MiharuIconKind.ArrowsOutLineHorizontal,
+        FitMode.FitPage => MiharuIconKind.FrameCorners,
+        FitMode.Original => MiharuIconKind.File,
+        _ => MiharuIconKind.ArrowsOutLineVertical
+    };
+
+    public string PrimaryHudTitle
+    {
+        get
+        {
+            string primary = _isPixivArtworkTitleOrder ? SeriesTitle : ChapterTitle;
+            string secondary = _isPixivArtworkTitleOrder ? ChapterTitle : SeriesTitle;
+            return !string.IsNullOrWhiteSpace(primary) ? primary : secondary;
+        }
+    }
+
+    public string SecondaryHudTitle
+    {
+        get
+        {
+            string primary = _isPixivArtworkTitleOrder ? SeriesTitle : ChapterTitle;
+            string secondary = _isPixivArtworkTitleOrder ? ChapterTitle : SeriesTitle;
+            if (string.IsNullOrWhiteSpace(primary) || string.IsNullOrWhiteSpace(secondary))
+            {
+                return string.Empty;
+            }
+
+            return string.Equals(primary.Trim(), secondary.Trim(), StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : secondary;
+        }
+    }
+
+    public bool HasSecondaryHudTitle => !string.IsNullOrEmpty(SecondaryHudTitle);
+
     public bool IsFitHeight => FitMode == FitMode.FitHeight;
 
     public bool IsFitWidth => FitMode == FitMode.FitWidth;
 
     public bool IsFitBest => FitMode == FitMode.FitPage;
+
+    public bool IsFitOriginal => FitMode == FitMode.Original;
 
     public bool IsThemeBackground => BackgroundTone == ReaderBackgroundTone.Theme;
 
@@ -450,7 +544,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
-    public MiharuIconKind FullscreenIcon => IsFullscreen ? MiharuIconKind.ArrowsIn : MiharuIconKind.ArrowsOut;
+    public MiharuIconKind FullscreenIcon => IsFullscreen ? MiharuIconKind.CornersIn : MiharuIconKind.CornersOut;
 
     public string FullscreenTooltip => IsFullscreen ? "Exit Fullscreen (F / Esc)" : "Fullscreen (F / F11)";
 
@@ -463,6 +557,11 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     /// Raised when pan offset should be reset (page turn, chapter switch, fit/zoom reset).
     /// </summary>
     public event EventHandler? NavigationResetRequested;
+
+    /// <summary>
+    /// Raised when a paged spread turn occurs with <see cref="PageTransitionMode.Smooth"/> active.
+    /// </summary>
+    public event EventHandler<PageTurnTransitionInfo>? PageTurnTransitionRequested;
 
     /// <summary>
     /// Raised when Webtoon scroll position should jump to a specific page index (scrubber or chapter start).
@@ -479,17 +578,38 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     /// </summary>
     public event EventHandler<int>? ThumbnailScrollToPageRequested;
 
+    partial void OnSeriesTitleChanged(string value)
+    {
+        OnPropertyChanged(nameof(PrimaryHudTitle));
+        OnPropertyChanged(nameof(SecondaryHudTitle));
+        OnPropertyChanged(nameof(HasSecondaryHudTitle));
+    }
+
+    partial void OnChapterTitleChanged(string value)
+    {
+        OnPropertyChanged(nameof(PrimaryHudTitle));
+        OnPropertyChanged(nameof(SecondaryHudTitle));
+        OnPropertyChanged(nameof(HasSecondaryHudTitle));
+    }
+
     partial void OnReadingModeChanged(ReadingMode value)
     {
         OnPropertyChanged(nameof(IsSinglePageMode));
         OnPropertyChanged(nameof(IsDoublePageMode));
         OnPropertyChanged(nameof(IsWebtoonMode));
+        OnPropertyChanged(nameof(IsLeftToRightDirection));
+        OnPropertyChanged(nameof(IsRightToLeftDirection));
+        OnPropertyChanged(nameof(IsVerticalDirection));
+        OnPropertyChanged(nameof(CurrentReadingModeLabel));
+        OnPropertyChanged(nameof(CurrentReadingModeIcon));
     }
 
     partial void OnReadingDirectionChanged(ReadingDirection value)
     {
         OnPropertyChanged(nameof(IsRightToLeft));
         OnPropertyChanged(nameof(IsLeftToRight));
+        OnPropertyChanged(nameof(IsLeftToRightDirection));
+        OnPropertyChanged(nameof(IsRightToLeftDirection));
     }
 
     partial void OnFitModeChanged(FitMode value)
@@ -497,6 +617,45 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(IsFitHeight));
         OnPropertyChanged(nameof(IsFitWidth));
         OnPropertyChanged(nameof(IsFitBest));
+        OnPropertyChanged(nameof(IsFitOriginal));
+        OnPropertyChanged(nameof(CurrentFitModeLabel));
+        OnPropertyChanged(nameof(CurrentFitModeIcon));
+    }
+
+    partial void OnPageTransitionModeChanged(PageTransitionMode value)
+    {
+        OnPropertyChanged(nameof(IsDefaultPageTransition));
+        OnPropertyChanged(nameof(IsSmoothPageTransition));
+    }
+
+    partial void OnIsModePopupOpenChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsAnyTopMenuOpen));
+        if (value)
+        {
+            IsFitPopupOpen = false;
+            IsSettingsOpen = false;
+            IsHudVisible = true;
+        }
+        else
+        {
+            HudActivityDetected?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    partial void OnIsFitPopupOpenChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsAnyTopMenuOpen));
+        if (value)
+        {
+            IsModePopupOpen = false;
+            IsSettingsOpen = false;
+            IsHudVisible = true;
+        }
+        else
+        {
+            HudActivityDetected?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     partial void OnBackgroundToneChanged(ReaderBackgroundTone value)
@@ -538,8 +697,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        int previousPageIndex = _session.PageIndex;
         NavigationResult result = _session.GoToPage(targetIndex);
-        HandleNavigationResult(result, scrollWebtoon: true);
+        HandleNavigationResult(result, scrollWebtoon: true, previousPageIndex);
         HudActivityDetected?.Invoke(this, EventArgs.Empty);
     }
 
@@ -731,7 +891,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
     public void HideHud()
     {
-        if (IsSettingsOpen || IsThumbnailStripOpen || IsShowingInterstitial)
+        if (IsSettingsOpen || IsThumbnailStripOpen || IsAnyTopMenuOpen || IsShowingInterstitial)
         {
             return;
         }
@@ -742,6 +902,12 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void ToggleHud()
     {
+        if (IsAnyTopMenuOpen)
+        {
+            CloseTopPopups();
+            return;
+        }
+
         if (IsSettingsOpen)
         {
             IsSettingsOpen = false;
@@ -750,6 +916,8 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
         if (IsHudVisible)
         {
+            IsModePopupOpen = false;
+            IsFitPopupOpen = false;
             IsThumbnailStripOpen = false;
             IsHudVisible = false;
         }
@@ -758,6 +926,62 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             IsHudVisible = true;
             HudActivityDetected?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    [RelayCommand]
+    private void ToggleModePopup()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        IsModePopupOpen = !IsModePopupOpen;
+    }
+
+    [RelayCommand]
+    private void ToggleFitPopup()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        IsFitPopupOpen = !IsFitPopupOpen;
+    }
+
+    [RelayCommand]
+    private void CloseTopPopups()
+    {
+        IsModePopupOpen = false;
+        IsFitPopupOpen = false;
+    }
+
+    [RelayCommand]
+    private void SelectReadingModeFromMenu(ReadingMode mode)
+    {
+        IsModePopupOpen = false;
+        SetReadingMode(mode);
+    }
+
+    [RelayCommand]
+    private void SelectFitModeFromMenu(FitMode fitMode)
+    {
+        IsFitPopupOpen = false;
+        SetFitMode(fitMode);
+    }
+
+    [RelayCommand]
+    private void SetPageTransitionMode(PageTransitionMode mode)
+    {
+        if (_closed || !Enum.IsDefined(mode))
+        {
+            return;
+        }
+
+        PageTransitionMode = mode;
+        QueueItemSettingsSave();
+        HudActivityDetected?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]
@@ -812,8 +1036,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        int previousPageIndex = _session.PageIndex;
         NavigationResult result = _session.GoToPage(targetIndex);
-        HandleNavigationResult(result, scrollWebtoon: true);
+        HandleNavigationResult(result, scrollWebtoon: true, previousPageIndex);
         HudActivityDetected?.Invoke(this, EventArgs.Empty);
     }
 
@@ -846,6 +1071,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         IsSettingsOpen = !IsSettingsOpen;
         if (IsSettingsOpen)
         {
+            CloseTopPopups();
             IsHudVisible = true;
         }
         else
@@ -874,8 +1100,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        int previousPageIndex = _session.PageIndex;
         NavigationResult result = _session.Next();
-        HandleNavigationResult(result, scrollWebtoon: true);
+        HandleNavigationResult(result, scrollWebtoon: true, previousPageIndex);
     }
 
     [RelayCommand]
@@ -886,8 +1113,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        int previousPageIndex = _session.PageIndex;
         NavigationResult result = _session.Previous();
-        HandleNavigationResult(result, scrollWebtoon: true);
+        HandleNavigationResult(result, scrollWebtoon: true, previousPageIndex);
     }
 
     [RelayCommand]
@@ -898,8 +1126,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        int previousPageIndex = _session.PageIndex;
         NavigationResult result = _session.GoToPage(0);
-        HandleNavigationResult(result, scrollWebtoon: true);
+        HandleNavigationResult(result, scrollWebtoon: true, previousPageIndex);
     }
 
     [RelayCommand]
@@ -910,8 +1139,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        int previousPageIndex = _session.PageIndex;
         NavigationResult result = _session.GoToPage(_session.CurrentChapterPageCount - 1);
-        HandleNavigationResult(result, scrollWebtoon: true);
+        HandleNavigationResult(result, scrollWebtoon: true, previousPageIndex);
     }
 
     [RelayCommand(CanExecute = nameof(HasPreviousChapter))]
@@ -1007,6 +1237,23 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        if (mode == ReadingMode.Webtoon)
+        {
+            if (_session.ReadingMode != ReadingMode.Webtoon)
+            {
+                _lastNonWebtoonMode = _session.ReadingMode;
+            }
+        }
+        else
+        {
+            _lastNonWebtoonMode = mode;
+            if (_session.ReadingDirection != _lastHorizontalDirection)
+            {
+                _session.SetReadingDirection(_lastHorizontalDirection);
+                ReadingDirection = _session.ReadingDirection;
+            }
+        }
+
         _session.SetReadingMode(mode);
         ReadingMode = _session.ReadingMode;
 
@@ -1037,10 +1284,34 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        if (direction == ReadingDirection.TopToBottom)
+        {
+            SetReadingMode(ReadingMode.Webtoon);
+            return;
+        }
+
+        _lastHorizontalDirection = direction;
+        bool wasWebtoon = _session.ReadingMode == ReadingMode.Webtoon;
         _session.SetReadingDirection(direction);
         ReadingDirection = _session.ReadingDirection;
-        SyncSessionProperties();
-        RenderInvalidated?.Invoke(this, EventArgs.Empty);
+
+        if (wasWebtoon)
+        {
+            ReadingMode restoredMode = _lastNonWebtoonMode != ReadingMode.Webtoon
+                ? _lastNonWebtoonMode
+                : ReadingMode.SinglePage;
+            _session.SetReadingMode(restoredMode);
+            ReadingMode = _session.ReadingMode;
+            SyncSessionProperties();
+            NavigationResetRequested?.Invoke(this, EventArgs.Empty);
+            _ = LoadVisiblePagesAsync();
+        }
+        else
+        {
+            SyncSessionProperties();
+            RenderInvalidated?.Invoke(this, EventArgs.Empty);
+        }
+
         QueueItemSettingsSave();
         HudActivityDetected?.Invoke(this, EventArgs.Empty);
     }
@@ -1166,7 +1437,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
         HandleNavigationResult(result, scrollWebtoon: true);
     }
 
-    private void HandleNavigationResult(NavigationResult result, bool scrollWebtoon)
+    private void HandleNavigationResult(NavigationResult result, bool scrollWebtoon, int? previousPageIndex = null)
     {
         SyncSessionProperties();
 
@@ -1181,6 +1452,18 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
             case NavigationOutcome.Moved:
                 QueueLastReadStateSave();
+                if (ReadingMode != ReadingMode.Webtoon &&
+                    PageTransitionMode == PageTransitionMode.Smooth &&
+                    previousPageIndex.HasValue &&
+                    previousPageIndex.Value != _session.PageIndex)
+                {
+                    bool isForward = _session.PageIndex > previousPageIndex.Value;
+                    float slideDirection = ReadingDirection == ReadingDirection.RightToLeft
+                        ? (isForward ? -1f : 1f)
+                        : (isForward ? 1f : -1f);
+                    PageTurnTransitionRequested?.Invoke(this, new PageTurnTransitionInfo(slideDirection, _session.PageIndex));
+                }
+
                 NavigationResetRequested?.Invoke(this, EventArgs.Empty);
                 _ = LoadVisiblePagesAsync();
                 if (scrollWebtoon && ReadingMode == ReadingMode.Webtoon)
@@ -1700,12 +1983,13 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
             SourceKind: _persistenceSourceKind.Value,
             ItemKey: _persistenceItemKey,
             ReadingMode: _session.ReadingMode,
-            ReadingDirection: _session.ReadingDirection,
+            ReadingDirection: _lastHorizontalDirection,
             FitMode: FromLayoutFitMode(_session.FitMode),
             OffsetFirstPage: _session.OffsetFirstPage,
             AutoCropWhiteMargins: AutoCropWhiteMargins,
             ColorFilter: BuildColorFilterSettings(),
-            UpdatedAtUtc: DateTimeOffset.UtcNow);
+            UpdatedAtUtc: DateTimeOffset.UtcNow,
+            PageTransition: PageTransitionMode);
 
         CancellationTokenSource? previous = Interlocked.Exchange(ref _itemSettingsDebounceCts, new CancellationTokenSource());
         previous?.Cancel();
@@ -2253,3 +2537,8 @@ public sealed partial class ReaderViewModel : ObservableObject, IAsyncDisposable
 
     private sealed record ChapterPageContext(IPageProvider Provider, IReadOnlyList<PageEntry> Pages);
 }
+
+/// <summary>
+/// Describes a paged Reader spread transition direction and target page index.
+/// </summary>
+public readonly record struct PageTurnTransitionInfo(float DirectionSign, int TargetPageIndex);

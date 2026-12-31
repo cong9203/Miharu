@@ -45,6 +45,7 @@ public sealed record AppSettings
     public FitMode DefaultFitMode { get; init; } = FitMode.FitHeight;
     public ReaderBackgroundTone DefaultReaderBackground { get; init; } = ReaderBackgroundTone.Dark;
     public ChapterTransitionMode DefaultChapterTransition { get; init; } = ChapterTransitionMode.Interstitial;
+    public PageTransitionMode DefaultPageTransition { get; init; } = PageTransitionMode.Default;
     public bool IsHudAutoHideEnabled { get; init; } = true;
     public bool DefaultAutoCropWhiteMargins { get; init; }
     public bool StartReadingInFullscreen { get; init; }
@@ -132,9 +133,13 @@ public sealed record AppSettings
             ? ReadingDirection.RightToLeft
             : DefaultReadingDirection;
 
-        FitMode fitMode = DefaultFitMode is FitMode.FitHeight or FitMode.FitWidth or FitMode.FitPage
+        FitMode fitMode = Enum.IsDefined(DefaultFitMode)
             ? DefaultFitMode
             : FitMode.FitHeight;
+
+        PageTransitionMode pageTransition = Enum.IsDefined(DefaultPageTransition)
+            ? DefaultPageTransition
+            : PageTransitionMode.Default;
 
         int ramLimitMb = SupportedRamCacheLimitsMb.Contains(ReaderRamCacheLimitMb)
             ? ReaderRamCacheLimitMb
@@ -179,6 +184,7 @@ public sealed record AppSettings
             BrowseViewMode = viewMode,
             DefaultReadingDirection = direction,
             DefaultFitMode = fitMode,
+            DefaultPageTransition = pageTransition,
             ReaderRamCacheLimitMb = ramLimitMb,
             PixivRefreshToken = pixivToken,
             PixivReadingQuality = pixivQuality,
@@ -228,6 +234,7 @@ public sealed record AppSettings
             && DefaultFitMode == other.DefaultFitMode
             && DefaultReaderBackground == other.DefaultReaderBackground
             && DefaultChapterTransition == other.DefaultChapterTransition
+            && DefaultPageTransition == other.DefaultPageTransition
             && IsHudAutoHideEnabled == other.IsHudAutoHideEnabled
             && DefaultAutoCropWhiteMargins == other.DefaultAutoCropWhiteMargins
             && StartReadingInFullscreen == other.StartReadingInFullscreen
@@ -258,6 +265,7 @@ public sealed record AppSettings
         var hash = new HashCode();
         hash.Add(ThemeMode);
         hash.Add(AccentHex);
+        hash.Add(DefaultPageTransition);
         hash.Add(AutoWatchLibraryFolders);
         hash.Add(SyncMetadataToComicInfoXml);
         hash.Add(ShowPixivInSidebar);

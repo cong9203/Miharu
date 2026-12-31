@@ -290,7 +290,12 @@ public sealed class SqliteDatabaseInitializer
             Version: 10,
             Name: "v010_DownloaderProAndAutoQueue",
             Sql: string.Empty,
-            CustomApplyAsync: ApplyDownloaderProAndAutoQueueMigrationAsync)
+            CustomApplyAsync: ApplyDownloaderProAndAutoQueueMigrationAsync),
+        new(
+            Version: 11,
+            Name: "v011_ReaderPageTransition",
+            Sql: string.Empty,
+            CustomApplyAsync: ApplyReaderPageTransitionMigrationAsync)
     ];
 
     public SqliteDatabaseInitializer(SqliteConnectionFactory connectionFactory)
@@ -568,6 +573,26 @@ public sealed class SqliteDatabaseInitializer
         {
             await connection.ExecuteNonQueryAsync(
                 "ALTER TABLE MangaDexSavedManga ADD COLUMN AutoDownloadUpdates INTEGER NOT NULL DEFAULT 0;",
+                transaction,
+                cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task ApplyReaderPageTransitionMigrationAsync(
+        SqliteConnection connection,
+        DbTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        var readerColumns = await ReadTableColumnNamesAsync(
+            connection,
+            "PRAGMA table_info(ReaderItemSettings);",
+            transaction,
+            cancellationToken).ConfigureAwait(false);
+
+        if (!readerColumns.Contains("PageTransition"))
+        {
+            await connection.ExecuteNonQueryAsync(
+                "ALTER TABLE ReaderItemSettings ADD COLUMN PageTransition INTEGER NOT NULL DEFAULT 0;",
                 transaction,
                 cancellationToken).ConfigureAwait(false);
         }

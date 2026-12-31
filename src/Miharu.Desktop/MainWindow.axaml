@@ -19,7 +19,7 @@
         DragDrop.AllowDrop="True"
         UseLayoutRounding="True"
         TextOptions.TextRenderingMode="Antialias"
-        TextOptions.TextHintingMode="Strong"
+        TextOptions.TextHintingMode="None"
         TextOptions.BaselinePixelAlignment="Aligned"
         Background="{DynamicResource Brush.Canvas.Base}">
   <Window.Styles>

@@ -96,7 +96,8 @@ public sealed record ReaderItemSettings(
     bool OffsetFirstPage,
     bool AutoCropWhiteMargins,
     ReaderColorFilterSettings ColorFilter,
-    DateTimeOffset UpdatedAtUtc)
+    DateTimeOffset UpdatedAtUtc,
+    PageTransitionMode PageTransition = PageTransitionMode.Default)
 {
     public ReaderItemSettings Sanitize()
     {
@@ -104,9 +105,12 @@ public sealed record ReaderItemSettings(
         ReadingDirection direction = Enum.IsDefined(ReadingDirection) && ReadingDirection != ReadingDirection.TopToBottom
             ? ReadingDirection
             : ReadingDirection.RightToLeft;
-        ReaderFitPreference fit = FitMode is ReaderFitPreference.FitHeight or ReaderFitPreference.FitWidth or ReaderFitPreference.FitPage
+        ReaderFitPreference fit = Enum.IsDefined(FitMode)
             ? FitMode
             : ReaderFitPreference.FitHeight;
+        PageTransitionMode transition = Enum.IsDefined(PageTransition)
+            ? PageTransition
+            : PageTransitionMode.Default;
 
         return this with
         {
@@ -114,6 +118,7 @@ public sealed record ReaderItemSettings(
             ReadingMode = mode,
             ReadingDirection = direction,
             FitMode = fit,
+            PageTransition = transition,
             ColorFilter = (ColorFilter ?? ReaderColorFilterSettings.Default).Sanitize()
         };
     }

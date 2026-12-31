@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -29,6 +30,8 @@ public sealed class ReaderCanvas : Control
     private const double BottomHudHoverZone = 96.0;
     private const double FallbackPageWidth = 900.0;
     private const double FallbackPageHeight = 1350.0;
+    private const double TransitionDurationMs = 155.0;
+    private const float TransitionSlideDistance = 18.0f;
 
     private static readonly WebtoonLayoutOptions WebtoonOptions = new()
     {
@@ -47,6 +50,22 @@ public sealed class ReaderCanvas : Control
     private Point _pressPosition;
     private Point _lastDragPosition;
     private bool _suppressNextClick;
+
+    // Pre-allocated 2-slot snapshot buffers for Smooth paged transitions (zero per-frame heap churn).
+    private PageDrawCommand _lastRenderedSlot0;
+    private PageDrawCommand _lastRenderedSlot1;
+    private int _lastRenderedSlotCount;
+    private PageDrawCommand _outgoingSlot0;
+    private PageDrawCommand _outgoingSlot1;
+    private int _outgoingSlotCount;
+    private bool _isTransitionActive;
+    private bool _transitionArmedForNextReset;
+    private bool _transitionClockStarted;
+    private bool _transitionFrameScheduled;
+    private long _transitionStartTimestamp;
+    private float _transitionDirectionSign = 1f;
+    private int _transitionTargetPageIndex = -1;
+    private float _transitionProgress = 1f;
 
     public ReaderCanvas()
     {
@@ -121,12 +140,15 @@ public sealed class ReaderCanvas : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        CancelTransition();
+        DisposeLastRenderedSlots();
         AttachViewModel(null);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        CancelTransition();
         ClampPanOffset();
         InvalidateVisual();
     }
@@ -148,10 +170,72 @@ public sealed class ReaderCanvas : Control
             return;
         }
 
-        List<PageDrawCommand> commands = _viewModel.ReadingMode == ReadingMode.Webtoon
-            ? BuildWebtoonCommands(_viewModel, bounds)
-            : BuildPagedCommands(_viewModel, bounds);
+        bool isWebtoon = _viewModel.ReadingMode == ReadingMode.Webtoon;
+        if (isWebtoon)
+        {
+            CancelTransition();
+            DisposeLastRenderedSlots();
+            List<PageDrawCommand> webtoonCommands = BuildWebtoonCommands(_viewModel, bounds);
+            context.Custom(new ReaderDrawOperation(bounds, background, placeholder, webtoonCommands, _viewModel.ColorFilterMatrix));
+            return;
+        }
 
+        List<PageDrawCommand> commands = BuildPagedCommands(_viewModel, bounds);
+
+        if (_isTransitionActive)
+        {
+            bool hasIncomingImage = HasAnyDecodedLease(commands);
+            if (!_transitionClockStarted && hasIncomingImage)
+            {
+                _transitionClockStarted = true;
+                _transitionStartTimestamp = Stopwatch.GetTimestamp();
+                _transitionProgress = 0f;
+                ScheduleNextTransitionFrame();
+            }
+
+            if (!_transitionClockStarted)
+            {
+                // Hold the outgoing page visible at full opacity until the incoming spread finishes decoding.
+                List<PageDrawCommand> holdOutgoing = CloneOutgoingCommands();
+                ReleaseCommands(commands);
+                context.Custom(new ReaderDrawOperation(bounds, background, placeholder, holdOutgoing, _viewModel.ColorFilterMatrix));
+                return;
+            }
+
+            double elapsedMs = Stopwatch.GetElapsedTime(_transitionStartTimestamp).TotalMilliseconds;
+            float linear = Math.Clamp((float)(elapsedMs / TransitionDurationMs), 0f, 1f);
+            float eased = 1f - MathF.Pow(1f - linear, 3f);
+            _transitionProgress = eased;
+
+            if (linear >= 1f)
+            {
+                ReplaceLastRenderedSlots(commands);
+                CancelTransition();
+                context.Custom(new ReaderDrawOperation(bounds, background, placeholder, commands, _viewModel.ColorFilterMatrix));
+                return;
+            }
+
+            float outgoingOffsetX = -_transitionDirectionSign * TransitionSlideDistance * eased;
+            float incomingOffsetX = _transitionDirectionSign * TransitionSlideDistance * (1f - eased);
+            List<PageDrawCommand> outgoingDraw = CloneOutgoingCommands();
+
+            context.Custom(new ReaderDrawOperation(
+                bounds,
+                background,
+                placeholder,
+                commands,
+                _viewModel.ColorFilterMatrix,
+                outgoingDraw,
+                outgoingAlpha: 1f - eased,
+                outgoingOffsetX: outgoingOffsetX,
+                incomingAlpha: eased,
+                incomingOffsetX: incomingOffsetX));
+
+            ScheduleNextTransitionFrame();
+            return;
+        }
+
+        ReplaceLastRenderedSlots(commands);
         context.Custom(new ReaderDrawOperation(bounds, background, placeholder, commands, _viewModel.ColorFilterMatrix));
     }
 
@@ -368,9 +452,12 @@ public sealed class ReaderCanvas : Control
         {
             _viewModel.RenderInvalidated -= OnViewModelRenderInvalidated;
             _viewModel.NavigationResetRequested -= OnViewModelNavigationResetRequested;
+            _viewModel.PageTurnTransitionRequested -= OnViewModelPageTurnTransitionRequested;
             _viewModel.WebtoonScrollToPageRequested -= OnWebtoonScrollToPageRequested;
         }
 
+        CancelTransition();
+        DisposeLastRenderedSlots();
         _viewModel = viewModel;
         _panOffset = default;
         _webtoonScrollY = 0.0;
@@ -379,6 +466,7 @@ public sealed class ReaderCanvas : Control
         {
             _viewModel.RenderInvalidated += OnViewModelRenderInvalidated;
             _viewModel.NavigationResetRequested += OnViewModelNavigationResetRequested;
+            _viewModel.PageTurnTransitionRequested += OnViewModelPageTurnTransitionRequested;
             _viewModel.WebtoonScrollToPageRequested += OnWebtoonScrollToPageRequested;
         }
 
@@ -387,10 +475,213 @@ public sealed class ReaderCanvas : Control
 
     private void OnViewModelRenderInvalidated(object? sender, EventArgs e) => InvalidateVisual();
 
+    private void OnViewModelPageTurnTransitionRequested(object? sender, PageTurnTransitionInfo info)
+    {
+        if (_viewModel is null ||
+            _viewModel.ReadingMode == ReadingMode.Webtoon ||
+            _viewModel.PageTransitionMode != PageTransitionMode.Smooth ||
+            _lastRenderedSlotCount == 0)
+        {
+            return;
+        }
+
+        CancelTransition();
+        SnapshotLastRenderedIntoOutgoing();
+        if (_outgoingSlotCount == 0)
+        {
+            return;
+        }
+
+        _isTransitionActive = true;
+        _transitionArmedForNextReset = true;
+        _transitionClockStarted = false;
+        _transitionDirectionSign = info.DirectionSign >= 0f ? 1f : -1f;
+        _transitionTargetPageIndex = info.TargetPageIndex;
+        _transitionProgress = 0f;
+    }
+
     private void OnViewModelNavigationResetRequested(object? sender, EventArgs e)
     {
+        if (_transitionArmedForNextReset)
+        {
+            _transitionArmedForNextReset = false;
+        }
+        else
+        {
+            CancelTransition();
+        }
+
         _panOffset = default;
         InvalidateVisual();
+    }
+
+    private void ScheduleNextTransitionFrame()
+    {
+        if (_transitionFrameScheduled || !_isTransitionActive)
+        {
+            return;
+        }
+
+        TopLevel? topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel is null)
+        {
+            CancelTransition();
+            return;
+        }
+
+        _transitionFrameScheduled = true;
+        topLevel.RequestAnimationFrame(_ =>
+        {
+            _transitionFrameScheduled = false;
+            if (_isTransitionActive)
+            {
+                InvalidateVisual();
+            }
+        });
+    }
+
+    private void CancelTransition()
+    {
+        _isTransitionActive = false;
+        _transitionArmedForNextReset = false;
+        _transitionClockStarted = false;
+        _transitionTargetPageIndex = -1;
+        _transitionProgress = 1f;
+        DisposeOutgoingSlots();
+    }
+
+    private void SnapshotLastRenderedIntoOutgoing()
+    {
+        DisposeOutgoingSlots();
+        int count = 0;
+
+        if (_lastRenderedSlotCount >= 1 && TryDuplicateCommand(_lastRenderedSlot0, out PageDrawCommand dup0))
+        {
+            _outgoingSlot0 = dup0;
+            count = 1;
+        }
+
+        if (_lastRenderedSlotCount >= 2 && TryDuplicateCommand(_lastRenderedSlot1, out PageDrawCommand dup1))
+        {
+            if (count == 0)
+            {
+                _outgoingSlot0 = dup1;
+            }
+            else
+            {
+                _outgoingSlot1 = dup1;
+            }
+
+            count++;
+        }
+
+        _outgoingSlotCount = count;
+    }
+
+    private List<PageDrawCommand> CloneOutgoingCommands()
+    {
+        var list = new List<PageDrawCommand>(_outgoingSlotCount);
+        if (_outgoingSlotCount >= 1 && TryDuplicateCommand(_outgoingSlot0, out PageDrawCommand dup0))
+        {
+            list.Add(dup0);
+        }
+
+        if (_outgoingSlotCount >= 2 && TryDuplicateCommand(_outgoingSlot1, out PageDrawCommand dup1))
+        {
+            list.Add(dup1);
+        }
+
+        return list;
+    }
+
+    private void ReplaceLastRenderedSlots(List<PageDrawCommand> commands)
+    {
+        DisposeLastRenderedSlots();
+        int count = 0;
+
+        if (commands.Count >= 1 && TryDuplicateCommand(commands[0], out PageDrawCommand dup0))
+        {
+            _lastRenderedSlot0 = dup0;
+            count = 1;
+        }
+
+        if (commands.Count >= 2 && TryDuplicateCommand(commands[1], out PageDrawCommand dup1))
+        {
+            if (count == 0)
+            {
+                _lastRenderedSlot0 = dup1;
+            }
+            else
+            {
+                _lastRenderedSlot1 = dup1;
+            }
+
+            count++;
+        }
+
+        _lastRenderedSlotCount = count;
+    }
+
+    private void DisposeLastRenderedSlots()
+    {
+        _lastRenderedSlot0.Lease?.Dispose();
+        _lastRenderedSlot1.Lease?.Dispose();
+        _lastRenderedSlot0 = default;
+        _lastRenderedSlot1 = default;
+        _lastRenderedSlotCount = 0;
+    }
+
+    private void DisposeOutgoingSlots()
+    {
+        _outgoingSlot0.Lease?.Dispose();
+        _outgoingSlot1.Lease?.Dispose();
+        _outgoingSlot0 = default;
+        _outgoingSlot1 = default;
+        _outgoingSlotCount = 0;
+    }
+
+    private static bool TryDuplicateCommand(PageDrawCommand source, out PageDrawCommand duplicate)
+    {
+        if (source.Lease is null || source.Lease.IsDisposed)
+        {
+            duplicate = default;
+            return false;
+        }
+
+        try
+        {
+            duplicate = new PageDrawCommand(source.Lease.AcquireDuplicate(), source.SourceRect, source.DestRect);
+            return true;
+        }
+        catch (ObjectDisposedException)
+        {
+            duplicate = default;
+            return false;
+        }
+    }
+
+    private static bool HasAnyDecodedLease(List<PageDrawCommand> commands)
+    {
+        for (int i = 0; i < commands.Count; i++)
+        {
+            PageLease<DecodedPage>? lease = commands[i].Lease;
+            if (lease is not null && !lease.IsDisposed)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void ReleaseCommands(List<PageDrawCommand> commands)
+    {
+        for (int i = 0; i < commands.Count; i++)
+        {
+            commands[i].Lease?.Dispose();
+        }
+
+        commands.Clear();
     }
 
     private void OnWebtoonScrollToPageRequested(object? sender, int pageIndex) =>
@@ -682,7 +973,12 @@ public sealed class ReaderCanvas : Control
         private readonly SKColor _backgroundColor;
         private readonly SKColor _placeholderColor;
         private readonly List<PageDrawCommand> _commands;
+        private readonly List<PageDrawCommand>? _outgoingCommands;
         private readonly float[]? _colorMatrix;
+        private readonly float _outgoingAlpha;
+        private readonly float _outgoingOffsetX;
+        private readonly float _incomingAlpha;
+        private readonly float _incomingOffsetX;
         private int _disposed;
 
         public ReaderDrawOperation(
@@ -690,13 +986,23 @@ public sealed class ReaderCanvas : Control
             SKColor backgroundColor,
             SKColor placeholderColor,
             List<PageDrawCommand> commands,
-            float[]? colorMatrix)
+            float[]? colorMatrix,
+            List<PageDrawCommand>? outgoingCommands = null,
+            float outgoingAlpha = 0f,
+            float outgoingOffsetX = 0f,
+            float incomingAlpha = 1f,
+            float incomingOffsetX = 0f)
         {
             Bounds = bounds;
             _backgroundColor = backgroundColor;
             _placeholderColor = placeholderColor;
             _commands = commands;
             _colorMatrix = colorMatrix;
+            _outgoingCommands = outgoingCommands;
+            _outgoingAlpha = outgoingAlpha;
+            _outgoingOffsetX = outgoingOffsetX;
+            _incomingAlpha = incomingAlpha;
+            _incomingOffsetX = incomingOffsetX;
         }
 
         public Rect Bounds { get; }
@@ -727,43 +1033,113 @@ public sealed class ReaderCanvas : Control
                     canvas.DrawRect(clipRect, bgPaint);
                 }
 
-                SKPaint? placeholderPaint = null;
                 SKColorFilter? colorFilter = _colorMatrix is not null
                     ? SKColorFilter.CreateColorMatrix(_colorMatrix)
-                    : null;
-                SKPaint? imagePaint = colorFilter is not null
-                    ? new SKPaint { ColorFilter = colorFilter }
                     : null;
 
                 try
                 {
-                    foreach (PageDrawCommand command in _commands)
+                    if (_outgoingCommands is { Count: > 0 } && _outgoingAlpha > 0.005f)
                     {
-                        if (command.Lease is null || command.Lease.IsDisposed)
-                        {
-                            placeholderPaint ??= new SKPaint
-                            {
-                                Color = _placeholderColor,
-                                Style = SKPaintStyle.Fill,
-                                IsAntialias = true
-                            };
-                            canvas.DrawRoundRect(command.DestRect, 8f, 8f, placeholderPaint);
-                            continue;
-                        }
+                        DrawLayer(canvas, clipRect, _outgoingCommands, _outgoingAlpha, _outgoingOffsetX, colorFilter);
+                    }
 
-                        canvas.DrawImage(
-                            command.Lease.Page.Image,
-                            command.SourceRect,
-                            command.DestRect,
-                            HighQualitySampling,
-                            imagePaint);
+                    if (_incomingAlpha > 0.005f)
+                    {
+                        DrawLayer(canvas, clipRect, _commands, _incomingAlpha, _incomingOffsetX, colorFilter);
                     }
                 }
                 finally
                 {
-                    imagePaint?.Dispose();
                     colorFilter?.Dispose();
-                    placeholderPaint?.Dispose();
+                }
+            }
+            finally
+            {
+                canvas.Restore();
+            }
+        }
+
+        private void DrawLayer(
+            SKCanvas canvas,
+            SKRect clipRect,
+            List<PageDrawCommand> commands,
+            float alpha,
+            float offsetX,
+            SKColorFilter? colorFilter)
+        {
+            if (commands.Count == 0)
+            {
+                return;
+            }
+
+            float clampedAlpha = Math.Clamp(alpha, 0f, 1f);
+            byte alphaByte = (byte)Math.Clamp((int)MathF.Round(clampedAlpha * 255f), 0, 255);
+            bool needsAlpha = alphaByte < 255;
+
+            // Isolate ColorFilter matrix offsets inside a SaveLayer when cross-fading so alpha modulates
+            // the filtered output identically even when Brightness/Contrast/Sepia/Hue shifts RGB offsets.
+            bool useSaveLayer = needsAlpha && colorFilter is not null;
+
+            canvas.Save();
+            try
+            {
+                if (Math.Abs(offsetX) > 0.01f)
+                {
+                    canvas.Translate(offsetX, 0f);
+                }
+
+                using SKPaint? layerPaint = useSaveLayer
+                    ? new SKPaint { Color = new SKColor(255, 255, 255, alphaByte) }
+                    : null;
+
+                if (useSaveLayer)
+                {
+                    var layerBounds = new SKRect(
+                        clipRect.Left - offsetX,
+                        clipRect.Top,
+                        clipRect.Right - offsetX,
+                        clipRect.Bottom);
+                    canvas.SaveLayer(layerBounds, layerPaint);
+                }
+
+                using var placeholderPaint = new SKPaint
+                {
+                    Color = needsAlpha
+                        ? _placeholderColor.WithAlpha((byte)((_placeholderColor.Alpha * alphaByte) / 255))
+                        : _placeholderColor,
+                    Style = SKPaintStyle.Fill,
+                    IsAntialias = true
+                };
+
+                using SKPaint? imagePaint = colorFilter is not null || needsAlpha
+                    ? new SKPaint
+                    {
+                        Color = useSaveLayer ? SKColors.White : new SKColor(255, 255, 255, alphaByte),
+                        ColorFilter = colorFilter
+                    }
+                    : null;
+
+                for (int i = 0; i < commands.Count; i++)
+                {
+                    PageDrawCommand command = commands[i];
+                    if (command.Lease is null || command.Lease.IsDisposed)
+                    {
+                        canvas.DrawRoundRect(command.DestRect, 8f, 8f, placeholderPaint);
+                        continue;
+                    }
+
+                    canvas.DrawImage(
+                        command.Lease.Page.Image,
+                        command.SourceRect,
+                        command.DestRect,
+                        HighQualitySampling,
+                        imagePaint);
+                }
+
+                if (useSaveLayer)
+                {
+                    canvas.Restore();
                 }
             }
             finally
@@ -779,12 +1155,22 @@ public sealed class ReaderCanvas : Control
                 return;
             }
 
-            foreach (PageDrawCommand command in _commands)
+            for (int i = 0; i < _commands.Count; i++)
             {
-                command.Lease?.Dispose();
+                _commands[i].Lease?.Dispose();
             }
 
             _commands.Clear();
+
+            if (_outgoingCommands is not null)
+            {
+                for (int i = 0; i < _outgoingCommands.Count; i++)
+                {
+                    _outgoingCommands[i].Lease?.Dispose();
+                }
+
+                _outgoingCommands.Clear();
+            }
         }
     }
 }

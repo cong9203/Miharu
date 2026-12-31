@@ -645,6 +645,24 @@
 
                     <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
 
+                    <!-- Page Transition -->
+                    <Grid ColumnDefinitions="*,180" ColumnSpacing="{StaticResource Space.4}">
+                      <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Page Transition"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}" />
+                        <TextBlock Text="Default switches pages instantly; Smooth adds a subtle fade and slide."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   Foreground="{DynamicResource Brush.Text.Muted}" />
+                      </StackPanel>
+                      <ComboBox Grid.Column="1"
+                                ItemsSource="{Binding PageTransitionOptions}"
+                                SelectedItem="{Binding SelectedDefaultPageTransition, Mode=TwoWay}"
+                                VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
                     <!-- Cover Offset (Directly above HUD Auto-Hide) -->
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
                       <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
