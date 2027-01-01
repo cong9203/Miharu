@@ -2,9 +2,22 @@
 
 ## Current Status
 
-- **Milestone:** v0.7.0 (Part 3: Brief #32) — **Completed**
-- **Active Brief:** Brief #32 (`v0.7.0` Part 3: Chapter List Virtualization, `PixivBrowseViewModelBase`, Shared Metadata/Shelf Controls, Code-Behind Cleanup & `LibraryOrchestrator` Shutdown Race Fix)
-- **Overall State:** Brief #1 through Brief #32 implemented and verified
+- **Milestone:** v0.7.0 (Part 4 & Finalization: Brief #33) — **Completed (Ready for manual `v0.7.0` git tag)**
+- **Active Brief:** Brief #33 (`v0.7.0` Part 4 & Finalization: Surgical `Miharu.Desktop` Decomposition, Post-Refactor `code-audit` Fixes & `v0.7.0` Release Finalization)
+- **Overall State:** Brief #1 through Brief #33 implemented and verified; `v0.7.0` release finalized
+
+## Brief #33 (`v0.7.0` Part 4 & Finalization) Checklist
+
+- [x] **Delta `code-audit` Concurrency Fixes (`PixivBrowseViewModelBase.cs` + 5 callers, `DownloadQueueService.Execution.cs`, `DownloadQueueService.Persistence.cs`):** Captured `CancellationToken` before `Interlocked.Exchange` in `ResetLoadCts()` with post-disposal `Volatile.Read(ref _disposed)` guard returning a pre-canceled token (zero `ObjectDisposedException` or leaked CTS); verified `Downloading` state under `_stateLock` and serialized the initial `Downloading` write through `PersistJobOrderedAsync(startingSnapshot, DownloadJobStatus.Downloading)`
+- [x] **Surgical `Miharu.Desktop` `partial class` Decomposition (7 oversized C# files → 24 cohesive files):** Split `MainWindowViewModel` (4,077 → 6 files), `ReaderViewModel` (2,544 → 5 files), `SettingsViewModel` (2,652 → 5 files), `MangaDexViewModel` (1,696 → 3 files), `MangaDexDetailViewModel` (1,653 → 4 files, moving `file static class MangaDexCoverArtExtensions` alongside its caller), `MainWindow.axaml.cs` (1,126 → 3 files), and `ReaderCanvas.cs` (1,243 → 3 partials + standalone `ReaderDrawOperation.cs`); kept flat `MainWindowViewModel`/`SettingsViewModel` constructor signatures unchanged
+- [x] **Safe `SettingsView.axaml` Modularization (`Views/Settings/`):** Extracted all 7 tab sections (`SettingsGeneralTabView`, `SettingsLibraryReaderTabView`, `SettingsStorageTabView`, `SettingsShortcutsTabView`, `SettingsOnlineSourcesTabView`, `SettingsDownloaderTabView`, `SettingsAboutTabView`) and 2 overlay dialogs (`SettingsLicensesDialog`, `SettingsReleaseNotesDialog`) into compiled-binding Zero-Theme `UserControl`s (`x:DataType="vm:SettingsViewModel"`, zero hardcoded colors, `IsVisible` kept on host elements in `SettingsView.axaml`), shrinking `SettingsView.axaml` from 2,414 → 154 lines while keeping `MainWindow.axaml` and `ReaderView.axaml` intact
+- [x] **`v0.7.0` Release Finalization & Documentation Sync:** Finalized `docs/CHANGELOG.md` (`## [0.7.0] - 2027-01-01`, strictly obeying `AGENTS.md` Section 6); synced `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, and `docs/PROGRESS.md`; verified `README.md` accuracy and structure
+- [x] **Unit Tests:** Added `ResetLoadCts_ReturnsValidTokenAndIsSafeDuringAndAfterDispose` in `PixivBrowseViewModelBaseTests` (+1 test)
+- [x] `dotnet format Miharu.slnx --no-restore --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release --no-restore -warnaserror` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release --no-build` passes (398/398 passed: Core 161, ReadingEngine 36, Infrastructure 152, Desktop 49)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 --no-restore -warnaserror -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; `Miharu.exe` 39.39 MB, `pdfium.dll` `0x8664`, `LICENSE`, and `THIRD-PARTY-NOTICES.md` verified)
+- [x] Published Native AOT `Miharu.exe` smoke tests passed (`FileVersion=0.7.0.0`, `ProductName=Miharu`, `PdfiumMachine=0x8664`, `LicenseExists=True`, `NoticesExists=True`, standard `2.5s` dwell: `windowMs=724ms`, `DwmCloaked=0`, `CornerPref=2`, `Responding=True`, `OverlayLayer=True`, `CompositorCommit (306ms)`, `ExitCode=0`; fast-close `800ms` dwell: `windowMs=286ms`, `DwmCloaked=0`, `CornerPref=2`, `Responding=True`, `OverlayLayer=True`, `CompositorCommit (272ms)`, `ExitCode=0`; `NewLogDeltaLines=6`, `NewErrors=0`; temporary `artifacts/` deleted)
 
 ## Brief #32 (`v0.7.0` Part 3) Checklist
 

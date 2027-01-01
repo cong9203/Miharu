@@ -1,0 +1,326 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.Settings.SettingsAboutTabView"
+             x:DataType="vm:SettingsViewModel">
+  <StackPanel Spacing="{StaticResource Space.4}">
+    <!-- App Identity, Accent Version Badge, Tech Stack Badges & Updates -->
+    <Border Padding="{StaticResource Padding.Card}"
+            CornerRadius="{StaticResource Radius.Card}"
+            Background="{DynamicResource Brush.Surface.Card}"
+            BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+            BorderThickness="{StaticResource Border.Thin}">
+      <StackPanel Spacing="{StaticResource Space.4}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.4}">
+          <Image Grid.Column="0"
+                 Source="avares://Miharu/Assets/miharu.png"
+                 Width="40"
+                 Height="40"
+                 RenderOptions.BitmapInterpolationMode="HighQuality"
+                 UseLayoutRounding="True"
+                 VerticalAlignment="Center" />
+
+          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+              <TextBlock Text="Miharu"
+                         FontSize="{StaticResource Font.Size.Subtitle}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}"
+                         VerticalAlignment="Center" />
+              <Border Background="{DynamicResource Brush.Accent.Primary}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="8,2"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding AppVersionLabel}"
+                           FontFeatures="+tnum"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.OnAccent}" />
+              </Border>
+            </StackPanel>
+            <TextBlock Text="by Cong Tran"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      Spacing="{StaticResource Space.2}"
+                      VerticalAlignment="Center">
+            <!-- Check for Updates / Inline Status Pill -->
+            <Button IsVisible="{Binding ShowCheckForUpdatesButton}"
+                    Classes.active="{Binding IsUpdateButtonSuccessState}"
+                    Classes.danger="{Binding IsUpdateButtonErrorState}"
+                    Command="{Binding CheckForUpdatesCommand}"
+                    ToolTip.Tip="{Binding UpdateCheckTooltip}">
+              <Panel>
+                <StackPanel IsVisible="{Binding IsUpdateButtonIdle}"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                  <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                  <TextBlock Text="Check for Updates" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding IsUpdateButtonChecking}"
+                            Orientation="Horizontal"
+                            Spacing="7">
+                  <controls:LoadingSpinner Size="14"
+                                           StrokeThickness="2"
+                                           Foreground="{DynamicResource Brush.Accent.Primary}"
+                                           VerticalAlignment="Center" />
+                  <TextBlock Text="Checking..." VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding IsUpdateButtonUpToDate}"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                  <controls:MiharuIcon Kind="Check" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                  <TextBlock Text="Up to date" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding IsUpdateButtonDevBuild}"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                  <controls:MiharuIcon Kind="Info" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                  <TextBlock Text="Dev build" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding IsUpdateButtonFailed}"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                  <controls:MiharuIcon Kind="WarningCircle" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                  <TextBlock Text="Check failed" VerticalAlignment="Center" />
+                </StackPanel>
+              </Panel>
+            </Button>
+
+            <!-- Download & Restart -->
+            <Button Theme="{StaticResource PrimaryButtonTheme}"
+                    IsVisible="{Binding ShowDownloadUpdateButton}"
+                    Command="{Binding DownloadUpdateCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="DownloadSimple"
+                                     IconSize="{StaticResource Icon.Size.Sm}"
+                                     Foreground="{DynamicResource Brush.Text.OnAccent}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="Download &amp; Restart" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Active Downloading... State -->
+            <Button IsVisible="{Binding ShowDownloadingUpdateButton}"
+                    IsEnabled="False">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <controls:LoadingSpinner Size="14"
+                                         StrokeThickness="2"
+                                         Foreground="{DynamicResource Brush.Accent.Primary}"
+                                         VerticalAlignment="Center" />
+                <TextBlock Text="Downloading..." VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Safety Fallback: Install & Restart (if apply-and-restart returns) -->
+            <Button Theme="{StaticResource PrimaryButtonTheme}"
+                    IsVisible="{Binding ShowInstallUpdateButton}"
+                    Command="{Binding InstallUpdateCommand}"
+                    Content="Install &amp; Restart" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Shared Slot: Update Available Banner OR Inline Download Progress Bar -->
+        <Panel>
+          <!-- Prominent Update-Available Notice Banner -->
+          <Border IsVisible="{Binding ShowUpdateAvailableBanner}"
+                  Background="{DynamicResource Brush.Accent.Subtle}"
+                  BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                  BorderThickness="{StaticResource Border.Thin}"
+                  CornerRadius="{StaticResource Radius.Card}"
+                  Padding="12,10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+              <controls:MiharuIcon Grid.Column="0"
+                                   Kind="Sparkle"
+                                   IsFilled="True"
+                                   IconSize="{StaticResource Icon.Size.Md}"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}"
+                                   VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{Binding UpdateBannerHeadline}"
+                           FontFeatures="+tnum"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock IsVisible="{Binding HasUpdateDownloadError}"
+                           Text="{Binding UpdateDownloadErrorText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           Foreground="{DynamicResource Brush.Status.Danger}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="2"
+                      Classes="size-sm"
+                      Command="{Binding ViewPendingUpdateChangelogCommand}"
+                      Content="View Changelog"
+                      VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+
+          <!-- Inline Update Download ProgressBar -->
+          <StackPanel IsVisible="{Binding IsDownloadingUpdate}"
+                      Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0"
+                         Text="Downloading update..."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+              <TextBlock Grid.Column="1"
+                         Text="{Binding UpdateDownloadPercentText}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         FontFeatures="+tnum"
+                         Foreground="{DynamicResource Brush.Accent.Primary}" />
+            </Grid>
+            <ProgressBar Classes="download-progress"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="{Binding UpdateDownloadProgress}" />
+          </StackPanel>
+        </Panel>
+
+        <!-- Compact Tech Stack Badges -->
+        <WrapPanel Orientation="Horizontal">
+          <Border Background="{DynamicResource Brush.Chip.Background}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="9,3"
+                  Margin="0,0,6,6">
+            <TextBlock Text=".NET 11"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </Border>
+          <Border Background="{DynamicResource Brush.Chip.Background}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="9,3"
+                  Margin="0,0,6,6">
+            <TextBlock Text="Avalonia 12"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </Border>
+          <Border Background="{DynamicResource Brush.Chip.Background}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="9,3"
+                  Margin="0,0,6,6">
+            <TextBlock Text="SkiaSharp"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </Border>
+          <Border Background="{DynamicResource Brush.Chip.Background}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="9,3"
+                  Margin="0,0,6,6">
+            <TextBlock Text="SQLite"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </Border>
+          <Border Background="{DynamicResource Brush.Chip.Background}"
+                  CornerRadius="{StaticResource Radius.Capsule}"
+                  Padding="9,3"
+                  Margin="0,0,6,6">
+            <TextBlock Text="MIT License"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </Border>
+        </WrapPanel>
+
+        <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+          <TextBlock Grid.Column="0"
+                     Text="Auto-check on startup"
+                     FontWeight="{StaticResource Font.Weight.Medium}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     VerticalAlignment="Center" />
+          <ToggleSwitch Grid.Column="1"
+                        IsChecked="{Binding AutoCheckUpdatesOnStartup, Mode=TwoWay}"
+                        VerticalAlignment="Center" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Grouped Links Card (GitHub Repo, Release Notes, Acknowledgments / Third-Party Licenses) -->
+    <Border Padding="4"
+            CornerRadius="{StaticResource Radius.Card}"
+            Background="{DynamicResource Brush.Surface.Card}"
+            BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+            BorderThickness="{StaticResource Border.Thin}">
+      <StackPanel Spacing="2">
+        <Button Theme="{StaticResource SettingsLinkRowButtonTheme}"
+                Command="{Binding OpenGitHubRepoCommand}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <controls:MiharuIcon Grid.Column="0"
+                                 Kind="GithubLogo"
+                                 IconSize="{StaticResource Icon.Size.Md}"
+                                 Foreground="{DynamicResource Brush.Text.Secondary}"
+                                 VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1"
+                       Text="GitHub Repo"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       VerticalAlignment="Center" />
+            <controls:MiharuIcon Grid.Column="2"
+                                 Kind="ArrowSquareOut"
+                                 IconSize="{StaticResource Icon.Size.Sm}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 VerticalAlignment="Center" />
+          </Grid>
+        </Button>
+
+        <Border Height="1" Margin="12,0" Background="{DynamicResource Brush.Border.Subtle}" />
+
+        <Button Theme="{StaticResource SettingsLinkRowButtonTheme}"
+                Command="{Binding OpenReleaseNotesCommand}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <controls:MiharuIcon Grid.Column="0"
+                                 Kind="FileText"
+                                 IconSize="{StaticResource Icon.Size.Md}"
+                                 Foreground="{DynamicResource Brush.Text.Secondary}"
+                                 VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1"
+                       Text="Release Notes"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       VerticalAlignment="Center" />
+            <controls:MiharuIcon Grid.Column="2"
+                                 Kind="CaretRight"
+                                 IconSize="{StaticResource Icon.Size.Sm}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 VerticalAlignment="Center" />
+          </Grid>
+        </Button>
+
+        <Border Height="1" Margin="12,0" Background="{DynamicResource Brush.Border.Subtle}" />
+
+        <Button Theme="{StaticResource SettingsLinkRowButtonTheme}"
+                Command="{Binding OpenLicensesDialogCommand}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <controls:MiharuIcon Grid.Column="0"
+                                 Kind="Scales"
+                                 IconSize="{StaticResource Icon.Size.Md}"
+                                 Foreground="{DynamicResource Brush.Text.Secondary}"
+                                 VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1"
+                       Text="Acknowledgments / Third-Party Licenses"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.Text.Primary}"
+                       VerticalAlignment="Center" />
+            <controls:MiharuIcon Grid.Column="2"
+                                 Kind="CaretRight"
+                                 IconSize="{StaticResource Icon.Size.Sm}"
+                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                 VerticalAlignment="Center" />
+          </Grid>
+        </Button>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

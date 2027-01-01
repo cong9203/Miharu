@@ -205,8 +205,7 @@ public sealed partial class PixivSavedViewModel : PixivBrowseViewModelBase
             return;
         }
 
-        CancellationTokenSource nextCts = ResetLoadCts();
-        CancellationToken ct = nextCts.Token;
+        CancellationToken ct = ResetLoadCts();
 
         IsLoading = true;
         ErrorMessage = null;

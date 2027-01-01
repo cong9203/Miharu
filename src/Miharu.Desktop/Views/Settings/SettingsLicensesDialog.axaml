@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.Settings.SettingsLicensesDialog"
+             x:DataType="vm:SettingsViewModel">
+  <Border
+          Background="{DynamicResource Brush.Modal.Scrim}"
+          Padding="24">
+    <Border Background="{DynamicResource Brush.Surface.Primary}"
+            BorderBrush="{DynamicResource Brush.Border.Strong}"
+            BorderThickness="{StaticResource Border.Thin}"
+            CornerRadius="{StaticResource Radius.Lg}"
+            BoxShadow="{DynamicResource Shadow.Popover}"
+            Padding="24"
+            Width="520"
+            MaxWidth="560"
+            MaxHeight="520"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="0" Spacing="2">
+            <TextBlock Text="Acknowledgments &amp; Licenses"
+                       FontSize="{StaticResource Font.Size.Title}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Primary}" />
+            <TextBlock Text="Miharu is released under the MIT License and built with open-source software."
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+
+          <Button Grid.Column="1"
+                  Theme="{StaticResource IconButtonTheme}"
+                  Command="{Binding CloseLicensesDialogCommand}"
+                  ToolTip.Tip="Close (Esc)"
+                  VerticalAlignment="Top">
+            <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+          </Button>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto"
+                      controls:SmoothScrollBehavior.IsEnabled="True">
+          <ItemsControl ItemsSource="{Binding ThirdPartyLicenses}" Margin="0,0,6,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="{StaticResource Space.2}" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ThirdPartyLicenseEntry">
+                <Border Padding="12,10"
+                        CornerRadius="{StaticResource Radius.Md}"
+                        Background="{DynamicResource Brush.Surface.Secondary}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}">
+                  <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                      <TextBlock Grid.Column="0"
+                                 Text="{Binding Name}"
+                                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                 Foreground="{DynamicResource Brush.Text.Primary}"
+                                 VerticalAlignment="Center" />
+                      <Border Grid.Column="1"
+                              Background="{DynamicResource Brush.Chip.Background}"
+                              CornerRadius="{StaticResource Radius.Capsule}"
+                              Padding="8,2"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="{Binding License}"
+                                   FontSize="{StaticResource Font.Size.Micro}"
+                                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}" />
+                      </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding Description}"
+                               FontSize="{StaticResource Font.Size.Caption}"
+                               Foreground="{DynamicResource Brush.Text.Muted}"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+          <Button Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding CloseLicensesDialogCommand}"
+                  Content="Close" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

@@ -343,8 +343,7 @@ public sealed partial class PixivFavoriteTagsViewModel : PixivBrowseViewModelBas
         string tagName = SelectedTagName;
         PixivAgeFilter? ageFilter = SelectedAgeFilter;
 
-        CancellationTokenSource nextCts = ResetLoadCts();
-        CancellationToken ct = nextCts.Token;
+        CancellationToken ct = ResetLoadCts();
 
         IsLoading = true;
         IsLoadingTagInfo = true;

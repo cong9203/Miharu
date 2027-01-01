@@ -19,7 +19,7 @@ namespace Miharu.Desktop.ViewModels;
 public abstract partial class PixivBrowseViewModelBase : SectionViewModelBase, IPixivBrowseToolbarTarget, IDisposable
 {
     private CancellationTokenSource? _loadCts;
-    private bool _disposed;
+    private int _disposed;
 
     [ObservableProperty]
     private bool _isGlassTransparencyEnabled = true;
@@ -98,7 +98,7 @@ public abstract partial class PixivBrowseViewModelBase : SectionViewModelBase, I
 
     protected string? NextUrl { get; set; }
     protected bool HasActivated { get; set; }
-    protected bool IsDisposed => _disposed;
+    protected bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
     public bool HasActiveToolbarFilter => ActiveToolbarFilter.HasActiveFilters;
@@ -193,13 +193,28 @@ public abstract partial class PixivBrowseViewModelBase : SectionViewModelBase, I
     [RelayCommand]
     protected void OpenPixivSettings() => OpenPixivSettingsAction();
 
-    protected CancellationTokenSource ResetLoadCts()
+    protected CancellationToken ResetLoadCts()
     {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return new CancellationToken(canceled: true);
+        }
+
         CancellationTokenSource nextCts = new();
+        CancellationToken ct = nextCts.Token;
         CancellationTokenSource? prev = Interlocked.Exchange(ref _loadCts, nextCts);
         prev?.Cancel();
         prev?.Dispose();
-        return nextCts;
+
+        if (Volatile.Read(ref _disposed) != 0 &&
+            ReferenceEquals(Interlocked.CompareExchange(ref _loadCts, null, nextCts), nextCts))
+        {
+            nextCts.Cancel();
+            nextCts.Dispose();
+            return new CancellationToken(canceled: true);
+        }
+
+        return ct;
     }
 
     protected PixivArtworkCardViewModel CreateArtworkCard(
@@ -270,7 +285,7 @@ public abstract partial class PixivBrowseViewModelBase : SectionViewModelBase, I
 
     protected async Task SyncSavedArtworkStatesAsync()
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposed) != 0)
         {
             return;
         }
@@ -278,7 +293,7 @@ public abstract partial class PixivBrowseViewModelBase : SectionViewModelBase, I
         try
         {
             IReadOnlySet<long> savedIds = await Storage.GetSavedArtworkIdsAsync().ConfigureAwait(true);
-            if (_disposed)
+            if (Volatile.Read(ref _disposed) != 0)
             {
                 return;
             }
@@ -317,7 +332,7 @@ public abstract partial class PixivBrowseViewModelBase : SectionViewModelBase, I
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (_disposed || SyncBus.DownloadBridge is not { } bridge)
+            if (Volatile.Read(ref _disposed) != 0 || SyncBus.DownloadBridge is not { } bridge)
             {
                 return;
             }
@@ -344,12 +359,11 @@ public abstract partial class PixivBrowseViewModelBase : SectionViewModelBase, I
 
     protected virtual void Dispose(bool disposing)
     {
-        if (!disposing || _disposed)
+        if (!disposing || Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
         ThemeService.ThemeChanged -= OnThemeChanged;
         SyncBus.SavedArtworksChanged -= OnSavedArtworksChanged;
         SyncBus.AuthStateChanged -= OnAuthStateChanged;

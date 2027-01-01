@@ -228,8 +228,7 @@ public sealed partial class PixivSearchViewModel : PixivBrowseViewModelBase
         ActiveQuery = trimmed;
         ActiveScope = scope;
 
-        CancellationTokenSource nextCts = ResetLoadCts();
-        CancellationToken ct = nextCts.Token;
+        CancellationToken ct = ResetLoadCts();
 
         IsLoading = true;
         ErrorMessage = null;

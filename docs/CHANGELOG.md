@@ -2,19 +2,20 @@
 
 All notable changes to Miharu are documented in this file.
 
-## [0.7.0] - Unreleased
+## [0.7.0] - 2027-01-01
 
 ### Added
 - Added an in-app Release Notes viewer in Settings (About) showing the current and previous releases, plus incoming update notes before downloading.
 
 ### Changed
 - Streamlined the Settings update flow with a one-click Download & Restart action and an inline update notice with changelog preview.
-- Improved local library scan performance by loading existing chapters in bulk and committing updates in batched transactions.
 - Virtualized chapter lists on series detail pages for faster opening and lower memory usage on large series.
+- Improved local library scan performance by loading existing chapters in bulk and committing updates in batched transactions.
 - Minor UI polish and under-the-hood cleanup.
 
 ### Fixed
 - Fixed the Pixiv Feed dropdown clipping "Recommended" before the dropdown arrow.
+- Fixed a rare cancellation error when rapidly switching Pixiv tabs or closing the app during an active load.
 - Fixed a shutdown error that could occur when closing the app immediately while a startup library scan was running.
 
 ## [0.6.5] - 2027-01-01

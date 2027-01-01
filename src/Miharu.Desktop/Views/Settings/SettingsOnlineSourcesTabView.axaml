@@ -1,0 +1,405 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.Settings.SettingsOnlineSourcesTabView"
+             x:DataType="vm:SettingsViewModel">
+  <StackPanel Spacing="{StaticResource Space.5}">
+    <!-- Card 1: Sidebar Visibility -->
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Text="Sidebar Visibility"
+                 FontSize="{StaticResource Font.Size.Subtitle}"
+                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 Margin="2,0,0,0" />
+
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+              BorderThickness="{StaticResource Border.Thin}">
+        <StackPanel Spacing="{StaticResource Space.4}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="Show Pixiv in Sidebar"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Display the Pixiv navigation group in the sidebar."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}" />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1"
+                          IsChecked="{Binding ShowPixivInSidebar, Mode=TwoWay}"
+                          VerticalAlignment="Center" />
+          </Grid>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="Show MangaDex in Sidebar"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Display the MangaDex navigation item in the sidebar."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}" />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1"
+                          IsChecked="{Binding ShowMangaDexInSidebar, Mode=TwoWay}"
+                          VerticalAlignment="Center" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Card 2: Pixiv (Preserved Existing Layout) -->
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Text="Pixiv"
+                 FontSize="{StaticResource Font.Size.Subtitle}"
+                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 Margin="2,0,0,0" />
+
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+              BorderThickness="{StaticResource Border.Thin}">
+        <StackPanel Spacing="{StaticResource Space.4}">
+          <!-- OAuth Refresh Token + Check Button + Live Status -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <StackPanel Spacing="2">
+              <TextBlock Text="OAuth Refresh Token"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Used to authenticate with Pixiv App API and refresh access tokens automatically."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+              <Grid Grid.Column="0">
+                <TextBox Text="{Binding PixivRefreshToken, Mode=TwoWay}"
+                         Classes.error="{Binding IsPixivAuthError}"
+                         PlaceholderText="Paste Pixiv OAuth refresh token..."
+                         PasswordChar="{Binding PixivTokenPasswordChar}"
+                         Padding="16,0,40,0" />
+                <Button Theme="{StaticResource IconButtonTheme}"
+                        Command="{Binding TogglePixivTokenRevealCommand}"
+                        ToolTip.Tip="{Binding PixivTokenRevealTooltip}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        MinWidth="28"
+                        MinHeight="28"
+                        Padding="4"
+                        Margin="0,0,4,0">
+                  <controls:MiharuIcon Kind="{Binding PixivTokenRevealIcon}"
+                                       IconSize="{StaticResource Icon.Size.Sm}" />
+                </Button>
+              </Grid>
+
+              <Button Grid.Column="1"
+                      Theme="{StaticResource PrimaryButtonTheme}"
+                      Command="{Binding CheckPixivTokenCommand}"
+                      MinWidth="84"
+                      VerticalAlignment="Center"
+                      Content="Check" />
+            </Grid>
+
+            <Panel IsVisible="{Binding HasPixivAuthStatus}" Margin="2,2,0,0">
+              <TextBlock IsVisible="{Binding IsPixivAuthNeutral}"
+                         Text="{Binding PixivAuthStatusText}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         TextWrapping="Wrap" />
+              <TextBlock IsVisible="{Binding IsPixivAuthSuccess}"
+                         Text="{Binding PixivAuthStatusText}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Status.Success}"
+                         TextWrapping="Wrap" />
+              <StackPanel IsVisible="{Binding IsPixivAuthError}"
+                          Orientation="Horizontal"
+                          Spacing="6">
+                <controls:MiharuIcon Kind="WarningCircle"
+                                     IconSize="14"
+                                     Foreground="{DynamicResource Brush.Status.Danger}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="{Binding PixivAuthStatusText}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Status.Danger}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Panel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- Reading Quality (3-Way 120Hz Sliding Segment Pill: Fast | Good | Original) -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="Reading Quality"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Fast (Medium), Good (Large), or Original resolution from Pixiv."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}" />
+            </StackPanel>
+
+            <controls:SegmentPill Grid.Column="1" VerticalAlignment="Center">
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsPixivFastQuality}"
+                      Command="{Binding SelectPixivFastQualityCommand}"
+                      Content="Fast"
+                      ToolTip.Tip="Medium image size" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsPixivGoodQuality}"
+                      Command="{Binding SelectPixivGoodQualityCommand}"
+                      Content="Good"
+                      ToolTip.Tip="Large image size" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsPixivOriginalQuality}"
+                      Command="{Binding SelectPixivOriginalQualityCommand}"
+                      Content="Original"
+                      ToolTip.Tip="Original full-resolution image" />
+            </controls:SegmentPill>
+          </Grid>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- Preload Next Pages (Custom Linear Slider with Tick Marks 0..5) -->
+          <StackPanel Spacing="{StaticResource Space.3}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Preload Next Pages"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+                <TextBlock Text="Upcoming pages prefetched in memory while streaming Pixiv artworks."
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           Foreground="{DynamicResource Brush.Text.Muted}" />
+              </StackPanel>
+
+              <Border Grid.Column="1"
+                      Background="{DynamicResource Brush.Chip.Background}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,4"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding PixivPreloadValueLabel}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Border>
+            </Grid>
+
+            <Slider Theme="{StaticResource TickSliderTheme}"
+                    Minimum="0"
+                    Maximum="5"
+                    TickFrequency="1"
+                    IsSnapToTickEnabled="True"
+                    Value="{Binding PixivPreloadNextPages, Mode=TwoWay}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Card 3: MangaDex -->
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Text="MangaDex"
+                 FontSize="{StaticResource Font.Size.Subtitle}"
+                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 Margin="2,0,0,0" />
+
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+              BorderThickness="{StaticResource Border.Thin}">
+        <StackPanel Spacing="{StaticResource Space.4}">
+          <!-- Chapter Languages -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Chapter Languages"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Filter MangaDex browse feeds, chapter lists, and batch downloads by language."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <WrapPanel Orientation="Horizontal">
+              <ToggleButton IsChecked="{Binding IsMangaDexLangAll, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexLanguageCommand}"
+                            CommandParameter="all"
+                            Content="All"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+              <ToggleButton IsChecked="{Binding IsMangaDexLangEn, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexLanguageCommand}"
+                            CommandParameter="en"
+                            Content="English (en)"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+              <ToggleButton IsChecked="{Binding IsMangaDexLangVi, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexLanguageCommand}"
+                            CommandParameter="vi"
+                            Content="Vietnamese (vi)"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+              <ToggleButton IsChecked="{Binding IsMangaDexLangJa, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexLanguageCommand}"
+                            CommandParameter="ja"
+                            Content="Japanese (ja)"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+              <ToggleButton IsChecked="{Binding IsMangaDexLangKo, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexLanguageCommand}"
+                            CommandParameter="ko"
+                            Content="Korean (ko)"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+              <ToggleButton IsChecked="{Binding IsMangaDexLangZh, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexLanguageCommand}"
+                            CommandParameter="zh"
+                            Content="Chinese (zh)"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+            </WrapPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- Content Rating -->
+          <StackPanel Spacing="{StaticResource Space.2}">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Content Rating"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Select which MangaDex content ratings appear in browse and chapter feeds."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <WrapPanel Orientation="Horizontal">
+              <ToggleButton IsChecked="{Binding IsMangaDexRatingSafe, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexContentRatingCommand}"
+                            CommandParameter="safe"
+                            Content="Safe"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+              <ToggleButton IsChecked="{Binding IsMangaDexRatingSuggestive, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexContentRatingCommand}"
+                            CommandParameter="suggestive"
+                            Content="Suggestive"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+              <ToggleButton IsChecked="{Binding IsMangaDexRatingErotica, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexContentRatingCommand}"
+                            CommandParameter="erotica"
+                            Content="Erotica"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+              <ToggleButton IsChecked="{Binding IsMangaDexRatingPornographic, Mode=OneWay}"
+                            Command="{Binding ToggleMangaDexContentRatingCommand}"
+                            CommandParameter="pornographic"
+                            Content="Pornographic"
+                            Classes="size-sm"
+                            Margin="0,0,6,6" />
+            </WrapPanel>
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- Reading Quality (2-Way 120Hz Sliding Segment Pill: Data Saver | Original) -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="Reading Quality"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Data Saver (compressed) or Original full resolution from MangaDex@Home."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}" />
+            </StackPanel>
+
+            <controls:SegmentPill Grid.Column="1" VerticalAlignment="Center">
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsMangaDexDataSaverQuality}"
+                      Command="{Binding SelectMangaDexDataSaverQualityCommand}"
+                      Content="Data Saver"
+                      ToolTip.Tip="Compressed MangaDex@Home images" />
+              <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                      Classes.active="{Binding IsMangaDexOriginalQuality}"
+                      Command="{Binding SelectMangaDexOriginalQualityCommand}"
+                      Content="Original"
+                      ToolTip.Tip="Original full-resolution MangaDex@Home images" />
+            </controls:SegmentPill>
+          </Grid>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- Preload Next Pages (Tick Slider 0..4) -->
+          <StackPanel Spacing="{StaticResource Space.3}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Preload Next Pages"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+                <TextBlock Text="Upcoming pages prefetched in memory while reading MangaDex chapters."
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           Foreground="{DynamicResource Brush.Text.Muted}" />
+              </StackPanel>
+
+              <Border Grid.Column="1"
+                      Background="{DynamicResource Brush.Chip.Background}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,4"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding MangaDexPreloadValueLabel}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Border>
+            </Grid>
+
+            <Slider Theme="{StaticResource TickSliderTheme}"
+                    Minimum="0"
+                    Maximum="4"
+                    TickFrequency="1"
+                    IsSnapToTickEnabled="True"
+                    Value="{Binding MangaDexPreloadNextPages, Mode=TwoWay}" />
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- Auto-download MangaDex Updates -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="Auto-download MangaDex updates"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="Automatically queue new chapters for saved titles marked for auto-download when checking updates."
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <ToggleSwitch Grid.Column="1"
+                          IsChecked="{Binding MangaDexAutoDownloadUpdates, Mode=TwoWay}"
+                          VerticalAlignment="Center" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -4,11 +4,25 @@ namespace Miharu.Infrastructure.Downloads;
 
 public sealed partial class DownloadQueueService
 {
-    private async Task PersistJobOrderedAsync(DownloadJob job)
+    private async Task PersistJobOrderedAsync(DownloadJob job, DownloadJobStatus? expectedCurrentStatus = null)
     {
         await _persistGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
+            if (expectedCurrentStatus.HasValue)
+            {
+                lock (_stateLock)
+                {
+                    if (_cancelRequested.Contains(job.Id) ||
+                        _pauseRequested.Contains(job.Id) ||
+                        !_jobs.TryGetValue(job.Id, out DownloadJob? latest) ||
+                        latest.Status != expectedCurrentStatus.Value)
+                    {
+                        return;
+                    }
+                }
+            }
+
             await _repository.UpdateJobAsync(job, CancellationToken.None).ConfigureAwait(false);
         }
         finally

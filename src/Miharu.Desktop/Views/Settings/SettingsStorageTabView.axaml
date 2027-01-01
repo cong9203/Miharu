@@ -1,0 +1,179 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.Settings.SettingsStorageTabView"
+             x:DataType="vm:SettingsViewModel">
+  <StackPanel Spacing="{StaticResource Space.5}">
+    <!-- Storage & Cache -->
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Text="Storage &amp; Cache"
+                 FontSize="{StaticResource Font.Size.Subtitle}"
+                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 Margin="2,0,0,0" />
+
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+              BorderThickness="{StaticResource Border.Thin}">
+        <StackPanel Spacing="{StaticResource Space.4}">
+          <!-- Reader RAM Cache Limit (4-Stop Tick Slider: 128 / 256 / 512 / 1024 MB) -->
+          <StackPanel Spacing="{StaticResource Space.3}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Reader RAM Cache Limit"
+                           FontWeight="{StaticResource Font.Weight.Medium}"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+                <TextBlock Text="Maximum memory budget for decoded pages while reading."
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           Foreground="{DynamicResource Brush.Text.Muted}" />
+              </StackPanel>
+
+              <Border Grid.Column="1"
+                      Background="{DynamicResource Brush.Chip.Background}"
+                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      Padding="10,4"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding RamCacheLimitLabel}"
+                           FontSize="{StaticResource Font.Size.Caption}"
+                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                           FontFeatures="+tnum"
+                           Foreground="{DynamicResource Brush.Text.Primary}" />
+              </Border>
+            </Grid>
+
+            <Slider Theme="{StaticResource TickSliderTheme}"
+                    Minimum="0"
+                    Maximum="3"
+                    TickFrequency="1"
+                    IsSnapToTickEnabled="True"
+                    Value="{Binding RamCacheLimitIndex, Mode=TwoWay}" />
+          </StackPanel>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- Clear Cover Cache (Equal Width with Open Data Folder + Phosphor Bold Icon) -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="Cover Cache"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="{Binding CoverCacheSizeLabel}"
+                         FontFeatures="+tnum"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Width="190"
+                    Command="{Binding ClearCoverCacheCommand}"
+                    VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="Broom" IsFilled="False" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                <TextBlock Text="Clear Cover Cache" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+
+          <Border Height="1" Background="{DynamicResource Brush.Border.Subtle}" />
+
+          <!-- Open Data Folder (Equal Width with Clear Cover Cache + Phosphor Bold Icon) -->
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="Data Folder"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="{Binding StorageModeLabel}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Width="190"
+                    Command="{Binding OpenDataFolderCommand}"
+                    VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <controls:MiharuIcon Kind="FolderOpen" IsFilled="False" IconSize="{StaticResource Icon.Size.Sm}" VerticalAlignment="Center" />
+                <TextBlock Text="Open Data Folder" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Database Backup & Restore -->
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Text="Database Backup &amp; Restore"
+                 FontSize="{StaticResource Font.Size.Subtitle}"
+                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 Margin="2,0,0,0" />
+
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+              BorderThickness="{StaticResource Border.Thin}">
+        <StackPanel Spacing="{StaticResource Space.4}">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+              <TextBlock Text="SQLite Library Database"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="{Binding DatabaseStatus}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Muted}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Command="{Binding ExportBackupCommand}"
+                    Content="Export Backup"
+                    VerticalAlignment="Center" />
+            <Button Grid.Column="2"
+                    Command="{Binding RestoreBackupCommand}"
+                    Content="Restore Backup"
+                    VerticalAlignment="Center" />
+          </Grid>
+
+          <TextBlock IsVisible="{Binding HasStorageStatus}"
+                     Text="{Binding StorageStatusText}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Accent.Primary}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Diagnostics -->
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Text="Diagnostics"
+                 FontSize="{StaticResource Font.Size.Subtitle}"
+                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 Margin="2,0,0,0" />
+
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+              BorderThickness="{StaticResource Border.Thin}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+          <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="Crash &amp; Error Logs"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.Text.Primary}" />
+            <TextBlock Text="Timestamped logs saved under %LocalAppData%\Miharu\logs."
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       Foreground="{DynamicResource Brush.Text.Muted}" />
+          </StackPanel>
+          <Button Grid.Column="1"
+                  Command="{Binding OpenLogsFolderCommand}"
+                  Content="Open Logs Folder"
+                  VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

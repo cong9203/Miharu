@@ -95,9 +95,24 @@ public sealed partial class DownloadQueueService
 
         try
         {
-            await _repository.UpdateJobAsync(current, CancellationToken.None).ConfigureAwait(false);
-            RaiseJobUpdated(current, 0.0);
-            RaiseJobsChanged();
+            DownloadJob? startingSnapshot = null;
+            lock (_stateLock)
+            {
+                if (!_cancelRequested.Contains(current.Id) &&
+                    !_pauseRequested.Contains(current.Id) &&
+                    _jobs.TryGetValue(current.Id, out DownloadJob? latest) &&
+                    latest.Status == DownloadJobStatus.Downloading)
+                {
+                    startingSnapshot = latest;
+                }
+            }
+
+            if (startingSnapshot is not null)
+            {
+                await PersistJobOrderedAsync(startingSnapshot, DownloadJobStatus.Downloading).ConfigureAwait(false);
+                RaiseJobUpdated(startingSnapshot, 0.0);
+                RaiseJobsChanged();
+            }
 
             IDownloadSourceHandler? handler = _handlers.FirstOrDefault(h => h.CanHandle(current.SourceKind));
             if (handler is null)

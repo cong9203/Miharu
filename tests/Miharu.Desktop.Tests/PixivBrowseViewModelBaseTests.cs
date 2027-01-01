@@ -103,6 +103,60 @@ public sealed class PixivBrowseViewModelBaseTests
         theme.SetGlassTransparencyEnabled(false);
     }
 
+    [Fact]
+    public void ResetLoadCts_ReturnsValidTokenAndIsSafeDuringAndAfterDispose()
+    {
+        var api = new StubApiClient();
+        var auth = new StubAuthService();
+        var storage = new RecordingStorageRepository();
+        using var loader = new PixivRemoteImageLoader(new StubImageClient(), new StubColorExtractor());
+        var theme = new ThemeService();
+        var sync = new PixivDataSyncBus();
+
+        var vm = new TestPixivBrowseViewModel(api, auth, storage, loader, theme, sync);
+
+        CancellationToken firstToken = vm.InvokeResetLoadCts();
+        Assert.False(firstToken.IsCancellationRequested);
+
+        CancellationToken secondToken = vm.InvokeResetLoadCts();
+        Assert.True(firstToken.IsCancellationRequested);
+        Assert.False(secondToken.IsCancellationRequested);
+
+        vm.Dispose();
+        Assert.True(secondToken.IsCancellationRequested);
+
+        // Post-disposal call must return an already-canceled token without throwing or leaking a CTS.
+        CancellationToken afterDisposeToken = vm.InvokeResetLoadCts();
+        Assert.True(afterDisposeToken.IsCancellationRequested);
+    }
+
+    private sealed class TestPixivBrowseViewModel(
+        IPixivApiClient apiClient,
+        IPixivAuthService authService,
+        IPixivStorageRepository storage,
+        PixivRemoteImageLoader imageLoader,
+        ThemeService themeService,
+        PixivDataSyncBus syncBus)
+        : PixivBrowseViewModelBase(
+            "Test",
+            "Test",
+            apiClient,
+            authService,
+            storage,
+            imageLoader,
+            themeService,
+            syncBus,
+            static (_, _) => { },
+            static (_, _) => { },
+            static () => { })
+    {
+        public CancellationToken InvokeResetLoadCts() => ResetLoadCts();
+        protected override IEnumerable<PixivArtworkCardViewModel> EnumerateAllRawArtworks() => [];
+        protected override IReadOnlyList<PixivArtworkCardViewModel> GetFilterSourceArtworks() => [];
+        protected override void OnToolbarProjectionChanged() { }
+        protected override void NotifyVisibilityProperties() { }
+    }
+
     private sealed class StubColorExtractor : IDominantColorExtractor
     {
         public string ExtractDominantColorHex(Stream imageStream) => "#3B82F6";

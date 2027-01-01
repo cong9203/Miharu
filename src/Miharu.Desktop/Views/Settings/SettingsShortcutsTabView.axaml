@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.Settings.SettingsShortcutsTabView"
+             x:DataType="vm:SettingsViewModel">
+  <StackPanel Spacing="{StaticResource Space.5}">
+    <!-- Navigation Group -->
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Text="Navigation"
+                 FontSize="{StaticResource Font.Size.Subtitle}"
+                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 Margin="2,0,0,0" />
+
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+              BorderThickness="{StaticResource Border.Thin}">
+        <ItemsControl ItemsSource="{Binding NavigationShortcuts}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="{StaticResource Space.3}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:KeyboardShortcutEntry">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Action}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           VerticalAlignment="Center" />
+                <Border Grid.Column="1"
+                        Background="{DynamicResource Brush.Surface.Secondary}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}"
+                        CornerRadius="{StaticResource Radius.Sm}"
+                        Padding="10,4"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Keys}"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Text.Primary}" />
+                </Border>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+
+    <!-- Reader Group -->
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Text="Reader"
+                 FontSize="{StaticResource Font.Size.Subtitle}"
+                 FontWeight="{StaticResource Font.Weight.SemiBold}"
+                 Foreground="{DynamicResource Brush.Text.Primary}"
+                 Margin="2,0,0,0" />
+
+      <Border Padding="{StaticResource Padding.Card}"
+              CornerRadius="{StaticResource Radius.Card}"
+              Background="{DynamicResource Brush.Surface.Card}"
+              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+              BorderThickness="{StaticResource Border.Thin}">
+        <ItemsControl ItemsSource="{Binding ReaderShortcuts}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="{StaticResource Space.3}" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:KeyboardShortcutEntry">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Action}"
+                           Foreground="{DynamicResource Brush.Text.Primary}"
+                           VerticalAlignment="Center" />
+                <Border Grid.Column="1"
+                        Background="{DynamicResource Brush.Surface.Secondary}"
+                        BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                        BorderThickness="{StaticResource Border.Thin}"
+                        CornerRadius="{StaticResource Radius.Sm}"
+                        Padding="10,4"
+                        VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Keys}"
+                             FontSize="{StaticResource Font.Size.Caption}"
+                             FontWeight="{StaticResource Font.Weight.SemiBold}"
+                             Foreground="{DynamicResource Brush.Text.Primary}" />
+                </Border>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </StackPanel>
+  </StackPanel>
+</UserControl>
