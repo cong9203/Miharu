@@ -26,29 +26,7 @@
             </StackPanel>
           </Button>
 
-          <StackPanel Grid.Column="2"
-                      Orientation="Horizontal"
-                      Spacing="2"
-                      VerticalAlignment="Center">
-            <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
-                    Click="OnMinimizeClick"
-                    ToolTip.Tip="Minimize">
-              <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-
-            <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
-                    Click="OnMaximizeRestoreClick"
-                    ToolTip.Tip="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreTooltip}">
-              <controls:MiharuIcon Kind="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreIcon}"
-                                   IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-
-            <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
-                    Click="OnCloseClick"
-                    ToolTip.Tip="Close">
-              <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-          </StackPanel>
+          <controls:WindowCaptionButtons Grid.Column="2" VerticalAlignment="Center" />
         </Grid>
       </Panel>
 

@@ -2,9 +2,23 @@
 
 ## Current Status
 
-- **Milestone:** v0.7.0 (Part 2: Brief #31) — **Completed**
-- **Active Brief:** Brief #31 (`v0.7.0` Part 2: `LocalLibraryScanner` Batching & N+1 Elimination, `DownloadQueueService` Enqueue Race Fix, Shared `Infrastructure` Utilities & Surgical `Infrastructure` File Decomposition)
-- **Overall State:** Brief #1 through Brief #31 implemented and verified
+- **Milestone:** v0.7.0 (Part 3: Brief #32) — **Completed**
+- **Active Brief:** Brief #32 (`v0.7.0` Part 3: Chapter List Virtualization, `PixivBrowseViewModelBase`, Shared Metadata/Shelf Controls, Code-Behind Cleanup & `LibraryOrchestrator` Shutdown Race Fix)
+- **Overall State:** Brief #1 through Brief #32 implemented and verified
+
+## Brief #32 (`v0.7.0` Part 3) Checklist
+
+- [x] **Virtualized Chapter Lists (`SeriesDetailsView.axaml/.cs`, `MangaDexDetailView.axaml/.cs`, `MangaDexDetailViewModel.cs`):** Restructured both detail views to height-constrained 3-row `Grid (Auto, Auto, *)` layouts with adaptive `PART_HeroScrollViewer.MaxHeight` (`Math.Clamp(height * 0.34, 160, 260)`, default `240`) and direct `ScrollViewer` → `ItemsControl` (`VirtualizingStackPanel`) chapter panes guaranteeing container recycling; docked `Load More Chapters` footer and added compact `Chapters | Related (N)` `SegmentPill` switcher on MangaDex (auto-resetting to `Chapters` on navigation)
+- [x] **`PixivBrowseViewModelBase` Extraction (`PixivBrowseViewModelBase.cs` + 5 Pixiv Browse ViewModels):** Extracted shared toolbar filter/sort/view-mode state, `CreateArtworkCard`, `ProjectArtworks`, `ResetLoadCts`, save/unsave persistence, download/auth/theme event sync, and deterministic `Dispose()` into `PixivBrowseViewModelBase` across `PixivRankingsViewModel`, `PixivFollowingViewModel`, `PixivFavoriteTagsViewModel`, `PixivSavedViewModel`, and `PixivSearchViewModel`
+- [x] **Shared Metadata & Shelf Picker Controls (`IMetadataEditorViewModel.cs`, `EditMetadataModal.axaml/.cs`, `IShelfPickerOption.cs`, `ShelfPickerPopupContent.axaml/.cs`):** Consolidated single-series and batch Edit Metadata modals across `SeriesDetailsView` and `MainWindow` (`PART_BatchEditMetadataOverlay` fade wrapper retained) and all 4 Shelf Picker popup bodies across `MangaCardView`, `MangaListRowView`, `SeriesDetailsView`, and `SeriesBatchActionBar` with 100% compiled `x:DataType` bindings
+- [x] **Code-Behind Architecture Cleanup (`DragDropSessionCoordinator.cs`, `MainWindowViewModel.cs`, `MainWindow.axaml.cs`, `WindowCaptionButtons.axaml/.cs`):** Moved drag-and-drop classification and per-session memoization out of `MainWindow.axaml.cs` into `DragDropSessionCoordinator`; consolidated 12 duplicated window caption button handlers across `MangaDexDetailView`, `PixivArtworkDetailView`, `PixivArtistProfileView`, and `SeriesDetailsView` into `WindowCaptionButtons` using `Win32WindowAnimationHelper`
+- [x] **`LibraryOrchestrator` Shutdown `_scanGate` Race Fix (`LibraryOrchestrator.cs`):** Added thread-safe `Interlocked.Exchange(ref _disposed, 1)` idempotent `Dispose()`, CAS-loop reference counting (`_scanGateRefCount`) protecting both `_scanGate` and `_shutdownCts` via `ShutdownTokenLease` (disposing both together when count reaches `0`), and always resetting `IsScanning`/`ScanStatusText` while suppressing `ScanStateChanged` and `LibraryDataChanged` post-disposal
+- [x] **Unit Tests & Documentation Sync:** Added `LibraryOrchestratorShutdownTests`, `PixivBrowseViewModelBaseTests`, and `DragDropSessionCoordinatorTests` (+5 tests); synced `docs/CHANGELOG.md` (strictly obeying `AGENTS.md` Section 6), `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`
+- [x] `dotnet format Miharu.slnx --no-restore --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release --no-restore -warnaserror` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release --no-build` passes (397/397 passed: Core 161, ReadingEngine 36, Infrastructure 152, Desktop 48)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 --no-restore -warnaserror -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; `Miharu.exe` 39.36 MB, `pdfium.dll` `0x8664`, `LICENSE`, and `THIRD-PARTY-NOTICES.md` verified)
+- [x] Published Native AOT `Miharu.exe` smoke tests passed (`FileVersion=0.7.0.0`, `ProductName=Miharu`, `PdfiumMachine=0x8664`, `LicenseExists=True`, `NoticesExists=True`, standard `2.5s` dwell: `DwmCloaked=0`, `CornerPref=2`, `Responding=True`, `OverlayLayer=True`, `CompositorCommit (264ms)`, `ExitCode=0`; fast-close `800ms` dwell: `DwmCloaked=0`, `CornerPref=2`, `Responding=True`, `OverlayLayer=True`, `CompositorCommit (217ms)`, `ExitCode=0`; `NewLogDeltaLines=6`, `NewErrors=0`; temporary `artifacts/` deleted)
 
 ## Brief #31 (`v0.7.0` Part 2) Checklist
 

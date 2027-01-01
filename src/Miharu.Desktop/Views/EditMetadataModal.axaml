@@ -1,0 +1,358 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.Views.EditMetadataModal"
+             x:DataType="vm:IMetadataEditorViewModel">
+  <Border Background="{DynamicResource Brush.Surface.Primary}"
+          BorderBrush="{DynamicResource Brush.Border.Strong}"
+          BorderThickness="{StaticResource Border.Thin}"
+          CornerRadius="{StaticResource Radius.Lg}"
+          BoxShadow="{DynamicResource Shadow.Popover}"
+          Padding="24">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+      <!-- Modal Header -->
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Spacing="2">
+          <TextBlock Text="{Binding Heading}"
+                     FontSize="{StaticResource Font.Size.Title}"
+                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                     Foreground="{DynamicResource Brush.Text.Primary}" />
+          <TextBlock Text="{Binding Subtitle}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Text.Secondary}" />
+        </StackPanel>
+
+        <Button Grid.Column="1"
+                Theme="{StaticResource IconButtonTheme}"
+                Command="{Binding CancelCommand}"
+                ToolTip.Tip="Close"
+                VerticalAlignment="Top">
+          <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+        </Button>
+      </Grid>
+
+      <!-- Form Fields + Reusable Saved Chips -->
+      <ScrollViewer Grid.Row="1"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="{StaticResource Space.3}" Margin="0,0,8,0">
+          <!-- Title (Single-Series Only) -->
+          <StackPanel Spacing="{StaticResource Space.1}"
+                      IsVisible="{Binding IsSingleMode}">
+            <TextBlock Text="Title"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+            <TextBox Text="{Binding Title, Mode=TwoWay}"
+                     PlaceholderText="Enter manga title" />
+          </StackPanel>
+
+          <!-- Series (Franchise / Grouping — Single-Value Chip Input) -->
+          <StackPanel Spacing="{StaticResource Space.1}">
+            <TextBlock IsVisible="{Binding IsSingleMode}"
+                       Text="Series"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+            <CheckBox IsVisible="{Binding IsBatchMode}"
+                      IsChecked="{Binding ApplySeriesName, Mode=TwoWay}"
+                      Content="Series" />
+            <controls:MetadataChipInput Text="{Binding SeriesName, Mode=TwoWay}"
+                                        IsMultiValue="False"
+                                        PlaceholderText="{Binding SeriesPlaceholderText}" />
+            <ItemsControl ItemsSource="{Binding SavedSeriesChips}"
+                          IsVisible="{Binding HasSavedSeriesChips}"
+                          Margin="0,4,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                  <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                          Classes.selected="{Binding IsSelected}"
+                          Command="{Binding ToggleCommand}"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding Value}" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Single-Series Layout: Author & Release Year Side-by-Side -->
+          <Grid IsVisible="{Binding IsSingleMode}"
+                ColumnDefinitions="*,140"
+                ColumnSpacing="{StaticResource Space.3}">
+            <StackPanel Grid.Column="0" Spacing="{StaticResource Space.1}">
+              <TextBlock Text="Author"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+              <controls:MetadataChipInput Text="{Binding Author, Mode=TwoWay}"
+                                          IsMultiValue="True"
+                                          PlaceholderText="Add author..." />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+              <TextBlock Text="Release Year"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         FontWeight="{StaticResource Font.Weight.Medium}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}" />
+              <TextBox Text="{Binding YearText, Mode=TwoWay}"
+                       PlaceholderText="e.g. 2024" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Batch Layout: Author (Multi-Value + Merge/Replace) -->
+          <StackPanel IsVisible="{Binding IsBatchMode}" Spacing="{StaticResource Space.1}">
+            <Grid ColumnDefinitions="*,Auto">
+              <CheckBox Grid.Column="0"
+                        IsChecked="{Binding ApplyAuthor, Mode=TwoWay}"
+                        Content="Author" />
+              <Button Grid.Column="1"
+                      Command="{Binding ToggleAuthorModeCommand}"
+                      Height="24"
+                      MinHeight="24"
+                      Padding="10,0"
+                      FontSize="{StaticResource Font.Size.Micro}"
+                      Content="{Binding AuthorModeLabel}"
+                      ToolTip.Tip="Click to toggle between Merge and Replace" />
+            </Grid>
+            <controls:MetadataChipInput Text="{Binding Author, Mode=TwoWay}"
+                                        IsMultiValue="True"
+                                        PlaceholderText="Add author..." />
+          </StackPanel>
+
+          <!-- Saved Authors Chips -->
+          <StackPanel Spacing="{StaticResource Space.1}"
+                      IsVisible="{Binding HasSavedAuthorChips}">
+            <TextBlock IsVisible="{Binding IsSingleMode}"
+                       Text="Saved Authors"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Muted}" />
+            <ItemsControl ItemsSource="{Binding SavedAuthorChips}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                  <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                          Classes.selected="{Binding IsSelected}"
+                          Command="{Binding ToggleCommand}"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding Value}" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Batch Layout: Release Year -->
+          <StackPanel IsVisible="{Binding IsBatchMode}" Spacing="{StaticResource Space.1}">
+            <CheckBox IsChecked="{Binding ApplyYear, Mode=TwoWay}"
+                      Content="Release Year" />
+            <TextBox Text="{Binding YearText, Mode=TwoWay}"
+                     MaxWidth="160"
+                     HorizontalAlignment="Left"
+                     PlaceholderText="e.g. 2024" />
+          </StackPanel>
+
+          <!-- Saved Release Years Chips -->
+          <StackPanel Spacing="{StaticResource Space.1}"
+                      IsVisible="{Binding HasSavedYearChips}">
+            <TextBlock IsVisible="{Binding IsSingleMode}"
+                       Text="Saved Release Years"
+                       FontSize="{StaticResource Font.Size.Micro}"
+                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                       Foreground="{DynamicResource Brush.Text.Muted}" />
+            <ItemsControl ItemsSource="{Binding SavedYearChips}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                  <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                          Classes.selected="{Binding IsSelected}"
+                          Command="{Binding ToggleCommand}"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding Value}" FontFeatures="+tnum" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Tags (Multi-Value Chip Input) -->
+          <StackPanel Spacing="{StaticResource Space.1}">
+            <TextBlock IsVisible="{Binding IsSingleMode}"
+                       Text="Tags"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+            <Grid IsVisible="{Binding IsBatchMode}" ColumnDefinitions="*,Auto">
+              <CheckBox Grid.Column="0"
+                        IsChecked="{Binding ApplyTags, Mode=TwoWay}"
+                        Content="Tags" />
+              <Button Grid.Column="1"
+                      Command="{Binding ToggleTagsModeCommand}"
+                      Height="24"
+                      MinHeight="24"
+                      Padding="10,0"
+                      FontSize="{StaticResource Font.Size.Micro}"
+                      Content="{Binding TagsModeLabel}"
+                      ToolTip.Tip="Click to toggle between Merge and Replace" />
+            </Grid>
+            <controls:MetadataChipInput Text="{Binding Tags, Mode=TwoWay}"
+                                        IsMultiValue="True"
+                                        PlaceholderText="Add tag (Enter or ,)..." />
+            <ItemsControl ItemsSource="{Binding SavedTagChips}"
+                          IsVisible="{Binding HasSavedTagChips}"
+                          Margin="0,4,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                  <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                          Classes.selected="{Binding IsSelected}"
+                          Command="{Binding ToggleCommand}"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding Value}" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Characters (Multi-Value Chip Input) -->
+          <StackPanel Spacing="{StaticResource Space.1}">
+            <TextBlock IsVisible="{Binding IsSingleMode}"
+                       Text="Characters"
+                       FontSize="{StaticResource Font.Size.Caption}"
+                       FontWeight="{StaticResource Font.Weight.Medium}"
+                       Foreground="{DynamicResource Brush.Text.Secondary}" />
+            <Grid IsVisible="{Binding IsBatchMode}" ColumnDefinitions="*,Auto">
+              <CheckBox Grid.Column="0"
+                        IsChecked="{Binding ApplyCharacters, Mode=TwoWay}"
+                        Content="Characters" />
+              <Button Grid.Column="1"
+                      Command="{Binding ToggleCharactersModeCommand}"
+                      Height="24"
+                      MinHeight="24"
+                      Padding="10,0"
+                      FontSize="{StaticResource Font.Size.Micro}"
+                      Content="{Binding CharactersModeLabel}"
+                      ToolTip.Tip="Click to toggle between Merge and Replace" />
+            </Grid>
+            <controls:MetadataChipInput Text="{Binding Characters, Mode=TwoWay}"
+                                        IsMultiValue="True"
+                                        PlaceholderText="Add character (Enter or ,)..." />
+            <ItemsControl ItemsSource="{Binding SavedCharacterChips}"
+                          IsVisible="{Binding HasSavedCharacterChips}"
+                          Margin="0,4,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MetadataChipOptionViewModel">
+                  <Button Theme="{StaticResource SelectableChipButtonTheme}"
+                          Classes.selected="{Binding IsSelected}"
+                          Command="{Binding ToggleCommand}"
+                          Margin="0,0,6,6">
+                    <TextBlock Text="{Binding Value}" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Validation Error / Status Message -->
+          <TextBlock Text="{Binding ValidationError}"
+                     IsVisible="{Binding HasValidationError}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Status.Danger}"
+                     TextWrapping="Wrap" />
+
+          <TextBlock Text="{Binding StatusMessage}"
+                     IsVisible="{Binding HasStatusMessage}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Accent.Primary}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Footer Actions -->
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+        <StackPanel Grid.Column="0"
+                    IsVisible="{Binding IsSingleMode}"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center">
+          <Button Command="{Binding ReloadFromComicInfoCommand}"
+                  Padding="11,0"
+                  Height="34"
+                  MinHeight="34"
+                  ToolTip.Tip="Re-read metadata from ComicInfo.xml in the series folder or first archive">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <controls:MiharuIcon Kind="ArrowsClockwise"
+                                   IconSize="{StaticResource Icon.Size.Sm}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="Reload XML"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Command="{Binding WriteToComicInfoCommand}"
+                  Padding="11,0"
+                  Height="34"
+                  MinHeight="34"
+                  ToolTip.Tip="Save metadata and write ComicInfo.xml (folder or standalone CBZ)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <controls:LoadingSpinner Size="13"
+                                       IsVisible="{Binding IsWritingComicInfo}"
+                                       VerticalAlignment="Center" />
+              <controls:MiharuIcon Kind="FileText"
+                                   IconSize="{StaticResource Icon.Size.Sm}"
+                                   IsVisible="{Binding !IsWritingComicInfo}"
+                                   VerticalAlignment="Center" />
+              <TextBlock Text="Write to ComicInfo.xml"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <CheckBox Grid.Column="0"
+                  IsVisible="{Binding IsBatchMode}"
+                  IsChecked="{Binding AlsoWriteComicInfoXml, Mode=TwoWay}"
+                  Content="Write ComicInfo.xml"
+                  VerticalAlignment="Center" />
+
+        <StackPanel Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="{StaticResource Space.2}">
+          <Button Command="{Binding CancelCommand}"
+                  Content="Cancel" />
+          <Button Theme="{StaticResource PrimaryButtonTheme}"
+                  Command="{Binding SubmitCommand}"
+                  IsEnabled="{Binding CanSubmit}"
+                  Content="{Binding PrimaryActionLabel}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

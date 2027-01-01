@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.DesignSystem.Controls.WindowCaptionButtons"
+             x:Name="Root">
+  <StackPanel Orientation="Horizontal"
+              Spacing="2"
+              VerticalAlignment="Center">
+    <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+            Click="OnMinimizeClick"
+            ToolTip.Tip="Minimize">
+      <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
+    </Button>
+
+    <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
+            Click="OnMaximizeRestoreClick"
+            ToolTip.Tip="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreTooltip}">
+      <controls:MiharuIcon Kind="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreIcon}"
+                           IconSize="{StaticResource Icon.Size.Sm}" />
+    </Button>
+
+    <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
+            Click="OnCloseClick"
+            ToolTip.Tip="Close">
+      <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+    </Button>
+  </StackPanel>
+</UserControl>

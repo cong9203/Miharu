@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:vm="using:Miharu.Desktop.ViewModels"
+             x:Class="Miharu.Desktop.DesignSystem.Controls.ShelfPickerPopupContent"
+             x:Name="Root">
+  <Border Background="Transparent"
+          Padding="{Binding #Root.OuterPadding}">
+    <Border MinWidth="{Binding #Root.CardMinWidth}"
+            MaxWidth="{Binding #Root.CardMaxWidth}"
+            Background="{DynamicResource Brush.Surface.Primary}"
+            BorderBrush="{DynamicResource Brush.Border.Strong}"
+            BorderThickness="{StaticResource Border.Thin}"
+            CornerRadius="{StaticResource Radius.Card}"
+            BoxShadow="{DynamicResource Shadow.Popover}"
+            Padding="6"
+            controls:PopupMotionBehavior.IsEnabled="True">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{Binding #Root.Title}"
+                   FontSize="{StaticResource Font.Size.Micro}"
+                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                   Foreground="{DynamicResource Brush.Text.Muted}"
+                   Margin="8,4,8,4" />
+
+        <TextBlock IsVisible="{Binding !#Root.HasShelves}"
+                   Text="{Binding #Root.EmptyMessage}"
+                   FontSize="{StaticResource Font.Size.Caption}"
+                   Foreground="{DynamicResource Brush.Text.Secondary}"
+                   TextWrapping="Wrap"
+                   Margin="8,2,8,6" />
+
+        <ItemsControl ItemsSource="{Binding #Root.Shelves}"
+                      IsVisible="{Binding #Root.HasShelves}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:IShelfPickerOption">
+              <Button Theme="{StaticResource PopupOptionButtonTheme}"
+                      Classes.active="{Binding IsHighlighted}"
+                      Command="{Binding ToggleCommand}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <controls:MiharuIcon Grid.Column="0"
+                                       Kind="{Binding IconKind}"
+                                       IsFilled="{Binding IsIconFilled}"
+                                       IconSize="15"
+                                       VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding Name}"
+                             TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center" />
+                  <controls:MiharuIcon Grid.Column="2"
+                                       Kind="Check"
+                                       IconSize="14"
+                                       IsVisible="{Binding ShowCheckMark}"
+                                       VerticalAlignment="Center" />
+                  <controls:MiharuIcon Grid.Column="2"
+                                       Kind="Minus"
+                                       IconSize="14"
+                                       IsVisible="{Binding ShowPartialMark}"
+                                       VerticalAlignment="Center" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

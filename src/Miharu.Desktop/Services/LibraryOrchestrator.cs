@@ -90,9 +90,10 @@ public sealed class LibraryOrchestrator : IDisposable
     private readonly ILibraryFolderWatcher? _folderWatcher;
     private readonly SemaphoreSlim _scanGate = new(1, 1);
     private readonly CancellationTokenSource _shutdownCts = new();
+    private int _scanGateRefCount = 1;
     private int _fullRescanQueuedOrRunning;
     private int _pendingFullRescanAfterCurrent;
-    private bool _disposed;
+    private int _disposed;
 
     public LibraryOrchestrator(
         ILibraryRepository repository,
@@ -230,6 +231,11 @@ public sealed class LibraryOrchestrator : IDisposable
     /// </summary>
     public Task RescanAllAsync(CancellationToken cancellationToken = default)
     {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return Task.CompletedTask;
+        }
+
         if (Interlocked.CompareExchange(ref _fullRescanQueuedOrRunning, 1, 0) != 0)
         {
             Interlocked.Exchange(ref _pendingFullRescanAfterCurrent, 1);
@@ -240,7 +246,7 @@ public sealed class LibraryOrchestrator : IDisposable
         {
             try
             {
-                using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+                using ShutdownTokenLease linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
                 CancellationToken ct = linkedCts.Token;
 
                 do
@@ -256,6 +262,10 @@ public sealed class LibraryOrchestrator : IDisposable
                     await ScanRootsInternalAsync(roots, ct).ConfigureAwait(false);
                 }
                 while (Interlocked.Exchange(ref _pendingFullRescanAfterCurrent, 0) != 0 && !ct.IsCancellationRequested);
+            }
+            catch (OperationCanceledException)
+            {
+                // Shutdown or caller cancellation.
             }
             finally
             {
@@ -827,7 +837,7 @@ public sealed class LibraryOrchestrator : IDisposable
             using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
-            await _scanGate.WaitAsync(ct).ConfigureAwait(false);
+            await AcquireScanGateAsync(ct).ConfigureAwait(false);
             try
             {
                 coverLoader.ClearMemoryCache();
@@ -852,7 +862,7 @@ public sealed class LibraryOrchestrator : IDisposable
             }
             finally
             {
-                _scanGate.Release();
+                ReleaseScanGate();
             }
         }, cancellationToken);
     }
@@ -863,17 +873,17 @@ public sealed class LibraryOrchestrator : IDisposable
     public Task ExportDatabaseBackupAsync(string destinationPath, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
-            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            using ShutdownTokenLease linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
-            await _scanGate.WaitAsync(ct).ConfigureAwait(false);
+            await AcquireScanGateAsync(ct).ConfigureAwait(false);
             try
             {
                 await _backupService.ExportBackupAsync(destinationPath, ct).ConfigureAwait(false);
             }
             finally
             {
-                _scanGate.Release();
+                ReleaseScanGate();
             }
         }, cancellationToken);
 
@@ -884,10 +894,10 @@ public sealed class LibraryOrchestrator : IDisposable
     public Task RestoreDatabaseBackupAsync(string sourcePath, CancellationToken cancellationToken = default) =>
         Task.Run(async () =>
         {
-            using var linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
+            using ShutdownTokenLease linkedCts = CreateLinkedShutdownTokenSource(cancellationToken);
             CancellationToken ct = linkedCts.Token;
 
-            await _scanGate.WaitAsync(ct).ConfigureAwait(false);
+            await AcquireScanGateAsync(ct).ConfigureAwait(false);
             try
             {
                 await _backupService.RestoreBackupAsync(sourcePath, ct).ConfigureAwait(false);
@@ -897,26 +907,26 @@ public sealed class LibraryOrchestrator : IDisposable
             }
             finally
             {
-                _scanGate.Release();
+                ReleaseScanGate();
             }
         }, cancellationToken);
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
+        IsScanning = false;
+        ScanStatusText = string.Empty;
         _shutdownCts.Cancel();
-        _shutdownCts.Dispose();
-        _scanGate.Dispose();
+        ReleaseScanGateRef();
     }
 
     private async Task ScanRootsInternalAsync(IReadOnlyList<LibraryRoot> roots, CancellationToken cancellationToken)
     {
-        await _scanGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await AcquireScanGateAsync(cancellationToken).ConfigureAwait(false);
         var warnings = new List<string>();
         try
         {
@@ -968,7 +978,7 @@ public sealed class LibraryOrchestrator : IDisposable
         }
         finally
         {
-            _scanGate.Release();
+            ReleaseScanGate();
         }
     }
 
@@ -977,25 +987,110 @@ public sealed class LibraryOrchestrator : IDisposable
         IsScanning = isScanning;
         ScanStatusText = statusText;
         LastWarnings = warnings.ToArray();
+
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
         ScanStateChanged?.Invoke(this, new LibraryScanStateChangedEventArgs(isScanning, statusText, LastWarnings));
     }
 
-    private CancellationTokenSource CreateLinkedShutdownTokenSource(CancellationToken cancellationToken)
+    private bool TryAddScanGateRef()
     {
-        if (_disposed)
+        while (true)
+        {
+            int current = Volatile.Read(ref _scanGateRefCount);
+            if (current <= 0 || Volatile.Read(ref _disposed) != 0)
+            {
+                return false;
+            }
+
+            if (Interlocked.CompareExchange(ref _scanGateRefCount, current + 1, current) == current)
+            {
+                return true;
+            }
+        }
+    }
+
+    private async Task AcquireScanGateAsync(CancellationToken cancellationToken)
+    {
+        if (!TryAddScanGateRef())
         {
             throw new OperationCanceledException(cancellationToken);
         }
 
         try
         {
-            return CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            await _scanGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (ObjectDisposedException)
+        catch
         {
+            ReleaseScanGateRef();
+            throw;
+        }
+
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            ReleaseScanGate();
             throw new OperationCanceledException(cancellationToken);
         }
     }
 
-    private void RaiseLibraryDataChanged() => LibraryDataChanged?.Invoke(this, EventArgs.Empty);
+    private void ReleaseScanGate()
+    {
+        _scanGate.Release();
+        ReleaseScanGateRef();
+    }
+
+    private void ReleaseScanGateRef()
+    {
+        if (Interlocked.Decrement(ref _scanGateRefCount) == 0)
+        {
+            _scanGate.Dispose();
+            _shutdownCts.Dispose();
+        }
+    }
+
+    private ShutdownTokenLease CreateLinkedShutdownTokenSource(CancellationToken cancellationToken)
+    {
+        if (!TryAddScanGateRef())
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        try
+        {
+            var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdownCts.Token);
+            return new ShutdownTokenLease(this, linked);
+        }
+        catch
+        {
+            ReleaseScanGateRef();
+            throw;
+        }
+    }
+
+    private void RaiseLibraryDataChanged()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        LibraryDataChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class ShutdownTokenLease(LibraryOrchestrator owner, CancellationTokenSource linked) : IDisposable
+    {
+        private LibraryOrchestrator? _owner = owner;
+
+        public CancellationToken Token => linked.Token;
+
+        public void Dispose()
+        {
+            linked.Dispose();
+            Interlocked.Exchange(ref _owner, null)?.ReleaseScanGateRef();
+        }
+    }
 }

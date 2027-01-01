@@ -6,7 +6,7 @@
              x:Class="Miharu.Desktop.Views.MangaDexDetailView"
              x:DataType="vm:MangaDexDetailViewModel">
   <Panel>
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,Auto,*">
       <!-- Pinned Top Header Row: Back Button + Draggable TitleBar + Window Caption Buttons -->
       <Panel Grid.Row="0" Height="56">
         <Border Background="Transparent"
@@ -29,47 +29,26 @@
             </StackPanel>
           </Button>
 
-          <StackPanel Grid.Column="2"
-                      Orientation="Horizontal"
-                      Spacing="2"
-                      VerticalAlignment="Center">
-            <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
-                    Click="OnMinimizeClick"
-                    ToolTip.Tip="Minimize">
-              <controls:MiharuIcon Kind="Minus" IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-
-            <Button Theme="{StaticResource TopCardCaptionButtonTheme}"
-                    Click="OnMaximizeRestoreClick"
-                    ToolTip.Tip="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreTooltip}">
-              <controls:MiharuIcon Kind="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MaximizeRestoreIcon}"
-                                   IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-
-            <Button Theme="{StaticResource TopCardCloseCaptionButtonTheme}"
-                    Click="OnCloseClick"
-                    ToolTip.Tip="Close">
-              <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
-            </Button>
-          </StackPanel>
+          <controls:WindowCaptionButtons Grid.Column="2" VerticalAlignment="Center" />
         </Grid>
       </Panel>
 
-      <!-- Responsive Full-Width Detail Content -->
-      <ScrollViewer Grid.Row="1"
-                    HorizontalScrollBarVisibility="Disabled"
-                    VerticalScrollBarVisibility="Auto"
-                    controls:SmoothScrollBehavior.IsEnabled="True">
-        <StackPanel Margin="24,6,24,28"
-                    Spacing="{StaticResource Space.6}"
-                    HorizontalAlignment="Stretch">
-
+      <!-- Bounded Hero Header + Banners + Section Header & Filter Bar -->
+      <StackPanel Grid.Row="1"
+                  Margin="24,6,24,10"
+                  Spacing="{StaticResource Space.3}"
+                  HorizontalAlignment="Stretch">
+        <ScrollViewer x:Name="PART_HeroScrollViewer"
+                      MaxHeight="240"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto"
+                      controls:SmoothScrollBehavior.IsEnabled="True">
           <!-- Hero Header: Cover + Metadata + Primary Actions -->
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.6}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space.6}" Margin="0,0,4,0">
             <!-- 2:3 Cover Hero -->
             <Border Grid.Column="0"
-                    Width="184"
-                    Height="276"
+                    Width="156"
+                    Height="234"
                     CornerRadius="{StaticResource Radius.Card}"
                     Background="{DynamicResource Brush.Card.Placeholder}"
                     BorderBrush="{DynamicResource Brush.Border.Subtle}"
@@ -95,7 +74,7 @@
             <!-- Metadata & Actions -->
             <Grid Grid.Column="1"
                   RowDefinitions="*,Auto"
-                  MinHeight="276"
+                  MinHeight="234"
                   VerticalAlignment="Stretch">
               <StackPanel Grid.Row="0" Spacing="{StaticResource Space.3}" VerticalAlignment="Top">
                 <!-- Title + Compact Status/Rating/Chapter Count Pills -->
@@ -378,324 +357,365 @@
               </WrapPanel>
             </Grid>
           </Grid>
+        </ScrollViewer>
 
-          <!-- Batch Download Feedback Banner -->
-          <Border IsVisible="{Binding HasBatchFeedback}"
-                  Padding="14,10"
-                  CornerRadius="{StaticResource Radius.Card}"
-                  Background="{DynamicResource Brush.Surface.Card}"
-                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                  BorderThickness="{StaticResource Border.Thin}">
-            <TextBlock Text="{Binding BatchFeedbackText}"
-                       FontSize="{StaticResource Font.Size.Caption}"
-                       Foreground="{DynamicResource Brush.Text.Primary}"
-                       TextWrapping="Wrap" />
-          </Border>
+        <!-- Batch Download Feedback Banner -->
+        <Border IsVisible="{Binding HasBatchFeedback}"
+                Padding="14,10"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                BorderThickness="{StaticResource Border.Thin}">
+          <TextBlock Text="{Binding BatchFeedbackText}"
+                     FontSize="{StaticResource Font.Size.Caption}"
+                     Foreground="{DynamicResource Brush.Text.Primary}"
+                     TextWrapping="Wrap" />
+        </Border>
 
-          <!-- Offline / Chapter Error Banner with Retry -->
-          <Border IsVisible="{Binding HasError}"
-                  Padding="{StaticResource Padding.Card}"
-                  CornerRadius="{StaticResource Radius.Card}"
-                  Background="{DynamicResource Brush.Surface.Card}"
-                  BorderBrush="{DynamicResource Brush.Status.Danger}"
-                  BorderThickness="{StaticResource Border.Thin}">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
-              <TextBlock Grid.Column="0"
-                         Text="{Binding ErrorMessage}"
-                         Foreground="{DynamicResource Brush.Status.Danger}"
-                         TextWrapping="Wrap"
-                         VerticalAlignment="Center" />
-              <Button Grid.Column="1"
-                      Classes="size-sm"
-                      Command="{Binding RetryLoadChaptersCommand}"
-                      Content="Retry"
-                      VerticalAlignment="Center" />
-            </Grid>
-          </Border>
+        <!-- Offline / Chapter Error Banner with Retry -->
+        <Border IsVisible="{Binding HasError}"
+                Padding="{StaticResource Padding.Card}"
+                CornerRadius="{StaticResource Radius.Card}"
+                Background="{DynamicResource Brush.Surface.Card}"
+                BorderBrush="{DynamicResource Brush.Status.Danger}"
+                BorderThickness="{StaticResource Border.Thin}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <TextBlock Grid.Column="0"
+                       Text="{Binding ErrorMessage}"
+                       Foreground="{DynamicResource Brush.Status.Danger}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1"
+                    Classes="size-sm"
+                    Command="{Binding RetryLoadChaptersCommand}"
+                    Content="Retry"
+                    VerticalAlignment="Center" />
+          </Grid>
+        </Border>
 
-          <!-- Chapters Section Header + Sort + Multi-Select -->
-          <StackPanel Spacing="{StaticResource Space.3}">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
-              <TextBlock Grid.Column="0"
+        <!-- Chapters / Related Section Header + Sort + Multi-Select -->
+        <StackPanel Spacing="{StaticResource Space.2}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+            <!-- Heading or Compact Chapters | Related (N) Pill Switcher -->
+            <Panel Grid.Column="0" VerticalAlignment="Center">
+              <TextBlock IsVisible="{Binding !ShowRelatedTabToggle}"
                          Text="Chapters"
                          FontSize="{StaticResource Font.Size.Title}"
                          FontWeight="{StaticResource Font.Weight.SemiBold}"
                          Foreground="{DynamicResource Brush.Text.Primary}"
                          VerticalAlignment="Center" />
 
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button IsVisible="{Binding HasReadableChapters}"
-                        Command="{Binding ToggleSelectAllReadableCommand}"
-                        Classes="size-sm"
-                        Content="{Binding SelectAllLabel}" />
-
-                <Button Command="{Binding ToggleChapterSortCommand}"
-                        Classes="size-sm"
-                        ToolTip.Tip="Toggle chapter sort order">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <controls:MiharuIcon Kind="ArrowsDownUp" IconSize="14" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding ChapterSortLabel}" VerticalAlignment="Center" />
-                  </StackPanel>
+              <controls:SegmentPill IsVisible="{Binding ShowRelatedTabToggle}"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Center">
+                <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                        Classes.active="{Binding IsShowingChaptersTab}"
+                        Command="{Binding ShowChaptersTabCommand}"
+                        Content="Chapters" />
+                <Button Theme="{StaticResource TextPillSegmentButtonTheme}"
+                        Classes.active="{Binding IsShowingRelatedTab}"
+                        Command="{Binding ShowRelatedTabCommand}">
+                  <TextBlock Text="{Binding RelatedTabLabel}" FontFeatures="+tnum" />
                 </Button>
-              </StackPanel>
-            </Grid>
+              </controls:SegmentPill>
+            </Panel>
 
-            <!-- Inline Chapter Filter & Deduplication Bar -->
-            <WrapPanel IsVisible="{Binding HasLoadedAnyChapters}" Orientation="Horizontal">
+            <StackPanel Grid.Column="1"
+                        IsVisible="{Binding IsShowingChaptersTab}"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+              <Button IsVisible="{Binding HasReadableChapters}"
+                      Command="{Binding ToggleSelectAllReadableCommand}"
+                      Classes="size-sm"
+                      Content="{Binding SelectAllLabel}" />
+
+              <Button Command="{Binding ToggleChapterSortCommand}"
+                      Classes="size-sm"
+                      ToolTip.Tip="Toggle chapter sort order">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <controls:MiharuIcon Kind="ArrowsDownUp" IconSize="14" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding ChapterSortLabel}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <!-- Inline Chapter Filter & Deduplication Bar -->
+          <WrapPanel IsVisible="{Binding HasLoadedAnyChapters}" Orientation="Horizontal">
+            <StackPanel Orientation="Horizontal" IsVisible="{Binding IsShowingChaptersTab}">
               <ComboBox ItemsSource="{Binding LanguageFilterOptions}"
                         SelectedItem="{Binding SelectedLanguageFilter, Mode=TwoWay}"
                         MinWidth="148"
-                        Margin="0,0,8,6"
+                        Margin="0,0,8,4"
                         VerticalAlignment="Center" />
 
               <ComboBox ItemsSource="{Binding GroupFilterOptions}"
                         SelectedItem="{Binding SelectedGroupFilter, Mode=TwoWay}"
                         MinWidth="156"
-                        Margin="0,0,8,6"
+                        Margin="0,0,8,4"
                         VerticalAlignment="Center" />
 
               <ToggleButton IsChecked="{Binding HideExternalChapters, Mode=TwoWay}"
                             Classes="size-sm"
-                            Margin="0,0,8,6"
+                            Margin="0,0,8,4"
                             VerticalAlignment="Center"
                             Content="Hide External" />
 
               <ToggleButton IsChecked="{Binding IsDeduplicateEnabled, Mode=TwoWay}"
                             Classes="size-sm"
-                            Margin="0,0,8,6"
+                            Margin="0,0,8,4"
                             VerticalAlignment="Center"
                             ToolTip.Tip="Pick the single best release per chapter number"
                             Content="Deduplicate" />
-            </WrapPanel>
-          </StackPanel>
-
-          <!-- Loading Indicator -->
-          <Border IsVisible="{Binding IsLoadingChapters}"
-                  Padding="16,12"
-                  CornerRadius="{StaticResource Radius.Card}"
-                  Background="{DynamicResource Brush.Surface.Card}"
-                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                  BorderThickness="{StaticResource Border.Thin}">
-            <StackPanel Orientation="Horizontal"
-                        Spacing="8"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center">
-              <controls:LoadingSpinner Size="16"
-                                       StrokeThickness="2"
-                                       Foreground="{DynamicResource Brush.Accent.Primary}"
-                                       VerticalAlignment="Center" />
-              <TextBlock Text="Loading chapters..."
-                         Foreground="{DynamicResource Brush.Text.Secondary}"
-                         VerticalAlignment="Center" />
             </StackPanel>
-          </Border>
+          </WrapPanel>
+        </StackPanel>
+      </StackPanel>
 
-          <!-- Empty Chapters State -->
-          <Border IsVisible="{Binding ShowEmptyChaptersState}"
-                  Padding="20"
-                  CornerRadius="{StaticResource Radius.Card}"
-                  Background="{DynamicResource Brush.Surface.Card}"
-                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                  BorderThickness="{StaticResource Border.Thin}">
-            <TextBlock Text="No chapters match the current filters and configured MangaDex settings."
-                       Foreground="{DynamicResource Brush.Text.Secondary}"
-                       HorizontalAlignment="Center"
-                       TextWrapping="Wrap" />
-          </Border>
+      <!-- Height-Constrained Lower Viewport (Virtualized Chapters OR Related Manga) -->
+      <Panel Grid.Row="2" Margin="24,0,24,20">
+        <!-- Chapters Tab Pane -->
+        <Grid IsVisible="{Binding IsShowingChaptersTab}" RowDefinitions="*,Auto">
+          <Panel Grid.Row="0">
+            <!-- Loading Indicator -->
+            <Border IsVisible="{Binding IsLoadingChapters}"
+                    Padding="16,12"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    Background="{DynamicResource Brush.Surface.Card}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    VerticalAlignment="Top">
+              <StackPanel Orientation="Horizontal"
+                          Spacing="8"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                <controls:LoadingSpinner Size="16"
+                                         StrokeThickness="2"
+                                         Foreground="{DynamicResource Brush.Accent.Primary}"
+                                         VerticalAlignment="Center" />
+                <TextBlock Text="Loading chapters..."
+                           Foreground="{DynamicResource Brush.Text.Secondary}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
 
-          <!-- Chapter List -->
-          <ItemsControl IsVisible="{Binding HasChapters}" ItemsSource="{Binding Chapters}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="6" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:MangaDexChapterItemViewModel">
-                <Border Padding="12,10"
-                        CornerRadius="{StaticResource Radius.Card}"
-                        Background="{DynamicResource Brush.Surface.Card}"
-                        BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
-                        BorderThickness="{StaticResource Border.Thin}"
-                        Opacity="{Binding RowOpacity}">
-                  <Border.ContextMenu>
-                    <ContextMenu x:DataType="vm:MangaDexChapterItemViewModel">
-                      <MenuItem Header="{Binding MarkReadMenuLabel}"
-                                Command="{Binding ToggleReadCommand}">
-                        <MenuItem.Icon>
-                          <controls:MiharuIcon Kind="CheckCircle"
-                                               IsFilled="{Binding IsCompleted}"
-                                               IconSize="15" />
-                        </MenuItem.Icon>
-                      </MenuItem>
-                      <MenuItem Header="Mark Previous as Read"
-                                Command="{Binding MarkPreviousAsReadCommand}">
-                        <MenuItem.Icon>
-                          <controls:MiharuIcon Kind="Check" IconSize="15" />
-                        </MenuItem.Icon>
-                      </MenuItem>
-                    </ContextMenu>
-                  </Border.ContextMenu>
+            <!-- Empty Chapters State -->
+            <Border IsVisible="{Binding ShowEmptyChaptersState}"
+                    Padding="20"
+                    CornerRadius="{StaticResource Radius.Card}"
+                    Background="{DynamicResource Brush.Surface.Card}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    VerticalAlignment="Top">
+              <TextBlock Text="No chapters match the current filters and configured MangaDex settings."
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         HorizontalAlignment="Center"
+                         TextWrapping="Wrap" />
+            </Border>
 
-                  <StackPanel Spacing="6">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                      <!-- Batch Selection Pill Toggle (Readable chapters only) -->
-                      <ToggleButton Grid.Column="0"
-                                    IsVisible="{Binding IsReadable}"
-                                    IsChecked="{Binding IsSelectedForBatch, Mode=TwoWay}"
+            <!-- Virtualized Chapter List (Direct ScrollViewer Child + VirtualizingStackPanel for Container Recycling) -->
+            <ScrollViewer IsVisible="{Binding HasChapters}"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto"
+                          controls:SmoothScrollBehavior.IsEnabled="True">
+              <ItemsControl ItemsSource="{Binding Chapters}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MangaDexChapterItemViewModel">
+                    <Border Padding="12,10"
+                            Margin="0,0,0,6"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Background="{DynamicResource Brush.Surface.Card}"
+                            BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                            BorderThickness="{StaticResource Border.Thin}"
+                            Opacity="{Binding RowOpacity}">
+                      <Border.ContextMenu>
+                        <ContextMenu x:DataType="vm:MangaDexChapterItemViewModel">
+                          <MenuItem Header="{Binding MarkReadMenuLabel}"
+                                    Command="{Binding ToggleReadCommand}">
+                            <MenuItem.Icon>
+                              <controls:MiharuIcon Kind="CheckCircle"
+                                                   IsFilled="{Binding IsCompleted}"
+                                                   IconSize="15" />
+                            </MenuItem.Icon>
+                          </MenuItem>
+                          <MenuItem Header="Mark Previous as Read"
+                                    Command="{Binding MarkPreviousAsReadCommand}">
+                            <MenuItem.Icon>
+                              <controls:MiharuIcon Kind="Check" IconSize="15" />
+                            </MenuItem.Icon>
+                          </MenuItem>
+                        </ContextMenu>
+                      </Border.ContextMenu>
+
+                      <StackPanel Spacing="6">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                          <!-- Batch Selection Pill Toggle (Readable chapters only) -->
+                          <ToggleButton Grid.Column="0"
+                                        IsVisible="{Binding IsReadable}"
+                                        IsChecked="{Binding IsSelectedForBatch, Mode=TwoWay}"
+                                        Width="28"
+                                        Height="28"
+                                        MinWidth="28"
+                                        MinHeight="28"
+                                        Padding="0"
+                                        VerticalAlignment="Center"
+                                        ToolTip.Tip="Select for batch download"
+                                        Click="OnActionButtonClick">
+                            <controls:MiharuIcon Kind="Check"
+                                                 IconSize="13"
+                                                 IsVisible="{Binding IsSelectedForBatch}"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Center" />
+                          </ToggleButton>
+
+                          <!-- Chapter Info -->
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <Border Background="{DynamicResource Brush.Chip.Background}"
+                                      BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                                      BorderThickness="{StaticResource Border.Thin}"
+                                      CornerRadius="{StaticResource Radius.Capsule}"
+                                      Padding="6,1"
+                                      VerticalAlignment="Center">
+                                <TextBlock Text="{Binding LanguageCode}"
+                                           FontSize="10"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Secondary}" />
+                              </Border>
+
+                              <Border IsVisible="{Binding IsExternalOnly}"
+                                      Background="{DynamicResource Brush.Status.WarningSubtle}"
+                                      BorderBrush="{DynamicResource Brush.Status.WarningBorder}"
+                                      BorderThickness="{StaticResource Border.Thin}"
+                                      CornerRadius="{StaticResource Radius.Capsule}"
+                                      Padding="7,1"
+                                      VerticalAlignment="Center">
+                                <TextBlock Text="External"
+                                           FontSize="10"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Primary}" />
+                              </Border>
+
+                              <Border IsVisible="{Binding IsDownloadCompleted}"
+                                      Background="{DynamicResource Brush.Status.SuccessSubtle}"
+                                      BorderBrush="{DynamicResource Brush.Status.Success}"
+                                      BorderThickness="{StaticResource Border.Thin}"
+                                      CornerRadius="{StaticResource Radius.Capsule}"
+                                      Padding="7,1"
+                                      VerticalAlignment="Center">
+                                <TextBlock Text="Downloaded"
+                                           FontSize="10"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Status.Success}" />
+                              </Border>
+
+                              <TextBlock Text="{Binding DisplayTitle}"
+                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                         Foreground="{DynamicResource Brush.Text.Primary}"
+                                         TextTrimming="CharacterEllipsis"
+                                         MaxLines="1"
+                                         VerticalAlignment="Center"
+                                         ToolTip.Tip="{Binding DisplayTitle}" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock Text="{Binding MetadataLine}"
+                                         FontSize="{StaticResource Font.Size.Caption}"
+                                         FontFeatures="+tnum"
+                                         Foreground="{DynamicResource Brush.Text.Muted}"
+                                         TextTrimming="CharacterEllipsis"
+                                         MaxLines="1" />
+
+                              <TextBlock IsVisible="{Binding IsInProgress}"
+                                         Text="{Binding ProgressLabel}"
+                                         FontSize="{StaticResource Font.Size.Caption}"
+                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                         FontFeatures="+tnum"
+                                         Foreground="{DynamicResource Brush.Accent.Primary}" />
+                            </StackPanel>
+                          </StackPanel>
+
+                          <!-- Actions: Mark Read/Unread + Read + Download (or Open External) -->
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Theme="{StaticResource GhostButtonTheme}"
+                                    Command="{Binding ToggleReadCommand}"
+                                    ToolTip.Tip="{Binding MarkReadTooltip}"
                                     Width="28"
                                     Height="28"
                                     MinWidth="28"
                                     MinHeight="28"
                                     Padding="0"
-                                    VerticalAlignment="Center"
-                                    ToolTip.Tip="Select for batch download"
                                     Click="OnActionButtonClick">
-                        <controls:MiharuIcon Kind="Check"
-                                             IconSize="13"
-                                             IsVisible="{Binding IsSelectedForBatch}"
-                                             HorizontalAlignment="Center"
-                                             VerticalAlignment="Center" />
-                      </ToggleButton>
+                              <controls:MiharuIcon Kind="CheckCircle"
+                                                   IsFilled="{Binding IsCompleted}"
+                                                   IconSize="16"
+                                                   Foreground="{DynamicResource Brush.Accent.Primary}" />
+                            </Button>
 
-                      <!-- Chapter Info -->
-                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <Border Background="{DynamicResource Brush.Chip.Background}"
-                                  BorderBrush="{DynamicResource Brush.Border.Subtle}"
-                                  BorderThickness="{StaticResource Border.Thin}"
-                                  CornerRadius="{StaticResource Radius.Capsule}"
-                                  Padding="6,1"
-                                  VerticalAlignment="Center">
-                            <TextBlock Text="{Binding LanguageCode}"
-                                       FontSize="10"
-                                       FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                       Foreground="{DynamicResource Brush.Text.Secondary}" />
-                          </Border>
+                            <Button IsVisible="{Binding IsReadable}"
+                                    Theme="{StaticResource PrimaryButtonTheme}"
+                                    Classes="size-sm"
+                                    Command="{Binding ReadCommand}"
+                                    Content="Read"
+                                    Click="OnActionButtonClick" />
 
-                          <Border IsVisible="{Binding IsExternalOnly}"
-                                  Background="{DynamicResource Brush.Status.WarningSubtle}"
-                                  BorderBrush="{DynamicResource Brush.Status.WarningBorder}"
-                                  BorderThickness="{StaticResource Border.Thin}"
-                                  CornerRadius="{StaticResource Radius.Capsule}"
-                                  Padding="7,1"
-                                  VerticalAlignment="Center">
-                            <TextBlock Text="External"
-                                       FontSize="10"
-                                       FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                       Foreground="{DynamicResource Brush.Text.Primary}" />
-                          </Border>
+                            <Button IsVisible="{Binding IsReadable}"
+                                    Classes="size-sm"
+                                    Classes.active="{Binding IsDownloadHighlighted}"
+                                    Command="{Binding DownloadCommand}"
+                                    ToolTip.Tip="{Binding DownloadTooltip}"
+                                    Click="OnActionButtonClick">
+                              <StackPanel Orientation="Horizontal" Spacing="5">
+                                <controls:MiharuIcon Kind="DownloadSimple"
+                                                     IsFilled="{Binding IsDownloadHighlighted}"
+                                                     IconSize="13"
+                                                     VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding DownloadButtonLabel}" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
 
-                          <Border IsVisible="{Binding IsDownloadCompleted}"
-                                  Background="{DynamicResource Brush.Status.SuccessSubtle}"
-                                  BorderBrush="{DynamicResource Brush.Status.Success}"
-                                  BorderThickness="{StaticResource Border.Thin}"
-                                  CornerRadius="{StaticResource Radius.Capsule}"
-                                  Padding="7,1"
-                                  VerticalAlignment="Center">
-                            <TextBlock Text="Downloaded"
-                                       FontSize="10"
-                                       FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                       Foreground="{DynamicResource Brush.Status.Success}" />
-                          </Border>
-
-                          <TextBlock Text="{Binding DisplayTitle}"
-                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                     Foreground="{DynamicResource Brush.Text.Primary}"
-                                     TextTrimming="CharacterEllipsis"
-                                     MaxLines="1"
-                                     VerticalAlignment="Center"
-                                     ToolTip.Tip="{Binding DisplayTitle}" />
-                        </StackPanel>
-
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                          <TextBlock Text="{Binding MetadataLine}"
-                                     FontSize="{StaticResource Font.Size.Caption}"
-                                     FontFeatures="+tnum"
-                                     Foreground="{DynamicResource Brush.Text.Muted}"
-                                     TextTrimming="CharacterEllipsis"
-                                     MaxLines="1" />
-
-                          <TextBlock IsVisible="{Binding IsInProgress}"
-                                     Text="{Binding ProgressLabel}"
-                                     FontSize="{StaticResource Font.Size.Caption}"
-                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                     FontFeatures="+tnum"
-                                     Foreground="{DynamicResource Brush.Accent.Primary}" />
-                        </StackPanel>
-                      </StackPanel>
-
-                      <!-- Actions: Mark Read/Unread + Read + Download (or Open External) -->
-                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button Theme="{StaticResource GhostButtonTheme}"
-                                Command="{Binding ToggleReadCommand}"
-                                ToolTip.Tip="{Binding MarkReadTooltip}"
-                                Width="28"
-                                Height="28"
-                                MinWidth="28"
-                                MinHeight="28"
-                                Padding="0"
-                                Click="OnActionButtonClick">
-                          <controls:MiharuIcon Kind="CheckCircle"
-                                               IsFilled="{Binding IsCompleted}"
-                                               IconSize="16"
-                                               Foreground="{DynamicResource Brush.Accent.Primary}" />
-                        </Button>
-
-                        <Button IsVisible="{Binding IsReadable}"
-                                Theme="{StaticResource PrimaryButtonTheme}"
-                                Classes="size-sm"
-                                Command="{Binding ReadCommand}"
-                                Content="Read"
-                                Click="OnActionButtonClick" />
-
-                        <Button IsVisible="{Binding IsReadable}"
-                                Classes="size-sm"
-                                Classes.active="{Binding IsDownloadHighlighted}"
-                                Command="{Binding DownloadCommand}"
-                                ToolTip.Tip="{Binding DownloadTooltip}"
-                                Click="OnActionButtonClick">
-                          <StackPanel Orientation="Horizontal" Spacing="5">
-                            <controls:MiharuIcon Kind="DownloadSimple"
-                                                 IsFilled="{Binding IsDownloadHighlighted}"
-                                                 IconSize="13"
-                                                 VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding DownloadButtonLabel}" VerticalAlignment="Center" />
+                            <Button IsVisible="{Binding IsExternalOnly}"
+                                    Classes="size-sm"
+                                    Command="{Binding OpenExternalCommand}"
+                                    ToolTip.Tip="Open external chapter in browser"
+                                    Click="OnActionButtonClick">
+                              <StackPanel Orientation="Horizontal" Spacing="5">
+                                <controls:MiharuIcon Kind="ArrowSquareOut" IconSize="13" VerticalAlignment="Center" />
+                                <TextBlock Text="Open" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
                           </StackPanel>
-                        </Button>
+                        </Grid>
 
-                        <Button IsVisible="{Binding IsExternalOnly}"
-                                Classes="size-sm"
-                                Command="{Binding OpenExternalCommand}"
-                                ToolTip.Tip="Open external chapter in browser"
-                                Click="OnActionButtonClick">
-                          <StackPanel Orientation="Horizontal" Spacing="5">
-                            <controls:MiharuIcon Kind="ArrowSquareOut" IconSize="13" VerticalAlignment="Center" />
-                            <TextBlock Text="Open" VerticalAlignment="Center" />
-                          </StackPanel>
-                        </Button>
+                        <!-- Inline Reading Progress Bar (Shown Only When Partially Read) -->
+                        <ProgressBar IsVisible="{Binding IsInProgress}"
+                                     Minimum="0"
+                                     Maximum="1"
+                                     Value="{Binding ProgressFraction}"
+                                     Height="3"
+                                     CornerRadius="2"
+                                     Foreground="{DynamicResource Brush.Accent.Primary}"
+                                     Background="{DynamicResource Brush.Chip.Background}" />
                       </StackPanel>
-                    </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Panel>
 
-                    <!-- Inline Reading Progress Bar (Shown Only When Partially Read) -->
-                    <ProgressBar IsVisible="{Binding IsInProgress}"
-                                 Minimum="0"
-                                 Maximum="1"
-                                 Value="{Binding ProgressFraction}"
-                                 Height="3"
-                                 CornerRadius="2"
-                                 Foreground="{DynamicResource Brush.Accent.Primary}"
-                                 Background="{DynamicResource Brush.Chip.Background}" />
-                  </StackPanel>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-
-          <!-- Load More Chapters -->
-          <Button IsVisible="{Binding HasMoreChapters}"
+          <!-- Docked Load More Chapters Footer -->
+          <Button Grid.Row="1"
+                  IsVisible="{Binding HasMoreChapters}"
                   Command="{Binding LoadMoreChaptersCommand}"
                   IsEnabled="{Binding !IsLoadingMoreChapters}"
+                  Margin="0,10,0,0"
                   HorizontalAlignment="Center">
             <Panel>
               <TextBlock IsVisible="{Binding !IsLoadingMoreChapters}" Text="Load More Chapters" />
@@ -708,14 +728,16 @@
               </StackPanel>
             </Panel>
           </Button>
+        </Grid>
 
-          <!-- Related Manga Loading Indicator -->
+        <!-- Related Manga Tab Pane -->
+        <Panel IsVisible="{Binding IsShowingRelatedTab}">
           <StackPanel IsVisible="{Binding IsLoadingRelatedManga}"
                       Orientation="Horizontal"
                       Spacing="8"
-                      Margin="0,8,0,0"
+                      HorizontalAlignment="Center"
                       VerticalAlignment="Center">
-            <controls:LoadingSpinner Size="14"
+            <controls:LoadingSpinner Size="16"
                                      StrokeThickness="2"
                                      Foreground="{DynamicResource Brush.Accent.Primary}"
                                      VerticalAlignment="Center" />
@@ -725,79 +747,75 @@
                        VerticalAlignment="Center" />
           </StackPanel>
 
-          <!-- Related Manga Section (Zero per-card BoxShadow, horizontal strip) -->
-          <StackPanel IsVisible="{Binding HasRelatedManga}" Spacing="{StaticResource Space.3}" Margin="0,8,0,0">
-            <TextBlock Text="Related Manga"
-                       FontSize="{StaticResource Font.Size.Title}"
-                       FontWeight="{StaticResource Font.Weight.SemiBold}"
-                       Foreground="{DynamicResource Brush.Text.Primary}" />
-
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <ItemsControl ItemsSource="{Binding RelatedMangaItems}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" Spacing="12" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:MangaDexRelatedCardViewModel">
-                    <Button Command="{Binding OpenCommand}"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Padding="0"
+          <ScrollViewer IsVisible="{Binding HasRelatedManga}"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto"
+                        controls:SmoothScrollBehavior.IsEnabled="True">
+            <ItemsControl ItemsSource="{Binding RelatedMangaItems}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MangaDexRelatedCardViewModel">
+                  <Button Command="{Binding OpenCommand}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Padding="0"
+                          Margin="0,0,12,12"
+                          CornerRadius="{StaticResource Radius.Card}"
+                          Cursor="Hand"
+                          Loaded="OnRelatedCardLoaded">
+                    <Border Width="148"
                             CornerRadius="{StaticResource Radius.Card}"
-                            Cursor="Hand"
-                            Loaded="OnRelatedCardLoaded">
-                      <Border Width="148"
-                              CornerRadius="{StaticResource Radius.Card}"
-                              Background="{DynamicResource Brush.Surface.Card}"
-                              BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
-                              BorderThickness="{StaticResource Border.Thin}"
-                              ClipToBounds="True">
-                        <StackPanel>
-                          <Border Height="208" Background="{DynamicResource Brush.Card.Placeholder}" ClipToBounds="True">
-                            <Panel>
-                              <controls:MiharuIcon Kind="BookOpenText"
-                                                   IconSize="28"
-                                                   Foreground="{DynamicResource Brush.Text.Muted}"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"
-                                                   IsVisible="{Binding !HasCover}" />
-                              <Image Source="{Binding CoverBitmap}"
-                                     Stretch="UniformToFill"
-                                     RenderOptions.BitmapInterpolationMode="MediumQuality"
-                                     IsVisible="{Binding HasCover}" />
-                              <Border Background="{DynamicResource Brush.Overlay.DarkPill}"
-                                      CornerRadius="{StaticResource Radius.Capsule}"
-                                      Padding="7,2"
-                                      HorizontalAlignment="Left"
-                                      VerticalAlignment="Top"
-                                      Margin="7,7,0,0">
-                                <TextBlock Text="{Binding RelationshipLabel}"
-                                           FontSize="10"
-                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                           Foreground="{DynamicResource Brush.Overlay.Foreground}" />
-                              </Border>
-                            </Panel>
-                          </Border>
-                          <TextBlock Text="{Binding Title}"
-                                     FontSize="{StaticResource Font.Size.Caption}"
-                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                     Foreground="{DynamicResource Brush.Text.Primary}"
-                                     TextTrimming="CharacterEllipsis"
-                                     MaxLines="2"
-                                     Margin="8,7,8,8"
-                                     Height="34" />
-                        </StackPanel>
-                      </Border>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-          </StackPanel>
-        </StackPanel>
-      </ScrollViewer>
+                            Background="{DynamicResource Brush.Surface.Card}"
+                            BorderBrush="{DynamicResource Brush.Surface.CardBorder}"
+                            BorderThickness="{StaticResource Border.Thin}"
+                            ClipToBounds="True">
+                      <StackPanel>
+                        <Border Height="208" Background="{DynamicResource Brush.Card.Placeholder}" ClipToBounds="True">
+                          <Panel>
+                            <controls:MiharuIcon Kind="BookOpenText"
+                                                 IconSize="28"
+                                                 Foreground="{DynamicResource Brush.Text.Muted}"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Center"
+                                                 IsVisible="{Binding !HasCover}" />
+                            <Image Source="{Binding CoverBitmap}"
+                                   Stretch="UniformToFill"
+                                   RenderOptions.BitmapInterpolationMode="MediumQuality"
+                                   IsVisible="{Binding HasCover}" />
+                            <Border Background="{DynamicResource Brush.Overlay.DarkPill}"
+                                    CornerRadius="{StaticResource Radius.Capsule}"
+                                    Padding="7,2"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Margin="7,7,0,0">
+                              <TextBlock Text="{Binding RelationshipLabel}"
+                                         FontSize="10"
+                                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                         Foreground="{DynamicResource Brush.Overlay.Foreground}" />
+                            </Border>
+                          </Panel>
+                        </Border>
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                   Foreground="{DynamicResource Brush.Text.Primary}"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxLines="2"
+                                   Margin="8,7,8,8"
+                                   Height="34" />
+                      </StackPanel>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </Panel>
     </Grid>
 
     <!-- Solid Opaque Volume Covers Modal (Zero extra live BackdropEffect blur) -->

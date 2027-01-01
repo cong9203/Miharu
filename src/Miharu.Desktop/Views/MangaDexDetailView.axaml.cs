@@ -7,9 +7,22 @@ namespace Miharu.Desktop.Views;
 
 public partial class MangaDexDetailView : UserControl
 {
+    private const double MinHeroMaxHeight = 160.0;
+    private const double MaxHeroMaxHeight = 260.0;
+    private const double HeroHeightRatio = 0.34;
+
     public MangaDexDetailView()
     {
         InitializeComponent();
+        SizeChanged += OnViewSizeChanged;
+    }
+
+    private void OnViewSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (PART_HeroScrollViewer is not null && e.NewSize.Height > 0)
+        {
+            PART_HeroScrollViewer.MaxHeight = Math.Clamp(e.NewSize.Height * HeroHeightRatio, MinHeroMaxHeight, MaxHeroMaxHeight);
+        }
     }
 
     private void OnActionButtonClick(object? sender, RoutedEventArgs e)
@@ -48,32 +61,6 @@ public partial class MangaDexDetailView : UserControl
         {
             vm.CloseCoverPreviewCommand.Execute(null);
             e.Handled = true;
-        }
-    }
-
-    private void OnMinimizeClick(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is Window window)
-        {
-            window.WindowState = WindowState.Minimized;
-        }
-    }
-
-    private void OnMaximizeRestoreClick(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is Window window)
-        {
-            window.WindowState = window.WindowState == WindowState.Maximized
-                ? WindowState.Normal
-                : WindowState.Maximized;
-        }
-    }
-
-    private void OnCloseClick(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is Window window)
-        {
-            window.Close();
         }
     }
 }

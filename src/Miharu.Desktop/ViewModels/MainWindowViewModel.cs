@@ -56,6 +56,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly IMangaDexStorageRepository _mangaDexStorageRepository;
     private readonly MangaDexDataSyncBus _mangaDexSyncBus;
     private readonly AppToastService _toastService;
+    private readonly DragDropSessionCoordinator _dragDropCoordinator = new();
     private readonly IReadOnlyDictionary<NavSection, SectionViewModelBase> _sections;
     private readonly Stack<ObservableObject> _pixivDetailStack = new();
     private readonly Stack<MangaDexManga> _mangaDexDetailHistory = new();
@@ -2685,6 +2686,54 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Resets per-session drag classification state and clears the overlay preview.
+    /// </summary>
+    public void BeginDragSession()
+    {
+        _dragDropCoordinator.Reset();
+    }
+
+    /// <summary>
+    /// Ends the active drag session, clearing cached classification state and hiding the overlay preview.
+    /// </summary>
+    public void EndDragSession()
+    {
+        _dragDropCoordinator.Reset();
+        ClearDragPreview();
+    }
+
+    /// <summary>
+    /// Classifies the active drag payload once per session via <see cref="DragDropSessionCoordinator"/>,
+    /// updates the overlay preview, and returns whether any supported target was detected.
+    /// </summary>
+    public bool HandleDragOver(Func<IReadOnlyList<string>> getFilePaths, Func<string?> getFallbackText)
+    {
+        LaunchBatchClassification classification = _dragDropCoordinator.ClassifyDragOver(getFilePaths, getFallbackText);
+        if (classification.HasAnySupported)
+        {
+            UpdateDragPreview(classification);
+            return true;
+        }
+
+        ClearDragPreview();
+        return false;
+    }
+
+    /// <summary>
+    /// Finalizes a drop payload via <see cref="DragDropSessionCoordinator"/>, clears the overlay preview,
+    /// and routes supported local files or URLs.
+    /// </summary>
+    public void HandleDrop(IReadOnlyList<string> filePaths, Func<string?> getFallbackText)
+    {
+        LaunchBatchClassification classification = _dragDropCoordinator.ResolveDrop(filePaths, getFallbackText);
+        ClearDragPreview();
+        if (classification.HasAnySupported)
+        {
+            RouteClassifiedLaunchBatch(classification);
+        }
+    }
+
+    /// <summary>
     /// Hides the full-window Drag-and-Drop overlay.
     /// </summary>
     public void ClearDragPreview() => IsDragOverlayVisible = false;
@@ -2703,6 +2752,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         LaunchBatchClassification classification = LaunchTargetClassifier.ClassifyArguments(rawArgs);
         if (!classification.HasAnySupported)
+        {
+            return;
+        }
+
+        RouteClassifiedLaunchBatch(classification);
+    }
+
+    private void RouteClassifiedLaunchBatch(LaunchBatchClassification classification)
+    {
+        if (_disposed)
         {
             return;
         }

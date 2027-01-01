@@ -293,65 +293,13 @@
                  WindowManagerAddShadowHint="False"
                  HorizontalOffset="14"
                  VerticalOffset="-2">
-            <Border Background="Transparent" Padding="14,10,14,18">
-              <Border MinWidth="204"
-                      MaxWidth="260"
-                      Background="{DynamicResource Brush.Surface.Primary}"
-                      BorderBrush="{DynamicResource Brush.Border.Strong}"
-                      BorderThickness="{StaticResource Border.Thin}"
-                      CornerRadius="{StaticResource Radius.Card}"
-                      BoxShadow="{DynamicResource Shadow.Popover}"
-                      Padding="6"
-                      controls:PopupMotionBehavior.IsEnabled="True">
-                <StackPanel Spacing="2">
-                  <TextBlock Text="Add to Shelf"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.SemiBold}"
-                             Foreground="{DynamicResource Brush.Text.Muted}"
-                             Margin="8,4,8,4" />
-
-                  <TextBlock IsVisible="{Binding !HasAvailableShelves}"
-                             Text="No custom shelves yet. Click + Add Shelf in the sidebar to create one."
-                             FontSize="{StaticResource Font.Size.Caption}"
-                             Foreground="{DynamicResource Brush.Text.Secondary}"
-                             TextWrapping="Wrap"
-                             Margin="8,2,8,6" />
-
-                  <ItemsControl ItemsSource="{Binding AvailableShelves}"
-                                IsVisible="{Binding HasAvailableShelves}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Spacing="2" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:SeriesShelfOptionViewModel">
-                        <Button Theme="{StaticResource PopupOptionButtonTheme}"
-                                Classes.active="{Binding IsAssigned}"
-                                Command="{Binding ToggleCommand}">
-                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                            <controls:MiharuIcon Grid.Column="0"
-                                                 Kind="{Binding IconKind}"
-                                                 IsFilled="{Binding IsAssigned}"
-                                                 IconSize="15"
-                                                 VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding Name}"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center" />
-                            <controls:MiharuIcon Grid.Column="2"
-                                                 Kind="Check"
-                                                 IconSize="14"
-                                                 IsVisible="{Binding IsAssigned}"
-                                                 VerticalAlignment="Center" />
-                          </Grid>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </Border>
-            </Border>
+            <controls:ShelfPickerPopupContent Title="Add to Shelf"
+                                              EmptyMessage="No custom shelves yet. Click + Add Shelf in the sidebar to create one."
+                                              HasShelves="{Binding HasAvailableShelves}"
+                                              Shelves="{Binding AvailableShelves}"
+                                              OuterPadding="14,10,14,18"
+                                              CardMinWidth="204"
+                                              CardMaxWidth="260" />
           </Popup>
         </Panel>
       </Grid>

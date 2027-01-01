@@ -1,37 +1,24 @@
 using Avalonia.Controls;
-using Avalonia.Interactivity;
-using Miharu.Desktop.Services;
 
 namespace Miharu.Desktop.Views;
 
 public partial class SeriesDetailsView : UserControl
 {
+    private const double MinHeroMaxHeight = 160.0;
+    private const double MaxHeroMaxHeight = 260.0;
+    private const double HeroHeightRatio = 0.34;
+
     public SeriesDetailsView()
     {
         InitializeComponent();
+        SizeChanged += OnViewSizeChanged;
     }
 
-    private void OnMinimizeClick(object? sender, RoutedEventArgs e)
+    private void OnViewSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is Window window)
+        if (PART_HeroScrollViewer is not null && e.NewSize.Height > 0)
         {
-            Win32WindowAnimationHelper.Minimize(window);
-        }
-    }
-
-    private void OnMaximizeRestoreClick(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is Window window)
-        {
-            Win32WindowAnimationHelper.ToggleMaximizeRestore(window);
-        }
-    }
-
-    private void OnCloseClick(object? sender, RoutedEventArgs e)
-    {
-        if (TopLevel.GetTopLevel(this) is Window window)
-        {
-            window.Close();
+            PART_HeroScrollViewer.MaxHeight = Math.Clamp(e.NewSize.Height * HeroHeightRatio, MinHeroMaxHeight, MaxHeroMaxHeight);
         }
     }
 }

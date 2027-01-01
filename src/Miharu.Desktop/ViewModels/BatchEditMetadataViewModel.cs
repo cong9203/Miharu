@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,7 +14,7 @@ namespace Miharu.Desktop.ViewModels;
 /// Every field requires an explicit opt-in checkbox (all unchecked by default) so untouched
 /// fields are never accidentally wiped across selected series.
 /// </summary>
-public sealed partial class BatchEditMetadataViewModel : ObservableObject
+public sealed partial class BatchEditMetadataViewModel : ObservableObject, IMetadataEditorViewModel
 {
     private readonly IReadOnlyList<Guid> _seriesIds;
     private readonly LibraryOrchestrator _orchestrator;
@@ -95,7 +96,27 @@ public sealed partial class BatchEditMetadataViewModel : ObservableObject
         _ = LoadSavedSuggestionsAsync();
     }
 
+    private static readonly ICommand NoOpCommand = new RelayCommand(static () => { });
+
+    public bool IsBatchMode => true;
+    public bool IsSingleMode => false;
     public string Heading { get; }
+    public string Subtitle => "Only checked fields are updated. Untouched fields are never wiped.";
+    public string PrimaryActionLabel => "Apply";
+    public bool CanSubmit => CanApply;
+    public string SeriesPlaceholderText => "Set or clear series grouping";
+    public string Title { get => string.Empty; set { } }
+    public string? StatusMessage => null;
+    public bool HasStatusMessage => false;
+    public bool IsWritingComicInfo => false;
+    public ICommand ReloadFromComicInfoCommand => NoOpCommand;
+    public ICommand WriteToComicInfoCommand => NoOpCommand;
+    public ICommand SubmitCommand => ApplyCommand;
+
+    ICommand IMetadataEditorViewModel.ToggleAuthorModeCommand => ToggleAuthorModeCommand;
+    ICommand IMetadataEditorViewModel.ToggleTagsModeCommand => ToggleTagsModeCommand;
+    ICommand IMetadataEditorViewModel.ToggleCharactersModeCommand => ToggleCharactersModeCommand;
+    ICommand IMetadataEditorViewModel.CancelCommand => CancelCommand;
 
     public int ItemCount => _seriesIds.Count;
 
@@ -189,6 +210,7 @@ public sealed partial class BatchEditMetadataViewModel : ObservableObject
     partial void OnIsSavingChanged(bool value)
     {
         OnPropertyChanged(nameof(CanApply));
+        OnPropertyChanged(nameof(CanSubmit));
         OnPropertyChanged(nameof(CanCancel));
         ApplyCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
@@ -286,6 +308,7 @@ public sealed partial class BatchEditMetadataViewModel : ObservableObject
 
         OnPropertyChanged(nameof(HasAnyFieldSelected));
         OnPropertyChanged(nameof(CanApply));
+        OnPropertyChanged(nameof(CanSubmit));
         ApplyCommand.NotifyCanExecuteChanged();
     }
 

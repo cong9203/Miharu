@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,7 +17,7 @@ namespace Miharu.Desktop.ViewModels;
 /// <summary>
 /// Selectable custom shelf option shown inside the Series Details Shelves picker popup.
 /// </summary>
-public sealed partial class SeriesShelfOptionViewModel : ObservableObject
+public sealed partial class SeriesShelfOptionViewModel : ObservableObject, IShelfPickerOption
 {
     [ObservableProperty]
     private bool _isAssigned;
@@ -41,7 +42,21 @@ public sealed partial class SeriesShelfOptionViewModel : ObservableObject
 
     public MiharuIconKind IconKind { get; }
 
+    public bool IsHighlighted => IsAssigned;
+    public bool IsIconFilled => IsAssigned;
+    public bool ShowCheckMark => IsAssigned;
+    public bool ShowPartialMark => false;
+
     public IRelayCommand ToggleCommand { get; }
+
+    ICommand IShelfPickerOption.ToggleCommand => ToggleCommand;
+
+    partial void OnIsAssignedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsHighlighted));
+        OnPropertyChanged(nameof(IsIconFilled));
+        OnPropertyChanged(nameof(ShowCheckMark));
+    }
 }
 
 /// <summary>

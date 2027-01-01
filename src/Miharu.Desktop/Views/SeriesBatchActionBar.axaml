@@ -104,69 +104,13 @@
                  IsLightDismissEnabled="True"
                  WindowManagerAddShadowHint="False"
                  VerticalOffset="-6">
-            <Border Background="Transparent" Padding="14,14,14,10">
-              <Border MinWidth="210"
-                      MaxWidth="260"
-                      Background="{DynamicResource Brush.Surface.Primary}"
-                      BorderBrush="{DynamicResource Brush.Border.Strong}"
-                      BorderThickness="{StaticResource Border.Thin}"
-                      CornerRadius="{StaticResource Radius.Card}"
-                      BoxShadow="{DynamicResource Shadow.Popover}"
-                      Padding="6"
-                      controls:PopupMotionBehavior.IsEnabled="True">
-                <StackPanel Spacing="2">
-                  <TextBlock Text="Batch Shelves"
-                             FontSize="{StaticResource Font.Size.Micro}"
-                             FontWeight="{StaticResource Font.Weight.SemiBold}"
-                             Foreground="{DynamicResource Brush.Text.Muted}"
-                             Margin="8,4,8,4" />
-
-                  <TextBlock IsVisible="{Binding !HasAvailableShelves}"
-                             Text="No custom shelves yet."
-                             FontSize="{StaticResource Font.Size.Caption}"
-                             Foreground="{DynamicResource Brush.Text.Secondary}"
-                             Margin="8,2,8,6" />
-
-                  <ItemsControl ItemsSource="{Binding ShelfOptions}"
-                                IsVisible="{Binding HasAvailableShelves}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <StackPanel Spacing="2" />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:BatchShelfOptionViewModel">
-                        <Button Theme="{StaticResource PopupOptionButtonTheme}"
-                                Classes.active="{Binding IsAnyAssigned}"
-                                Command="{Binding ToggleCommand}">
-                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                            <controls:MiharuIcon Grid.Column="0"
-                                                 Kind="{Binding IconKind}"
-                                                 IsFilled="{Binding IsAllAssigned}"
-                                                 IconSize="15"
-                                                 VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding Name}"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center" />
-                            <controls:MiharuIcon Grid.Column="2"
-                                                 Kind="Check"
-                                                 IconSize="14"
-                                                 IsVisible="{Binding IsAllAssigned}"
-                                                 VerticalAlignment="Center" />
-                            <controls:MiharuIcon Grid.Column="2"
-                                                 Kind="Minus"
-                                                 IconSize="14"
-                                                 IsVisible="{Binding IsPartiallyAssigned}"
-                                                 VerticalAlignment="Center" />
-                          </Grid>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </Border>
-            </Border>
+            <controls:ShelfPickerPopupContent Title="Batch Shelves"
+                                              EmptyMessage="No custom shelves yet."
+                                              HasShelves="{Binding HasAvailableShelves}"
+                                              Shelves="{Binding ShelfOptions}"
+                                              OuterPadding="14,14,14,10"
+                                              CardMinWidth="210"
+                                              CardMaxWidth="260" />
           </Popup>
         </Panel>
 

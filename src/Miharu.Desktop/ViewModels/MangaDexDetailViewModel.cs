@@ -156,6 +156,9 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
     private bool _isLoadingRelatedManga;
 
     [ObservableProperty]
+    private bool _isShowingRelatedTab;
+
+    [ObservableProperty]
     private bool _isCoversModalOpen;
 
     [ObservableProperty]
@@ -261,6 +264,11 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
     public bool HasRating => !string.IsNullOrWhiteSpace(RatingText);
     public bool HasFollows => !string.IsNullOrWhiteSpace(FollowsText);
     public bool HasRelatedManga => RelatedMangaItems.Count > 0;
+    public bool IsShowingChaptersTab => !IsShowingRelatedTab;
+    public bool ShowRelatedTabToggle => IsLoadingRelatedManga || HasRelatedManga;
+    public string RelatedTabLabel => HasRelatedManga
+        ? string.Create(CultureInfo.InvariantCulture, $"Related ({RelatedMangaItems.Count})")
+        : "Related";
     public bool HasCoversError => !string.IsNullOrWhiteSpace(CoversErrorMessage);
     public bool HasCoverItems => CoverItems.Count > 0;
     public bool ShowEmptyCoversState => !IsLoadingCovers && !HasCoversError && !HasCoverItems;
@@ -352,6 +360,8 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
         }
     }
     partial void OnIsLoadingChaptersChanged(bool value) => OnPropertyChanged(nameof(ShowEmptyChaptersState));
+    partial void OnIsLoadingRelatedMangaChanged(bool value) => OnPropertyChanged(nameof(ShowRelatedTabToggle));
+    partial void OnIsShowingRelatedTabChanged(bool value) => OnPropertyChanged(nameof(IsShowingChaptersTab));
     partial void OnTotalChapterCountChanged(int value) => OnPropertyChanged(nameof(ChapterCountBadgeText));
     partial void OnErrorMessageChanged(string? value)
     {
@@ -405,6 +415,12 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
 
     [RelayCommand]
     private void GoBack() => _goBack();
+
+    [RelayCommand]
+    private void ShowChaptersTab() => IsShowingRelatedTab = false;
+
+    [RelayCommand]
+    private void ShowRelatedTab() => IsShowingRelatedTab = true;
 
     [RelayCommand]
     private void FilterByTag(MangaDexTag? tag)
@@ -722,6 +738,7 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
 
     private async Task InitializeAsync()
     {
+        IsShowingRelatedTab = false;
         // Load offline-first Saved state & reading progress immediately before hitting network.
         await RefreshProgressAndSaveStateAsync().ConfigureAwait(true);
 
@@ -853,6 +870,8 @@ public sealed partial class MangaDexDetailViewModel : ObservableObject, IDisposa
             }
 
             OnPropertyChanged(nameof(HasRelatedManga));
+            OnPropertyChanged(nameof(ShowRelatedTabToggle));
+            OnPropertyChanged(nameof(RelatedTabLabel));
         }
         catch
         {

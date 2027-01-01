@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -37,7 +38,7 @@ public sealed partial class MetadataChipOptionViewModel : ObservableObject
 /// selecting reusable saved metadata chips from across the library,
 /// and reloading values from <c>ComicInfo.xml</c>.
 /// </summary>
-public sealed partial class EditMetadataViewModel : ObservableObject
+public sealed partial class EditMetadataViewModel : ObservableObject, IMetadataEditorViewModel
 {
     private readonly Series _originalSeries;
     private readonly LibraryOrchestrator _orchestrator;
@@ -125,6 +126,34 @@ public sealed partial class EditMetadataViewModel : ObservableObject
 
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
 
+    private static readonly ICommand NoOpCommand = new RelayCommand(static () => { });
+
+    public bool IsBatchMode => false;
+    public bool IsSingleMode => true;
+    public string Heading => "Edit Metadata";
+    public string Subtitle => "Changes are saved locally and preserved across library rescans.";
+    public string PrimaryActionLabel => "Save Changes";
+    public bool CanSubmit => CanInteract;
+    public string SeriesPlaceholderText => "Group related volumes or titles under a series";
+
+    public bool ApplySeriesName { get => false; set { } }
+    public bool ApplyAuthor { get => false; set { } }
+    public string AuthorModeLabel => string.Empty;
+    public ICommand ToggleAuthorModeCommand => NoOpCommand;
+    public bool ApplyYear { get => false; set { } }
+    public bool ApplyTags { get => false; set { } }
+    public string TagsModeLabel => string.Empty;
+    public ICommand ToggleTagsModeCommand => NoOpCommand;
+    public bool ApplyCharacters { get => false; set { } }
+    public string CharactersModeLabel => string.Empty;
+    public ICommand ToggleCharactersModeCommand => NoOpCommand;
+    public bool AlsoWriteComicInfoXml { get => false; set { } }
+    public ICommand SubmitCommand => SaveCommand;
+
+    ICommand IMetadataEditorViewModel.ReloadFromComicInfoCommand => ReloadFromComicInfoCommand;
+    ICommand IMetadataEditorViewModel.WriteToComicInfoCommand => WriteToComicInfoCommand;
+    ICommand IMetadataEditorViewModel.CancelCommand => CancelCommand;
+
     public bool CanInteract => !IsSaving && !IsReloading && !IsWritingComicInfo;
 
     partial void OnTitleChanged(string value) => MarkUserModified();
@@ -172,6 +201,7 @@ public sealed partial class EditMetadataViewModel : ObservableObject
     private void NotifyInteractionChanged()
     {
         OnPropertyChanged(nameof(CanInteract));
+        OnPropertyChanged(nameof(CanSubmit));
         SaveCommand.NotifyCanExecuteChanged();
         ReloadFromComicInfoCommand.NotifyCanExecuteChanged();
         WriteToComicInfoCommand.NotifyCanExecuteChanged();

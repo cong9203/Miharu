@@ -15,7 +15,6 @@ using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Miharu.Core.Models;
 using Miharu.Desktop.DesignSystem.Controls;
 using Miharu.Desktop.Services;
 using Miharu.Desktop.ViewModels;
@@ -954,21 +953,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private LaunchBatchClassification? _cachedDragClassification;
-
-    private void ClearDragClassificationCache() => _cachedDragClassification = null;
-
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
-        ClearDragClassificationCache();
         _boundViewModel?.CloseAllToolbarPopups();
-        _boundViewModel?.ClearDragPreview();
+        _boundViewModel?.EndDragSession();
     }
 
     private void OnWindowDragEnter(object? sender, DragEventArgs e)
     {
         // Always invalidate cached drag classification at the start of any new OS drag session.
-        ClearDragClassificationCache();
+        _boundViewModel?.BeginDragSession();
         OnWindowDragOver(sender, e);
     }
 
@@ -982,29 +976,15 @@ public partial class MainWindow : Window
 
         try
         {
-            if (_cachedDragClassification is null)
-            {
-                IReadOnlyList<string> rawArgs = ExtractDragRawArguments(e.DataTransfer);
-                _cachedDragClassification = LaunchTargetClassifier.ClassifyArguments(rawArgs);
-            }
-
-            LaunchBatchClassification classification = _cachedDragClassification;
-            if (classification.HasAnySupported)
-            {
-                e.DragEffects = DragDropEffects.Copy;
-                _boundViewModel.UpdateDragPreview(classification);
-            }
-            else
-            {
-                e.DragEffects = DragDropEffects.None;
-                _boundViewModel.ClearDragPreview();
-            }
+            bool supported = _boundViewModel.HandleDragOver(
+                () => ExtractDragFilePaths(e.DataTransfer),
+                () => ExtractDragFallbackText(e.DataTransfer));
+            e.DragEffects = supported ? DragDropEffects.Copy : DragDropEffects.None;
         }
         catch
         {
-            ClearDragClassificationCache();
             e.DragEffects = DragDropEffects.None;
-            _boundViewModel.ClearDragPreview();
+            _boundViewModel.EndDragSession();
         }
 
         e.Handled = true;
@@ -1020,14 +1000,12 @@ public partial class MainWindow : Window
         Point pos = e.GetPosition(this);
         if (pos.X <= 0 || pos.Y <= 0 || pos.X >= Bounds.Width || pos.Y >= Bounds.Height)
         {
-            ClearDragClassificationCache();
-            _boundViewModel.ClearDragPreview();
+            _boundViewModel.EndDragSession();
         }
     }
 
     private void OnWindowDrop(object? sender, DragEventArgs e)
     {
-        ClearDragClassificationCache();
         if (_boundViewModel is null)
         {
             return;
@@ -1035,59 +1013,48 @@ public partial class MainWindow : Window
 
         try
         {
-            IReadOnlyList<string> rawArgs = ExtractDragRawArguments(e.DataTransfer);
-            _boundViewModel.ClearDragPreview();
-            if (rawArgs.Count > 0)
-            {
-                _boundViewModel.HandleExternalArguments(rawArgs);
-            }
+            IReadOnlyList<string> filePaths = ExtractDragFilePaths(e.DataTransfer);
+            _boundViewModel.HandleDrop(filePaths, () => ExtractDragFallbackText(e.DataTransfer));
         }
         catch (Exception ex)
         {
-            _boundViewModel.ClearDragPreview();
+            _boundViewModel.EndDragSession();
             CrashLogger.LogException("MainWindow.OnWindowDrop", ex);
         }
 
         e.Handled = true;
     }
 
-    private static IReadOnlyList<string> ExtractDragRawArguments(IDataTransfer dataTransfer)
+    private static IReadOnlyList<string> ExtractDragFilePaths(IDataTransfer dataTransfer)
     {
-        var results = new List<string>();
-
-        if (dataTransfer.Formats.Contains(DataFormat.File))
+        if (!dataTransfer.Formats.Contains(DataFormat.File))
         {
-            IStorageItem[]? items = dataTransfer.TryGetFiles();
-            if (items is { Length: > 0 })
-            {
-                foreach (IStorageItem item in items)
-                {
-                    string? localPath = item.TryGetLocalPath();
-                    if (!string.IsNullOrWhiteSpace(localPath))
-                    {
-                        results.Add(localPath);
-                    }
-                }
-            }
+            return [];
         }
 
-        // Fall back to dropped text (e.g., browser URLs dragged straight from address bar/links)
-        // when no supported local comic/PDF/image-folder or .url shortcut targets were found.
-        if (results.Count == 0 || !LaunchTargetClassifier.ClassifyArguments(results).HasAnySupported)
+        IStorageItem[]? items = dataTransfer.TryGetFiles();
+        if (items is not { Length: > 0 })
         {
-            if (dataTransfer.Formats.Contains(DataFormat.Text))
+            return [];
+        }
+
+        var results = new List<string>(items.Length);
+        foreach (IStorageItem item in items)
+        {
+            string? localPath = item.TryGetLocalPath();
+            if (!string.IsNullOrWhiteSpace(localPath))
             {
-                string? text = dataTransfer.TryGetText();
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    results.Clear();
-                    results.Add(text);
-                }
+                results.Add(localPath);
             }
         }
 
         return results;
     }
+
+    private static string? ExtractDragFallbackText(IDataTransfer dataTransfer) =>
+        dataTransfer.Formats.Contains(DataFormat.Text)
+            ? dataTransfer.TryGetText()
+            : null;
 
     private void OnFilterPopupLightDismissPointerPressed(object? sender, PointerPressedEventArgs e)
     {

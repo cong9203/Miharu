@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Models;
@@ -8,7 +9,7 @@ namespace Miharu.Desktop.ViewModels;
 /// <summary>
 /// Tri-state custom shelf membership option shown inside the Batch Action Bar's Shelf popup.
 /// </summary>
-public sealed partial class BatchShelfOptionViewModel : ObservableObject
+public sealed partial class BatchShelfOptionViewModel : ObservableObject, IShelfPickerOption
 {
     [ObservableProperty]
     private bool _isAllAssigned;
@@ -40,9 +41,27 @@ public sealed partial class BatchShelfOptionViewModel : ObservableObject
 
     public bool IsAnyAssigned => IsAllAssigned || IsPartiallyAssigned;
 
+    public bool IsHighlighted => IsAnyAssigned;
+    public bool IsIconFilled => IsAllAssigned;
+    public bool ShowCheckMark => IsAllAssigned;
+    public bool ShowPartialMark => IsPartiallyAssigned;
+
     public IRelayCommand ToggleCommand { get; }
 
-    partial void OnIsAllAssignedChanged(bool value) => OnPropertyChanged(nameof(IsAnyAssigned));
+    ICommand IShelfPickerOption.ToggleCommand => ToggleCommand;
 
-    partial void OnIsPartiallyAssignedChanged(bool value) => OnPropertyChanged(nameof(IsAnyAssigned));
+    partial void OnIsAllAssignedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsAnyAssigned));
+        OnPropertyChanged(nameof(IsHighlighted));
+        OnPropertyChanged(nameof(IsIconFilled));
+        OnPropertyChanged(nameof(ShowCheckMark));
+    }
+
+    partial void OnIsPartiallyAssignedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsAnyAssigned));
+        OnPropertyChanged(nameof(IsHighlighted));
+        OnPropertyChanged(nameof(ShowPartialMark));
+    }
 }
