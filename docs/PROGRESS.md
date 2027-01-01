@@ -2,9 +2,23 @@
 
 ## Current Status
 
-- **Milestone:** v0.7.0 (Part 1: Brief #30) — **Completed**
-- **Active Brief:** Brief #30 (`v0.7.0` Part 1: Version Bump `0.7.0`, About Update UX + In-App Release Notes Viewer, Reader Grouped Mode/Fit Pill & Pixiv Dropdown Width Fix)
-- **Overall State:** Brief #1 through Brief #30 implemented and verified
+- **Milestone:** v0.7.0 (Part 2: Brief #31) — **Completed**
+- **Active Brief:** Brief #31 (`v0.7.0` Part 2: `LocalLibraryScanner` Batching & N+1 Elimination, `DownloadQueueService` Enqueue Race Fix, Shared `Infrastructure` Utilities & Surgical `Infrastructure` File Decomposition)
+- **Overall State:** Brief #1 through Brief #31 implemented and verified
+
+## Brief #31 (`v0.7.0` Part 2) Checklist
+
+- [x] **Core Batch Scan Contract & Canonical Extension Registry (`LibraryScanBatch.cs`, `ILibraryRepository.cs`, `SupportedMediaFormats.cs`, `LaunchTargetClassifier.cs`):** Added immutable `LibraryScanBatch`, `GetChaptersByRootAsync`, and `ApplyScanBatchAsync` on `ILibraryRepository`; centralized `ReaderImageExtensions`, `DownloadImageExtensions`, `ArchiveExtensions`, and `ChapterFileExtensions` in `SupportedMediaFormats` (`Miharu.Core`, 0 NuGet) and delegated `LaunchTargetClassifier` to it
+- [x] **Shared `Infrastructure` Utilities & Complete Extension Consolidation (`FileSystemCleanup.cs`, `SqliteValueConverter.cs`, and callers):** Consolidated 7 duplicated `TryDelete*` helpers into `FileSystemCleanup`, consolidated GUID & ISO-8601 UTC timestamp helpers across all 5 SQLite repositories onto `SqliteValueConverter`, and routed `LocalArchiveReader`, `LocalPageProvider`, `SkiaCoverPipeline`, `LibraryFolderWatcherService`, `LocalLibraryScanner`, `PdfDocumentReader`, `DownloadPostProcessor`, `GalleryDlDownloadHandler`, `MangaDexDownloadHandler`, and `PixivDownloadHandler` through `SupportedMediaFormats`
+- [x] **Surgical `Infrastructure` File Decomposition (`SolidArchiveSession.cs`, `LocalArchiveReader.cs`, `SqliteLibraryRepository.*.cs`, `DownloadQueueService.*.cs`):** Extracted `SolidArchiveSession` from `LocalArchiveReader.cs`; split `SqliteLibraryRepository` into cohesive `partial class` files (`SqliteLibraryRepository.cs`, `.Series.cs`, `.Chapters.cs`, `.ShelvesAndProgress.cs`, `.ScanBatch.cs`); split `DownloadQueueService` into cohesive `partial class` files (`DownloadQueueService.cs`, `.Execution.cs`, `.Persistence.cs`)
+- [x] **`LocalLibraryScanner` N+1 Elimination & Chunked Transaction Batching (`LocalLibraryScanner.cs`, `SqliteLibraryRepository.ScanBatch.cs`):** Replaced per-series `GetChaptersBySeriesAsync` calls with single bulk `GetChaptersByRootAsync`, batched mutations at series boundaries (`MaxOperationsPerBatch = 200`), enforced FK-safe execution order (`UpsertSeries` → `DeleteChapters` → `UpsertChapters` → `DeleteSeries`) with conflict `SeriesId` remapping, and always called `RollbackAsync(CancellationToken.None)` on error/cancellation while leaving `LastScannedAtUtc` unchanged
+- [x] **Concurrent `DownloadQueueService.EnqueueAsync` Deduplication Fix (`DownloadQueueService.cs`):** Serialized dedup + SQLite insert + in-memory registration under `_persistGate` strictly honoring `_persistGate` → `_stateLock`, re-checked `ObjectDisposedException.ThrowIf(_disposed, this)` after acquiring `_persistGate`, and avoided emitting spurious `JobUpdated`/`JobsChanged` events when returning an already-active job
+- [x] **Unit Tests & Documentation Sync:** Added multi-chunk batched scan, rollback safety, and cancellation tests in `LocalLibraryScannerTests`, 20-way concurrent `EnqueueAsync` stress test in `DownloaderInfrastructureTests`, and `InfrastructureSharedHelpersTests` (+7 new tests); synced `docs/CHANGELOG.md` (strictly following `AGENTS.md` Section 6), `docs/ARCHITECTURE.md`, and `docs/PROGRESS.md`
+- [x] `dotnet format Miharu.slnx --no-restore --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release --no-restore -warnaserror` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release --no-build` passes (392/392 passed: Core 161, ReadingEngine 36, Infrastructure 152, Desktop 43)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 --no-restore -warnaserror -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; `Miharu.exe` 39.45 MB, `pdfium.dll` `0x8664`, `LICENSE`, and `THIRD-PARTY-NOTICES.md` verified)
+- [x] Published Native AOT `Miharu.exe` smoke test passed (`FileVersion=0.7.0.0`, `ProductName=Miharu`, `PdfiumMachine=0x8664`, `LicenseExists=True`, `NoticesExists=True`, `DwmCloaked=0`, `CornerPref=2`, `Responding=True`, `OverlayLayer=True`, `CompositorCommit (255ms)`, graceful `ExitCode=0`, `ErrorCount=0`; temporary `artifacts/` deleted)
 
 ## Brief #30 (`v0.7.0` Part 1) Checklist
 

@@ -44,7 +44,7 @@ public sealed unsafe class PdfDocumentReader : IDisposable
     public int PageCount { get; }
 
     public static bool IsPdfFile(string path) =>
-        string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase);
+        SupportedMediaFormats.IsSupportedPdfFile(path);
 
     /// <summary>
     /// Opens a PDF file for inspection and rendering, validating page count against security limits.

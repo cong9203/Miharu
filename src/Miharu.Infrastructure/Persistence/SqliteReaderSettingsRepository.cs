@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
@@ -105,7 +104,7 @@ public sealed class SqliteReaderSettingsRepository : IReaderSettingsRepository
         command.AddParam("@Contrast", clean.ColorFilter.Contrast);
         command.AddParam("@Sepia", clean.ColorFilter.Sepia);
         command.AddParam("@Hue", clean.ColorFilter.Hue);
-        command.AddParam("@UpdatedAtUtc", clean.UpdatedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@UpdatedAtUtc", SqliteValueConverter.FormatTimestamp(clean.UpdatedAtUtc));
         command.AddParam("@PageTransition", (int)clean.PageTransition);
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -183,7 +182,7 @@ public sealed class SqliteReaderSettingsRepository : IReaderSettingsRepository
         command.AddParam("@ItemKey", state.ItemKey.Trim());
         command.AddParam("@ChapterKey", string.IsNullOrWhiteSpace(state.ChapterKey) ? null : state.ChapterKey.Trim());
         command.AddParam("@PageIndex", Math.Max(0, state.PageIndex));
-        command.AddParam("@UpdatedAtUtc", state.UpdatedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@UpdatedAtUtc", SqliteValueConverter.FormatTimestamp(state.UpdatedAtUtc));
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -214,7 +213,5 @@ public sealed class SqliteReaderSettingsRepository : IReaderSettingsRepository
     }
 
     private static DateTimeOffset ParseTimestamp(string raw) =>
-        DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)
-            ? parsed
-            : DateTimeOffset.UtcNow;
+        SqliteValueConverter.ParseTimestampOrDefault(raw, DateTimeOffset.UtcNow);
 }

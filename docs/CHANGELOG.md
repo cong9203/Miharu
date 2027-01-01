@@ -9,7 +9,8 @@ All notable changes to Miharu are documented in this file.
 
 ### Changed
 - Streamlined the Settings update flow with a one-click Download & Restart action and an inline update notice with changelog preview.
-- Minor UI and layout polish.
+- Improved local library scan performance by loading existing chapters in bulk and committing updates in batched transactions.
+- Minor UI polish and under-the-hood cleanup.
 
 ### Fixed
 - Fixed the Pixiv Feed dropdown clipping "Recommended" before the dropdown arrow.

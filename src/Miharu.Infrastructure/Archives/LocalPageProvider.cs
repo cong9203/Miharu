@@ -167,7 +167,7 @@ public sealed class LocalPageProvider : IPageProvider, ISolidArchiveCacheProbe, 
         }
 
         var files = Directory.EnumerateFiles(directoryPath, "*", SearchOption.TopDirectoryOnly)
-            .Where(LocalArchiveReader.IsSupportedImage)
+            .Where(SupportedMediaFormats.IsSupportedReaderImageFile)
             .OrderBy(Path.GetFileName, NaturalStringComparer.OrdinalIgnoreCase)
             .ToList();
 

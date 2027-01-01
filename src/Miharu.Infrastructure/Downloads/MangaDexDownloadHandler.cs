@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Miharu.Core.Downloads;
 using Miharu.Core.MangaDex;
+using Miharu.Core.Models;
 
 namespace Miharu.Infrastructure.Downloads;
 
@@ -251,16 +252,6 @@ public sealed class MangaDexDownloadHandler : IDownloadSourceHandler
         return $"page_{(zeroBasedIndex + 1).ToString("D3", CultureInfo.InvariantCulture)}.jpg";
     }
 
-    private static string NormalizeImageExtension(string? ext)
-    {
-        if (string.IsNullOrWhiteSpace(ext))
-        {
-            return ".jpg";
-        }
-
-        string lower = ext.Trim().ToLowerInvariant();
-        return lower is ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif" or ".bmp" or ".avif"
-            ? lower
-            : ".jpg";
-    }
+    private static string NormalizeImageExtension(string? ext) =>
+        SupportedMediaFormats.NormalizeDownloadImageExtension(ext);
 }

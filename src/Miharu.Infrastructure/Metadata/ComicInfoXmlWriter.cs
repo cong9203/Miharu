@@ -6,6 +6,7 @@ using System.Xml.Linq;
 using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
 using Miharu.Infrastructure.Archives;
+using Miharu.Infrastructure.IO;
 
 namespace Miharu.Infrastructure.Metadata;
 
@@ -130,7 +131,7 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
         }
         finally
         {
-            TryDeleteFile(tempPath);
+            FileSystemCleanup.TryDeleteFile(tempPath);
         }
     }
 
@@ -227,7 +228,7 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
         }
         finally
         {
-            TryDeleteFile(tempPath);
+            FileSystemCleanup.TryDeleteFile(tempPath);
         }
     }
 
@@ -493,20 +494,5 @@ public sealed class ComicInfoXmlWriter : IComicInfoWriter
 
         string sanitized = sb.ToString().Trim();
         return sanitized.Length == 0 ? null : sanitized;
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Best-effort temp cleanup.
-        }
     }
 }

@@ -98,7 +98,7 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
         command.AddParam("@ThumbnailUrl", record.ThumbnailUrl);
         command.AddParam("@PageCount", Math.Max(1, record.PageCount));
         command.AddParam("@XRestrict", record.XRestrict);
-        command.AddParam("@SavedAtUtc", record.SavedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@SavedAtUtc", SqliteValueConverter.FormatTimestamp(record.SavedAtUtc));
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -183,7 +183,7 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
         command.AddParam("@Name", record.Name);
         command.AddParam("@Account", record.Account);
         command.AddParam("@AvatarUrl", record.AvatarUrl);
-        command.AddParam("@SavedAtUtc", record.SavedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@SavedAtUtc", SqliteValueConverter.FormatTimestamp(record.SavedAtUtc));
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -273,7 +273,7 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
 
         command.AddParam("@TagName", normalized);
         command.AddParam("@TranslatedName", string.IsNullOrWhiteSpace(record.TranslatedName) ? null : record.TranslatedName.Trim());
-        command.AddParam("@AddedAtUtc", record.AddedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@AddedAtUtc", SqliteValueConverter.FormatTimestamp(record.AddedAtUtc));
 
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -293,7 +293,5 @@ public sealed class SqlitePixivStorageRepository : IPixivStorageRepository
     }
 
     private static DateTimeOffset ParseUtc(string? text) =>
-        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset parsed)
-            ? parsed
-            : DateTimeOffset.UtcNow;
+        SqliteValueConverter.ParseTimestampOrDefault(text, DateTimeOffset.UtcNow);
 }

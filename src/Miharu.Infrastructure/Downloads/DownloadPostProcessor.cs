@@ -3,6 +3,8 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml;
 using Miharu.Core.Downloads;
+using Miharu.Core.Models;
+using Miharu.Infrastructure.IO;
 
 namespace Miharu.Infrastructure.Downloads;
 
@@ -14,11 +16,6 @@ namespace Miharu.Infrastructure.Downloads;
 /// </summary>
 public sealed class DownloadPostProcessor : IDownloadPostProcessor
 {
-    private static readonly HashSet<string> SupportedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif", ".jxl"
-    };
-
     private static readonly XmlWriterSettings ComicInfoWriterSettings = new()
     {
         Indent = true,
@@ -27,16 +24,8 @@ public sealed class DownloadPostProcessor : IDownloadPostProcessor
         CloseOutput = false
     };
 
-    public static bool IsSupportedImageFile(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return false;
-        }
-
-        string ext = Path.GetExtension(path);
-        return !string.IsNullOrEmpty(ext) && SupportedImageExtensions.Contains(ext);
-    }
+    public static bool IsSupportedImageFile(string path) =>
+        SupportedMediaFormats.IsSupportedDownloadImageFile(path);
 
     public async Task<string> ProcessAsync(
         DownloadJob job,
@@ -162,7 +151,7 @@ public sealed class DownloadPostProcessor : IDownloadPostProcessor
                 cancellationToken).ConfigureAwait(false);
         }
 
-        TryDeleteDirectory(job.WorkingDirectory);
+        FileSystemCleanup.TryDeleteDirectory(job.WorkingDirectory);
         return finalOutputPath;
     }
 
@@ -262,7 +251,7 @@ public sealed class DownloadPostProcessor : IDownloadPostProcessor
         }
         catch
         {
-            TryDeleteDirectory(finalDir);
+            FileSystemCleanup.TryDeleteDirectory(finalDir);
             throw;
         }
     }
@@ -329,7 +318,7 @@ public sealed class DownloadPostProcessor : IDownloadPostProcessor
         }
         catch
         {
-            TryDeleteFile(tempArchivePath);
+            FileSystemCleanup.TryDeleteFile(tempArchivePath);
             throw;
         }
     }
@@ -352,7 +341,7 @@ public sealed class DownloadPostProcessor : IDownloadPostProcessor
                 await src.CopyToAsync(dst, cancellationToken).ConfigureAwait(false);
             }
 
-            TryDeleteFile(sourcePath);
+            FileSystemCleanup.TryDeleteFile(sourcePath);
         }
     }
 
@@ -368,40 +357,5 @@ public sealed class DownloadPostProcessor : IDownloadPostProcessor
         }
 
         return sb.ToString();
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Ignore cleanup errors.
-        }
-    }
-
-    private static void TryDeleteDirectory(string? directoryPath)
-    {
-        if (string.IsNullOrWhiteSpace(directoryPath))
-        {
-            return;
-        }
-
-        try
-        {
-            if (Directory.Exists(directoryPath))
-            {
-                Directory.Delete(directoryPath, recursive: true);
-            }
-        }
-        catch
-        {
-            // Ignore best-effort staging cleanup errors.
-        }
     }
 }

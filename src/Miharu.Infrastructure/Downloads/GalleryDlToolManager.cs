@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Miharu.Core.Downloads;
+using Miharu.Infrastructure.IO;
 
 namespace Miharu.Infrastructure.Downloads;
 
@@ -274,7 +275,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
             }
             catch
             {
-                TryDeleteFile(tempPath);
+                FileSystemCleanup.TryDeleteFile(tempPath);
                 throw;
             }
 
@@ -624,19 +625,4 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
     {
         Timeout = TimeSpan.FromMinutes(5)
     };
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Ignore cleanup failure.
-        }
-    }
 }

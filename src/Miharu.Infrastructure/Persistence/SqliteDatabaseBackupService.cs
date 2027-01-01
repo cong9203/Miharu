@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Miharu.Infrastructure.IO;
 
 namespace Miharu.Infrastructure.Persistence;
 
@@ -61,7 +62,7 @@ public sealed class SqliteDatabaseBackupService
         }
         catch
         {
-            TryDeleteFile(tempPath);
+            FileSystemCleanup.TryDeleteFile(tempPath);
             throw;
         }
     }
@@ -140,21 +141,6 @@ public sealed class SqliteDatabaseBackupService
                 throw new InvalidDataException(
                     $"Selected SQLite file is not a valid Miharu backup (missing table '{required}').");
             }
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Ignore cleanup failure.
         }
     }
 }

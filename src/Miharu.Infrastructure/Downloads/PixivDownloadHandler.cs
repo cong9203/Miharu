@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 using Miharu.Core.Downloads;
+using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
 
 namespace Miharu.Infrastructure.Downloads;
@@ -295,18 +296,8 @@ public sealed partial class PixivDownloadHandler : IDownloadSourceHandler
         return $"{artworkId.ToString(CultureInfo.InvariantCulture)}_p{zeroBasedIndex.ToString(CultureInfo.InvariantCulture)}.jpg";
     }
 
-    private static string NormalizeImageExtension(string? ext)
-    {
-        if (string.IsNullOrWhiteSpace(ext))
-        {
-            return ".jpg";
-        }
-
-        string lower = ext.Trim().ToLowerInvariant();
-        return lower is ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif" or ".bmp" or ".avif" or ".jxl"
-            ? lower
-            : ".jpg";
-    }
+    private static string NormalizeImageExtension(string? ext) =>
+        SupportedMediaFormats.NormalizeDownloadImageExtension(ext);
 
     [GeneratedRegex(@"<br\s*/?>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LineBreakTagRegex();

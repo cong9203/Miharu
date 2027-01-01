@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Miharu.Core.Downloads;
+using Miharu.Core.Models;
 
 namespace Miharu.Infrastructure.Downloads;
 
@@ -149,7 +150,7 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
         foreach (string existingFile in Directory.EnumerateFiles(filesDir, "*", SearchOption.AllDirectories)
             .OrderBy(static p => p, StringComparer.OrdinalIgnoreCase))
         {
-            if (!DownloadPostProcessor.IsSupportedImageFile(existingFile) || existingFile.EndsWith(".part", StringComparison.OrdinalIgnoreCase))
+            if (!SupportedMediaFormats.IsSupportedDownloadImageFile(existingFile) || existingFile.EndsWith(".part", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -274,7 +275,7 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string? filePath = TryResolveDownloadedFileFromStdout(rawLine, filesDir);
-                if (filePath is null || !File.Exists(filePath) || !DownloadPostProcessor.IsSupportedImageFile(filePath))
+                if (filePath is null || !File.Exists(filePath) || !SupportedMediaFormats.IsSupportedDownloadImageFile(filePath))
                 {
                     continue;
                 }
@@ -374,7 +375,7 @@ public sealed class GalleryDlDownloadHandler : IDownloadSourceHandler
         foreach (string diskFile in Directory.EnumerateFiles(filesDir, "*", SearchOption.AllDirectories)
             .OrderBy(static p => p, StringComparer.OrdinalIgnoreCase))
         {
-            if (!DownloadPostProcessor.IsSupportedImageFile(diskFile) ||
+            if (!SupportedMediaFormats.IsSupportedDownloadImageFile(diskFile) ||
                 diskFile.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ||
                 new FileInfo(diskFile).Length <= 0)
             {

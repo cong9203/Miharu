@@ -172,8 +172,8 @@ public sealed class LibraryFolderWatcherService : ILibraryFolderWatcher
         string ext = Path.GetExtension(fileName);
         if (!string.IsNullOrEmpty(ext))
         {
-            return LaunchTargetClassifier.SupportedChapterFileExtensions.Contains(ext) ||
-                   LaunchTargetClassifier.SupportedImageExtensions.Contains(ext);
+            return SupportedMediaFormats.ChapterFileExtensions.Contains(ext) ||
+                   SupportedMediaFormats.ReaderImageExtensions.Contains(ext);
         }
 
         // Extensionless paths may be directories (e.g., created/renamed/deleted chapter or series folders).

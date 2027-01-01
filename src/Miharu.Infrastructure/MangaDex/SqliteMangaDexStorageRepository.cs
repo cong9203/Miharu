@@ -652,18 +652,14 @@ public sealed class SqliteMangaDexStorageRepository : IMangaDexStorageRepository
         CheckedAtUtc: ParseUtc(reader.GetNullableString(12)));
 
     private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+        SqliteValueConverter.FormatTimestamp(value);
 
     private static string? FormatNullableUtc(DateTimeOffset? value) =>
-        value.HasValue ? FormatUtc(value.Value) : null;
+        SqliteValueConverter.FormatNullableTimestamp(value);
 
     private static DateTimeOffset ParseUtc(string? text) =>
-        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset parsed)
-            ? parsed
-            : DateTimeOffset.UtcNow;
+        SqliteValueConverter.ParseTimestampOrDefault(text, DateTimeOffset.UtcNow);
 
     private static DateTimeOffset? ParseNullableUtc(string? text) =>
-        DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset parsed)
-            ? parsed
-            : null;
+        SqliteValueConverter.TryParseNullableTimestamp(text);
 }

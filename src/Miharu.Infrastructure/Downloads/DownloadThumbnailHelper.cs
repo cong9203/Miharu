@@ -1,4 +1,5 @@
 using Miharu.Infrastructure.Imaging;
+using Miharu.Infrastructure.IO;
 using SkiaSharp;
 
 namespace Miharu.Infrastructure.Downloads;
@@ -100,38 +101,16 @@ public sealed class DownloadThumbnailHelper
         }
         catch (OperationCanceledException)
         {
-            TryDeleteFile(tempPath);
+            FileSystemCleanup.TryDeleteFile(tempPath);
             throw;
         }
         catch
         {
-            TryDeleteFile(tempPath);
+            FileSystemCleanup.TryDeleteFile(tempPath);
             return null;
         }
     }
 
-    public static void TryDeleteThumbnail(string? thumbnailPath)
-    {
-        if (string.IsNullOrWhiteSpace(thumbnailPath))
-        {
-            return;
-        }
-
-        TryDeleteFile(thumbnailPath);
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Ignore best-effort cleanup failure.
-        }
-    }
+    public static void TryDeleteThumbnail(string? thumbnailPath) =>
+        FileSystemCleanup.TryDeleteFile(thumbnailPath);
 }

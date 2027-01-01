@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using Microsoft.Data.Sqlite;
+using Miharu.Core.Abstractions;
 using Miharu.Core.Models;
 using Miharu.Infrastructure.Persistence;
 using Miharu.Infrastructure.Scanning;
@@ -377,6 +378,219 @@ public sealed class LocalLibraryScannerTests : IAsyncLifetime
         Assert.NotNull(archiveComicInfo);
         Assert.Equal("Dungeon Meshi", archiveComicInfo.Series);
         Assert.Equal(2014, archiveComicInfo.Year);
+    }
+
+    [Fact]
+    public async ValueTask ScanAsync_MultiChunkBatchedScan_EliminatesNPlusOneAndPreservesProgressAndEdits()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var rootDir = Path.Combine(_tempDir, "batched-root");
+        Directory.CreateDirectory(rootDir);
+
+        const int seriesCount = 11;
+        const int chaptersPerSeries = 20; // 11 * (1 + 20) = 231 ops (> MaxOperationsPerBatch = 200)
+        for (int s = 0; s < seriesCount; s++)
+        {
+            var seriesDir = Path.Combine(rootDir, $"Series {s:D2}");
+            for (int c = 0; c < chaptersPerSeries; c++)
+            {
+                CreateImageFolder(Path.Combine(seriesDir, $"Ch {c + 1:D2}"), ["001.jpg"]);
+            }
+        }
+
+        var spy = new SpyLibraryRepository(_repository);
+        var scanner = new LocalLibraryScanner(spy);
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Batched", rootDir, SourceType.Local, DateTimeOffset.UtcNow, null),
+            ct);
+
+        var scan1 = await scanner.ScanAsync(root, ct);
+        Assert.Equal(seriesCount, scan1.SeriesAdded);
+        Assert.Equal(seriesCount * chaptersPerSeries, scan1.ChaptersAdded);
+        Assert.Equal(0, spy.GetChaptersBySeriesCalls);
+        Assert.Equal(1, spy.GetChaptersByRootCalls);
+        Assert.True(spy.ApplyScanBatchCalls >= 2, $"Expected multiple batches, got {spy.ApplyScanBatchCalls}.");
+
+        var bulkChapters = await _repository.GetChaptersByRootAsync(root.Id, ct);
+        Assert.Equal(seriesCount, bulkChapters.Count);
+
+        // Prepare mutations for incremental re-scan: progress, user-edited metadata, deleted chapter, modified chapter, deleted series.
+        var allSeries = (await _repository.GetSeriesByRootAsync(root.Id, ct))
+            .OrderBy(static s => s.ExternalId, StringComparer.Ordinal)
+            .ToList();
+        var s0Chapters = bulkChapters[allSeries[0].Id];
+        await _repository.UpsertReadingProgressAsync(
+            new ReadingProgress(s0Chapters[0].Id, allSeries[0].Id, 0, 1, IsCompleted: true, ReadingMode.SinglePage, ReadingDirection.RightToLeft, DateTimeOffset.UtcNow),
+            ct);
+        await _repository.UpdateSeriesMetadataAsync(
+            allSeries[0].Id,
+            new SeriesMetadataUpdate("Custom Series 00", null, "Manual Author", null, null, null, IsMetadataUserEdited: true),
+            DateTimeOffset.UtcNow,
+            ct);
+
+        // Delete 1 chapter from Series 01.
+        Directory.Delete(Path.Combine(rootDir, "Series 01", "Ch 01"), recursive: true);
+        // Modify 1 chapter from Series 02 (add second page).
+        File.WriteAllBytes(Path.Combine(rootDir, "Series 02", "Ch 01", "002.jpg"), Encoding.UTF8.GetBytes("page2"));
+        // Remove Series 10 completely.
+        Directory.Delete(Path.Combine(rootDir, "Series 10"), recursive: true);
+
+        spy.ResetCounters();
+        var scan2 = await scanner.ScanAsync(root, ct);
+
+        Assert.Equal(0, spy.GetChaptersBySeriesCalls);
+        Assert.Equal(1, spy.GetChaptersByRootCalls);
+        Assert.Equal(1, scan2.SeriesRemoved);
+        Assert.Equal(1, scan2.ChaptersRemoved);
+        Assert.Equal(1, scan2.ChaptersUpdated);
+        Assert.Equal((seriesCount - 1) * chaptersPerSeries - 2, scan2.ChaptersUnchanged);
+
+        var reloadedS0 = await _repository.GetSeriesByIdAsync(allSeries[0].Id, ct);
+        Assert.NotNull(reloadedS0);
+        Assert.Equal("Custom Series 00", reloadedS0.Title);
+        Assert.True(reloadedS0.IsMetadataUserEdited);
+
+        var preservedProgress = await _repository.GetReadingProgressAsync(s0Chapters[0].Id, ct);
+        Assert.NotNull(preservedProgress);
+        Assert.True(preservedProgress.IsCompleted);
+    }
+
+    [Fact]
+    public async ValueTask ApplyScanBatchAsync_FailureMidTransaction_RollsBackAtomically()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Rollback", Path.Combine(_tempDir, "rollback"), SourceType.Local, DateTimeOffset.UtcNow, null),
+            ct);
+
+        var now = DateTimeOffset.UtcNow;
+        var existingSeries = await _repository.UpsertSeriesAsync(
+            new Series(Guid.NewGuid(), root.Id, SourceType.Local, "Existing", "Existing", "Existing", null, null, null, null, false, null, null, now, now),
+            ct);
+        var existingChapter = await _repository.UpsertChapterAsync(
+            new Chapter(Guid.NewGuid(), existingSeries.Id, SourceType.Local, "Ch1.cbz", "Ch 1", null, null, 1, "Ch1", ChapterStorageType.Archive, "Ch1.cbz", 10, 100, now, null, null, null, null, now, now),
+            ct);
+
+        var validNewSeries = new Series(Guid.NewGuid(), root.Id, SourceType.Local, "NewSeries", "NewSeries", "NewSeries", null, null, null, null, false, null, null, now, now);
+        var validNewChapter = new Chapter(Guid.NewGuid(), validNewSeries.Id, SourceType.Local, "Ch1.cbz", "Ch 1", null, null, 1, "Ch1", ChapterStorageType.Archive, "Ch1.cbz", 5, 50, now, null, null, null, null, now, now);
+        var invalidFkChapter = new Chapter(Guid.NewGuid(), Guid.NewGuid(), SourceType.Local, "Bad.cbz", "Bad", null, null, 1, "Bad", ChapterStorageType.Archive, "Bad.cbz", 1, 1, now, null, null, null, null, now, now);
+
+        var badBatch = new LibraryScanBatch(
+            SeriesToUpsert: [validNewSeries],
+            ChaptersToUpsert: [validNewChapter, invalidFkChapter],
+            ChapterIdsToDelete: [existingChapter.Id],
+            SeriesIdsToDelete: []);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => _repository.ApplyScanBatchAsync(badBatch, ct));
+
+        // Entire transaction must have rolled back: new series absent, existing chapter intact.
+        Assert.Null(await _repository.GetSeriesByIdAsync(validNewSeries.Id, ct));
+        Assert.NotNull(await _repository.GetChapterByIdAsync(existingChapter.Id, ct));
+    }
+
+    [Fact]
+    public async ValueTask ScanAsync_CancelledDuringBatch_DoesNotAdvanceLastScannedAtUtc()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var rootDir = Path.Combine(_tempDir, "cancel-root");
+        CreateImageFolder(Path.Combine(rootDir, "Series A", "Ch 01"), ["001.jpg"]);
+
+        var root = await _repository.UpsertLibraryRootAsync(
+            new LibraryRoot(Guid.NewGuid(), "Cancel", rootDir, SourceType.Local, DateTimeOffset.UtcNow, null),
+            ct);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var spy = new SpyLibraryRepository(_repository)
+        {
+            CancelBeforeApplyBatch = cts
+        };
+        var scanner = new LocalLibraryScanner(spy);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scanner.ScanAsync(root, cts.Token));
+
+        var reloadedRoot = await _repository.GetLibraryRootByIdAsync(root.Id, ct);
+        Assert.NotNull(reloadedRoot);
+        Assert.Null(reloadedRoot.LastScannedAtUtc);
+        Assert.Empty(await _repository.GetSeriesByRootAsync(root.Id, ct));
+    }
+
+    private sealed class SpyLibraryRepository(ILibraryRepository inner) : ILibraryRepository
+    {
+        public int GetChaptersBySeriesCalls { get; private set; }
+        public int GetChaptersByRootCalls { get; private set; }
+        public int ApplyScanBatchCalls { get; private set; }
+        public CancellationTokenSource? CancelBeforeApplyBatch { get; init; }
+
+        public void ResetCounters()
+        {
+            GetChaptersBySeriesCalls = 0;
+            GetChaptersByRootCalls = 0;
+            ApplyScanBatchCalls = 0;
+        }
+
+        public Task<LibraryRoot> UpsertLibraryRootAsync(LibraryRoot root, CancellationToken cancellationToken = default) => inner.UpsertLibraryRootAsync(root, cancellationToken);
+        public Task<LibraryRoot?> GetLibraryRootByIdAsync(Guid id, CancellationToken cancellationToken = default) => inner.GetLibraryRootByIdAsync(id, cancellationToken);
+        public Task<IReadOnlyList<LibraryRoot>> GetLibraryRootsAsync(CancellationToken cancellationToken = default) => inner.GetLibraryRootsAsync(cancellationToken);
+        public Task DeleteLibraryRootAsync(Guid id, CancellationToken cancellationToken = default) => inner.DeleteLibraryRootAsync(id, cancellationToken);
+        public Task UpdateLibraryRootLastScannedAsync(Guid id, DateTimeOffset scannedAtUtc, CancellationToken cancellationToken = default) => inner.UpdateLibraryRootLastScannedAsync(id, scannedAtUtc, cancellationToken);
+        public Task<Series> UpsertSeriesAsync(Series series, CancellationToken cancellationToken = default) => inner.UpsertSeriesAsync(series, cancellationToken);
+        public Task<Series?> GetSeriesByIdAsync(Guid id, CancellationToken cancellationToken = default) => inner.GetSeriesByIdAsync(id, cancellationToken);
+        public Task<Series?> GetSeriesByExternalIdAsync(Guid libraryRootId, string externalId, CancellationToken cancellationToken = default) => inner.GetSeriesByExternalIdAsync(libraryRootId, externalId, cancellationToken);
+        public Task<IReadOnlyList<Series>> GetAllSeriesAsync(CancellationToken cancellationToken = default) => inner.GetAllSeriesAsync(cancellationToken);
+        public Task<IReadOnlyList<Series>> GetSeriesByRootAsync(Guid libraryRootId, CancellationToken cancellationToken = default) => inner.GetSeriesByRootAsync(libraryRootId, cancellationToken);
+        public Task<IReadOnlyList<Series>> GetFavoriteSeriesAsync(CancellationToken cancellationToken = default) => inner.GetFavoriteSeriesAsync(cancellationToken);
+        public Task SetSeriesFavoriteAsync(Guid seriesId, bool isFavorite, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default) => inner.SetSeriesFavoriteAsync(seriesId, isFavorite, updatedAtUtc, cancellationToken);
+        public Task UpdateSeriesCoverAsync(Guid seriesId, string? coverPath, string? dominantColorHex, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default) => inner.UpdateSeriesCoverAsync(seriesId, coverPath, dominantColorHex, updatedAtUtc, cancellationToken);
+        public Task<Series?> UpdateSeriesMetadataAsync(Guid seriesId, SeriesMetadataUpdate metadata, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default) => inner.UpdateSeriesMetadataAsync(seriesId, metadata, updatedAtUtc, cancellationToken);
+        public Task DeleteSeriesAsync(Guid id, CancellationToken cancellationToken = default) => inner.DeleteSeriesAsync(id, cancellationToken);
+        public Task<Chapter> UpsertChapterAsync(Chapter chapter, CancellationToken cancellationToken = default) => inner.UpsertChapterAsync(chapter, cancellationToken);
+        public Task<Chapter?> GetChapterByIdAsync(Guid id, CancellationToken cancellationToken = default) => inner.GetChapterByIdAsync(id, cancellationToken);
+        public Task<Chapter?> GetChapterByExternalIdAsync(Guid seriesId, string externalId, CancellationToken cancellationToken = default) => inner.GetChapterByExternalIdAsync(seriesId, externalId, cancellationToken);
+
+        public Task<IReadOnlyList<Chapter>> GetChaptersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
+        {
+            GetChaptersBySeriesCalls++;
+            return inner.GetChaptersBySeriesAsync(seriesId, cancellationToken);
+        }
+
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Chapter>>> GetChaptersByRootAsync(Guid libraryRootId, CancellationToken cancellationToken = default)
+        {
+            GetChaptersByRootCalls++;
+            return inner.GetChaptersByRootAsync(libraryRootId, cancellationToken);
+        }
+
+        public Task ApplyScanBatchAsync(LibraryScanBatch batch, CancellationToken cancellationToken = default)
+        {
+            ApplyScanBatchCalls++;
+            if (CancelBeforeApplyBatch is not null)
+            {
+                CancelBeforeApplyBatch.Cancel();
+            }
+
+            return inner.ApplyScanBatchAsync(batch, cancellationToken);
+        }
+
+        public Task DeleteChapterAsync(Guid id, CancellationToken cancellationToken = default) => inner.DeleteChapterAsync(id, cancellationToken);
+        public Task UpsertReadingProgressAsync(ReadingProgress progress, CancellationToken cancellationToken = default) => inner.UpsertReadingProgressAsync(progress, cancellationToken);
+        public Task<ReadingProgress?> GetReadingProgressAsync(Guid chapterId, CancellationToken cancellationToken = default) => inner.GetReadingProgressAsync(chapterId, cancellationToken);
+        public Task<IReadOnlyList<ReadingProgress>> GetReadingProgressBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default) => inner.GetReadingProgressBySeriesAsync(seriesId, cancellationToken);
+        public Task DeleteReadingProgressAsync(Guid chapterId, CancellationToken cancellationToken = default) => inner.DeleteReadingProgressAsync(chapterId, cancellationToken);
+        public Task<IReadOnlyList<ContinueReadingItem>> GetContinueReadingAsync(int limit = 20, CancellationToken cancellationToken = default) => inner.GetContinueReadingAsync(limit, cancellationToken);
+        public Task<IReadOnlyList<SeriesProgressSummary>> GetSeriesProgressSummariesAsync(CancellationToken cancellationToken = default) => inner.GetSeriesProgressSummariesAsync(cancellationToken);
+        public Task<IReadOnlyList<Shelf>> GetShelvesAsync(CancellationToken cancellationToken = default) => inner.GetShelvesAsync(cancellationToken);
+        public Task<Shelf> CreateShelfAsync(string name, string? iconKey = null, CancellationToken cancellationToken = default) => inner.CreateShelfAsync(name, iconKey, cancellationToken);
+        public Task<Shelf?> RenameShelfAsync(Guid shelfId, string newName, string? iconKey = null, CancellationToken cancellationToken = default) => inner.RenameShelfAsync(shelfId, newName, iconKey, cancellationToken);
+        public Task ReorderShelvesAsync(IReadOnlyList<Guid> orderedShelfIds, CancellationToken cancellationToken = default) => inner.ReorderShelvesAsync(orderedShelfIds, cancellationToken);
+        public Task DeleteShelfAsync(Guid shelfId, CancellationToken cancellationToken = default) => inner.DeleteShelfAsync(shelfId, cancellationToken);
+        public Task AddSeriesToShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) => inner.AddSeriesToShelfAsync(shelfId, seriesId, cancellationToken);
+        public Task RemoveSeriesFromShelfAsync(Guid shelfId, Guid seriesId, CancellationToken cancellationToken = default) => inner.RemoveSeriesFromShelfAsync(shelfId, seriesId, cancellationToken);
+        public Task<IReadOnlyList<Guid>> GetSeriesIdsInShelfAsync(Guid shelfId, CancellationToken cancellationToken = default) => inner.GetSeriesIdsInShelfAsync(shelfId, cancellationToken);
+        public Task<IReadOnlyList<Guid>> GetShelfIdsForSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default) => inner.GetShelfIdsForSeriesAsync(seriesId, cancellationToken);
+        public Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> GetAllShelfSeriesMapAsync(CancellationToken cancellationToken = default) => inner.GetAllShelfSeriesMapAsync(cancellationToken);
+        public Task SetSeriesFavoriteBatchAsync(IReadOnlyList<Guid> seriesIds, bool isFavorite, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default) => inner.SetSeriesFavoriteBatchAsync(seriesIds, isFavorite, updatedAtUtc, cancellationToken);
+        public Task SetSeriesShelfMembershipBatchAsync(Guid shelfId, IReadOnlyList<Guid> seriesIds, bool isMember, CancellationToken cancellationToken = default) => inner.SetSeriesShelfMembershipBatchAsync(shelfId, seriesIds, isMember, cancellationToken);
+        public Task SetSeriesCompletedBatchAsync(IReadOnlyList<Guid> seriesIds, bool isCompleted, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default) => inner.SetSeriesCompletedBatchAsync(seriesIds, isCompleted, updatedAtUtc, cancellationToken);
+        public Task<IReadOnlyList<Series>> UpdateSeriesMetadataBatchAsync(IReadOnlyList<Guid> seriesIds, BatchSeriesMetadataUpdate update, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default) => inner.UpdateSeriesMetadataBatchAsync(seriesIds, update, updatedAtUtc, cancellationToken);
     }
 
     private static void CreateCbz(string path, IEnumerable<string> pageNames, string? comicInfoXml = null)

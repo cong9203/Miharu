@@ -31,79 +31,35 @@ public sealed record LaunchBatchClassification(
 /// </summary>
 public static class LaunchTargetClassifier
 {
-    public static readonly IReadOnlySet<string> SupportedImageExtensions =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ".jpg",
-            ".jpeg",
-            ".png",
-            ".webp"
-        };
+    public static readonly IReadOnlySet<string> SupportedImageExtensions = SupportedMediaFormats.ReaderImageExtensions;
 
-    public static readonly IReadOnlySet<string> SupportedArchiveExtensions =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ".cbz",
-            ".zip",
-            ".cbr",
-            ".cb7"
-        };
+    public static readonly IReadOnlySet<string> SupportedArchiveExtensions = SupportedMediaFormats.ArchiveExtensions;
 
-    public static readonly IReadOnlySet<string> SupportedChapterFileExtensions =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ".cbz",
-            ".zip",
-            ".cbr",
-            ".cb7",
-            ".pdf"
-        };
+    public static readonly IReadOnlySet<string> SupportedChapterFileExtensions = SupportedMediaFormats.ChapterFileExtensions;
 
     /// <summary>
     /// Returns <see langword="true"/> when the path uses a supported archive extension (<c>.cbz</c>, <c>.zip</c>, <c>.cbr</c>, <c>.cb7</c>).
     /// </summary>
-    public static bool IsSupportedArchiveFile(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return false;
-        }
-
-        return SupportedArchiveExtensions.Contains(Path.GetExtension(path));
-    }
+    public static bool IsSupportedArchiveFile(string? path) =>
+        SupportedMediaFormats.IsSupportedArchiveFile(path);
 
     /// <summary>
     /// Returns <see langword="true"/> when the path uses the <c>.pdf</c> extension.
     /// </summary>
     public static bool IsSupportedPdfFile(string? path) =>
-        !string.IsNullOrWhiteSpace(path) &&
-        string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase);
+        SupportedMediaFormats.IsSupportedPdfFile(path);
 
     /// <summary>
     /// Returns <see langword="true"/> when the path is a supported single-file comic/PDF container.
     /// </summary>
-    public static bool IsSupportedChapterFile(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return false;
-        }
-
-        return SupportedChapterFileExtensions.Contains(Path.GetExtension(path));
-    }
+    public static bool IsSupportedChapterFile(string? path) =>
+        SupportedMediaFormats.IsSupportedChapterFile(path);
 
     /// <summary>
     /// Returns <see langword="true"/> when the path uses a supported image extension (<c>.jpg</c>, <c>.jpeg</c>, <c>.png</c>, <c>.webp</c>).
     /// </summary>
-    public static bool IsSupportedImageFile(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return false;
-        }
-
-        return SupportedImageExtensions.Contains(Path.GetExtension(path));
-    }
+    public static bool IsSupportedImageFile(string? path) =>
+        SupportedMediaFormats.IsSupportedReaderImageFile(path);
 
     /// <summary>
     /// Sanitizes raw Windows Explorer / CLI path strings, removing surrounding quotes and stray trailing quotes or backslashes.

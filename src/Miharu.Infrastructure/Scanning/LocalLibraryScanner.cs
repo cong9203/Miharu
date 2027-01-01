@@ -16,6 +16,7 @@ namespace Miharu.Infrastructure.Scanning;
 /// </summary>
 public sealed partial class LocalLibraryScanner : ILibraryScanner
 {
+    public const int MaxOperationsPerBatch = 200;
     private const string ComicInfoFileName = "ComicInfo.xml";
 
     private readonly ILibraryRepository _repository;
@@ -64,8 +65,50 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
         var existingSeriesMap = existingSeriesList.ToDictionary(
             static s => s.ExternalId,
             StringComparer.Ordinal);
+        var existingChaptersBySeries = await _repository.GetChaptersByRootAsync(root.Id, cancellationToken).ConfigureAwait(false);
 
         var seenSeriesExternalIds = new HashSet<string>(StringComparer.Ordinal);
+
+        var pendingSeriesToUpsert = new List<Series>();
+        var pendingChaptersToUpsert = new List<Chapter>();
+        var pendingChapterIdsToDelete = new List<Guid>();
+        var pendingSeriesAdded = 0;
+        var pendingSeriesUpdated = 0;
+        var pendingChaptersAdded = 0;
+        var pendingChaptersUpdated = 0;
+        var pendingChaptersRemoved = 0;
+
+        async Task FlushPendingBatchAsync(IReadOnlyList<Guid>? seriesIdsToDelete = null)
+        {
+            var batch = new LibraryScanBatch(
+                pendingSeriesToUpsert,
+                pendingChaptersToUpsert,
+                pendingChapterIdsToDelete,
+                seriesIdsToDelete ?? []);
+
+            if (batch.IsEmpty)
+            {
+                return;
+            }
+
+            await _repository.ApplyScanBatchAsync(batch, cancellationToken).ConfigureAwait(false);
+
+            seriesAdded += pendingSeriesAdded;
+            seriesUpdated += pendingSeriesUpdated;
+            chaptersAdded += pendingChaptersAdded;
+            chaptersUpdated += pendingChaptersUpdated;
+            chaptersRemoved += pendingChaptersRemoved;
+            seriesRemoved += seriesIdsToDelete?.Count ?? 0;
+
+            pendingSeriesToUpsert.Clear();
+            pendingChaptersToUpsert.Clear();
+            pendingChapterIdsToDelete.Clear();
+            pendingSeriesAdded = 0;
+            pendingSeriesUpdated = 0;
+            pendingChaptersAdded = 0;
+            pendingChaptersUpdated = 0;
+            pendingChaptersRemoved = 0;
+        }
 
         var seriesDirectories = DiscoverSeriesDirectories(normalizedRootPath);
 
@@ -84,10 +127,10 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
 
             existingSeriesMap.TryGetValue(seriesExternalId, out var existingSeries);
 
-            var existingChaptersMap = existingSeries is null
-                ? new Dictionary<string, Chapter>(StringComparer.Ordinal)
-                : (await _repository.GetChaptersBySeriesAsync(existingSeries.Id, cancellationToken).ConfigureAwait(false))
-                    .ToDictionary(static c => c.ExternalId, StringComparer.Ordinal);
+            var existingChaptersMap = existingSeries is not null &&
+                                      existingChaptersBySeries.TryGetValue(existingSeries.Id, out var existingChapters)
+                ? existingChapters.ToDictionary(static c => c.ExternalId, StringComparer.Ordinal)
+                : new Dictionary<string, Chapter>(StringComparer.Ordinal);
 
             var seriesLevelMetadata = TryReadDirectoryComicInfo(seriesDirInfo.FullName, warnings);
 
@@ -189,10 +232,10 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
 
             seenSeriesExternalIds.Add(seriesExternalId);
 
-            Series persistedSeries;
+            Guid targetSeriesId;
             if (existingSeries is { IsMetadataUserEdited: true })
             {
-                persistedSeries = existingSeries;
+                targetSeriesId = existingSeries.Id;
             }
             else
             {
@@ -235,8 +278,9 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
                         IsMetadataUserEdited: false,
                         SeriesName: seriesName);
 
-                    persistedSeries = await _repository.UpsertSeriesAsync(newSeries, cancellationToken).ConfigureAwait(false);
-                    seriesAdded++;
+                    targetSeriesId = newSeries.Id;
+                    pendingSeriesToUpsert.Add(newSeries);
+                    pendingSeriesAdded++;
                 }
                 else if (HasSeriesMetadataChanged(existingSeries, seriesTitle, author, seriesName, tags, year, characters))
                 {
@@ -252,12 +296,13 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
                         UpdatedAtUtc = now
                     };
 
-                    persistedSeries = await _repository.UpsertSeriesAsync(updatedSeries, cancellationToken).ConfigureAwait(false);
-                    seriesUpdated++;
+                    targetSeriesId = updatedSeries.Id;
+                    pendingSeriesToUpsert.Add(updatedSeries);
+                    pendingSeriesUpdated++;
                 }
                 else
                 {
-                    persistedSeries = existingSeries;
+                    targetSeriesId = existingSeries.Id;
                 }
             }
 
@@ -268,15 +313,15 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
                     continue;
                 }
 
-                var toSave = resolved.Chapter with { SeriesId = persistedSeries.Id };
-                await _repository.UpsertChapterAsync(toSave, cancellationToken).ConfigureAwait(false);
+                var toSave = resolved.Chapter with { SeriesId = targetSeriesId };
+                pendingChaptersToUpsert.Add(toSave);
                 if (resolved.IsNew)
                 {
-                    chaptersAdded++;
+                    pendingChaptersAdded++;
                 }
                 else if (resolved.IsUpdated)
                 {
-                    chaptersUpdated++;
+                    pendingChaptersUpdated++;
                 }
             }
 
@@ -284,18 +329,39 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
             {
                 if (!seenChapterExternalIds.Contains(existingChapter.ExternalId))
                 {
-                    await _repository.DeleteChapterAsync(existingChapter.Id, cancellationToken).ConfigureAwait(false);
-                    chaptersRemoved++;
+                    pendingChapterIdsToDelete.Add(existingChapter.Id);
+                    pendingChaptersRemoved++;
                 }
+            }
+
+            // Flush only at a series boundary so a series and its chapters commit atomically.
+            int pendingOpCount = pendingSeriesToUpsert.Count + pendingChaptersToUpsert.Count + pendingChapterIdsToDelete.Count;
+            if (pendingOpCount >= MaxOperationsPerBatch)
+            {
+                await FlushPendingBatchAsync().ConfigureAwait(false);
             }
         }
 
+        var seriesIdsToDelete = new List<Guid>();
         foreach (var existingSeries in existingSeriesMap.Values)
         {
             if (!seenSeriesExternalIds.Contains(existingSeries.ExternalId))
             {
-                await _repository.DeleteSeriesAsync(existingSeries.Id, cancellationToken).ConfigureAwait(false);
-                seriesRemoved++;
+                seriesIdsToDelete.Add(existingSeries.Id);
+            }
+        }
+
+        if (seriesIdsToDelete.Count <= MaxOperationsPerBatch)
+        {
+            await FlushPendingBatchAsync(seriesIdsToDelete).ConfigureAwait(false);
+        }
+        else
+        {
+            await FlushPendingBatchAsync().ConfigureAwait(false);
+            for (int offset = 0; offset < seriesIdsToDelete.Count; offset += MaxOperationsPerBatch)
+            {
+                int count = Math.Min(MaxOperationsPerBatch, seriesIdsToDelete.Count - offset);
+                await FlushPendingBatchAsync(seriesIdsToDelete.GetRange(offset, count)).ConfigureAwait(false);
             }
         }
 
@@ -383,8 +449,8 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
         // A folder with direct archives/PDFs, direct loose images, or a series-level ComicInfo.xml is itself a series.
         if (dir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
             .Any(static f =>
-                LocalArchiveReader.IsSupportedChapterFile(f.FullName) ||
-                LocalArchiveReader.IsSupportedImage(f.FullName) ||
+                SupportedMediaFormats.IsSupportedChapterFile(f.FullName) ||
+                SupportedMediaFormats.IsSupportedReaderImageFile(f.FullName) ||
                 string.Equals(f.Name, "ComicInfo.xml", StringComparison.OrdinalIgnoreCase)))
         {
             return false;
@@ -407,15 +473,15 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
             }
 
             bool childHasDirectArchives = child.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
-                .Any(static f => LocalArchiveReader.IsSupportedChapterFile(f.FullName));
+                .Any(static f => SupportedMediaFormats.IsSupportedChapterFile(f.FullName));
 
             bool childHasGrandchildContent = false;
             foreach (var grandChild in child.EnumerateDirectories("*", SearchOption.TopDirectoryOnly))
             {
                 if (grandChild.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
                     .Any(static f =>
-                        LocalArchiveReader.IsSupportedChapterFile(f.FullName) ||
-                        LocalArchiveReader.IsSupportedImage(f.FullName)))
+                        SupportedMediaFormats.IsSupportedChapterFile(f.FullName) ||
+                        SupportedMediaFormats.IsSupportedReaderImageFile(f.FullName)))
                 {
                     childHasGrandchildContent = true;
                     break;
@@ -446,13 +512,13 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
 
         // 2-tier archives/PDFs directly under the series folder: Root > Series > Chapter.{cbz,zip,cbr,cb7,pdf}
         foreach (var archiveFile in seriesDir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
-            .Where(static f => LocalArchiveReader.IsSupportedChapterFile(f.FullName))
+            .Where(static f => SupportedMediaFormats.IsSupportedChapterFile(f.FullName))
             .OrderBy(static f => f.Name, NaturalStringComparer.OrdinalIgnoreCase))
         {
             candidates.Add(new ChapterCandidate(
                 ExternalId: NormalizeRelativeExternalId(seriesDir.FullName, archiveFile.FullName),
                 SourcePath: archiveFile.FullName,
-                StorageType: LocalArchiveReader.IsSupportedPdf(archiveFile.FullName)
+                StorageType: SupportedMediaFormats.IsSupportedPdfFile(archiveFile.FullName)
                     ? ChapterStorageType.Pdf
                     : ChapterStorageType.Archive,
                 VolumeName: null,
@@ -486,13 +552,13 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
             var volumeNumber = TryParseVolumeNumber(volumeName);
 
             foreach (var archiveFile in childDir.EnumerateFiles("*", SearchOption.TopDirectoryOnly)
-                .Where(static f => LocalArchiveReader.IsSupportedChapterFile(f.FullName))
+                .Where(static f => SupportedMediaFormats.IsSupportedChapterFile(f.FullName))
                 .OrderBy(static f => f.Name, NaturalStringComparer.OrdinalIgnoreCase))
             {
                 candidates.Add(new ChapterCandidate(
                     ExternalId: NormalizeRelativeExternalId(seriesDir.FullName, archiveFile.FullName),
                     SourcePath: archiveFile.FullName,
-                    StorageType: LocalArchiveReader.IsSupportedPdf(archiveFile.FullName)
+                    StorageType: SupportedMediaFormats.IsSupportedPdfFile(archiveFile.FullName)
                         ? ChapterStorageType.Pdf
                         : ChapterStorageType.Archive,
                     VolumeName: volumeName,
@@ -647,7 +713,7 @@ public sealed partial class LocalLibraryScanner : ILibraryScanner
         foreach (var filePath in Directory.EnumerateFiles(directoryPath, "*", SearchOption.TopDirectoryOnly))
         {
             var fileName = Path.GetFileName(filePath);
-            var isImage = LocalArchiveReader.IsSupportedImage(filePath);
+            var isImage = SupportedMediaFormats.IsSupportedReaderImageFile(filePath);
             var isComicInfo = string.Equals(fileName, ComicInfoFileName, StringComparison.OrdinalIgnoreCase);
 
             if (!isImage && !isComicInfo)

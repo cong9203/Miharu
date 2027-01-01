@@ -200,7 +200,7 @@ public sealed class SkiaCoverPipeline : ICoverCacheService
 
         foreach (var file in Directory.EnumerateFiles(seriesDirectoryPath, "*", SearchOption.TopDirectoryOnly))
         {
-            if (!LocalArchiveReader.IsSupportedImage(file))
+            if (!SupportedMediaFormats.IsSupportedReaderImageFile(file))
             {
                 continue;
             }

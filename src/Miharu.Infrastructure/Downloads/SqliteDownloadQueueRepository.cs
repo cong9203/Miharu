@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
@@ -59,7 +58,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
             WHERE Id = @Id
             LIMIT 1;
             """);
-        command.AddParam("@Id", id.ToString("D"));
+        command.AddParam("@Id", SqliteValueConverter.FormatGuid(id));
 
         await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
@@ -143,9 +142,9 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
             WHERE Id = @Id;
             """);
 
-        command.AddParam("@Id", id.ToString("D"));
+        command.AddParam("@Id", SqliteValueConverter.FormatGuid(id));
         command.AddParam("@QueuePriority", queuePriority);
-        command.AddParam("@UpdatedAtUtc", updatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@UpdatedAtUtc", SqliteValueConverter.FormatTimestamp(updatedAtUtc));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -163,7 +162,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
         command.AddParam("@Paused", (int)DownloadJobStatus.Paused);
         command.AddParam("@Downloading", (int)DownloadJobStatus.Downloading);
         command.AddParam("@Packaging", (int)DownloadJobStatus.Packaging);
-        command.AddParam("@NowUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@NowUtc", SqliteValueConverter.FormatTimestamp(DateTimeOffset.UtcNow));
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -171,7 +170,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
     {
         await using SqliteConnection connection = await _connectionFactory.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using SqliteCommand command = connection.CreateCommand("DELETE FROM DownloadJobs WHERE Id = @Id;");
-        command.AddParam("@Id", id.ToString("D"));
+        command.AddParam("@Id", SqliteValueConverter.FormatGuid(id));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -185,7 +184,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
 
     private static void BindJobParameters(SqliteCommand command, DownloadJob job)
     {
-        command.AddParam("@Id", job.Id.ToString("D"));
+        command.AddParam("@Id", SqliteValueConverter.FormatGuid(job.Id));
         command.AddParam("@SourceKind", (int)job.SourceKind);
         command.AddParam("@SourceUrl", job.SourceUrl);
         command.AddParam("@Title", job.Title);
@@ -203,15 +202,15 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
         command.AddParam("@ChapterLabel", job.ChapterLabel);
         command.AddParam("@SiteName", job.SiteName);
         command.AddParam("@Summary", job.Summary);
-        command.AddParam("@CreatedAtUtc", job.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
-        command.AddParam("@UpdatedAtUtc", job.UpdatedAtUtc.ToString("O", CultureInfo.InvariantCulture));
-        command.AddParam("@CompletedAtUtc", job.CompletedAtUtc?.ToString("O", CultureInfo.InvariantCulture));
+        command.AddParam("@CreatedAtUtc", SqliteValueConverter.FormatTimestamp(job.CreatedAtUtc));
+        command.AddParam("@UpdatedAtUtc", SqliteValueConverter.FormatTimestamp(job.UpdatedAtUtc));
+        command.AddParam("@CompletedAtUtc", SqliteValueConverter.FormatNullableTimestamp(job.CompletedAtUtc));
         command.AddParam("@QueuePriority", job.QueuePriority);
     }
 
     private static DownloadJob ReadJob(SqliteDataReader reader)
     {
-        Guid id = Guid.TryParse(reader.GetString(0), out Guid parsedId) ? parsedId : Guid.NewGuid();
+        Guid id = SqliteValueConverter.ParseGuidOrFallback(reader.GetString(0), Guid.NewGuid());
         DownloadSourceKind sourceKind = Enum.IsDefined((DownloadSourceKind)reader.GetInt32(1))
             ? (DownloadSourceKind)reader.GetInt32(1)
             : DownloadSourceKind.GalleryDl;
@@ -295,9 +294,7 @@ public sealed class SqliteDownloadQueueRepository : IDownloadQueueRepository
     }
 
     private static DateTimeOffset ParseTimestamp(string raw) =>
-        DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset parsed)
-            ? parsed
-            : DateTimeOffset.UtcNow;
+        SqliteValueConverter.ParseTimestampOrDefault(raw, DateTimeOffset.UtcNow);
 }
 
 [JsonSerializable(typeof(string[]))]

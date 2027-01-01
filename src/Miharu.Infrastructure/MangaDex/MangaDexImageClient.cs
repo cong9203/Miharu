@@ -1,5 +1,6 @@
 using System.Net;
 using Miharu.Core.MangaDex;
+using Miharu.Infrastructure.IO;
 
 namespace Miharu.Infrastructure.MangaDex;
 
@@ -156,23 +157,8 @@ public sealed class MangaDexImageClient : IMangaDexImageClient, IDisposable
         }
         catch
         {
-            TryDeleteFile(tempPath);
+            FileSystemCleanup.TryDeleteFile(tempPath);
             throw;
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Best-effort cleanup of interrupted partial file.
         }
     }
 

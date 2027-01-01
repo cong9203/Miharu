@@ -28,6 +28,8 @@ public interface ILibraryRepository
     Task<Chapter?> GetChapterByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Chapter?> GetChapterByExternalIdAsync(Guid seriesId, string externalId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Chapter>> GetChaptersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<Chapter>>> GetChaptersByRootAsync(Guid libraryRootId, CancellationToken cancellationToken = default);
+    Task ApplyScanBatchAsync(LibraryScanBatch batch, CancellationToken cancellationToken = default);
     Task DeleteChapterAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task UpsertReadingProgressAsync(ReadingProgress progress, CancellationToken cancellationToken = default);

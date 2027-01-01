@@ -502,6 +502,81 @@ public sealed class DownloaderInfrastructureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async ValueTask DownloadQueueService_ConcurrentEnqueue_DeduplicatesIdenticalUrlsWithZeroDeadlocks()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var slowRepo = new SlowInsertDownloadQueueRepository(_repository, TimeSpan.FromMilliseconds(50));
+        var settings = new DownloadRuntimeSettings(
+            BaseDownloadDirectory: Path.Combine(_tempDir, "race-out"),
+            FileNamingFormat: DownloadFileNamingFormat.Number,
+            GenerateComicInfoXml: false,
+            MaxConcurrentDownloads: 1,
+            PixivRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            MangaDexRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            HitomiRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"),
+            OtherRule: new DownloadSourceRule(DownloadOutputFormat.NoCompression, "{Title}"));
+
+        using var service = new DownloadQueueService(
+            slowRepo,
+            [],
+            new DownloadPostProcessor(),
+            () => settings,
+            Path.Combine(_tempDir, "race-stage"));
+
+        int jobsChangedCount = 0;
+        service.JobsChanged += (_, _) => Interlocked.Increment(ref jobsChangedCount);
+
+        var target = new ClassifiedDownloadUrl(
+            DownloadSourceKind.Pixiv,
+            "https://www.pixiv.net/artworks/999001",
+            "Pixiv",
+            "999001",
+            "Concurrent Test");
+
+        var tasks = Enumerable.Range(0, 20)
+            .Select(_ => service.EnqueueAsync(target, cancellationToken: ct))
+            .ToArray();
+
+        (DownloadJob Job, bool WasAlreadyActive)[] results = await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+        Assert.Equal(1, results.Count(static r => !r.WasAlreadyActive));
+        Assert.Equal(19, results.Count(static r => r.WasAlreadyActive));
+        Guid winnerId = results[0].Job.Id;
+        Assert.All(results, r => Assert.Equal(winnerId, r.Job.Id));
+        Assert.Equal(1, slowRepo.InsertCount);
+        Assert.Equal(1, jobsChangedCount);
+
+        IReadOnlyList<DownloadJob> persisted = await _repository.GetAllJobsAsync(ct);
+        Assert.Single(persisted);
+        Assert.Equal(winnerId, persisted[0].Id);
+
+        service.Dispose();
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => service.EnqueueAsync(target, cancellationToken: ct));
+    }
+
+    private sealed class SlowInsertDownloadQueueRepository(IDownloadQueueRepository inner, TimeSpan delay) : IDownloadQueueRepository
+    {
+        private int _insertCount;
+        public int InsertCount => Volatile.Read(ref _insertCount);
+
+        public Task<IReadOnlyList<DownloadJob>> GetAllJobsAsync(CancellationToken cancellationToken = default) => inner.GetAllJobsAsync(cancellationToken);
+        public Task<DownloadJob?> GetJobByIdAsync(Guid id, CancellationToken cancellationToken = default) => inner.GetJobByIdAsync(id, cancellationToken);
+
+        public async Task InsertJobAsync(DownloadJob job, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _insertCount);
+            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+            await inner.InsertJobAsync(job, cancellationToken).ConfigureAwait(false);
+        }
+
+        public Task UpdateJobAsync(DownloadJob job, CancellationToken cancellationToken = default) => inner.UpdateJobAsync(job, cancellationToken);
+        public Task UpdateJobPriorityAsync(Guid id, int queuePriority, DateTimeOffset updatedAtUtc, CancellationToken cancellationToken = default) => inner.UpdateJobPriorityAsync(id, queuePriority, updatedAtUtc, cancellationToken);
+        public Task<int> TransitionInterruptedJobsToPausedAsync(CancellationToken cancellationToken = default) => inner.TransitionInterruptedJobsToPausedAsync(cancellationToken);
+        public Task DeleteJobAsync(Guid id, CancellationToken cancellationToken = default) => inner.DeleteJobAsync(id, cancellationToken);
+        public Task<int> DeleteCompletedJobsAsync(CancellationToken cancellationToken = default) => inner.DeleteCompletedJobsAsync(cancellationToken);
+    }
+
+    [Fact]
     public async ValueTask DownloadQueueService_Lifecycle_PauseResumeFailureRetryAndCancelCleanup()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
