@@ -73,40 +73,44 @@ Enforce the 4-layer dependency graph without exception:
 - Update `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/TECHNICAL_DECISIONS.md`, and `docs/CHANGELOG.md` whenever changes touch those areas.
 - **Changelog Style (`docs/CHANGELOG.md`):**
   - `docs/CHANGELOG.md` is **strictly user-facing** (used directly as GitHub Release notes). Do **not** mirror every commit or brief item — curate only what actually matters to end users.
-  - **Importance Filter (Mandatory Triage Before Writing Any Bullet):**
+  - **Importance & Code Audit Severity Filter (Mandatory Triage Before Writing Any Bullet):**
     - Ask: *"Would a typical user reading GitHub Releases actually care about this, or notice a meaningful change in capability, stability, performance, or security?"*
-    - **KEEP as its own bullet (High Signal):**
+    - **KEEP as its own bullet (High Signal + Medium–High Audit Fixes/Optimizations):**
       - Brand-new user features, feeds, or workflows (e.g., Pixiv Recommended feed, Smooth page transition, Windows file association toggle).
       - Major workflow redesigns of a core screen (e.g., overhauling the Reader top toolbar with direct mode/fit/zoom controls).
-      - Significant system, security, privacy, data-safety, or performance improvements (may use 1–2 clear clauses explaining both *what* changed and its practical impact).
+      - **Code audit fixes & optimizations rated `Critical`, `High`, or `Medium`** that impact security, stability, concurrency/deadlocks, data integrity, memory/resource leaks, performance, or license compliance — translate each into plain user-facing language (1–2 concise clauses explaining both *what* changed and its practical impact, with zero class/method/file names).
       - Real user-facing bug fixes (crashes, broken animations, broken persistence, unreadable/jagged text).
-    - **CUT completely or FOLD into a single umbrella bullet (Low Signal / Noise):**
+    - **CUT completely or FOLD into a single umbrella bullet (Low Signal & Low-Severity Audit Cleanup):**
       - Reordering tabs, sidebar items, or buttons (e.g., putting Browse first in MangaDex).
       - Renaming tabs/labels or relocating existing filters/controls between bars (e.g., renaming Rankings to Browse, moving feed/rating filters into the top toolbar).
       - Visual, surface, icon, shape, spacing, or styling tweaks (e.g., frosted glass parity, oval slider thumbs, hiding thumbnail numbers, unifying dropdown styling).
-      - Housekeeping & packaging chores (e.g., updating license notices, bundling text files, CI rules, internal refactors, dead-code removal).
-    - Fold all low-signal UI/layout adjustments into **at most one** generic bullet under `### Changed` (`- Minor UI and layout polish.`) with **zero** list of what was tweaked. Omit housekeeping/packaging chores completely.
+      - **Code audit items rated `Low`** (dead code removal, minor helper deduplication, small cleanup, internal CI/build chores).
+    - Fold all minor UI/layout tweaks and `Low`-severity audit cleanup into **at most one** generic umbrella bullet under `### Changed` (e.g., `- Minor UI polish and general under-the-hood cleanup.`) with **zero** sub-list of what was tweaked.
   - **Strict Section Classification (`Added` / `Changed` / `Fixed` / `Removed`):**
     - Always place entries under the exact matching heading: `### Added`, `### Changed`, `### Fixed` (and `### Removed` only when needed).
     - Never place bug fixes (`Fixed ...`) inside `Changed`, and never place new features (`Added ...`) inside `Changed`.
   - **Feature Grouping Within Each Section:**
-    - Place bullets belonging to the same feature area consecutively (e.g., Reader together, Pixiv together, Library/Downloader together, Security/System together).
+    - Place bullets belonging to the same feature area consecutively (e.g., Reader together, Pixiv together, MangaDex together, Library/Downloader together, Security/System together).
     - Never use bold title prefixes (`**Title:** ...`), `Label: description`, or sub-headings inside `Added`/`Changed`/`Fixed`.
   - **No UI-anatomy narration, internal jargon, or marketing buzzwords:**
     - Never describe control shapes, visual surfaces, icon names, font names, or preset lists.
-    - Zero class names, ViewModels, file paths, migration IDs, or hype adjectives (*seamless, silky-smooth, elevated, refined, delightful, stunning, cohesive, blazing-fast*).
+    - Zero class names, ViewModels, method names, file paths, migration IDs, or hype adjectives (*seamless, silky-smooth, elevated, refined, delightful, stunning, cohesive, blazing-fast*).
   - **Bad vs. Good examples:**
-    - *Bad (low-signal layout shuffle):*
+    - *Bad (low-signal layout shuffle & minor tweaks):*
       - `- Reordered MangaDex tabs to put Browse first.`
       - `- Renamed Pixiv Rankings to Browse with search unified inside the tab, and moved Pixiv feed and rating filters into the top toolbar.`
       - `- Applied matching frosted glass styling to the Reader settings menu and thumbnail strip.`
-      - `- Removed page numbers below Reader thumbnails and kept page tooltips on hover.`
+      - `- Removed 12 unused commands and 3 unused icons.`
     - *Good (folded into one umbrella bullet under `### Changed`):*
-      - `- Minor UI and layout polish.`
+      - `- Minor UI polish and general under-the-hood cleanup.`
+    - *Bad (Medium–High audit fix with internal code jargon):*
+      - `- Fixed GalleryDlDownloadHandler.TryProbeMetadataAsync StandardError pipe deadlock and DownloadQueueService._persistGate race.`
+    - *Good (Medium–High audit fix in plain user-facing language under `### Fixed`):*
+      - `- Fixed potential hangs when running gallery-dl and download progress updates occasionally reverting finished or paused jobs.`
     - *Bad (wrong section):* Placing `- Fixed toggle animations across all Settings tabs.` under `### Changed`.
     - *Good:* Place it under `### Fixed`, grouped with other UI/Settings fixes.
-    - *Good (major security/system change with clear detail):* `- Encrypted stored Pixiv refresh tokens with Windows DPAPI (automatically migrating existing sessions) and scrubbed sensitive credentials from diagnostic logs.`
-  - Keep technical details and minor task logs in `docs/PROGRESS.md` only.
+  - Keep technical details, file-level audit notes, and minor task logs in `docs/PROGRESS.md` only.
+  
 ## 7. Mandatory Documentation Lookup (MCP — Never Guess APIs)
 
 - Use **Context7 MCP** to look up up-to-date documentation for third-party libraries and frameworks (**Avalonia 12.2.2**, **SkiaSharp**, **xUnit v3**, **Velopack**, etc.) before writing or modifying code — never guess APIs from memory.

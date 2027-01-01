@@ -12,15 +12,26 @@ All notable changes to Miharu are documented in this file.
 ### Changed
 - Redesigned the Reader top toolbar with direct zoom, reading mode, and fit mode controls, removing duplicate options from the Reader settings menu.
 - Synced Reader direction with Webtoon mode automatically so switching between vertical and horizontal layouts preserves your preferences.
+- Improved Webtoon scrolling and Reader rendering performance by caching layout calculations and reducing per-frame memory overhead.
+- Reduced disk activity while dragging files onto the window by caching drag detection per session.
 - Encrypted stored Pixiv refresh tokens with Windows DPAPI (automatically migrating existing sessions) and scrubbed sensitive credentials from diagnostic logs.
-- Improved Webtoon scrolling performance, settings save reliability on app exit, and safety checks for archive and download handling.
-- Minor UI and layout polish.
+- Hardened security across archive ComicInfo.xml updates, MangaDex image downloads (enforcing a 50 MB per-image cap), external link/folder launches, and gallery-dl execution.
+- Added Inter font notices in Settings and bundled license files with Windows builds.
+- Minor UI polish and general under-the-hood cleanup.
 
 ### Fixed
 - Fixed desynchronized library card reflow animations when collapsing or expanding the sidebar.
 - Fixed uneven text rendering on 1080p displays.
 - Fixed toggle switch slide animations not playing on Settings tabs outside General.
 - Fixed Original fit mode not persisting across reading sessions.
+- Fixed a save race condition and silently swallowed errors during Reader progress saving, Webtoon decoding, and thumbnail loading.
+- Fixed settings changes sometimes being lost when closing the app immediately or overwritten by rapid consecutive edits.
+- Fixed ComicInfo.xml write-back failures caused by invalid XML control characters or interrupted writes.
+- Fixed potential hangs when running gallery-dl (output pipe deadlocks and version-check timeouts) and thumbnail cleanup race conditions as downloads finish.
+- Fixed download progress updates occasionally reverting completed, paused, or failed jobs back to Downloading.
+- Fixed malformed local file paths in the Downloader potentially causing UI errors.
+- Fixed a background crash hazard when opening titles from MangaDex Updates and a race condition where an in-flight Pixiv token refresh could restore signed-out credentials.
+- Fixed timer, control lifecycle, and failed image-download stream leaks.
 
 ## [0.6.0] - 2026-12-31
 
