@@ -256,43 +256,97 @@
                   VerticalAlignment="Center"
                   Background="{DynamicResource Brush.Border.Subtle}" />
 
-          <!-- 6. Seamless Control Group (Reading Mode Dropdown, Fit Mode Dropdown, Settings — ZERO dividers between them) -->
+          <!-- 6. Shared Mode/Fit Capsule + Settings Button (NO outer divider between them) -->
           <StackPanel Grid.Column="5"
                       Orientation="Horizontal"
-                      Spacing="2"
+                      Spacing="4"
                       VerticalAlignment="Center">
-            <!-- Reading Mode Dropdown -->
             <Panel>
-              <Button x:Name="PART_ModeButton"
-                      Theme="{StaticResource ReaderHudTriggerButtonTheme}"
-                      Classes.open="{Binding IsModePopupOpen}"
-                      Focusable="False"
-                      Padding="10,0"
-                      Command="{Binding ToggleModePopupCommand}"
-                      ToolTip.Tip="Reading Mode">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <controls:MiharuIcon Kind="{Binding CurrentReadingModeIcon}"
-                                       IconSize="14"
-                                       VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding CurrentReadingModeLabel}" VerticalAlignment="Center" />
-                  <controls:MiharuIcon Classes="toolbar-chevron"
-                                       Kind="CaretDown"
-                                       IconSize="11"
-                                       Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
-                                       VerticalAlignment="Center"
-                                       RenderTransformOrigin="50%,50%"
-                                       RenderTransform="rotate(0deg)">
-                    <controls:MiharuIcon.Transitions>
-                      <Transitions>
-                        <TransformOperationsTransition Property="RenderTransform"
-                                                       Duration="{StaticResource Duration.Fast}"
-                                                       Easing="QuinticEaseOut" />
-                      </Transitions>
-                    </controls:MiharuIcon.Transitions>
-                  </controls:MiharuIcon>
-                </StackPanel>
-              </Button>
+              <!-- Shared Capsule matching the Zoom cluster (- | 100% | +) -->
+              <Border Background="{DynamicResource Brush.Toolbar.ControlFill}"
+                      BorderBrush="{DynamicResource Brush.Toolbar.ControlBorder}"
+                      BorderThickness="{StaticResource Border.Thin}"
+                      CornerRadius="{StaticResource Radius.Capsule}"
+                      VerticalAlignment="Center">
+                <Border CornerRadius="{StaticResource Radius.Capsule}"
+                        ClipToBounds="True">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Reading Mode Dropdown Trigger -->
+                    <Button x:Name="PART_ModeButton"
+                            Theme="{StaticResource ReaderHudTriggerButtonTheme}"
+                            Classes.open="{Binding IsModePopupOpen}"
+                            CornerRadius="999,0,0,999"
+                            MinHeight="30"
+                            Focusable="False"
+                            Padding="10,0"
+                            Command="{Binding ToggleModePopupCommand}"
+                            ToolTip.Tip="Reading Mode">
+                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <controls:MiharuIcon Kind="{Binding CurrentReadingModeIcon}"
+                                             IconSize="14"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CurrentReadingModeLabel}" VerticalAlignment="Center" />
+                        <controls:MiharuIcon Classes="toolbar-chevron"
+                                             Kind="CaretDown"
+                                             IconSize="11"
+                                             Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
+                                             VerticalAlignment="Center"
+                                             RenderTransformOrigin="50%,50%"
+                                             RenderTransform="rotate(0deg)">
+                          <controls:MiharuIcon.Transitions>
+                            <Transitions>
+                              <TransformOperationsTransition Property="RenderTransform"
+                                                             Duration="{StaticResource Duration.Fast}"
+                                                             Easing="QuinticEaseOut" />
+                            </Transitions>
+                          </controls:MiharuIcon.Transitions>
+                        </controls:MiharuIcon>
+                      </StackPanel>
+                    </Button>
 
+                    <!-- Internal Hairline Divider -->
+                    <Border Width="1"
+                            Height="14"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource Brush.Border.Subtle}" />
+
+                    <!-- Fit Mode Dropdown Trigger -->
+                    <Button x:Name="PART_FitButton"
+                            Theme="{StaticResource ReaderHudTriggerButtonTheme}"
+                            Classes.open="{Binding IsFitPopupOpen}"
+                            CornerRadius="0,999,999,0"
+                            MinHeight="30"
+                            Focusable="False"
+                            Padding="10,0"
+                            Command="{Binding ToggleFitPopupCommand}"
+                            ToolTip.Tip="Fit Mode">
+                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <controls:MiharuIcon Kind="{Binding CurrentFitModeIcon}"
+                                             IconSize="14"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CurrentFitModeLabel}" VerticalAlignment="Center" />
+                        <controls:MiharuIcon Classes="toolbar-chevron"
+                                             Kind="CaretDown"
+                                             IconSize="11"
+                                             Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
+                                             VerticalAlignment="Center"
+                                             RenderTransformOrigin="50%,50%"
+                                             RenderTransform="rotate(0deg)">
+                          <controls:MiharuIcon.Transitions>
+                            <Transitions>
+                              <TransformOperationsTransition Property="RenderTransform"
+                                                             Duration="{StaticResource Duration.Fast}"
+                                                             Easing="QuinticEaseOut" />
+                            </Transitions>
+                          </controls:MiharuIcon.Transitions>
+                        </controls:MiharuIcon>
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Border>
+              </Border>
+
+              <!-- Popups placed OUTSIDE the ClipToBounds="True" capsule -->
               <Popup x:Name="PART_ModePopup"
                      IsOpen="{Binding IsModePopupOpen, Mode=TwoWay}"
                      Placement="BottomEdgeAlignedLeft"
@@ -374,39 +428,6 @@
                   </Border>
                 </Border>
               </Popup>
-            </Panel>
-
-            <!-- Fit Mode Dropdown -->
-            <Panel>
-              <Button x:Name="PART_FitButton"
-                      Theme="{StaticResource ReaderHudTriggerButtonTheme}"
-                      Classes.open="{Binding IsFitPopupOpen}"
-                      Focusable="False"
-                      Padding="10,0"
-                      Command="{Binding ToggleFitPopupCommand}"
-                      ToolTip.Tip="Fit Mode">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <controls:MiharuIcon Kind="{Binding CurrentFitModeIcon}"
-                                       IconSize="14"
-                                       VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding CurrentFitModeLabel}" VerticalAlignment="Center" />
-                  <controls:MiharuIcon Classes="toolbar-chevron"
-                                       Kind="CaretDown"
-                                       IconSize="11"
-                                       Foreground="{DynamicResource Brush.ReaderHud.TextSecondary}"
-                                       VerticalAlignment="Center"
-                                       RenderTransformOrigin="50%,50%"
-                                       RenderTransform="rotate(0deg)">
-                    <controls:MiharuIcon.Transitions>
-                      <Transitions>
-                        <TransformOperationsTransition Property="RenderTransform"
-                                                       Duration="{StaticResource Duration.Fast}"
-                                                       Easing="QuinticEaseOut" />
-                      </Transitions>
-                    </controls:MiharuIcon.Transitions>
-                  </controls:MiharuIcon>
-                </StackPanel>
-              </Button>
 
               <Popup x:Name="PART_FitPopup"
                      IsOpen="{Binding IsFitPopupOpen, Mode=TwoWay}"

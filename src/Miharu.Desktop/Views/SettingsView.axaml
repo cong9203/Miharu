@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Miharu.Desktop.DesignSystem.Controls"
+             xmlns:core="using:Miharu.Core.Models"
              xmlns:vm="using:Miharu.Desktop.ViewModels"
              x:Class="Miharu.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
@@ -1783,7 +1784,7 @@
                            UseLayoutRounding="True"
                            VerticalAlignment="Center" />
 
-                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
                         <TextBlock Text="Miharu"
                                    FontSize="{StaticResource Font.Size.Subtitle}"
@@ -1801,6 +1802,9 @@
                                      Foreground="{DynamicResource Brush.Text.OnAccent}" />
                         </Border>
                       </StackPanel>
+                      <TextBlock Text="by Cong Tran"
+                                 FontSize="{StaticResource Font.Size.Caption}"
+                                 Foreground="{DynamicResource Brush.Text.Secondary}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2"
@@ -1850,23 +1854,18 @@
                         </Panel>
                       </Button>
 
-                      <!-- Compact Re-check Icon Button when update is pending -->
-                      <Button IsVisible="{Binding ShowRecheckUpdateIconButton}"
-                              Command="{Binding CheckForUpdatesCommand}"
-                              ToolTip.Tip="Check for updates again"
-                              Width="36"
-                              Height="36"
-                              MinWidth="36"
-                              MinHeight="36"
-                              Padding="0">
-                        <controls:MiharuIcon Kind="ArrowsClockwise" IconSize="{StaticResource Icon.Size.Sm}" />
-                      </Button>
-
-                      <!-- Download Update -->
+                      <!-- Download & Restart -->
                       <Button Theme="{StaticResource PrimaryButtonTheme}"
                               IsVisible="{Binding ShowDownloadUpdateButton}"
-                              Command="{Binding DownloadUpdateCommand}"
-                              Content="Download Update" />
+                              Command="{Binding DownloadUpdateCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <controls:MiharuIcon Kind="DownloadSimple"
+                                               IconSize="{StaticResource Icon.Size.Sm}"
+                                               Foreground="{DynamicResource Brush.Text.OnAccent}"
+                                               VerticalAlignment="Center" />
+                          <TextBlock Text="Download &amp; Restart" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
 
                       <!-- Active Downloading... State -->
                       <Button IsVisible="{Binding ShowDownloadingUpdateButton}"
@@ -1880,7 +1879,7 @@
                         </StackPanel>
                       </Button>
 
-                      <!-- Ready: Install & Restart -->
+                      <!-- Safety Fallback: Install & Restart (if apply-and-restart returns) -->
                       <Button Theme="{StaticResource PrimaryButtonTheme}"
                               IsVisible="{Binding ShowInstallUpdateButton}"
                               Command="{Binding InstallUpdateCommand}"
@@ -1888,27 +1887,64 @@
                     </StackPanel>
                   </Grid>
 
-                  <!-- Inline Update Download ProgressBar (directly under Miharu 0.5.0 header/status) -->
-                  <StackPanel IsVisible="{Binding IsDownloadingUpdate}"
-                              Spacing="6">
-                    <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Grid.Column="0"
-                                 Text="Downloading update..."
-                                 FontSize="{StaticResource Font.Size.Caption}"
-                                 FontWeight="{StaticResource Font.Weight.Medium}"
-                                 Foreground="{DynamicResource Brush.Text.Secondary}" />
-                      <TextBlock Grid.Column="1"
-                                 Text="{Binding UpdateDownloadPercentText}"
-                                 FontSize="{StaticResource Font.Size.Caption}"
-                                 FontWeight="{StaticResource Font.Weight.SemiBold}"
-                                 FontFeatures="+tnum"
-                                 Foreground="{DynamicResource Brush.Accent.Primary}" />
-                    </Grid>
-                    <ProgressBar Classes="download-progress"
-                                 Minimum="0"
-                                 Maximum="100"
-                                 Value="{Binding UpdateDownloadProgress}" />
-                  </StackPanel>
+                  <!-- Shared Slot: Update Available Banner OR Inline Download Progress Bar -->
+                  <Panel>
+                    <!-- Prominent Update-Available Notice Banner -->
+                    <Border IsVisible="{Binding ShowUpdateAvailableBanner}"
+                            Background="{DynamicResource Brush.Accent.Subtle}"
+                            BorderBrush="{DynamicResource Brush.Accent.Primary}"
+                            BorderThickness="{StaticResource Border.Thin}"
+                            CornerRadius="{StaticResource Radius.Card}"
+                            Padding="12,10">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                        <controls:MiharuIcon Grid.Column="0"
+                                             Kind="Sparkle"
+                                             IsFilled="True"
+                                             IconSize="{StaticResource Icon.Size.Md}"
+                                             Foreground="{DynamicResource Brush.Accent.Primary}"
+                                             VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding UpdateBannerHeadline}"
+                                     FontFeatures="+tnum"
+                                     FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                     Foreground="{DynamicResource Brush.Text.Primary}"
+                                     TextTrimming="CharacterEllipsis" />
+                          <TextBlock IsVisible="{Binding HasUpdateDownloadError}"
+                                     Text="{Binding UpdateDownloadErrorText}"
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     Foreground="{DynamicResource Brush.Status.Danger}"
+                                     TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="2"
+                                Classes="size-sm"
+                                Command="{Binding ViewPendingUpdateChangelogCommand}"
+                                Content="View Changelog"
+                                VerticalAlignment="Center" />
+                      </Grid>
+                    </Border>
+
+                    <!-- Inline Update Download ProgressBar -->
+                    <StackPanel IsVisible="{Binding IsDownloadingUpdate}"
+                                Spacing="6">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="Downloading update..."
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.Medium}"
+                                   Foreground="{DynamicResource Brush.Text.Secondary}" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding UpdateDownloadPercentText}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
+                                   FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                   FontFeatures="+tnum"
+                                   Foreground="{DynamicResource Brush.Accent.Primary}" />
+                      </Grid>
+                      <ProgressBar Classes="download-progress"
+                                   Minimum="0"
+                                   Maximum="100"
+                                   Value="{Binding UpdateDownloadProgress}" />
+                    </StackPanel>
+                  </Panel>
 
                   <!-- Compact Tech Stack Badges -->
                   <WrapPanel Orientation="Horizontal">
@@ -2018,7 +2054,7 @@
                                  Foreground="{DynamicResource Brush.Text.Primary}"
                                  VerticalAlignment="Center" />
                       <controls:MiharuIcon Grid.Column="2"
-                                           Kind="ArrowSquareOut"
+                                           Kind="CaretRight"
                                            IconSize="{StaticResource Icon.Size.Sm}"
                                            Foreground="{DynamicResource Brush.Text.Muted}"
                                            VerticalAlignment="Center" />
@@ -2184,6 +2220,193 @@
                     Command="{Binding CloseLicensesDialogCommand}"
                     Content="Close" />
           </StackPanel>
+        </Grid>
+      </Border>
+    </Border>
+
+    <!-- Solid Opaque In-App Release Notes Viewer Overlay Dialog (No GlassSurface / No Blur) -->
+    <Border IsVisible="{Binding IsReleaseNotesDialogOpen}"
+            Background="{DynamicResource Brush.Modal.Scrim}"
+            Padding="24">
+      <Border Background="{DynamicResource Brush.Surface.Primary}"
+              BorderBrush="{DynamicResource Brush.Border.Strong}"
+              BorderThickness="{StaticResource Border.Thin}"
+              CornerRadius="{StaticResource Radius.Lg}"
+              BoxShadow="{DynamicResource Shadow.Popover}"
+              Padding="24"
+              Width="560"
+              MaxWidth="620"
+              MaxHeight="560"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.4}">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Spacing="2">
+              <TextBlock Text="{Binding ReleaseNotesDialogTitle}"
+                         FontFeatures="+tnum"
+                         FontSize="{StaticResource Font.Size.Title}"
+                         FontWeight="{StaticResource Font.Weight.SemiBold}"
+                         Foreground="{DynamicResource Brush.Text.Primary}" />
+              <TextBlock Text="{Binding ReleaseNotesDialogSubtitle}"
+                         FontSize="{StaticResource Font.Size.Caption}"
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Button Grid.Column="1"
+                    Theme="{StaticResource IconButtonTheme}"
+                    Command="{Binding CloseReleaseNotesDialogCommand}"
+                    ToolTip.Tip="Close (Esc)"
+                    VerticalAlignment="Top">
+              <controls:MiharuIcon Kind="X" IconSize="{StaticResource Icon.Size.Sm}" />
+            </Button>
+          </Grid>
+
+          <Panel Grid.Row="1">
+            <!-- Loading State -->
+            <StackPanel IsVisible="{Binding IsLoadingReleaseNotes}"
+                        Orientation="Horizontal"
+                        Spacing="10"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Margin="0,32">
+              <controls:LoadingSpinner Size="18"
+                                       StrokeThickness="2"
+                                       Foreground="{DynamicResource Brush.Accent.Primary}"
+                                       VerticalAlignment="Center" />
+              <TextBlock Text="Loading release notes..."
+                         Foreground="{DynamicResource Brush.Text.Secondary}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Offline / Missing Fallback -->
+            <Border IsVisible="{Binding ShowReleaseNotesFallback}"
+                    Padding="16"
+                    CornerRadius="{StaticResource Radius.Md}"
+                    Background="{DynamicResource Brush.Surface.Secondary}"
+                    BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                    BorderThickness="{StaticResource Border.Thin}"
+                    VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <controls:MiharuIcon Kind="Info"
+                                     IconSize="{StaticResource Icon.Size.Md}"
+                                     Foreground="{DynamicResource Brush.Text.Secondary}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Text="{Binding ReleaseNotesFallbackMessage}"
+                           FontSize="{StaticResource Font.Size.Body}"
+                           Foreground="{DynamicResource Brush.Text.Secondary}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+
+            <!-- Parsed Releases List -->
+            <ScrollViewer IsVisible="{Binding HasDisplayedChangelogReleases}"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto"
+                          controls:SmoothScrollBehavior.IsEnabled="True">
+              <ItemsControl ItemsSource="{Binding DisplayedChangelogReleases}" Margin="0,0,6,0">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="{StaticResource Space.3}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="core:ChangelogRelease">
+                    <Border Padding="14,12"
+                            CornerRadius="{StaticResource Radius.Md}"
+                            Background="{DynamicResource Brush.Surface.Secondary}"
+                            BorderBrush="{DynamicResource Brush.Border.Subtle}"
+                            BorderThickness="{StaticResource Border.Thin}">
+                      <StackPanel Spacing="{StaticResource Space.3}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                          <Border Grid.Column="0"
+                                  Background="{DynamicResource Brush.Accent.Subtle}"
+                                  CornerRadius="{StaticResource Radius.Capsule}"
+                                  Padding="9,2"
+                                  VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Version, StringFormat='v{0}'}"
+                                       FontFeatures="+tnum"
+                                       FontSize="{StaticResource Font.Size.Caption}"
+                                       FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                       Foreground="{DynamicResource Brush.Accent.Primary}" />
+                          </Border>
+                          <TextBlock Grid.Column="2"
+                                     Text="{Binding ReleaseDate}"
+                                     FontFeatures="+tnum"
+                                     FontSize="{StaticResource Font.Size.Caption}"
+                                     Foreground="{DynamicResource Brush.Text.Muted}"
+                                     VerticalAlignment="Center" />
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding Sections}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Spacing="{StaticResource Space.3}" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="core:ChangelogSection">
+                              <StackPanel Spacing="6">
+                                <TextBlock Text="{Binding Title}"
+                                           FontSize="{StaticResource Font.Size.Caption}"
+                                           FontWeight="{StaticResource Font.Weight.SemiBold}"
+                                           Foreground="{DynamicResource Brush.Text.Primary}" />
+                                <ItemsControl ItemsSource="{Binding Items}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                      <StackPanel Spacing="4" />
+                                    </ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border Grid.Column="0"
+                                                Width="4"
+                                                Height="4"
+                                                Margin="2,7,0,0"
+                                                CornerRadius="{StaticResource Radius.Capsule}"
+                                                Background="{DynamicResource Brush.Accent.Primary}"
+                                                VerticalAlignment="Top" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding}"
+                                                   FontSize="{StaticResource Font.Size.Caption}"
+                                                   Foreground="{DynamicResource Brush.Text.Secondary}"
+                                                   TextWrapping="Wrap"
+                                                   LineHeight="18" />
+                                      </Grid>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Panel>
+
+          <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+            <Button Grid.Column="0"
+                    Theme="{StaticResource GhostButtonTheme}"
+                    Command="{Binding OpenFullChangelogOnGitHubCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBlock Text="View Full Changelog on GitHub" VerticalAlignment="Center" />
+                <controls:MiharuIcon Kind="ArrowSquareOut"
+                                     IconSize="{StaticResource Icon.Size.Sm}"
+                                     VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Button Grid.Column="2"
+                    Theme="{StaticResource PrimaryButtonTheme}"
+                    Command="{Binding CloseReleaseNotesDialogCommand}"
+                    Content="Close" />
+          </Grid>
         </Grid>
       </Border>
     </Border>

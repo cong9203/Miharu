@@ -1636,6 +1636,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (SettingsSection.IsReleaseNotesDialogOpen)
+        {
+            SettingsSection.CloseReleaseNotesDialogCommand.Execute(null);
+            return;
+        }
+
         IsSettingsOpen = false;
     }
 

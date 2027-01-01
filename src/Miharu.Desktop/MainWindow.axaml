@@ -512,7 +512,7 @@
             <Border Background="Transparent"
                     WindowDecorationProperties.ElementRole="TitleBar" />
 
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="12,0,10,0">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="10,0,8,0">
               <!-- Left + Middle: Flexible Pill Search Area (Remaining Empty Space Acts as Native TitleBar Drag Strip) -->
               <Panel Grid.Column="0" VerticalAlignment="Center">
                 <!-- Library / Custom Shelves / Favorites Pill Search -->
@@ -550,14 +550,14 @@
                 <!-- Pixiv Online Pill Search (Defaults to Tags + Direct Pixiv URL Paste) -->
                 <Grid IsVisible="{Binding IsShowingPixivTopControls}"
                       MaxWidth="300"
-                      MinWidth="84"
+                      MinWidth="66"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Center">
                   <TextBox Classes="pill toolbar-pill search-pill"
                            Classes.has-clear="{Binding HasPixivSearchQuery}"
                            Text="{Binding PixivSearchQuery, Mode=TwoWay}"
                            PlaceholderText="Search Pixiv tags or paste URL..."
-                           MinWidth="84"
+                           MinWidth="66"
                            MaxWidth="300"
                            HorizontalAlignment="Left"
                            MinHeight="36"
@@ -626,7 +626,7 @@
               <!-- Right: Filter | View | Sort | 1px Vertical Divider | Window Caption Buttons -->
               <StackPanel Grid.Column="1"
                           Orientation="Horizontal"
-                          Spacing="6"
+                          Spacing="4"
                           VerticalAlignment="Center">
                 <!-- Right-Aligned Browse Toolbar Controls (View across all Pixiv tabs; Filter & Sort scoped to Library/Favorites/Pixiv Saved) -->
                 <StackPanel IsVisible="{Binding IsShowingBrowseToolbarDivider}"
@@ -638,10 +638,10 @@
                             Classes="toolbar-pill"
                             ItemsSource="{Binding PixivBrowseFeedOptions}"
                             SelectedItem="{Binding SelectedPixivBrowseFeedOption, Mode=TwoWay}"
-                            Width="124"
+                            Width="138"
                             Height="36"
                             MinHeight="36"
-                            Padding="10,0,8,0"
+                            Padding="10,0,6,0"
                             FontSize="{StaticResource Font.Size.Caption}"
                             ToolTip.Tip="Pixiv feed"
                             VerticalAlignment="Center" />
@@ -651,10 +651,10 @@
                             Classes="toolbar-pill"
                             ItemsSource="{Binding PixivRatingOptions}"
                             SelectedItem="{Binding SelectedPixivRatingOption, Mode=TwoWay}"
-                            Width="84"
+                            Width="88"
                             Height="36"
                             MinHeight="36"
-                            Padding="10,0,8,0"
+                            Padding="10,0,6,0"
                             FontSize="{StaticResource Font.Size.Caption}"
                             ToolTip.Tip="Rating filter"
                             VerticalAlignment="Center" />
@@ -872,10 +872,10 @@
                             Theme="{StaticResource ToolbarPillButtonTheme}"
                             Classes.open="{Binding IsViewPopupOpen}"
                             Command="{Binding ToggleViewPopupCommand}"
-                            MinWidth="84"
-                            Padding="10,0"
+                            MinWidth="78"
+                            Padding="8,0"
                             ToolTip.Tip="View mode">
-                      <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                         <controls:MiharuIcon Kind="{Binding ActiveViewModeIcon}"
                                              IconSize="15"
                                              Foreground="{DynamicResource Brush.Text.Secondary}"
@@ -1234,7 +1234,7 @@
                 <Border IsVisible="{Binding IsShowingBrowseToolbarDivider}"
                         Width="1"
                         Height="20"
-                        Margin="4,0"
+                        Margin="2,0"
                         Background="{DynamicResource Brush.Border.Subtle}"
                         VerticalAlignment="Center" />
 

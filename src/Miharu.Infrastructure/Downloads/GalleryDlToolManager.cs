@@ -35,7 +35,7 @@ public sealed class GalleryDlToolManager : IGalleryDlToolManager, IDisposable
             }
         }
 
-        return "0.6.5";
+        return "0.7.0";
     }
 
     private readonly HttpClient _httpClient;

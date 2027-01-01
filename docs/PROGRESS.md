@@ -2,9 +2,23 @@
 
 ## Current Status
 
-- **Milestone:** v0.6.5 (Part 3 & Finalization: Brief #29) — **Completed (Ready for manual `v0.6.5` tag)**
-- **Active Brief:** Brief #29 (`v0.6.5` Part 3 & Finalization: 11-Category Codebase Audit, Safe Fixes, Reusable `code-audit` Skill & `v0.6.5` Release Finalization)
-- **Overall State:** Brief #1 through Brief #29 implemented and verified
+- **Milestone:** v0.7.0 (Part 1: Brief #30) — **Completed**
+- **Active Brief:** Brief #30 (`v0.7.0` Part 1: Version Bump `0.7.0`, About Update UX + In-App Release Notes Viewer, Reader Grouped Mode/Fit Pill & Pixiv Dropdown Width Fix)
+- **Overall State:** Brief #1 through Brief #30 implemented and verified
+
+## Brief #30 (`v0.7.0` Part 1) Checklist
+
+- [x] **Version Bump (`0.7.0`) & Changelog Staging (`Directory.Build.props`, `.github/workflows/release.yml`, `AppUpdateService.cs`, `GalleryDlToolManager.cs`, `MangaDexApiClient.cs`, `MangaDexImageClient.cs`, `docs/CHANGELOG.md`):** Bumped version metadata to `0.7.0` / `0.7.0.0`, updated fallback version strings and release workflow default, and staged `## [0.7.0] - Unreleased` strictly following `AGENTS.md` Section 6
+- [x] **`ChangelogParser` & Embedded Changelog (`ChangelogModels.cs`, `ChangelogParser.cs`, `Miharu.Desktop.csproj`):** Added pure zero-reflection Keep-a-Changelog parser in `Miharu.Core` (supports `Added`/`Changed`/`Fixed`/`Removed`, continuation lines, `**Full Changelog**:` stripping, `SelectCurrentAndPrevious` returning at most 2 releases with dev/`Unreleased` fallback, and `ParseSingleRelease` for Velopack/GitHub notes); embedded `docs/CHANGELOG.md` as `<EmbeddedResource LogicalName="Miharu.Desktop.Assets.CHANGELOG.md">`
+- [x] **`Settings → About` Overhaul & In-App Release Notes Viewer (`IAppUpdateService.cs`, `AppUpdateService.cs`, `SettingsViewModel.cs`, `MainWindowViewModel.cs`, `SettingsView.axaml`):** Added `by Cong Tran` subtitle, removed redundant circular re-check button when an update is pending, upgraded CTA to **`Download & Restart`** (with leading `DownloadSimple` icon, clearing `IsDownloadingUpdate = false` before invoking `ApplyDownloadedUpdateAndRestart()`, keeping `Install & Restart` as safety fallback), added shared-slot accent-tinted Update Available banner (`View Changelog`, inline retry error on failure), implemented bounded (`256 KiB`) SemVer-validated `FetchReleaseNotesMarkdownAsync`, switched `Release Notes` row icon to `CaretRight`, added solid opaque Zero-Theme in-app Release Notes viewer overlay (mutual exclusivity with Licenses/Confirm dialogs, `Esc` dismiss, `TextWrapping="Wrap"`, `View Full Changelog on GitHub` targeting tag or releases page)
+- [x] **Reader Top Pill Shared Mode/Fit Capsule (`ReaderView.axaml`):** Grouped `PART_ModeButton` and `PART_FitButton` inside a shared capsule `Border` matching the Zoom cluster (`Brush.Toolbar.ControlFill`/`ControlBorder`, `1px` internal hairline divider, inner `ClipToBounds="True"` flush left/right corner radii) with `PART_ModePopup` and `PART_FitPopup` placed outside the clipped container anchored via `PlacementTarget`
+- [x] **Pixiv Top Card `Feed` & `Rating` Dropdown Width Fix (`MainWindow.axaml`):** Widened Pixiv `Feed` `ComboBox` to `Width="138"` and kept `Rating` at `Width="88"` (`Padding="10,0,6,0"`) so both `"Recommended"` and `"All-age"` stay unclipped across 100%/125%/150% DPI while keeping expanded-sidebar `MinWidth="760"` unclipped (`ColumnSpacing="6"`, `Margin="10,0,8,0"`, Pixiv Search `MinWidth="66"`, `PART_ViewButton` `MinWidth="78" Padding="8,0"`)
+- [x] **Unit Tests & Documentation Sync:** Added `ChangelogParserTests` (+4 tests) and `SettingsUpdateAndReleaseNotesTests` (+5 tests); synced `docs/CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, and `docs/PROGRESS.md`
+- [x] `dotnet format Miharu.slnx --no-restore --verify-no-changes` passes (exit code 0)
+- [x] `dotnet build Miharu.slnx -c Release --no-restore -warnaserror` passes (0 warnings, 0 errors)
+- [x] `dotnet test --solution Miharu.slnx -c Release --no-build` passes (385/385 passed: Core 161, ReadingEngine 36, Infrastructure 145, Desktop 43)
+- [x] `dotnet publish src/Miharu.Desktop/Miharu.Desktop.csproj -c Release -r win-x64 --no-restore -warnaserror -o artifacts/publish/win-x64` passes (0 `IL2xxx`/`IL3xxx` warnings, 0 errors; `Miharu.exe` 39.43 MB, `pdfium.dll` `0x8664`, `LICENSE`, and `THIRD-PARTY-NOTICES.md` verified)
+- [x] Published Native AOT `Miharu.exe` smoke test passed (`FileVersion=0.7.0.0`, `ProductName=Miharu`, `PdfiumMachine=0x8664`, `LicenseExists=True`, `NoticesExists=True`, `DwmCloaked=0`, `CornerPref=2`, `Responding=True`, `OverlayLayer=True`, `CompositorCommit (278ms)`, graceful `ExitCode=0`, `ErrorCount=0`; temporary `artifacts/` deleted)
 
 ## Brief #29 (`v0.6.5` Part 3 & Finalization) Checklist
 

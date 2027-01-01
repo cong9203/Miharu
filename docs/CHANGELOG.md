@@ -2,6 +2,18 @@
 
 All notable changes to Miharu are documented in this file.
 
+## [0.7.0] - Unreleased
+
+### Added
+- Added an in-app Release Notes viewer in Settings (About) showing the current and previous releases, plus incoming update notes before downloading.
+
+### Changed
+- Streamlined the Settings update flow with a one-click Download & Restart action and an inline update notice with changelog preview.
+- Minor UI and layout polish.
+
+### Fixed
+- Fixed the Pixiv Feed dropdown clipping "Recommended" before the dropdown arrow.
+
 ## [0.6.5] - 2027-01-01
 
 ### Added

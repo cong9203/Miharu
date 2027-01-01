@@ -1,11 +1,13 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Reflection;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Miharu.Core.Abstractions;
 using Miharu.Core.Downloads;
+using Miharu.Core.Formatting;
 using Miharu.Core.MangaDex;
 using Miharu.Core.Models;
 using Miharu.Core.Pixiv;
@@ -134,7 +136,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private readonly LibraryOrchestrator _orchestrator;
     private readonly AsyncCoverImageLoader _coverLoader;
     private readonly IFolderPickerService _folderPicker;
-    private readonly AppUpdateService _updateService;
+    private readonly IAppUpdateService _updateService;
     private readonly IPixivAuthService _pixivAuthService;
     private readonly PixivDataSyncBus _pixivSyncBus;
     private readonly IGalleryDlToolManager _galleryDlToolManager;
@@ -146,6 +148,8 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private DispatcherTimer? _updatePhaseResetTimer;
     private int _updatePhaseResetGeneration;
     private int _scheduledUpdateResetGeneration;
+    private int _releaseNotesFetchGeneration;
+    private string _activeReleaseNotesGitHubUrl = $"{AppUpdateService.RepositoryUrl}/releases";
     private bool _isSyncing;
     private bool _disposed;
     private Func<Task>? _pendingConfirmationAction;
@@ -266,6 +270,15 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     [ObservableProperty]
     private bool _hasPendingUpdate;
+
+    [ObservableProperty]
+    private string? _pendingUpdateVersion;
+
+    [ObservableProperty]
+    private string? _pendingUpdateNotesMarkdown;
+
+    [ObservableProperty]
+    private string _updateDownloadErrorText = string.Empty;
 
     [ObservableProperty]
     private string _updateStatusText = string.Empty;
@@ -428,6 +441,24 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     [ObservableProperty]
     private bool _isLicensesDialogOpen;
 
+    // In-view Release Notes Viewer Overlay
+    [ObservableProperty]
+    private bool _isReleaseNotesDialogOpen;
+
+    [ObservableProperty]
+    private bool _isLoadingReleaseNotes;
+
+    [ObservableProperty]
+    private string _releaseNotesDialogTitle = "Release Notes";
+
+    [ObservableProperty]
+    private string _releaseNotesDialogSubtitle = string.Empty;
+
+    [ObservableProperty]
+    private string _releaseNotesFallbackMessage = string.Empty;
+
+    public ObservableCollection<ChangelogRelease> DisplayedChangelogReleases { get; } = [];
+
     // File Associations (HKCU per-user registration, Windows only)
     private bool _isSyncingFileAssociations;
 
@@ -456,7 +487,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         LibraryOrchestrator orchestrator,
         AsyncCoverImageLoader coverLoader,
         IFolderPickerService folderPicker,
-        AppUpdateService updateService,
+        IAppUpdateService updateService,
         IPixivAuthService pixivAuthService,
         PixivDataSyncBus pixivSyncBus,
         IGalleryDlToolManager galleryDlToolManager,
@@ -758,12 +789,20 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public bool HasNoLibraryRoots => !HasLibraryRoots;
     public bool HasStorageStatus => !string.IsNullOrWhiteSpace(StorageStatusText);
     public bool ShowCheckForUpdatesButton => !HasPendingUpdate;
+    public bool ShowUpdateAvailableBanner => HasPendingUpdate && !IsDownloadingUpdate && !IsUpdateDownloaded;
     public bool ShowDownloadUpdateButton => HasPendingUpdate && !IsDownloadingUpdate && !IsUpdateDownloaded;
     public bool ShowDownloadingUpdateButton => HasPendingUpdate && IsDownloadingUpdate;
     public bool ShowInstallUpdateButton => HasPendingUpdate && IsUpdateDownloaded && !IsDownloadingUpdate;
     public bool CanDownloadUpdate => HasPendingUpdate && !IsDownloadingUpdate && !IsUpdateDownloaded;
     public bool CanInstallUpdate => HasPendingUpdate && IsUpdateDownloaded && !IsDownloadingUpdate;
-    public bool ShowRecheckUpdateIconButton => HasPendingUpdate && !IsDownloadingUpdate && !IsCheckingUpdates;
+    public bool HasUpdateDownloadError => !string.IsNullOrWhiteSpace(UpdateDownloadErrorText);
+    public string UpdateBannerHeadline => string.IsNullOrWhiteSpace(PendingUpdateVersion)
+        ? "Update available"
+        : $"Update available: {PendingUpdateVersion}";
+    public bool HasDisplayedChangelogReleases => DisplayedChangelogReleases.Count > 0;
+    public bool ShowReleaseNotesFallback => !IsLoadingReleaseNotes &&
+                                            DisplayedChangelogReleases.Count == 0 &&
+                                            !string.IsNullOrWhiteSpace(ReleaseNotesFallbackMessage);
     public bool IsUpdateButtonIdle => UpdateCheckPhase == UpdateCheckButtonPhase.Idle;
     public bool IsUpdateButtonChecking => UpdateCheckPhase == UpdateCheckButtonPhase.Checking;
     public bool IsUpdateButtonUpToDate => UpdateCheckPhase == UpdateCheckButtonPhase.UpToDate;
@@ -818,7 +857,6 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
 
     partial void OnIsCheckingUpdatesChanged(bool value)
     {
-        OnPropertyChanged(nameof(ShowRecheckUpdateIconButton));
         CheckForUpdatesCommand.NotifyCanExecuteChanged();
     }
 
@@ -848,15 +886,35 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         NotifyUpdateButtonStates();
     }
 
+    partial void OnPendingUpdateVersionChanged(string? value)
+    {
+        OnPropertyChanged(nameof(UpdateBannerHeadline));
+    }
+
+    partial void OnUpdateDownloadErrorTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasUpdateDownloadError));
+    }
+
+    partial void OnIsLoadingReleaseNotesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowReleaseNotesFallback));
+    }
+
+    partial void OnReleaseNotesFallbackMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowReleaseNotesFallback));
+    }
+
     private void NotifyUpdateButtonStates()
     {
         OnPropertyChanged(nameof(ShowCheckForUpdatesButton));
+        OnPropertyChanged(nameof(ShowUpdateAvailableBanner));
         OnPropertyChanged(nameof(ShowDownloadUpdateButton));
         OnPropertyChanged(nameof(ShowDownloadingUpdateButton));
         OnPropertyChanged(nameof(ShowInstallUpdateButton));
         OnPropertyChanged(nameof(CanDownloadUpdate));
         OnPropertyChanged(nameof(CanInstallUpdate));
-        OnPropertyChanged(nameof(ShowRecheckUpdateIconButton));
         CheckForUpdatesCommand.NotifyCanExecuteChanged();
         DownloadUpdateCommand.NotifyCanExecuteChanged();
         InstallUpdateCommand.NotifyCanExecuteChanged();
@@ -1814,6 +1872,9 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     public void ApplyStartupUpdateCheckResult(UpdateCheckResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
+        UpdateDownloadErrorText = string.Empty;
+        PendingUpdateVersion = result.IsUpdateAvailable ? result.TargetVersion : null;
+        PendingUpdateNotesMarkdown = result.IsUpdateAvailable ? result.ReleaseNotesMarkdown : null;
         HasPendingUpdate = result.IsUpdateAvailable;
         UpdateStatusText = result.StatusMessage;
         UpdateCheckTooltip = string.IsNullOrWhiteSpace(result.StatusMessage)
@@ -1956,12 +2017,15 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         IsUpdateDownloaded = false;
         UpdateDownloadProgress = 0.0;
         UpdateDownloadPercentText = "0%";
+        UpdateDownloadErrorText = string.Empty;
         UpdateStatusText = "Checking for updates...";
         UpdateCheckPhase = UpdateCheckButtonPhase.Checking;
         UpdateCheckTooltip = "Checking GitHub Releases for updates...";
         try
         {
             UpdateCheckResult result = await _updateService.CheckForUpdatesAsync().ConfigureAwait(true);
+            PendingUpdateVersion = result.IsUpdateAvailable ? result.TargetVersion : null;
+            PendingUpdateNotesMarkdown = result.IsUpdateAvailable ? result.ReleaseNotesMarkdown : null;
             HasPendingUpdate = result.IsUpdateAvailable;
             UpdateStatusText = result.StatusMessage;
             UpdateCheckTooltip = string.IsNullOrWhiteSpace(result.StatusMessage)
@@ -2047,6 +2111,7 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
         IsUpdateDownloaded = false;
         UpdateDownloadProgress = 0.0;
         UpdateDownloadPercentText = "0%";
+        UpdateDownloadErrorText = string.Empty;
         UpdateStatusText = "Downloading update...";
         try
         {
@@ -2062,12 +2127,17 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
             UpdateDownloadProgress = 100.0;
             UpdateDownloadPercentText = "100%";
             IsUpdateDownloaded = true;
-            UpdateStatusText = "Update downloaded and ready to install.";
+            UpdateStatusText = "Applying update and restarting...";
+            IsDownloadingUpdate = false;
+            _updateService.ApplyDownloadedUpdateAndRestart();
         }
         catch (Exception ex)
         {
             CrashLogger.LogException("SettingsViewModel.DownloadUpdateAsync", ex);
-            UpdateStatusText = AppUpdateService.FormatUpdateError(ex);
+            IsUpdateDownloaded = false;
+            string errorMessage = AppUpdateService.FormatUpdateError(ex);
+            UpdateDownloadErrorText = errorMessage;
+            UpdateStatusText = errorMessage;
         }
         finally
         {
@@ -2191,13 +2261,149 @@ public sealed partial class SettingsViewModel : SectionViewModelBase, IDisposabl
     private void OpenGitHubRepo() => OpenExternalUrl(AppUpdateService.RepositoryUrl);
 
     [RelayCommand]
-    private void OpenReleaseNotes() => OpenExternalUrl($"{AppUpdateService.RepositoryUrl}/releases");
+    private void OpenReleaseNotes()
+    {
+        IsLicensesDialogOpen = false;
+        CloseConfirmation();
+        _releaseNotesFetchGeneration++;
+        IsLoadingReleaseNotes = false;
+
+        ReleaseNotesDialogTitle = "Release Notes";
+        ReleaseNotesDialogSubtitle = "Current and previous release";
+        _activeReleaseNotesGitHubUrl = $"{AppUpdateService.RepositoryUrl}/releases";
+
+        DisplayedChangelogReleases.Clear();
+        ReleaseNotesFallbackMessage = string.Empty;
+
+        string? markdown = LoadEmbeddedChangelogMarkdown();
+        IReadOnlyList<ChangelogRelease> parsed = ChangelogParser.ParseDocument(markdown);
+        IReadOnlyList<ChangelogRelease> selected = ChangelogParser.SelectCurrentAndPrevious(parsed, AppVersionLabel);
+        foreach (ChangelogRelease release in selected)
+        {
+            DisplayedChangelogReleases.Add(release);
+        }
+
+        if (DisplayedChangelogReleases.Count == 0)
+        {
+            ReleaseNotesFallbackMessage = "Local release notes are unavailable in this build. You can view the full changelog on GitHub.";
+        }
+
+        OnPropertyChanged(nameof(HasDisplayedChangelogReleases));
+        OnPropertyChanged(nameof(ShowReleaseNotesFallback));
+        IsReleaseNotesDialogOpen = true;
+    }
 
     [RelayCommand]
-    private void OpenLicensesDialog() => IsLicensesDialogOpen = true;
+    private async Task ViewPendingUpdateChangelogAsync()
+    {
+        IsLicensesDialogOpen = false;
+        CloseConfirmation();
+
+        int generation = ++_releaseNotesFetchGeneration;
+        string? targetVersion = PendingUpdateVersion;
+        string displayVersion = string.IsNullOrWhiteSpace(targetVersion)
+            ? "Update"
+            : $"v{ChangelogParser.NormalizeVersion(targetVersion)}";
+
+        ReleaseNotesDialogTitle = string.IsNullOrWhiteSpace(targetVersion)
+            ? "Update Release Notes"
+            : $"What's New in {displayVersion}";
+        ReleaseNotesDialogSubtitle = "Incoming update";
+        _activeReleaseNotesGitHubUrl = AppUpdateService.TryValidateSemVerTag(targetVersion, out string cleanVersion)
+            ? $"{AppUpdateService.RepositoryUrl}/releases/tag/v{cleanVersion}"
+            : $"{AppUpdateService.RepositoryUrl}/releases";
+
+        DisplayedChangelogReleases.Clear();
+        ReleaseNotesFallbackMessage = string.Empty;
+        OnPropertyChanged(nameof(HasDisplayedChangelogReleases));
+        OnPropertyChanged(nameof(ShowReleaseNotesFallback));
+        IsReleaseNotesDialogOpen = true;
+
+        string? markdown = PendingUpdateNotesMarkdown;
+        if (string.IsNullOrWhiteSpace(markdown) && !string.IsNullOrWhiteSpace(targetVersion))
+        {
+            IsLoadingReleaseNotes = true;
+            try
+            {
+                markdown = await _updateService.FetchReleaseNotesMarkdownAsync(targetVersion).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.LogException("SettingsViewModel.ViewPendingUpdateChangelogAsync", ex);
+                markdown = null;
+            }
+            finally
+            {
+                if (!_disposed && generation == _releaseNotesFetchGeneration)
+                {
+                    IsLoadingReleaseNotes = false;
+                }
+            }
+
+            if (_disposed || generation != _releaseNotesFetchGeneration)
+            {
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(markdown))
+            {
+                PendingUpdateNotesMarkdown = markdown;
+            }
+        }
+        else
+        {
+            IsLoadingReleaseNotes = false;
+        }
+
+        ChangelogRelease? parsed = ChangelogParser.ParseSingleRelease(displayVersion, releaseDate: null, markdown);
+        if (parsed is not null)
+        {
+            DisplayedChangelogReleases.Add(parsed);
+        }
+        else
+        {
+            ReleaseNotesFallbackMessage = "Release notes aren't available offline right now. You can view the full changelog on GitHub.";
+        }
+
+        OnPropertyChanged(nameof(HasDisplayedChangelogReleases));
+        OnPropertyChanged(nameof(ShowReleaseNotesFallback));
+    }
+
+    [RelayCommand]
+    private void CloseReleaseNotesDialog()
+    {
+        _releaseNotesFetchGeneration++;
+        IsLoadingReleaseNotes = false;
+        IsReleaseNotesDialogOpen = false;
+    }
+
+    [RelayCommand]
+    private void OpenFullChangelogOnGitHub() => OpenExternalUrl(_activeReleaseNotesGitHubUrl);
+
+    [RelayCommand]
+    private void OpenLicensesDialog()
+    {
+        CloseReleaseNotesDialog();
+        CloseConfirmation();
+        IsLicensesDialogOpen = true;
+    }
 
     [RelayCommand]
     private void CloseLicensesDialog() => IsLicensesDialogOpen = false;
+
+    internal static string? LoadEmbeddedChangelogMarkdown()
+    {
+        const string resourceName = "Miharu.Desktop.Assets.CHANGELOG.md";
+        Assembly assembly = typeof(SettingsViewModel).Assembly;
+        using Stream? stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
 
     [RelayCommand]
     private async Task ConfirmDialogAsync()
