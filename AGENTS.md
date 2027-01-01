@@ -16,7 +16,6 @@ Before starting any task or proposing changes, always read:
   - `Avalonia.Themes.Fluent2`
   - `Avalonia.Themes.Simple`
   - `FluentAvalonia` (and any third-party Avalonia theme kit)
-  - `Material.Icons.Avalonia` (replaced by the zero-dependency `MiharuIcon` control below)
 - All control templates and visual tokens MUST live under `src/Miharu.Desktop/DesignSystem/`.
 - **Native Glass Rendering:** Internal Floating Glass (`GlassSurface` under `src/Miharu.Desktop/DesignSystem/`) uses **native Avalonia 12.2** `Visual.BackdropEffect` (`BlurEffect`, `BackdropEffectBoundsSource="Layout"`) so floating panels blur only the in-app Avalonia canvas with a 100% opaque `MainWindow` (zero OS Acrylic/Mica desktop bleed-through and zero third-party glass or theme packages).
 - **Iconography:** Use the zero-dependency `MiharuIcon` control under `src/Miharu.Desktop/DesignSystem/` backed by official `@phosphor-icons/core` SVG paths (`Regular` & `Fill`, or `Bold` & `Fill`) with Avalonia 12.2.2 `[GeneratedStyledProperty]` instead of third-party icon packages.
@@ -73,26 +72,41 @@ Enforce the 4-layer dependency graph without exception:
 - Always update `docs/PROGRESS.md` immediately after completing a feature, bug fix, or milestone (only **after** build and tests pass).
 - Update `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/TECHNICAL_DECISIONS.md`, and `docs/CHANGELOG.md` whenever changes touch those areas.
 - **Changelog Style (`docs/CHANGELOG.md`):**
-  - `docs/CHANGELOG.md` is **strictly user-facing** (used directly as GitHub Release notes).
-  - **No bold title prefixes (`**Title:** ...`) or `Label: description` format:** Write every bullet as a plain, direct sentence/clause with no leading label.
-  - **One short clause per bullet (target <= 12–15 words):** State *what* changed for the user, never *how* it looks or *how* it is implemented.
-  - **No UI-anatomy narration (strictly banned across all features):**
-    - Never describe control shapes, indicators, or icon names (e.g., no "three-way segmented pill", "Monitor/Sun/Moon icons", "double-ring indicator", "rounded card").
-    - Never enumerate individual preset names, color lists, font names, or typographic features (e.g., no listing all 7 colors, no "Inter font with tabular numerals", no "Bold and Fill weights").
-    - If a change is a minor visual/typography/icon tweak, either omit it completely or fold it into a single terse bullet like `Minor UI and typography polish.` with **no** sub-details explaining what was polished.
-  - **No internal code jargon:** Zero class names, ViewModels, file paths, migration IDs, or mid-version refactors.
-  - **No marketing buzzwords:** Zero hype/fluff adjectives (*seamless, silky-smooth, elevated, refined, delightful, stunning, cohesive, blazing-fast*).
+  - `docs/CHANGELOG.md` is **strictly user-facing** (used directly as GitHub Release notes). Do **not** mirror every commit or brief item — curate only what actually matters to end users.
+  - **Importance Filter (Mandatory Triage Before Writing Any Bullet):**
+    - Ask: *"Would a typical user reading GitHub Releases actually care about this, or notice a meaningful change in capability, stability, performance, or security?"*
+    - **KEEP as its own bullet (High Signal):**
+      - Brand-new user features, feeds, or workflows (e.g., Pixiv Recommended feed, Smooth page transition, Windows file association toggle).
+      - Major workflow redesigns of a core screen (e.g., overhauling the Reader top toolbar with direct mode/fit/zoom controls).
+      - Significant system, security, privacy, data-safety, or performance improvements (may use 1–2 clear clauses explaining both *what* changed and its practical impact).
+      - Real user-facing bug fixes (crashes, broken animations, broken persistence, unreadable/jagged text).
+    - **CUT completely or FOLD into a single umbrella bullet (Low Signal / Noise):**
+      - Reordering tabs, sidebar items, or buttons (e.g., putting Browse first in MangaDex).
+      - Renaming tabs/labels or relocating existing filters/controls between bars (e.g., renaming Rankings to Browse, moving feed/rating filters into the top toolbar).
+      - Visual, surface, icon, shape, spacing, or styling tweaks (e.g., frosted glass parity, oval slider thumbs, hiding thumbnail numbers, unifying dropdown styling).
+      - Housekeeping & packaging chores (e.g., updating license notices, bundling text files, CI rules, internal refactors, dead-code removal).
+    - Fold all low-signal UI/layout adjustments into **at most one** generic bullet under `### Changed` (`- Minor UI and layout polish.`) with **zero** list of what was tweaked. Omit housekeeping/packaging chores completely.
+  - **Strict Section Classification (`Added` / `Changed` / `Fixed` / `Removed`):**
+    - Always place entries under the exact matching heading: `### Added`, `### Changed`, `### Fixed` (and `### Removed` only when needed).
+    - Never place bug fixes (`Fixed ...`) inside `Changed`, and never place new features (`Added ...`) inside `Changed`.
+  - **Feature Grouping Within Each Section:**
+    - Place bullets belonging to the same feature area consecutively (e.g., Reader together, Pixiv together, Library/Downloader together, Security/System together).
+    - Never use bold title prefixes (`**Title:** ...`), `Label: description`, or sub-headings inside `Added`/`Changed`/`Fixed`.
+  - **No UI-anatomy narration, internal jargon, or marketing buzzwords:**
+    - Never describe control shapes, visual surfaces, icon names, font names, or preset lists.
+    - Zero class names, ViewModels, file paths, migration IDs, or hype adjectives (*seamless, silky-smooth, elevated, refined, delightful, stunning, cohesive, blazing-fast*).
   - **Bad vs. Good examples:**
-    - *Bad:* `- **Floating Settings modal:** Redesigned Settings as a centered 2-card floating glass modal.`
-    - *Good:* `- Redesigned Settings as a centered floating modal.`
-    - *Bad:* `- **7-color adaptive accent palette:** Added seven accent presets (Sky default, Sage, Mint, Lavender, Blush, Peach, and Butter) with separate Light and Dark variants and a double-ring indicator on the active swatch.`
-    - *Good:* `- Added a 7-color adaptive accent palette.`
-    - *Bad:* `- **Icon-only theme switcher:** Replaced the theme dropdown in Settings with a three-way segmented pill (Auto, Light, and Dark) using Monitor, Sun, and Moon icons.`
-    - *Good:* `- Updated theme switcher in Settings.`
-    - *Bad:* `- **Minor UI polish:** Switched to the Inter font family with tabular numerals for numeric readouts, and updated icons to larger Bold and Fill weights.`
-    - *Good:* `- Minor UI and typography polish.`
-  - Keep technical implementation details in `docs/PROGRESS.md` only.
-
+    - *Bad (low-signal layout shuffle):*
+      - `- Reordered MangaDex tabs to put Browse first.`
+      - `- Renamed Pixiv Rankings to Browse with search unified inside the tab, and moved Pixiv feed and rating filters into the top toolbar.`
+      - `- Applied matching frosted glass styling to the Reader settings menu and thumbnail strip.`
+      - `- Removed page numbers below Reader thumbnails and kept page tooltips on hover.`
+    - *Good (folded into one umbrella bullet under `### Changed`):*
+      - `- Minor UI and layout polish.`
+    - *Bad (wrong section):* Placing `- Fixed toggle animations across all Settings tabs.` under `### Changed`.
+    - *Good:* Place it under `### Fixed`, grouped with other UI/Settings fixes.
+    - *Good (major security/system change with clear detail):* `- Encrypted stored Pixiv refresh tokens with Windows DPAPI (automatically migrating existing sessions) and scrubbed sensitive credentials from diagnostic logs.`
+  - Keep technical details and minor task logs in `docs/PROGRESS.md` only.
 ## 7. Mandatory Documentation Lookup (MCP — Never Guess APIs)
 
 - Use **Context7 MCP** to look up up-to-date documentation for third-party libraries and frameworks (**Avalonia 12.2.2**, **SkiaSharp**, **xUnit v3**, **Velopack**, etc.) before writing or modifying code — never guess APIs from memory.
